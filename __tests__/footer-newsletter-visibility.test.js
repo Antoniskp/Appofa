@@ -57,7 +57,7 @@ describe('Footer newsletter visibility', () => {
       root.render(React.createElement(Footer));
     });
 
-    expect(container.querySelector('[data-testid="newsletter-signup"]')).toBeTruthy();
+    expect(container.querySelector('#newsletter-signup [data-testid="newsletter-signup"]')).toBeTruthy();
   });
 
   test('hides newsletter signup for logged-in users', async () => {

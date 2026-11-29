@@ -58,7 +58,9 @@ export default function Footer() {
   return (
     <footer className="bg-charcoal text-white mt-auto" aria-label={t('menu_aria')}>
       <div className="app-container py-12 sm:py-16">
-        {!loading && !user ? <NewsletterSignupForm /> : null}
+        <div id="newsletter-signup" className="scroll-mt-24" tabIndex={-1}>
+          {!loading && !user ? <NewsletterSignupForm /> : null}
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
           {footerColumns.map((column) => (
             <div key={column.title}>

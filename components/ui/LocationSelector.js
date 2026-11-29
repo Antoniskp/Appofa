@@ -6,6 +6,7 @@ import { locationAPI } from '@/lib/api';
 const LOCATION_TYPES = ['international', 'country', 'prefecture', 'electoral_district', 'municipality'];
 
 export default function LocationSelector({ 
+  id,
   value, 
   onChange, 
   placeholder = 'Select a location',
@@ -126,7 +127,9 @@ export default function LocationSelector({
     <div className={`relative ${className}`}>
       <div className="relative">
         <button
+          id={id}
           type="button"
+          aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
           className="w-full px-4 py-2 border border-gray-300 rounded-md text-gray-900 bg-white text-left focus:ring-blue-500 focus:border-blue-500 sm:text-sm flex items-center justify-between"
         >
@@ -173,7 +176,7 @@ export default function LocationSelector({
             {loading || (searchOnServer && activeSearch !== loadedSearch) ? (
               <div className="p-4 text-center text-gray-500">{labels.loading || 'Loading locations...'}</div>
             ) : error ? (
-              <div className="p-4 text-center text-red-500">{error}</div>
+              <div className="p-4 text-center text-red-500">{labels.error || error}</div>
             ) : filteredLocations.length === 0 ? (
               <div className="p-4 text-center text-gray-500">{labels.empty || 'No locations found'}</div>
             ) : (

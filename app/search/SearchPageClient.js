@@ -1,0 +1,250 @@
+'use client';
+
+import { useState } from 'react';
+import Form from 'next/form';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import LocationSelector from '@/components/ui/LocationSelector';
+import { useAsyncData } from '@/hooks/useAsyncData';
+import { articleAPI, civicQuestionAPI, pollAPI, suggestionAPI } from '@/lib/api';
+import { metaDescription, toPlainText, truncateText } from '@/lib/utils/editorialPreview';
+import { buildQueryEndpoint } from '@/lib/utils/queryString';
+import { idSlug } from '@/lib/utils/slugify';
+
+const MAX_QUERY_LENGTH = 120;
+const PREVIEW_SIZE = 5;
+const PAGE_SIZE = 12;
+
+function articleSource(type, route) {
+  return {
+    fetch: async (params) => (await articleAPI.getAll({ ...params, type, status: 'published' })).data,
+    route,
+    preview: metaDescription,
+  };
+}
+
+const sources = {
+  news: articleSource('news', '/news'),
+  articles: articleSource('articles', '/articles'),
+  analyses: articleSource('analysis', '/articles'),
+  videos: articleSource('video', '/videos'),
+  polls: {
+    fetch: (params) => pollAPI.getAll({ ...params, visibility: 'public', includeClosed: true }),
+    route: '/polls',
+    preview: (poll) => poll.description,
+  },
+  suggestions: {
+    fetch: (params) => suggestionAPI.getAll({
+      ...params,
+      publicOnly: true,
+      locationScope: params.locationId ? 'tree' : undefined,
+    }),
+    route: '/suggestions',
+    preview: (suggestion) => suggestion.body,
+    numericId: true,
+  },
+  civicQuestions: {
+    fetch: (params) => civicQuestionAPI.getAll({
+      ...params,
+      publicOnly: true,
+      locationScope: params.locationId ? 'tree' : undefined,
+    }),
+    route: '/civic-questions',
+    preview: (question) => question.simplified || question.officialTitle,
+    numericId: true,
+  },
+};
+
+function positiveInteger(value) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+  const number = Number(value);
+  return number > 0 && number <= 2147483647 ? number : null;
+}
+
+function resultsUrl({ query, type, locationId }, page = 1) {
+  return buildQueryEndpoint('/search', {
+    q: query,
+    type: type || undefined,
+    locationId,
+    page: page > 1 ? page : undefined,
+  });
+}
+
+async function fetchResults({ query, type, locationId, page }) {
+  const types = type ? [type] : Object.keys(sources);
+  const params = { search: query, locationId, page, limit: type ? PAGE_SIZE : PREVIEW_SIZE };
+  const responses = await Promise.allSettled(types.map((key) => sources[key].fetch(params)));
+
+  return responses.map((response, index) => {
+    const kind = types[index];
+    const items = response.value?.articles ?? response.value?.data;
+    if (response.status === 'rejected' || !Array.isArray(items)) {
+      return { kind, failed: true, items: [], totalPages: 0 };
+    }
+
+    return { kind, items, totalPages: response.value.pagination?.totalPages || 0 };
+  });
+}
+
+function SearchForm({ filters }) {
+  const t = useTranslations('siteSearch');
+  const [locationId, setLocationId] = useState(filters.locationId);
+  const fieldClass = 'h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-gray-900 focus:border-blue-600 focus:ring-blue-600';
+
+  return (
+    <Form action="/search" role="search" aria-label={t('title')} className="rounded-xl border border-brand-border bg-white p-4 sm:p-6">
+      <label htmlFor="site-search-query" className="block text-sm font-semibold text-charcoal">{t('queryLabel')}</label>
+      <input
+        id="site-search-query"
+        type="search"
+        name="q"
+        className={`mt-2 ${fieldClass}`}
+        placeholder={t('placeholder')}
+        defaultValue={filters.query}
+        maxLength={MAX_QUERY_LENGTH}
+        required
+      />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="site-search-type" className="mb-2 block text-sm font-semibold text-charcoal">{t('contentType')}</label>
+          <select id="site-search-type" name="type" defaultValue={filters.type} className={fieldClass}>
+            <option value="">{t('allTypes')}</option>
+            {Object.keys(sources).map((type) => <option key={type} value={type}>{t(`types.${type}`)}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="site-search-location" className="mb-2 block text-sm font-semibold text-charcoal">{t('location')}</label>
+          <input type="hidden" name="locationId" value={locationId || ''} />
+          <div className="flex items-center gap-2">
+            <LocationSelector
+              id="site-search-location"
+              value={locationId}
+              onChange={setLocationId}
+              placeholder={t('allLocations')}
+              searchOnServer
+              allowClear={false}
+              className="min-w-0 flex-1"
+              labels={{
+                search: t('searchLocations'),
+                loading: t('loadingLocations'),
+                empty: t('noLocations'),
+                error: t('locationError'),
+                types: {
+                  international: t('locationTypes.international'),
+                  country: t('locationTypes.country'),
+                  prefecture: t('locationTypes.prefecture'),
+                  electoral_district: t('locationTypes.electoralDistrict'),
+                  municipality: t('locationTypes.municipality'),
+                },
+              }}
+            />
+            {locationId && (
+              <button type="button" onClick={() => setLocationId(null)} className="min-h-11 rounded px-2 text-sm font-semibold text-blue-700 hover:underline">
+                {t('clearLocation')}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      <button type="submit" className="mt-5 min-h-11 rounded-md bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+        {t('submit')}
+      </button>
+    </Form>
+  );
+}
+
+function ResultSection({ group, filters }) {
+  const t = useTranslations('siteSearch');
+  const source = sources[group.kind];
+  const page = filters.page;
+  const typeName = t(`types.${group.kind}`);
+  const categoryFilters = { ...filters, type: group.kind };
+
+  return (
+    <section aria-labelledby={`search-${group.kind}`} className="rounded-xl border border-brand-border bg-white">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-100 px-4 py-3 sm:px-6">
+        <h2 id={`search-${group.kind}`} className="text-lg font-bold text-charcoal">{typeName}</h2>
+        {!filters.type && group.totalPages > 1 && (
+          <Link href={resultsUrl(categoryFilters)} className="rounded text-sm font-semibold text-blue-700 hover:underline">
+            {t('viewAll', { type: typeName })}
+          </Link>
+        )}
+      </div>
+      {group.items.length === 0 ? (
+        <div className="px-4 py-4 text-sm text-gray-600 sm:px-6">
+          <p>{t('emptyPage')}</p>
+          <Link href={resultsUrl(categoryFilters)} className="mt-2 inline-block font-semibold text-blue-700 hover:underline">
+            {t('firstPage')}
+          </Link>
+        </div>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {group.items.map((item) => {
+            const segment = source.numericId ? item.id : idSlug(item.id, item.title);
+            const preview = truncateText(toPlainText(source.preview(item)), 180);
+
+            return (
+              <li key={item.id} className="px-4 py-3 sm:px-6">
+                <Link href={`${source.route}/${segment}`} className="break-words font-semibold text-blue-800 hover:underline">
+                  {item.title}
+                </Link>
+                {preview && <p className="mt-1 break-words text-sm text-gray-600">{preview}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {filters.type && group.items.length > 0 && group.totalPages > 1 && (
+        <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-4 border-t border-gray-100 px-4 py-3 text-sm sm:px-6">
+          {page > 1 && <Link href={resultsUrl(categoryFilters, page - 1)} className="font-semibold text-blue-700 hover:underline">{t('previous')}</Link>}
+          <span>{t('pageNumber', { page, total: group.totalPages })}</span>
+          {page < group.totalPages && <Link href={resultsUrl(categoryFilters, page + 1)} className="font-semibold text-blue-700 hover:underline">{t('next')}</Link>}
+        </nav>
+      )}
+    </section>
+  );
+}
+
+function SearchResults({ filters }) {
+  const t = useTranslations('siteSearch');
+  const { data, loading, refetch } = useAsyncData(() => fetchResults(filters));
+
+  if (loading) return <p role="status" className="py-4 text-sm text-gray-600">{t('loading')}</p>;
+
+  const failedTypes = data?.filter((group) => group.failed).map((group) => t(`types.${group.kind}`)) || [];
+  const groups = data?.filter((group) => group.items.length > 0 || (filters.page > 1 && !group.failed)) || [];
+
+  return (
+    <div className="mt-6 space-y-4">
+      {(!data || failedTypes.length > 0) && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p>{data ? t('partialError', { types: failedTypes.join(', ') }) : t('error')}</p>
+          <button type="button" onClick={refetch} className="mt-2 font-semibold underline">{t('retry')}</button>
+        </div>
+      )}
+      {groups.length === 0 && data && failedTypes.length < data.length && (
+        <p role="status" className="rounded-lg border border-brand-border bg-white p-4 text-gray-700">{t('noResults', { query: filters.query })}</p>
+      )}
+      {groups.map((group) => <ResultSection key={group.kind} group={group} filters={filters} />)}
+    </div>
+  );
+}
+
+export default function SearchPageClient({ params }) {
+  const t = useTranslations('siteSearch');
+  const query = typeof params.q === 'string' ? params.q.trim().slice(0, MAX_QUERY_LENGTH) : '';
+  const type = typeof params.type === 'string' && Object.hasOwn(sources, params.type) ? params.type : '';
+  const locationId = positiveInteger(params.locationId);
+  const page = type ? positiveInteger(params.page) || 1 : 1;
+  const filters = { query, type, locationId, page };
+
+  return (
+    <div className="app-container py-8 sm:py-12">
+      <div className="mx-auto max-w-3xl">
+        <h1 className="mb-5 text-3xl font-bold text-charcoal">{t('title')}</h1>
+        <SearchForm key={resultsUrl(filters)} filters={filters} />
+        {query && <SearchResults key={resultsUrl(filters, page)} filters={filters} />}
+      </div>
+    </div>
+  );
+}

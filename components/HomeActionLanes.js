@@ -208,7 +208,7 @@ function GuestRegistrationBridge() {
             <ArrowRightIcon className="h-4 w-4" />
           </Link>
           <Link
-            href="/newsletter"
+            href="#newsletter-signup"
             className="inline-flex items-center justify-center rounded-md border border-blue-300 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
           >
             {t('newsletter')}

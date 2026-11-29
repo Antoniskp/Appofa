@@ -576,6 +576,19 @@ describe('Poll API Tests', () => {
       expect(response.body.data.length).toBeLessThanOrEqual(2);
     });
 
+    test('can search closed public polls without including archived polls', async () => {
+      const [closed] = await Poll.bulkCreate([
+        { title: 'Harbor survey results', status: 'closed' },
+        { title: 'Harbor survey archive', status: 'archived' },
+      ].map((poll) => ({ ...poll, creatorId: adminUserId, visibility: 'public' })));
+
+      const response = await request(app).get('/api/polls')
+        .query({ search: 'Harbor survey', visibility: 'public', includeClosed: true });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.map((poll) => poll.id)).toEqual([closed.id]);
+    });
+
     test('should filter by type', async () => {
       const response = await request(app)
         .get('/api/polls')

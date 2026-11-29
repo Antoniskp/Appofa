@@ -16,6 +16,7 @@ import {
   FlagIcon,
   LifebuoyIcon,
   LightBulbIcon,
+  MagnifyingGlassIcon,
   MapPinIcon,
   NewspaperIcon,
   ShieldCheckIcon,
@@ -37,6 +38,7 @@ import NotificationBell from '@/components/notifications/NotificationBell';
 
 export default function TopNav() {
   const tNav = useTranslations('nav');
+  const tSearch = useTranslations('siteSearch');
   const tCalendar = useTranslations('calendar');
   const tOrganizations = useTranslations('organizations');
   const tPositions = useTranslations('positions');
@@ -354,7 +356,15 @@ export default function TopNav() {
               />
             </div>
           </div>
-          <div className="hidden xl:flex items-center gap-4 ml-auto">
+          <Link
+            href="/search"
+            aria-label={tSearch('title')}
+            aria-current={isPathActive('/search') ? 'page' : undefined}
+            className={`ml-auto mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-blue-900 hover:bg-seafoam/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:mr-4 ${isPathActive('/search') ? 'bg-blue-50' : ''}`}
+          >
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <div className="hidden xl:flex items-center gap-4">
             {loading ? (
               <div className="flex items-center gap-4">
                 <SkeletonLoader type="button" count={2} className="flex gap-4" />

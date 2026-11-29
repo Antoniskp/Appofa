@@ -2,14 +2,16 @@
 
 import { useState } from 'react';
 import { CheckIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import { topicAPI } from '@/lib/api';
 import LoginLink from '@/components/ui/LoginLink';
 
 export default function TopicFollowButton({ topic, onChange, className = '' }) {
+  const t = useTranslations('topics');
   const { user, loading: authLoading } = useAuth();
   const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
 
   if (!topic?.slug) return null;
 
@@ -19,7 +21,7 @@ export default function TopicFollowButton({ topic, onChange, className = '' }) {
   const handleToggle = async () => {
     if (isBusy) return;
     setIsBusy(true);
-    setError('');
+    setError(false);
     try {
       const response = isFollowing
         ? await topicAPI.unfollow(topic.slug)
@@ -27,8 +29,8 @@ export default function TopicFollowButton({ topic, onChange, className = '' }) {
       if (response?.topic && typeof onChange === 'function') {
         onChange(response.topic);
       }
-    } catch (err) {
-      setError(err?.message || 'Could not update topic follow.');
+    } catch {
+      setError(true);
     } finally {
       setIsBusy(false);
     }
@@ -48,9 +50,9 @@ export default function TopicFollowButton({ topic, onChange, className = '' }) {
           redirectTo={`/topics/${encodeURIComponent(topic.slug)}`}
         >
           <PlusIcon className="h-4 w-4" />
-          Follow
+          {t('follow')}
         </LoginLink>
-        <div className="mt-1 text-xs text-gray-500">{followersCount} followers</div>
+        <div className="mt-1 text-xs text-gray-500">{t('followerCount', { count: followersCount })}</div>
       </div>
     );
   }
@@ -68,10 +70,10 @@ export default function TopicFollowButton({ topic, onChange, className = '' }) {
         }`}
       >
         {isFollowing ? <CheckIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
-        {isFollowing ? 'Following' : 'Follow'}
+        {t(isFollowing ? 'following' : 'follow')}
       </button>
-      <div className="mt-1 text-xs text-gray-500">{followersCount} followers</div>
-      {error && <div className="mt-1 text-xs text-red-600">{error}</div>}
+      <div className="mt-1 text-xs text-gray-500">{t('followerCount', { count: followersCount })}</div>
+      {error && <div className="mt-1 text-xs text-red-600" role="alert">{t('followError')}</div>}
     </div>
   );
 }

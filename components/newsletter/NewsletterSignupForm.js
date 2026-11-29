@@ -53,6 +53,7 @@ export default function NewsletterSignupForm() {
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            aria-label={t('newsletter_name_placeholder')}
             placeholder={t('newsletter_name_placeholder')}
             className="w-full rounded-lg border border-gray-600 bg-gray-800/80 px-3 py-2 text-sm text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             autoComplete="name"
@@ -61,6 +62,7 @@ export default function NewsletterSignupForm() {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
+            aria-label={t('newsletter_email_placeholder')}
             placeholder={t('newsletter_email_placeholder')}
             className="w-full rounded-lg border border-gray-600 bg-gray-800/80 px-3 py-2 text-sm text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             autoComplete="email"

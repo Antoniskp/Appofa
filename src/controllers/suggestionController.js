@@ -180,7 +180,8 @@ const suggestionController = {
 
       const where = {};
       const descendantsOnly = req.query.locationScope === 'descendants';
-      if (descendantsOnly && (!Number.isSafeInteger(Number(locationId)) || Number(locationId) <= 0)) {
+      const includeLocationTree = req.query.locationScope === 'tree';
+      if ((descendantsOnly || includeLocationTree) && (!Number.isSafeInteger(Number(locationId)) || Number(locationId) <= 0)) {
         return res.status(400).json({ success: false, message: 'A location ID is required for descendant suggestions.' });
       }
       if (req.query.recipientKey) {
@@ -193,16 +194,17 @@ const suggestionController = {
       if (status && SUGGESTION_STATUSES.includes(status)) where.status = status;
       if (category) where.category = category;
       if (search) {
+        const searchOperator = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
         where[Op.or] = [
-          { title: { [Op.like]: `%${search}%` } },
-          { body: { [Op.like]: `%${search}%` } }
+          { title: { [searchOperator]: `%${search}%` } },
+          { body: { [searchOperator]: `%${search}%` } }
         ];
       }
       if (locationId) {
         const parsedLocationId = parseInt(locationId, 10);
         if (!isNaN(parsedLocationId)) {
-          if (descendantsOnly) {
-            where.locationId = { [Op.in]: await getDescendantLocationIds(parsedLocationId) };
+          if (descendantsOnly || includeLocationTree) {
+            where.locationId = { [Op.in]: await getDescendantLocationIds(parsedLocationId, includeLocationTree) };
           } else {
             where.locationId = parsedLocationId;
           }
@@ -213,7 +215,7 @@ const suggestionController = {
         if (!isNaN(parsedAuthorId)) where.authorId = parsedAuthorId;
       }
 
-      if (!user || descendantsOnly) {
+      if (!user || descendantsOnly || req.query.publicOnly === 'true') {
         where.visibility = 'public';
       } else if (user.role !== 'admin') {
         const userRecord = await User.findByPk(user.id, { attributes: ['homeLocationId'] });

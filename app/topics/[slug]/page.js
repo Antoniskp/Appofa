@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
+import { useFormatter, useTranslations } from 'next-intl';
 import { ArrowLeftIcon, NewspaperIcon, ChatBubbleLeftRightIcon, ChartBarIcon, LinkIcon } from '@heroicons/react/24/outline';
 import { articleAPI, pollAPI, suggestionAPI, topicAPI } from '@/lib/api';
 import ArticleCard from '@/components/articles/ArticleCard';
@@ -15,6 +16,8 @@ import TopicFollowButton from '@/components/topics/TopicFollowButton';
 import PositionsPanel from '@/components/positions/PositionsPanel';
 
 function Section({ title, icon: Icon, href, children, count }) {
+  const t = useTranslations('topics');
+  const format = useFormatter();
   return (
     <section className="mb-10">
       <div className="flex items-center justify-between gap-4 mb-4">
@@ -22,12 +25,12 @@ function Section({ title, icon: Icon, href, children, count }) {
           <Icon className="h-5 w-5 text-gray-500 shrink-0" />
           <h2 className="text-xl font-semibold text-gray-900 truncate">{title}</h2>
           {typeof count === 'number' && (
-            <span className="text-sm text-gray-500">({count})</span>
+            <span className="text-sm text-gray-500">({format.number(count)})</span>
           )}
         </div>
         {href && (
           <Link href={href} className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
-            View all
+            {t('viewAll')}
           </Link>
         )}
       </div>
@@ -37,6 +40,7 @@ function Section({ title, icon: Icon, href, children, count }) {
 }
 
 function ExternalLinkCard({ link }) {
+  const t = useTranslations('topics');
   const providerLabel = link.provider === 'x' ? 'X' : link.provider === 'twitter' ? 'Twitter' : link.provider;
   return (
     <a
@@ -48,7 +52,7 @@ function ExternalLinkCard({ link }) {
       {link.thumbnailUrl ? (
         <Image
           src={link.thumbnailUrl}
-          alt={link.title || 'Topic link'}
+          alt={link.title || t('externalLink')}
           width={1280}
           height={720}
           sizes="(max-width: 768px) 100vw, 50vw"
@@ -57,11 +61,11 @@ function ExternalLinkCard({ link }) {
         />
       ) : (
         <div className="h-28 bg-gray-100 flex items-center justify-center text-sm font-medium text-gray-500">
-          {providerLabel || 'Link'}
+          {providerLabel || t('externalLink')}
         </div>
       )}
       <div className="p-4 flex flex-col flex-1">
-        <div className="text-xs font-semibold uppercase text-purple-700 mb-2">{providerLabel || 'website'}</div>
+        <div className="text-xs font-semibold uppercase text-purple-700 mb-2">{providerLabel || t('website')}</div>
         <h3 className="text-sm font-semibold text-gray-900 line-clamp-2">
           {link.title || link.url}
         </h3>
@@ -74,6 +78,8 @@ function ExternalLinkCard({ link }) {
 }
 
 export default function TopicDetailPage() {
+  const t = useTranslations('topics');
+  const format = useFormatter();
   const params = useParams();
   const slug = params?.slug ? decodeURIComponent(params.slug) : '';
   const [topic, setTopic] = useState(null);
@@ -92,7 +98,8 @@ export default function TopicDetailPage() {
     topicAPI.getBySlug(slug)
       .then(async (topicRes) => {
         if (!topicRes?.success || !topicRes.topic) {
-          throw new Error(topicRes?.message || 'Topic not found.');
+          if (!cancelled) setError('notFound');
+          return;
         }
         const topicData = topicRes.topic;
         const tag = topicData.tagName || topicData.name;
@@ -112,7 +119,7 @@ export default function TopicDetailPage() {
         setSuggestions(suggestionRes?.data || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(err?.message || 'Failed to load topic.');
+        if (!cancelled) setError(err?.status === 404 ? 'notFound' : 'detailError');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -148,9 +155,9 @@ export default function TopicDetailPage() {
         <div className="app-container">
           <Link href="/topics" className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700 mb-6">
             <ArrowLeftIcon className="h-4 w-4" />
-            Topics
+            {t('label')}
           </Link>
-          <EmptyState type="error" title="Topic could not load" description={error || 'Topic not found.'} />
+          <EmptyState type="error" title={t(error || 'notFound')} />
         </div>
       </div>
     );
@@ -161,42 +168,42 @@ export default function TopicDetailPage() {
       <div className="app-container">
         <Link href="/topics" className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700 mb-6">
           <ArrowLeftIcon className="h-4 w-4" />
-          Topics
+          {t('label')}
         </Link>
 
         <header className="mb-8">
           <div className="flex flex-wrap items-center gap-2 mb-3 text-sm text-purple-700 font-medium">
-            <span className="rounded-full bg-purple-50 px-3 py-1">Topic</span>
-            <span>{topic.count} linked items</span>
+            <span className="rounded-full bg-purple-50 px-3 py-1">{t('singular')}</span>
+            <span>{t('linkedItems', { count: topic.count || 0 })}</span>
           </div>
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0">
               <h1 className="text-3xl font-bold text-gray-900 mb-3">{topic.name}</h1>
               <p className="text-gray-600 max-w-3xl">
-                {topic.description || 'Articles, news, polls, and suggestions connected through this topic.'}
+                {topic.description || t('detailDescription')}
               </p>
             </div>
             <TopicFollowButton topic={topic} onChange={setTopic} className="shrink-0" />
           </div>
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
             <div className="bg-white border border-gray-200 rounded-lg px-4 py-3">
-              <div className="text-2xl font-bold text-gray-900">{topic.counts?.article || 0}</div>
-              <div className="text-sm text-gray-500">Articles and news</div>
+              <div className="text-2xl font-bold text-gray-900">{format.number(topic.counts?.article || 0)}</div>
+              <div className="text-sm text-gray-500">{t('articlesAndNews')}</div>
             </div>
             <div className="bg-white border border-gray-200 rounded-lg px-4 py-3">
-              <div className="text-2xl font-bold text-gray-900">{topic.counts?.poll || 0}</div>
-              <div className="text-sm text-gray-500">Polls</div>
+              <div className="text-2xl font-bold text-gray-900">{format.number(topic.counts?.poll || 0)}</div>
+              <div className="text-sm text-gray-500">{t('polls')}</div>
             </div>
             <div className="bg-white border border-gray-200 rounded-lg px-4 py-3">
-              <div className="text-2xl font-bold text-gray-900">{topic.counts?.suggestion || 0}</div>
-              <div className="text-sm text-gray-500">Suggestions</div>
+              <div className="text-2xl font-bold text-gray-900">{format.number(topic.counts?.suggestion || 0)}</div>
+              <div className="text-sm text-gray-500">{t('suggestions')}</div>
             </div>
           </div>
         </header>
 
         {topic.id != null && <PositionsPanel key={topic.id} topicId={topic.id} />}
         {topic.externalLinks?.length > 0 && (
-          <Section title="External links" icon={LinkIcon} count={topic.externalLinks.length}>
+          <Section title={t('externalLinks')} icon={LinkIcon} count={topic.externalLinks.length}>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {topic.externalLinks.map((link) => (
                 <ExternalLinkCard key={link.id || link.url} link={link} />
@@ -206,7 +213,7 @@ export default function TopicDetailPage() {
         )}
 
         <Section
-          title="Articles and news"
+          title={t('articlesAndNews')}
           icon={NewspaperIcon}
           href={`/articles?tag=${topicTagQuery}`}
           count={topic.counts?.article || 0}
@@ -218,12 +225,12 @@ export default function TopicDetailPage() {
               ))}
             </div>
           ) : (
-            <EmptyState type="empty" title="No articles yet" description="Articles tagged with this topic will appear here." />
+            <EmptyState type="empty" title={t('emptyArticles')} description={t('emptyArticlesDescription')} />
           )}
         </Section>
 
         <Section
-          title="Polls"
+          title={t('polls')}
           icon={ChartBarIcon}
           href={`/polls?tag=${topicTagQuery}`}
           count={topic.counts?.poll || 0}
@@ -235,12 +242,12 @@ export default function TopicDetailPage() {
               ))}
             </div>
           ) : (
-            <EmptyState type="empty" title="No polls yet" description="Polls tagged with this topic will appear here." />
+            <EmptyState type="empty" title={t('emptyPolls')} description={t('emptyPollsDescription')} />
           )}
         </Section>
 
         <Section
-          title="Suggestions"
+          title={t('suggestions')}
           icon={ChatBubbleLeftRightIcon}
           href={`/suggestions?tag=${topicTagQuery}`}
           count={topic.counts?.suggestion || 0}
@@ -252,7 +259,7 @@ export default function TopicDetailPage() {
               ))}
             </div>
           ) : (
-            <EmptyState type="empty" title="No suggestions yet" description="Suggestions tagged with this topic will appear here." />
+            <EmptyState type="empty" title={t('emptySuggestions')} description={t('emptySuggestionsDescription')} />
           )}
         </Section>
       </div>

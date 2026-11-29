@@ -93,6 +93,25 @@ describe('Civic Questions API', () => {
     expect(response.body.success).toBe(false);
   });
 
+  test('searches public questions in the selected location tree', async () => {
+    const parent = await Location.create({ name: 'Search Region', type: 'prefecture', slug: 'question-search-region' });
+    const town = await Location.create({ name: 'Search Town', type: 'municipality', slug: 'question-search-town', parent_id: parent.id });
+    const [regional, local] = await CivicQuestion.bulkCreate([
+      { title: 'Regional reuse plan', locationId: parent.id, visibility: 'public' },
+      { title: 'Local reuse collection', locationId: town.id, visibility: 'public' },
+      { title: 'Private reuse discussion', locationId: town.id, visibility: 'private' },
+      { title: 'National reuse proposal', visibility: 'public' },
+    ].map((question) => ({ ...question, creatorId: creator.id })));
+
+    const response = await request(app)
+      .get('/api/civic-questions')
+      .query({ search: 'reuse', locationId: parent.id, locationScope: 'tree', publicOnly: true })
+      .set('Authorization', `Bearer ${creator.token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.map((question) => question.id).sort()).toEqual([regional.id, local.id].sort());
+  });
+
   test('runs a consultation from approved publication through public decision evaluation', async () => {
     const admin = await registerAndLogin('consultation_admin', 'admin');
     const publisher = await registerAndLogin('consultation_publisher');

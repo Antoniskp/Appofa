@@ -993,6 +993,22 @@ describe('Suggestions & Solutions API Tests', () => {
       expect(res.body.data[0].location).toMatchObject({ id: childLocationId, type: 'municipality' });
     });
 
+    it('searches public proposals at the selected location and its descendants', async () => {
+      const res = await request(app)
+        .get('/api/suggestions')
+        .query({ locationId: parentLocationId, locationScope: 'tree', publicOnly: true, search: 'issue' })
+        .set('Authorization', `Bearer ${user1Token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.map(item => item.id).sort()).toEqual([parentSuggestionId, localsOnlySuggestionId].sort());
+
+      const privateSearch = await request(app)
+        .get('/api/suggestions')
+        .query({ locationId: parentLocationId, locationScope: 'tree', publicOnly: true, search: 'Private planning thread' })
+        .set('Authorization', `Bearer ${user1Token}`);
+      expect(privateSearch.status).toBe(200);
+      expect(privateSearch.body.data).toEqual([]);
+    });
+
     it('should deny vote on locals_only suggestion for non-local user', async () => {
       const res = await request(app)
         .post(`/api/suggestions/${localsOnlySuggestionId}/vote`)

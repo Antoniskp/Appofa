@@ -15,7 +15,7 @@ const {
   normalizeUrl,
   normalizeBoolean,
 } = require('../utils/validators');
-const { getAncestorLocationIds } = require('../utils/locationUtils');
+const { getAncestorLocationIds, getDescendantLocationIds } = require('../utils/locationUtils');
 
 const SOURCE_TYPES = ['parliament', 'european_commission', 'municipal_council', 'regional_council', 'other'];
 const CIVIC_QUESTION_STATUSES = ['open', 'closed', 'archived'];
@@ -429,6 +429,8 @@ const listCivicQuestions = async (query, user) => {
 
     if (query.parliamentaryConsultations === 'true') {
       where.parliamentaryConsultation = { [Op.ne]: null };
+    }
+    if (query.parliamentaryConsultations === 'true' || query.publicOnly === 'true') {
       where.visibility = 'public';
     }
 
@@ -463,7 +465,9 @@ const listCivicQuestions = async (query, user) => {
     if (query.locationId !== undefined) {
       const locationId = parsePositiveInteger(query.locationId);
       if (!locationId) return { success: false, status: 400, message: 'Invalid locationId.' };
-      where.locationId = locationId;
+      where.locationId = query.locationScope === 'tree'
+        ? { [Op.in]: await getDescendantLocationIds(locationId, true) }
+        : locationId;
     }
 
     if (query.category) {
@@ -476,11 +480,12 @@ const listCivicQuestions = async (query, user) => {
     if (query.search) {
       const search = normalizeLikeSearchTerm(query.search);
       if (search) {
+        const searchOperator = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
         where[Op.or] = [
-          { title: { [Op.like]: `%${search}%` } },
-          { officialTitle: { [Op.like]: `%${search}%` } },
-          { simplified: { [Op.like]: `%${search}%` } },
-          { sourceName: { [Op.like]: `%${search}%` } },
+          { title: { [searchOperator]: `%${search}%` } },
+          { officialTitle: { [searchOperator]: `%${search}%` } },
+          { simplified: { [searchOperator]: `%${search}%` } },
+          { sourceName: { [searchOperator]: `%${search}%` } },
         ];
       }
     }

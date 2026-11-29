@@ -41,7 +41,7 @@ describe('HomeActionLanes registration prompts', () => {
     expect(container.textContent).toContain('Ακολούθησε την περιοχή');
     expect(container.querySelector('a[href="/register"]')).toBeTruthy();
     expect(container.querySelector('a[href="/register"]').closest('details')).toBeNull();
-    expect(container.querySelector('a[href="/newsletter"]')).toBeTruthy();
+    expect(container.querySelector('a[href="#newsletter-signup"]')).toBeTruthy();
     expect(container.textContent).toContain('Εκπροσωπείς κόμμα ή οργάνωση;');
 
     await act(async () => {
@@ -57,7 +57,7 @@ describe('HomeActionLanes registration prompts', () => {
 
     expect(container.textContent).not.toContain('Κράτησε τη συμμετοχή σου');
     expect(container.textContent).not.toContain('Δημιούργησε προφίλ και συνέχισε από εκεί που σταμάτησες.');
-    expect(container.querySelector('a[href="/newsletter"]')).toBeFalsy();
+    expect(container.querySelector('a[href="#newsletter-signup"]')).toBeFalsy();
     expect(container.querySelector('a[href="/locations/athens"]')).toBeTruthy();
 
     await act(async () => {

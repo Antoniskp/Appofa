@@ -571,6 +571,8 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
         return { success: false, status: 400, message: statusResult.error };
       }
       where.status = statusResult.value;
+    } else if (filters.includeClosed === 'true') {
+      where.status = { [Op.in]: ['active', 'closed'] };
     } else {
       // By default, show only active polls
       where.status = 'active';

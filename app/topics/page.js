@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { CheckCircleIcon, TagIcon } from '@heroicons/react/24/outline';
 import { topicAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -10,6 +11,7 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import SearchInput from '@/components/ui/SearchInput';
 
 function TopicCard({ topic }) {
+  const t = useTranslations('topics');
   return (
     <Link
       href={`/topics/${encodeURIComponent(topic.slug)}`}
@@ -18,31 +20,32 @@ function TopicCard({ topic }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-gray-900 truncate">{topic.name}</h2>
-          <p className="text-sm text-gray-500 mt-1">{topic.count} linked items</p>
+          <p className="text-sm text-gray-500 mt-1">{t('linkedItems', { count: topic.count || 0 })}</p>
         </div>
         <span className="shrink-0 rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
-          Topic
+          {t('singular')}
         </span>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs text-gray-600">
-        <span>{topic.counts?.article || 0} articles</span>
-        <span>{topic.counts?.poll || 0} polls</span>
-        <span>{topic.counts?.suggestion || 0} suggestions</span>
-        {topic.externalLinks?.length > 0 && <span>{topic.externalLinks.length} links</span>}
-        {topic.followersCount > 0 && <span>{topic.followersCount} followers</span>}
+        <span>{t('articleCount', { count: topic.counts?.article || 0 })}</span>
+        <span>{t('pollCount', { count: topic.counts?.poll || 0 })}</span>
+        <span>{t('suggestionCount', { count: topic.counts?.suggestion || 0 })}</span>
+        {topic.externalLinks?.length > 0 && <span>{t('linkCount', { count: topic.externalLinks.length })}</span>}
+        {topic.followersCount > 0 && <span>{t('followerCount', { count: topic.followersCount })}</span>}
       </div>
     </Link>
   );
 }
 
 export default function TopicsPage() {
+  const t = useTranslations('topics');
   const { user, loading: authLoading } = useAuth();
   const [topics, setTopics] = useState([]);
   const [followedTopics, setFollowedTopics] = useState([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [followingLoading, setFollowingLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,11 +54,11 @@ export default function TopicsPage() {
       .then((res) => {
         if (cancelled) return;
         setTopics(Array.isArray(res?.topics) ? res.topics : []);
-        setError('');
+        setError(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(err?.message || 'Failed to load topics.');
+        setError(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -102,18 +105,19 @@ export default function TopicsPage() {
         <div className="mb-8">
           <div className="flex items-center gap-2 text-sm font-medium text-purple-700 mb-2">
             <TagIcon className="h-5 w-5" />
-            Topics
+            {t('label')}
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-3">Explore by topic</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-3">{t('directoryTitle')}</h1>
           <p className="text-gray-600 max-w-3xl">
-            Browse the civic conversations that connect articles, news, polls, and suggestions across Appofasi.
+            {t('directoryDescription')}
           </p>
         </div>
 
         <div className="mb-6 max-w-xl">
           <SearchInput
             name="topic-search"
-            placeholder="Search topics..."
+            label={t('search')}
+            placeholder={t('searchPlaceholder')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="w-full"
@@ -124,7 +128,7 @@ export default function TopicsPage() {
           <section className="mb-8">
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-800">
               <CheckCircleIcon className="h-5 w-5 text-purple-600" />
-              Following
+              {t('following')}
             </div>
             {followingLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -147,14 +151,14 @@ export default function TopicsPage() {
         )}
 
         {!loading && error && (
-          <EmptyState type="error" title="Topics could not load" description={error} />
+          <EmptyState type="error" title={t('directoryError')} />
         )}
 
         {!loading && !error && filteredTopics.length === 0 && (
           <EmptyState
             type="empty"
-            title="No topics found"
-            description="Try a different search term or add tags to articles, polls, and suggestions."
+            title={t('emptyTitle')}
+            description={t('emptyDescription')}
           />
         )}
 
