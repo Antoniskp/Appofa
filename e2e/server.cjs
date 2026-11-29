@@ -13,7 +13,7 @@ process.env.SMTP_PASS = '';
 // Only delivery is stubbed; registration, sessions, permissions and CSRF stay real.
 require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
 const app = require('../src/index');
-const { sequelize, User, Location, LocationSection, LocationLink, Poll, PollOption, Organization, OrganizationMember, PolicyCategory, Topic, Suggestion, CivicQuestion } = require('../src/models');
+const { sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, Organization, OrganizationMember, PolicyCategory, Topic, Suggestion, CivicQuestion } = require('../src/models');
 
 async function start() {
   if (sequelize.getDialect() !== 'sqlite' || sequelize.options.storage !== ':memory:') throw new Error('E2E requires an in-memory database');
@@ -29,6 +29,15 @@ async function start() {
   const region = await Location.create({ id: 2, name: 'Attica', slug: 'attica', type: 'prefecture', parent_id: country.id });
   const town = await Location.create({ id: 3, name: 'Test Municipality', slug: 'test-municipality', type: 'municipality', parent_id: region.id,
     lat: 37.98, lng: 23.73, boundary_geojson: { type: 'Polygon', coordinates: [[[23.70, 37.96], [23.76, 37.96], [23.76, 38.00], [23.70, 38.00], [23.70, 37.96]]] } });
+  // Link the district through the mapping table so it stays outside the geographic tree used by other tests.
+  const homeDistrict = await Location.create({ name: 'Α΄ Αθηνών', slug: 'gr-electoral-athens-a', type: 'electoral_district' });
+  await MunicipalityDistrictMap.create({ municipalityId: town.id, electoralDistrictId: homeDistrict.id });
+  for (const project of ['desktop', 'mobile']) {
+    await User.create({
+      username: `e2e-district-${project}`, email: `district-${project}@example.test`, password: 'TestPassword123!',
+      role: 'viewer', emailVerified: true, homeLocationId: town.id,
+    });
+  }
   await LocationSection.create({ locationId: town.id, type: 'webcams', isPublished: true, content: { webcams: [
     { label: 'Harbour camera', url: 'https://camera.example/harbour', lat: 37.991, lng: 23.751 },
     { label: 'Town square camera', url: 'https://camera.example/square', isWorking: false },

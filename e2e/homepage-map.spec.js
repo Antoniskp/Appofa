@@ -1,5 +1,7 @@
 /* global document, window */
 const { test, expect } = require('@playwright/test');
+const { homeMap, politicalWidget, profile } = require('../messages/en.json');
+const { submitPasswordLogin } = require('./helpers/password-auth');
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
@@ -7,6 +9,51 @@ test.beforeEach(async ({ context }) => {
     localStorage.setItem('appofa_country_entry_decision_v1', 'stay');
     localStorage.setItem('gdpr_consent', JSON.stringify({ necessary: true, analytics: false, functional: false, timestamp: Date.now() }));
   });
+});
+
+test('homepage local map uses the saved profile district and falls back to the home municipality', async ({ page }, testInfo) => {
+  const manualDistrict = 'gr-electoral-arta';
+  const locationTab = '/profile#location-politics';
+  const districtText = profile.electoral_district;
+  const automaticDescription = districtText.resolved.replace('{district}', 'Α΄ Αθηνών');
+
+  await page.goto('/login?next=%2Fprofile');
+  await submitPasswordLogin(page, `district-${testInfo.project.name}@example.test`);
+  await expect(page).toHaveURL('/profile');
+  await page.getByRole('button', { name: profile.tab_location_politics, exact: true }).click();
+  await expect(page).toHaveURL(locationTab);
+
+  const profileDistrict = page.getByRole('combobox', { name: districtText.label, exact: true });
+  const save = page.getByRole('button', { name: profile.save_changes, exact: true });
+  await expect(profileDistrict).toHaveValue('');
+  await expect(profileDistrict).toHaveAccessibleDescription(automaticDescription);
+  await profileDistrict.selectOption(manualDistrict);
+  await save.click();
+  await expect(page.getByText(profile.updated_successfully, { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(profileDistrict).toHaveValue(manualDistrict);
+  await expect(profileDistrict).toHaveAccessibleDescription(districtText.manual);
+
+  const politicalMap = page.getByRole('region', { name: homeMap.political, exact: true });
+  const mapDistrict = politicalMap.getByRole('combobox', { name: politicalWidget.districtSelect, exact: true });
+  const districtLink = politicalMap.getByRole('link', { name: politicalWidget.exploreDistrict });
+  await page.goto('/');
+  await expect(mapDistrict).toHaveValue('district-arta');
+  await expect(districtLink).toHaveAttribute('href', '/map?layer=political&district=district-arta');
+
+  await page.goto(locationTab);
+  await expect(profileDistrict).toHaveValue(manualDistrict);
+  await profileDistrict.selectOption({ label: districtText.automatic });
+  await save.click();
+  await expect(page.getByText(profile.updated_successfully, { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(profileDistrict).toHaveValue('');
+  await expect(profileDistrict).toHaveAccessibleDescription(automaticDescription);
+  await page.goto('/');
+  await expect(mapDistrict).toHaveValue('district-athens-a');
+  await expect(districtLink).toHaveAttribute('href', '/map?layer=political&district=district-athens-a');
 });
 
 test('homepage local map widget opens the shared political layer with its selected district', async ({ page }, testInfo) => {
