@@ -2,6 +2,7 @@ import {
   AdjustmentsHorizontalIcon,
   BuildingOfficeIcon,
   ChartBarIcon,
+  ChatBubbleLeftEllipsisIcon,
   DocumentTextIcon,
   EnvelopeIcon,
   FlagIcon,
@@ -36,6 +37,7 @@ export const adminNavSections = [
     items: [
       { href: '/admin/reports', label: 'Reports', icon: FlagIcon, roles: STAFF_ROLES, translationKey: 'reports' },
       { href: '/admin/messages', label: 'Messages', icon: EnvelopeIcon, roles: STAFF_ROLES, translationKey: 'manage_messages' },
+      { href: '/admin/feedback', label: 'Feedback', icon: ChatBubbleLeftEllipsisIcon, roles: ADMIN_ROLES },
       { href: '/admin/persons/claims', label: 'Person Claims', icon: IdentificationIcon, roles: STAFF_ROLES },
       { href: '/admin/candidates', label: 'Candidate Registrations', icon: UserPlusIcon, roles: STAFF_ROLES },
       { href: '/admin/founding-initiative', label: 'Founding Initiative', icon: DocumentTextIcon, roles: ADMIN_ROLES },

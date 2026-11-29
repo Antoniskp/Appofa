@@ -11,6 +11,8 @@ export default function HomepageSection({
   title,
   subtitle,
   linkHref,
+  linkLabel,
+  additionalLinks = [],
   loading,
   error,
   onRetry,
@@ -20,10 +22,11 @@ export default function HomepageSection({
   skeletonCount = 3,
   bgColor = 'bg-white',
   renderItem,
+  renderItems,
   topTags = [],
   tagLinkPrefix,
   mapSlot,
-  introSlot,
+  footerSlot,
 }) {
   const r = useTranslations('redesign');
   const t = useTranslations('homeRecovery');
@@ -40,16 +43,18 @@ export default function HomepageSection({
             {topTags.length > 0 && (
               <TopTagPills tags={topTags} linkPrefix={tagLinkPrefix || linkHref} />
             )}
-            <Link
-              href={linkHref}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-brand-border bg-white px-4 py-2 text-sm font-semibold text-charcoal shadow-sm transition-all hover:border-copper/50 hover:bg-ivory hover:shadow focus:outline-none focus:ring-2 focus:ring-copper"
-            >
-              {r('viewAll')}
-              <ArrowRightIcon className="h-4 w-4" />
-            </Link>
+            {[{ href: linkHref, label: linkLabel || r('viewAll') }, ...additionalLinks].map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-brand-border bg-white px-4 py-2 text-sm font-semibold text-charcoal shadow-sm transition-all hover:border-copper/50 hover:bg-ivory hover:shadow focus:outline-none focus:ring-2 focus:ring-copper"
+              >
+                {label}
+                <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+              </Link>
+            ))}
           </div>
         </div>
-        {introSlot}
         {mapSlot && !loading && <div className="mb-6">{mapSlot}</div>}
         {loading && items.length === 0 && (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -73,11 +78,12 @@ export default function HomepageSection({
             description={emptyDescription}
           />
         )}
-        {items.length > 0 && (
+        {items.length > 0 && (renderItems ? renderItems(items) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {items.map(renderItem)}
           </div>
-        )}
+        ))}
+        {footerSlot}
       </div>
     </section>
   );

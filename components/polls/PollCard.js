@@ -8,7 +8,7 @@ import Card from '@/components/ui/Card';
 import { ImageTopCard } from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import { TruncatedTextTooltip } from '@/components/ui/Tooltip';
-import { ChartBarIcon, CheckCircleIcon, XCircleIcon, ClockIcon, LockClosedIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, ChartBarIcon, CheckCircleIcon, XCircleIcon, ClockIcon, LockClosedIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '@/lib/auth-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import { idSlug } from '@/lib/utils/slugify';
@@ -21,9 +21,11 @@ import { savePendingVote, takePendingVote, clearPendingVote } from '@/lib/pendin
 /**
  * Reusable poll card component
  * @param {Object} poll - Poll object with title, description, type, status, etc.
- * @param {string} variant - 'grid' for grid layout (compact) or 'list' for list layout (detailed)
+ * @param {string} variant - 'homepage' for question-first cards
  */
-export default function PollCard({ poll, onVoted }) {
+export default function PollCard({ poll, onVoted, variant }) {
+  const isHomepage = variant === 'homepage';
+  const tHome = useTranslations('home');
   const tPolls = useTranslations('polls');
   const tAuth = useTranslations('auth');
   const { user } = useAuth();
@@ -48,6 +50,7 @@ export default function PollCard({ poll, onVoted }) {
   const [inlineVotedId, setInlineVotedId]       = useState(initialVotedId);
   const [inlineVoteCounts, setInlineVoteCounts] = useState(null); // populated after first inline vote
   const [isInlineSubmitting, setIsInlineSubmitting] = useState(false);
+  const [inlineVoteError, setInlineVoteError] = useState(false);
   const [inlineJustVoted, setInlineJustVoted]   = useState(null); // optionId that triggered pop animation
 
   // ── Countdown timer state ─────────────────────────────────────────────────
@@ -79,10 +82,11 @@ export default function PollCard({ poll, onVoted }) {
   // Which poll types can be voted on inline (binary OR simple with ≤3 options)
   const options = poll.options || [];
   // Guests can tap an option on members-only polls; a quick sign-in then records it.
-  const guestMustSignInToVote = !user && poll.voteRestriction !== 'anyone' && poll.purpose !== 'voting_intention' && !poll.organizationId;
+  const guestMustSignInToVote = !isHomepage && !user && poll.voteRestriction !== 'anyone' && poll.purpose !== 'voting_intention' && !poll.organizationId;
   const isInlineVotable =
     isPollActive &&
     (user || poll.voteRestriction === 'anyone' || guestMustSignInToVote) &&
+    (!isHomepage || (!poll.organizationId && poll.purpose !== 'voting_intention' && poll.voteRestriction !== 'locals_only' && options.length >= 2)) &&
     (poll.type === 'binary' ||
       (poll.type === 'simple' && options.length >= 2 && options.length <= 3));
 
@@ -98,6 +102,7 @@ export default function PollCard({ poll, onVoted }) {
     }
 
     const prevVotedId = inlineVotedId;
+    setInlineVoteError(false);
     setIsInlineSubmitting(true);
     // Optimistic: mark the selection immediately
     setInlineVotedId(optionId);
@@ -116,6 +121,7 @@ export default function PollCard({ poll, onVoted }) {
     } catch {
       // Rollback to the previous vote on error
       setInlineVotedId(prevVotedId);
+      setInlineVoteError(true);
     } finally {
       setIsInlineSubmitting(false);
     }
@@ -123,14 +129,14 @@ export default function PollCard({ poll, onVoted }) {
   
   // After signing in (pop-up or return from Google), cast the vote chosen as a guest.
   useEffect(() => {
-    if (!user || pendingVoteHandled.current) return;
+    if (isHomepage || !user || pendingVoteHandled.current) return;
     const pending = takePendingVote(poll.id);
     if (!pending) return;
     pendingVoteHandled.current = true;
     handleInlineVote(null, pending.optionId);
     // handleInlineVote reads the latest state; run once per sign-in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, poll.id]);
+  }, [isHomepage, user, poll.id]);
 
   // Whether the user has voted (from server data or from an inline vote this session)
   const hasVoted = inlineVotedId !== null;
@@ -444,63 +450,59 @@ export default function PollCard({ poll, onVoted }) {
 
   // Inline voting section for binary / simple polls with ≤3 options.
   // Only used when results are NOT already shown (avoids nested <Link> issues).
-  const renderInlineVoting = () => {
-    if (!isInlineVotable || showResults) return null;
-
-    // After voting — show compact progress bars
-    if (inlineVotedId !== null) {
-      const counts = inlineVoteCounts
-        ? options.map((o) => ({ ...o, voteCount: inlineVoteCounts[String(o.id)] ?? o.voteCount ?? 0 }))
-        : options;
-      const total = counts.reduce((s, o) => s + (o.voteCount || 0), 0);
-      return (
-        <div className="mt-3 space-y-1.5">
-          {counts.map((option, idx) => {
-            const pct = total > 0 ? Math.round(((option.voteCount || 0) / total) * 100) : 0;
-            const isVoted = option.id === inlineVotedId;
-            const customColor = (poll.useCustomColors && option.color) ? option.color : null;
-            const isBinaryDefault = !customColor && poll.type === 'binary' && idx < BINARY_DEFAULTS.length;
-            const barColor = customColor || (isBinaryDefault ? BINARY_DEFAULTS[idx] : null);
-            const labelClass = `font-medium truncate max-w-[70%] ${isVoted && !barColor ? 'text-blue-700' : 'text-gray-700'}`;
-            const pctClass = `font-semibold ${isVoted && !barColor ? 'text-blue-700' : 'text-gray-500'}`;
-            const barClass = `h-full rounded-full transition-all duration-500 ${barColor ? '' : isVoted ? 'bg-blue-500' : 'bg-gray-300'}`;
-            return (
-              <div key={option.id} className="relative">
-                <div className="flex items-center justify-between text-xs mb-0.5">
-                  <span
-                    className={labelClass}
-                    style={barColor && isVoted ? { color: barColor } : undefined}
-                  >
-                    {isVoted && (
-                      <CheckCircleIcon
-                        className={`h-3.5 w-3.5 inline mr-1${!barColor ? ' text-blue-600' : ''}`}
-                        style={barColor ? { color: barColor } : undefined}
-                      />
-                    )}
-                    {option.text}
-                  </span>
-                  <span
-                    className={pctClass}
-                    style={barColor && isVoted ? { color: barColor } : undefined}
-                  >{pct}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
-                  <div
-                    className={barClass}
-                    style={{ width: `${pct}%`, ...(barColor ? { backgroundColor: barColor } : {}) }}
-                  />
-                </div>
+  const renderInlineResults = () => {
+    const counts = inlineVoteCounts
+      ? options.map((o) => ({ ...o, voteCount: inlineVoteCounts[String(o.id)] ?? 0 }))
+      : options;
+    const total = counts.reduce((s, o) => s + (o.voteCount || 0), 0);
+    return (
+      <div className="mt-3 space-y-1.5">
+        {counts.map((option, idx) => {
+          const pct = total > 0 ? Math.round(((option.voteCount || 0) / total) * 100) : 0;
+          const isVoted = option.id === inlineVotedId;
+          const customColor = (poll.useCustomColors && option.color) ? option.color : null;
+          const isBinaryDefault = !customColor && poll.type === 'binary' && idx < BINARY_DEFAULTS.length;
+          const barColor = customColor || (isBinaryDefault ? BINARY_DEFAULTS[idx] : null);
+          const labelClass = `font-medium truncate max-w-[70%] ${isVoted && !barColor ? 'text-blue-700' : 'text-gray-700'}`;
+          const pctClass = `font-semibold ${isVoted && !barColor ? 'text-blue-700' : 'text-gray-500'}`;
+          const barClass = `h-full rounded-full transition-all duration-500 ${barColor ? '' : isVoted ? 'bg-blue-500' : 'bg-gray-300'}`;
+          return (
+            <div key={option.id} className="relative">
+              <div className="flex items-center justify-between text-xs mb-0.5">
+                <span
+                  className={labelClass}
+                  style={barColor && isVoted ? { color: barColor } : undefined}
+                >
+                  {isVoted && (
+                    <CheckCircleIcon
+                      className={`h-3.5 w-3.5 inline mr-1${!barColor ? ' text-blue-600' : ''}`}
+                      style={barColor ? { color: barColor } : undefined}
+                    />
+                  )}
+                  {option.text}
+                </span>
+                <span
+                  className={pctClass}
+                  style={barColor && isVoted ? { color: barColor } : undefined}
+                >{pct}%</span>
               </div>
-            );
-          })}
-          <p className="text-xs text-gray-400 mt-1">
-            {total} {total === 1 ? 'ψήφος' : 'ψήφοι'}
-          </p>
-        </div>
-      );
-    }
+              <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                <div
+                  className={barClass}
+                  style={{ width: `${pct}%`, ...(barColor ? { backgroundColor: barColor } : {}) }}
+                />
+              </div>
+            </div>
+          );
+        })}
+        {!isHomepage && <p className="text-xs text-gray-400 mt-1">
+          {total} {total === 1 ? 'ψήφος' : 'ψήφοι'}
+        </p>}
+      </div>
+    );
+  };
 
-    // Before voting — show option buttons
+  const renderVoteOptions = () => {
     const isBinary = poll.type === 'binary';
     return (
       <div className={`mt-3 ${isBinary ? 'flex gap-2' : 'space-y-1.5'}`}>
@@ -519,7 +521,7 @@ export default function PollCard({ poll, onVoted }) {
               type="button"
               disabled={isInlineSubmitting}
               onClick={(e) => handleInlineVote(e, option.id)}
-              className={`${isBinary ? 'flex-1' : 'w-full text-left'} px-3 py-1.5 rounded-lg border text-sm font-medium transition focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${colorClass}${inlineJustVoted === option.id ? ' animate-vote-pop' : ''}`}
+              className={`${isBinary ? 'min-w-0 flex-1' : 'w-full text-left'} ${isHomepage ? 'min-h-11 break-words' : ''} px-3 py-1.5 rounded-lg border text-sm font-medium transition focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${colorClass}${inlineJustVoted === option.id ? ' animate-vote-pop' : ''}`}
               style={customColor ? { borderColor: customColor, color: customColor } : undefined}
             >
               {isInlineSubmitting ? '…' : option.text}
@@ -529,6 +531,56 @@ export default function PollCard({ poll, onVoted }) {
       </div>
     );
   };
+
+  const authModal = guestMustSignInToVote && (
+    <AuthModal
+      isOpen={authOpen}
+      onClose={() => { clearPendingVote(); setAuthOpen(false); }}
+      onSuccess={() => setAuthOpen(false)}
+      title={tAuth('modal_vote_title')}
+      description={tAuth('modal_vote_body')}
+    />
+  );
+
+  if (isHomepage) {
+    const confirmedVote = hasVoted && !isInlineSubmitting;
+    const canSeeSummary = confirmedVote && showResults && options.length > 0 && options.length <= 3;
+    const openToGuests = poll.voteRestriction === 'anyone' && !poll.organizationId && poll.purpose !== 'voting_intention';
+    const count = inlineVoteCounts ? Object.values(inlineVoteCounts).reduce((sum, votes) => sum + votes, 0) : totalVotes;
+    const actionLabel = isPollActive
+      ? (confirmedVote ? tHome('poll_change_vote') : tHome('poll_vote'))
+      : tHome('poll_open');
+    return (
+      <article className="flex min-w-0 flex-col rounded-2xl border border-brand-border bg-white p-5 shadow-sm">
+        <h3 className="break-words text-lg font-bold leading-snug text-charcoal">
+          <Link href={pollHref} className="rounded-sm hover:text-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
+            {poll.title}
+          </Link>
+        </h3>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+          <span className="inline-flex items-center gap-1.5">
+            <ChartBarIcon aria-hidden="true" className="h-4 w-4 text-copper" />
+            {tHome('poll_vote_count', { count })}
+          </span>
+          {poll.homepagePlacement === 'recent' && <span className="font-semibold text-copper">{tHome('poll_recent')}</span>}
+          {!user && openToGuests && <span>{tHome('poll_guest_access')}</span>}
+        </div>
+        <div className="mt-auto pt-4">
+          {isInlineVotable && !confirmedVote && <div role="group" aria-label={tHome('poll_vote')} aria-busy={isInlineSubmitting}>{renderVoteOptions()}</div>}
+          <div aria-live="polite">
+            {confirmedVote && <p className="flex items-center gap-1.5 text-sm font-medium text-green-800"><CheckCircleIcon aria-hidden="true" className="h-4 w-4" />{tPolls('hub_answered_badge')}</p>}
+            {canSeeSummary && renderInlineResults()}
+          </div>
+          {inlineVoteError && <p role="alert" className="mt-2 text-sm text-red-700">{tHome('poll_vote_error')}</p>}
+          {(!isInlineVotable || confirmedVote) && (
+            <Link href={pollHref} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-charcoal px-4 text-sm font-semibold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
+              {actionLabel}<ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   // Render poll info
   // Non-inline cards already have one enclosing link. Their visual action must
@@ -576,7 +628,7 @@ export default function PollCard({ poll, onVoted }) {
         </div>
         
         {isInlineVotable && !showResults ? (
-          renderInlineVoting()
+          (hasVoted ? renderInlineResults() : renderVoteOptions())
         ) : (
           <div className="mt-4">
             {isPollActive ? (
@@ -651,15 +703,7 @@ export default function PollCard({ poll, onVoted }) {
           </Link>
           {pollInfoContent}
         </div>
-        {guestMustSignInToVote && (
-          <AuthModal
-            isOpen={authOpen}
-            onClose={() => { clearPendingVote(); setAuthOpen(false); }}
-            onSuccess={() => setAuthOpen(false)}
-            title={tAuth('modal_vote_title')}
-            description={tAuth('modal_vote_body')}
-          />
-        )}
+        {authModal}
       </Card>
     );
   }

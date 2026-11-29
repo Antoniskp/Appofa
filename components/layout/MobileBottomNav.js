@@ -15,6 +15,7 @@ import {
   UserCircleIcon,
   ClipboardDocumentListIcon,
   ChatBubbleLeftRightIcon,
+  BugAntIcon,
   LightBulbIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
@@ -36,6 +37,7 @@ export default function MobileBottomNav() {
   const t = useTranslations('nav');
   const tOrganizations = useTranslations('organizations');
   const tPositions = useTranslations('positions');
+  const tFeedback = useTranslations('feedback');
   const { user, loading } = useAuth();
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -58,6 +60,7 @@ export default function MobileBottomNav() {
   const isParticipateActive = PARTICIPATE_ROOTS.some(isPathActive);
   const isMyAreaActive = isPathActive(myAreaHref);
   const isYouActive = isPathActive('/profile');
+  const feedbackHref = pathname === '/feedback' ? '/feedback' : '/feedback?from=' + encodeURIComponent(pathname);
 
   // Close action sheet on navigation
   useEffect(() => {
@@ -302,6 +305,10 @@ export default function MobileBottomNav() {
                   </span>
                 </Link>
 
+                <Link href={feedbackHref} onClick={handleCloseSheet} className="flex min-h-11 items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  <BugAntIcon className="h-5 w-5" aria-hidden="true" />
+                  {tFeedback('quickLink')}
+                </Link>
                 <Link href="/positions" onClick={handleCloseSheet} className="flex min-h-[44px] items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand">
                   <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
                   {tPositions('heading')}

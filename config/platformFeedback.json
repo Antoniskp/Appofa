@@ -1,0 +1,5 @@
+{
+  "types": ["bug", "improvement", "idea"],
+  "statuses": ["pending", "reviewing", "planned", "shipped", "closed"],
+  "limits": { "title": 160, "details": 4000, "sourcePath": 500 }
+}

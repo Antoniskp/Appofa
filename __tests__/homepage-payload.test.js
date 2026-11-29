@@ -1,6 +1,6 @@
 const request = require('supertest');
 const express = require('express');
-const { sequelize, User, Location, Suggestion, Poll, PollOption, PollVote, LocationLink, Tag, TaggableItem } = require('../src/models');
+const { sequelize, User, Location, Suggestion, Poll, PollOption, PollVote, LocationLink, Tag, TaggableItem, Article } = require('../src/models');
 const articleService = require('../src/services/articleService');
 const homepageRoutes = require('../src/routes/homepageRoutes');
 
@@ -16,6 +16,32 @@ describe('Homepage Payload API', () => {
   beforeAll(async () => {
     await sequelize.authenticate();
     await sequelize.sync({ force: true });
+  });
+
+  it('returns the three latest approved headlines from each news category', async () => {
+    const author = await User.create({ username: 'news-author', email: 'news@example.test', password: 'password123' });
+    try {
+      await Article.bulkCreate([
+        ...['Ελλάδα', 'Κόσμος'].flatMap(category => [1, 2, 3, 4].map(day => ({ category, day }))),
+        { category: 'Τεχνολογία', day: 5 },
+        { category: 'Ελλάδα', day: 6, status: 'draft' },
+        { category: 'Κόσμος', day: 7, unapproved: true },
+      ].map(({ category, day, status, unapproved }) => ({
+        title: `${category} news ${day}`,
+        type: 'news',
+        category,
+        status: status || 'published',
+        authorId: author.id,
+        newsApprovedAt: unapproved ? null : new Date(Date.UTC(2026, 10, day)),
+      })));
+      const res = await request(app).get('/api/homepage?sections=latestGreekNews,latestWorldNews');
+      expect(res.body.errors).toEqual({});
+      expect(res.body.data.latestGreekNews.map(article => article.title)).toEqual(['Ελλάδα news 4', 'Ελλάδα news 3', 'Ελλάδα news 2']);
+      expect(res.body.data.latestWorldNews.map(article => article.title)).toEqual(['Κόσμος news 4', 'Κόσμος news 3', 'Κόσμος news 2']);
+    } finally {
+      await Article.destroy({ where: { authorId: author.id } });
+      await author.destroy();
+    }
   });
 
   afterAll(async () => {
@@ -48,22 +74,25 @@ describe('Homepage Payload API', () => {
     });
   });
 
-  it('ranks popular polls before newer polls and excludes closed polls', async () => {
+  it('selects distinct popular questions plus one recent poll and skips ended polls', async () => {
     const author = await User.create({ username: 'popular-author', email: 'popular@example.test', password: 'password123' });
-    const popular = await Poll.create({ title: 'Popular active poll', creatorId: author.id, createdAt: new Date('2025-01-01') });
+    const popular = await Poll.create({ title: 'Θέλετε να απαγορεύεται η βιντεοσκόπηση στις αίθουσες των δικαστηρίων;', category: 'Πολιτική & Κοινωνία', creatorId: author.id, createdAt: new Date('2025-01-03') });
+    const duplicate = await Poll.create({ title: 'Θέλετε να επιτρέπεται η βιντεοσκόπηση στις αίθουσες των δικαστηρίων;', category: popular.category, creatorId: author.id, createdAt: new Date('2025-01-02') });
+    const distinct = await Poll.create({ title: 'Πού χρειάζονται νέες διαβάσεις πεζών;', category: popular.category, creatorId: author.id, createdAt: new Date('2025-01-01') });
     const closed = await Poll.create({ title: 'Popular closed poll', creatorId: author.id, status: 'closed' });
+    const expired = await Poll.create({ title: 'Popular expired poll', creatorId: author.id, deadline: new Date(Date.now() - 60000) });
     const newer = await Poll.create({ title: 'Newer quiet poll', creatorId: author.id });
     try {
-      for (const poll of [popular, closed]) {
+      for (const poll of [popular, duplicate, distinct, closed, expired]) {
         const option = await PollOption.create({ pollId: poll.id, text: 'Yes', order: 0 });
         await PollVote.create({ pollId: poll.id, optionId: option.id, userId: author.id, isAuthenticated: true });
       }
       const res = await request(app).get('/api/homepage?sections=polls');
       expect(res.body.errors?.polls).toBeUndefined();
-      expect(res.body.data.polls[0].id).toBe(popular.id);
-      expect(res.body.data.polls.map(poll => poll.id)).not.toContain(closed.id);
+      expect(res.body.data.polls.map(poll => poll.id)).toEqual([popular.id, distinct.id, newer.id]);
+      expect(res.body.data.polls[2].homepagePlacement).toBe('recent');
     } finally {
-      await Poll.destroy({ where: { id: [popular.id, closed.id, newer.id] } });
+      await Poll.destroy({ where: { id: [popular, duplicate, distinct, closed, expired, newer].map(poll => poll.id) } });
       await author.destroy();
     }
   });

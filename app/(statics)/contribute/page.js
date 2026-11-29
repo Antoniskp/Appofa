@@ -31,6 +31,7 @@ export async function generateMetadata() {
 
 export default async function ContributePage() {
   const tStatic = await getTranslations('static_pages');
+  const tFeedback = await getTranslations('feedback');
   return (
     <StaticPageLayout title={tStatic('contribute_title')} breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← {tStatic('pages')}</Link>}>
       <section>
@@ -144,6 +145,7 @@ export default async function ContributePage() {
       <section>
         <h2 className="text-2xl font-semibold mb-3">{tStatic('contribute_steps_title')}</h2>
         <ul className="list-disc pl-6 text-gray-700 space-y-3">
+          <li><Link href="/feedback" className="text-blue-600 hover:text-blue-800">{tFeedback('quickLink')}</Link></li>
           <li>
             {tStatic('contribute_steps_1_prefix')}{' '}
             <a

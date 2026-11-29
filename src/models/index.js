@@ -37,6 +37,7 @@ const LinkPreviewCache = require('./LinkPreviewCache');
 const PersonRemovalRequest = require('./PersonRemovalRequest');
 const Report = require('./Report');
 const { LegalLibraryTarget, LegalLibraryVote } = require('./LegalLibraryFeedback');
+const { PlatformFeedback, PlatformFeedbackVote } = require('./PlatformFeedback');
 const Formation = require('./Formation');
 const FormationPick = require('./FormationPick');
 const FormationLike = require('./FormationLike');
@@ -659,6 +660,8 @@ module.exports = {
   Report,
   LegalLibraryTarget,
   LegalLibraryVote,
+  PlatformFeedback,
+  PlatformFeedbackVote,
   GovernmentPosition,
   GovernmentCurrentHolder,
   GovernmentPositionSuggestion,

@@ -10,6 +10,7 @@ import LegalLibraryLink from './LegalLibraryLink';
 export default function Footer() {
   const t = useTranslations('footer');
   const d = useTranslations('democracy');
+  const feedback = useTranslations('feedback');
   const { user, loading } = useAuth();
   const currentYear = new Date().getFullYear();
   const footerColumns = [
@@ -30,6 +31,7 @@ export default function Footer() {
         { href: '/instructions', label: t('instructions'), type: 'internal' },
         { href: '/rules', label: t('rules'), type: 'internal' },
         { href: '/contribute', label: t('contribute'), type: 'internal' },
+        { href: '/feedback', label: feedback('title'), type: 'internal' },
         { href: '/become-moderator', label: t('become_moderator'), type: 'internal' },
       ],
     },

@@ -578,6 +578,10 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       where.status = 'active';
     }
 
+    if (filters.openOnly === true) {
+      where[Op.and] = [{ [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: new Date() } }] }];
+    }
+
     // Filter by type
     if (type) {
       const typeResult = normalizeEnum(type, POLL_TYPES, 'Type');

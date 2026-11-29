@@ -14,10 +14,10 @@ const topics = [
   { key: 'environment', category: 'Περιβάλλον', icon: GlobeEuropeAfricaIcon },
 ];
 
-export default function PollTopics({ tags = [] }) {
+export default function PollTopics() {
   const t = useTranslations('pollTopics');
   return (
-    <nav aria-label={t('title')} className="mb-5">
+    <nav aria-label={t('title')} className="mt-6 border-t border-brand-border pt-5">
       <div className="flex flex-wrap gap-2">
         {topics.map(({ key, category, icon: Icon }) => (
           <Link
@@ -31,21 +31,6 @@ export default function PollTopics({ tags = [] }) {
           </Link>
         ))}
       </div>
-      {tags.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-600">{t('popularTags')}</span>
-          {tags.slice(0, 5).map(tag => (
-            <Link
-              key={tag}
-              href={`/polls?tag=${encodeURIComponent(tag)}`}
-              prefetch={false}
-              className="rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600"
-            >
-              {tag}
-            </Link>
-          ))}
-        </div>
-      )}
     </nav>
   );
 }

@@ -58,6 +58,7 @@ jest.mock('@/components/user/UserAvatar', () => {
 });
 
 const PollCard = require('../components/polls/PollCard').default;
+const { pollAPI } = require('@/lib/api');
 
 describe('PollCard organization identity', () => {
   afterEach(() => {
@@ -102,3 +103,35 @@ describe('PollCard organization identity', () => {
     });
   });
 });
+
+test.each([['always', true], ['after_vote', true], ['after_deadline', false]])(
+  'homepage voting respects %s result visibility', async (resultsVisibility, showsResults) => {
+    const poll = {
+      id: 102,
+      title: 'Να δημιουργηθεί νέα διάβαση;',
+      type: 'binary',
+      status: 'active',
+      voteRestriction: 'anyone',
+      resultsVisibility,
+      deadline: new Date(Date.now() + 60000).toISOString(),
+      options: [{ id: 1, text: 'Ναι', voteCount: 1 }, { id: 2, text: 'Όχι', voteCount: 0 }],
+      totalVotes: 1,
+    };
+    pollAPI.vote.mockResolvedValueOnce({ success: true, data: { voteCounts: { 1: 2 } } });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<PollCard poll={poll} variant="homepage" />));
+      expect(container.querySelector('article h3').textContent).toBe(poll.title);
+      expect(container.textContent).not.toContain('100%');
+      await act(async () => container.querySelector('button').click());
+      expect(pollAPI.vote).toHaveBeenLastCalledWith(poll.id, 1);
+      expect(container.textContent).toContain('Απαντημένη');
+      expect(container.textContent.includes('100%')).toBe(showsResults);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  },
+);

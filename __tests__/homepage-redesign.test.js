@@ -83,6 +83,27 @@ describe('Political map homepage', () => {
     expect(container.querySelector('section[aria-label="Στην περιοχή σου"]')).toBeNull();
   });
 
+  test('leads with the analysis and puts poll questions ahead of topics', async () => {
+    mockGet.mockResolvedValue({ success: true, data: {
+      ...payload,
+      latestAnalysis: [{ id: 6, title: 'Lead analysis', type: 'analysis' }],
+      latestGreekNews: [{ id: 8, title: 'Greek headline', type: 'news' }],
+      latestWorldNews: [{ id: 9, title: 'World headline', type: 'news' }],
+      polls: [{ id: 7, title: 'Street safety poll' }],
+    } });
+    await render();
+    const editorial = container.querySelector('section[aria-label="Ειδήσεις, απόψεις και αναλύσεις"]');
+    expect([...editorial.querySelectorAll('h3, h4')].map(heading => heading.textContent)).toEqual(['Lead analysis', 'Ελλάδα', 'Greek headline', 'Κόσμος', 'World headline']);
+    expect(editorial.querySelector('a[href="/analyses"]').textContent).toBe('Όλες οι αναλύσεις');
+    expect(editorial.querySelector('a[href="/news"]').textContent).toBe('Όλες οι ειδήσεις');
+    const categoryLinks = [...editorial.querySelectorAll('h3 a')];
+    expect(categoryLinks.map(link => new URL(link.href).searchParams.get('category'))).toEqual(['Ελλάδα', 'Κόσμος']);
+    expect(container.textContent.match(/Lead analysis/g)).toHaveLength(1);
+
+    const polls = container.querySelector('section[aria-label="Δημοφιλείς ψηφοφορίες"]');
+    expect(polls.querySelector('nav').previousElementSibling.textContent).toBe('Street safety poll');
+  });
+
   test('reveals attribution after a saved vote and fetches another unanswered position', async () => {
     mockUser = { id: 17 };
     mockPositions.mockResolvedValueOnce({ data: { positions: [{ id: 9, title: 'Sample policy', body: 'Policy text', position: { organization: { name: 'Sample party' } } }] } });

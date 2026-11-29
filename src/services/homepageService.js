@@ -24,6 +24,8 @@ const DEFAULT_MANIFEST_SECTION = { enabled: true, audience: 'all' };
 const DEFAULT_FEATURED_POLL = { enabled: false, audience: 'all', pollId: null };
 const HOMEPAGE_SUPPORTERS_LIMIT = 8;
 const HOMEPAGE_TAG_LIMIT = 5;
+const HOMEPAGE_POLL_CANDIDATES = 10;
+const RECENT_POLL_WINDOW = 30 * 24 * 60 * 60 * 1000;
 
 const getClientIp = (req) =>
   req.ip || (req.ips && req.ips[0]) || req.socket?.remoteAddress;
@@ -268,18 +270,66 @@ async function listData(promise, key) {
   return result.data?.[key] || [];
 }
 
+function pollTitleWords(title) {
+  return title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ').match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function isSamePollQuestion(first, second) {
+  const firstWords = pollTitleWords(first.title);
+  const secondWords = pollTitleWords(second.title);
+  if (firstWords.join(' ') === secondWords.join(' ')) return true;
+  if (first.category !== second.category) return false;
+
+  // Questions about the same topic can differ by a single word, such as allow or prohibit.
+  const firstKeywords = new Set(firstWords.filter(word => word.length >= 4));
+  const secondKeywords = new Set(secondWords.filter(word => word.length >= 4));
+  const shared = [...firstKeywords].filter(word => secondKeywords.has(word)).length;
+  return shared >= 4 && shared / Math.max(firstKeywords.size, secondKeywords.size) >= 0.8;
+}
+
+async function getHomepagePolls(req, user, locationId) {
+  const load = filters => listData(pollService.getAllPolls(filters, user, getClientIp(req), getUserAgent(req)), 'polls');
+  if (locationId) return load({ limit: 3, sort: 'popular', locationId });
+
+  const filters = { limit: HOMEPAGE_POLL_CANDIDATES, openOnly: true };
+  const [popular, newest] = await Promise.all([load({ ...filters, sort: 'popular' }), load(filters)]);
+  const selected = [];
+  const isDistinct = candidate => selected.every(poll => poll.id !== candidate.id && !isSamePollQuestion(poll, candidate));
+  for (const poll of popular) {
+    if (isDistinct(poll)) selected.push(poll);
+    if (selected.length === 2) break;
+  }
+
+  const recentCutoff = Date.now() - RECENT_POLL_WINDOW;
+  const recent = newest.find(poll => new Date(poll.createdAt).getTime() >= recentCutoff && isDistinct(poll));
+  if (recent) {
+    selected.push({ ...recent, homepagePlacement: 'recent' });
+  } else {
+    const nextPopular = popular.find(isDistinct);
+    if (nextPopular) selected.push(nextPopular);
+  }
+  return selected;
+}
+
 async function buildHomepagePayload(req, sections = HOMEPAGE_SECTIONS) {
   const user = req.user ? { id: req.user.id, role: req.user.role } : null;
   const locationId = req.query.locationId ? Number(req.query.locationId) : null;
   // Share settings only within this request; never cache personalized payloads.
   let settingsPromise;
   const settings = () => (settingsPromise ||= getOrCreateSettings());
+  const loadNews = (filters = {}) => listData(articleService.getAllArticles({
+    status: 'published', type: 'news', newsApproved: true, orderBy: 'newsApprovedAt', order: 'desc', limit: 3, page: 1,
+    ...(locationId ? { locationId } : {}),
+    ...filters,
+  }, user), 'articles');
   const loaders = {
     latestAnalysis: () => listData(articleService.getAllArticles({ status: 'published', type: 'analysis', orderBy: 'publishedAt', order: 'desc', limit: 1, page: 1 }, user), 'articles'),
     latestArticles: () => listData(articleService.getAllArticles({ status: 'published', type: 'articles', orderBy: 'createdAt', order: 'desc', limit: 3, page: 1, ...(locationId ? { locationId } : {}) }, user), 'articles'),
-    latestNews: () => listData(articleService.getAllArticles({ status: 'published', type: 'news', newsApproved: true, orderBy: 'newsApprovedAt', order: 'desc', limit: 3, page: 1, ...(locationId ? { locationId } : {}) }, user), 'articles'),
+    latestNews: () => loadNews(),
+    latestGreekNews: () => loadNews({ category: 'Ελλάδα' }),
+    latestWorldNews: () => loadNews({ category: 'Κόσμος' }),
     videos: () => listData(articleService.getAllArticles({ type: 'video', status: 'published', limit: 6, orderBy: 'createdAt', order: 'desc' }, user), 'articles'),
-    polls: () => listData(pollService.getAllPolls({ limit: 3, sort: 'popular', ...(locationId ? { locationId } : {}) }, user, getClientIp(req), getUserAgent(req)), 'polls'),
+    polls: () => getHomepagePolls(req, user, locationId),
     suggestions: () => getTopSuggestions(user, locationId),
     prefectures: getPrefectures,
     tags: async () => {

@@ -57,6 +57,7 @@ const routes = [
   { prefix: '/api/founding-initiative', router: require('./foundingInitiativeRoutes') },
   { prefix: '/api/bookmarks', router: bookmarkRoutes },
   { prefix: '/api/messages', router: messageRoutes },
+  { prefix: '/api/feedback', router: require('./platformFeedbackRoutes') },
   { prefix: '/api/stats', router: statsRoutes },
   { prefix: '/api/users', router: followRoutes },
   { prefix: '/api/tags', router: tagRoutes },
