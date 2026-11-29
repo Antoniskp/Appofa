@@ -321,18 +321,35 @@ describe('Frontend smoke tests', () => {
     });
   });
 
-  test('explains guest voting and keeps the homepage poll feed unrestricted', async () => {
+  test('labels guest voting on eligible cards and keeps members-only polls visible', async () => {
     useAuth.mockReturnValue(buildAuthState({ user: null }));
-    pollAPI.getAll.mockResolvedValue({ success: true, data: [] });
+    const ballot = {
+      type: 'binary',
+      status: 'active',
+      resultsVisibility: 'after_vote',
+      options: [{ id: 1, text: 'Ναι' }, { id: 2, text: 'Όχι' }],
+    };
+    homepageAPI.get.mockResolvedValueOnce({
+      success: true,
+      data: { polls: [
+        { ...ballot, id: 101, title: 'Guest poll', voteRestriction: 'anyone' },
+        { ...ballot, id: 102, title: 'Members poll', voteRestriction: 'authenticated' },
+      ] },
+    });
 
     const HomePage = require('../components/home/HomePageClient').default;
     const { container, root } = await renderPage(HomePage);
 
-    expect(container.textContent).toContain('Ορισμένες ψηφοφορίες είναι ανοιχτές χωρίς εγγραφή');
+    const polls = container.querySelector('section[aria-label="Δημοφιλείς ψηφοφορίες"]');
+    const [guestPoll, membersPoll] = polls.querySelectorAll('article');
+    expect(guestPoll.textContent).toContain('Guest poll');
+    expect(guestPoll.textContent).toContain('Χωρίς εγγραφή');
+    expect(guestPoll.querySelector('button').textContent).toBe('Ναι');
+    expect(membersPoll.textContent).toContain('Members poll');
+    expect(membersPoll.textContent).not.toContain('Χωρίς εγγραφή');
+    expect(membersPoll.querySelector('button')).toBeNull();
     expect(container.querySelector('a[href="/polls?voteRestriction=anyone"]')).toBeTruthy();
-    expect(pollAPI.getAll).not.toHaveBeenCalledWith(expect.objectContaining({
-      voteRestriction: 'anyone',
-    }));
+    expect(homepageAPI.get).toHaveBeenCalledWith(undefined, undefined);
 
     await act(async () => {
       root.unmount();
