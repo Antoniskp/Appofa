@@ -127,7 +127,7 @@ async function getTopSuggestions(user, locationId) {
         [downvotes, 'downvotes'],
       ],
     },
-    order: [[voteScore, 'DESC'], ['createdAt', 'DESC']],
+    order: locationId ? [['createdAt', 'DESC']] : [[voteScore, 'DESC'], ['createdAt', 'DESC']],
     limit: 3,
   });
 
@@ -289,7 +289,7 @@ function isSamePollQuestion(first, second) {
 
 async function getHomepagePolls(req, user, locationId) {
   const load = filters => listData(pollService.getAllPolls(filters, user, getClientIp(req), getUserAgent(req)), 'polls');
-  if (locationId) return load({ limit: 3, sort: 'popular', locationId });
+  if (locationId) return load({ limit: 3, openOnly: true, locationId });
 
   const filters = { limit: HOMEPAGE_POLL_CANDIDATES, openOnly: true };
   const [popular, newest] = await Promise.all([load({ ...filters, sort: 'popular' }), load(filters)]);
@@ -328,7 +328,7 @@ async function buildHomepagePayload(req, sections = HOMEPAGE_SECTIONS) {
     latestNews: () => loadNews(),
     latestGreekNews: () => loadNews({ category: 'Ελλάδα' }),
     latestWorldNews: () => loadNews({ category: 'Κόσμος' }),
-    videos: () => listData(articleService.getAllArticles({ type: 'video', status: 'published', limit: 6, orderBy: 'createdAt', order: 'desc' }, user), 'articles'),
+    videos: () => listData(articleService.getAllArticles({ type: 'video', status: 'published', limit: 3, orderBy: 'createdAt', order: 'desc' }, user), 'articles'),
     polls: () => getHomepagePolls(req, user, locationId),
     suggestions: () => getTopSuggestions(user, locationId),
     prefectures: getPrefectures,

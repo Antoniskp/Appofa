@@ -20,6 +20,7 @@ export default function HomepageSection({
   emptyTitle,
   emptyDescription,
   skeletonCount = 3,
+  skeletonType = 'card',
   bgColor = 'bg-white',
   renderItem,
   renderItems,
@@ -57,8 +58,8 @@ export default function HomepageSection({
         </div>
         {mapSlot && !loading && <div className="mb-6">{mapSlot}</div>}
         {loading && items.length === 0 && (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            <SkeletonLoader type="card" count={skeletonCount} variant="grid" />
+          <div className={skeletonType === 'list' ? undefined : 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'}>
+            <SkeletonLoader type={skeletonType} count={skeletonCount} variant="grid" />
           </div>
         )}
         {error && !loading && (

@@ -146,7 +146,7 @@ async function getUserProfile(userId) {
       {
         model: Location,
         as: 'homeLocation',
-        attributes: ['id', 'name', 'type', 'slug'],
+        attributes: ['id', 'name', 'name_local', 'type', 'slug'],
         include: [
           {
             model: Location,

@@ -31,7 +31,6 @@ export default function HomePageClient({ initialPayload = null }) {
   const { latestArticles = [], latestAnalysis = [], latestNews = [], latestGreekNews = [], latestWorldNews = [],
     videos = [], polls = [], suggestions = [],
     manifestData = [], homepageSettings = null, featuredPoll = null } = data;
-  const articleTags = data.tags?.article || [];
   const suggestionTags = data.tags?.suggestion || [];
   const pollsLoading = loading('polls');
   const suggestionsLoading = loading('suggestions');
@@ -83,8 +82,8 @@ export default function HomePageClient({ initialPayload = null }) {
 
       {homeLocationId && <LocalActivity
         key={`${user.id}:${user.role}:${homeLocationId}`}
+        location={user.homeLocation}
         locationId={homeLocationId}
-        locationHref={`/locations/${user.homeLocation?.slug || homeLocationId}`}
       />}
       <HomeEditorial
         analysis={latestAnalysis[0]}
@@ -139,19 +138,17 @@ export default function HomePageClient({ initialPayload = null }) {
 
       <HomepageSection
         title={tHome('latest_videos_title')}
-        subtitle={tHome('latest_videos_subtitle')}
         linkHref="/videos"
+        linkLabel={tHome('all_videos')}
         loading={videosLoading}
         error={videosError}
         onRetry={() => retry(['videos'])}
-        items={videos}
+        items={videos.slice(0, 3)}
         emptyTitle={tHome('empty_videos_title')}
         emptyDescription={tHome('empty_videos_description')}
         skeletonCount={3}
         bgColor="bg-ivory"
-        renderItem={(video) => <VideoThumbnailCard key={video.id} article={video} />}
-        topTags={articleTags}
-        tagLinkPrefix="/videos"
+        renderItem={(video) => <VideoThumbnailCard key={video.id} article={video} variant="homepage" />}
       />
 
       {(homepageSettings?.manifestSection?.enabled ?? true) &&

@@ -107,12 +107,18 @@ describe('Homepage Payload API', () => {
     await create(town.id, 'locals_only');
     await create(town.id, 'private');
     await create(other.id, 'public');
-    const poll = await Poll.create({ title: 'Local consultation', creatorId: author.id, locationId: town.id });
-    await LocationLink.create({ location_id: town.id, entity_type: 'poll', entity_id: poll.id });
+    const [poll, newerPoll, expiredPoll] = await Poll.bulkCreate([
+      { title: 'Local consultation', createdAt: new Date('2025-01-01') },
+      { title: 'New local consultation', createdAt: new Date('2025-02-01') },
+      { title: 'Past local consultation', deadline: new Date('2025-01-02') },
+    ].map(entry => ({ ...entry, creatorId: author.id, locationId: town.id })));
+    await LocationLink.bulkCreate([poll, newerPoll, expiredPoll].map(entry => ({ location_id: town.id, entity_type: 'poll', entity_id: entry.id })));
+    const option = await PollOption.create({ pollId: poll.id, text: 'Yes', order: 0 });
+    await PollVote.create({ pollId: poll.id, optionId: option.id, userId: author.id, isAuthenticated: true });
     const result = await request(app).get(`/api/homepage?locationId=${area.id}`);
     expect(result.status).toBe(200);
     expect(result.body.data.suggestions.map(item => item.id)).toEqual([local.id]);
-    expect(result.body.data.polls.map(item => item.id)).toContain(poll.id);
+    expect(result.body.data.polls.map(item => item.id)).toEqual([newerPoll.id, poll.id]);
     const elsewhere = await request(app).get(`/api/homepage?locationId=${other.id}`);
     expect(elsewhere.body.data.polls).toEqual([]);
   });

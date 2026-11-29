@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 import { idSlug } from '@/lib/utils/slugify';
-import { useTranslations } from 'next-intl';
+import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
+import { useFormatter, useTranslations } from 'next-intl';
 
 function ProviderBadge({ provider }) {
   if (provider === 'youtube') {
@@ -33,14 +35,18 @@ function ProviderBadge({ provider }) {
 /**
  * VideoThumbnailCard
  *
- * Compact thumbnail-only card for the /videos grid page.
+ * Compact video card for the archive and homepage.
  * Clicking navigates to the article detail page.
  *
  * Props:
  *   article  {object}  video article object from the API
+ *   variant  {string}  'homepage' for a full-frame preview and localized date
  */
-export default function VideoThumbnailCard({ article }) {
+export default function VideoThumbnailCard({ article, variant }) {
   const tArticles = useTranslations('articles');
+  const format = useFormatter();
+  const [failedThumbnails, setFailedThumbnails] = useState([]);
+  const [loadedThumbnail, setLoadedThumbnail] = useState(null);
   if (!article) return null;
 
   const {
@@ -53,24 +59,17 @@ export default function VideoThumbnailCard({ article }) {
     createdAt,
   } = article;
 
-  const isTikTok = sourceProvider === 'tiktok';
-
+  const isHomepage = variant === 'homepage';
   const videoTitle = title || sourceMeta?.title || tArticles('video');
-  const thumbnail = sourceMeta?.thumbnailUrl || null;
+  const banner = articleBannerImage(article);
+  const cover = article.coverImage?.variants?.thumbnail?.url || (banner !== defaultArticleImage(article) && banner);
+  const thumbnail = isHomepage
+    ? [sourceMeta?.thumbnailUrl, cover].find(src => src && !failedThumbnails.includes(src))
+    : sourceMeta?.thumbnailUrl;
   const authorName = sourceMeta?.authorName || author?.username || null;
   const articleHref = `/videos/${idSlug(id, title)}`;
-
-  // Uniform landscape 16/9 for all providers (TikTok thumbnails are center-cropped)
-  const aspectStyle = { aspectRatio: '16/9' };
-
-  const relativeTime = (() => {
-    if (!createdAt) return null;
-    try {
-      return formatDistanceToNow(new Date(createdAt), { addSuffix: true });
-    } catch {
-      return null;
-    }
-  })();
+  const date = new Date(createdAt);
+  const hasDate = createdAt && Number.isFinite(date.getTime());
 
   return (
     <Link
@@ -79,20 +78,21 @@ export default function VideoThumbnailCard({ article }) {
       aria-label={videoTitle}
     >
       {/* Thumbnail area */}
-      <div className="relative overflow-hidden bg-gray-900" style={aspectStyle}>
+      <div className={`relative overflow-hidden bg-gray-900 ${isHomepage ? 'aspect-[16/10]' : 'aspect-video'}`}>
         {thumbnail ? (
           <Image
             src={thumbnail}
-            alt={videoTitle}
-            width={1280}
-            height={720}
+            alt={isHomepage ? '' : videoTitle}
+            fill
             sizes="(max-width: 768px) 100vw, 33vw"
-            className="w-full h-full object-cover"
+            className={isHomepage ? `object-contain ${loadedThumbnail === thumbnail ? '' : 'opacity-0'}` : 'object-cover'}
             loading="lazy"
+            onLoad={isHomepage ? () => setLoadedThumbnail(thumbnail) : undefined}
+            onError={isHomepage ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gray-900">
-            <span className="text-white text-3xl">{isTikTok ? '♪' : '▶'}</span>
+          !isHomepage && <div className="w-full h-full flex items-center justify-center bg-gray-900">
+            <span className="text-white text-3xl">{sourceProvider === 'tiktok' ? '♪' : '▶'}</span>
           </div>
         )}
 
@@ -100,7 +100,7 @@ export default function VideoThumbnailCard({ article }) {
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200" />
 
         {/* Play button overlay */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div aria-hidden="true" className={`absolute flex items-center justify-center pointer-events-none ${isHomepage && thumbnail ? 'bottom-2 right-2' : 'inset-0'}`}>
           <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity duration-200">
             <span className="text-white text-base ml-0.5">▶</span>
           </div>
@@ -112,7 +112,7 @@ export default function VideoThumbnailCard({ article }) {
         </div>
 
         {/* Category badge — top-right */}
-        {category && (
+        {!isHomepage && category && (
           <div className="absolute top-2 right-2">
             <span className="text-xs font-medium text-blue-700 bg-white/90 border border-blue-100 px-1.5 py-0.5 rounded-full shadow-sm">
               {category}
@@ -122,17 +122,22 @@ export default function VideoThumbnailCard({ article }) {
       </div>
 
       {/* Metadata below thumbnail */}
-      <div className="p-2.5 flex flex-col gap-0.5 flex-1">
-        <p className="text-sm font-semibold text-gray-900 line-clamp-2 leading-snug group-hover:text-blue-700 transition-colors">
-          {videoTitle}
-        </p>
-        {authorName && (
-          <p className="text-xs text-gray-500 truncate">{authorName.startsWith('@') ? authorName : `@${authorName}`}</p>
-        )}
-        {relativeTime && (
-          <p className="text-xs text-gray-400">{relativeTime}</p>
-        )}
-      </div>
+      {isHomepage ? (
+        <div className="flex flex-1 flex-col gap-2 p-4">
+          <h3 className="line-clamp-3 break-words font-semibold leading-snug text-charcoal group-hover:text-copper">{videoTitle}</h3>
+          {authorName && <p className="truncate text-sm text-gray-700">{authorName}</p>}
+          {(category || hasDate) && <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-gray-600">
+            {category && <span className="font-semibold text-copper">{category}</span>}
+            {hasDate && <time dateTime={date.toISOString()}>{format.dateTime(date, { dateStyle: 'medium', timeZone: 'Europe/Athens' })}</time>}
+          </p>}
+        </div>
+      ) : (
+        <div className="p-2.5 flex flex-col gap-0.5 flex-1">
+          <p className="text-sm font-semibold text-gray-900 line-clamp-2 leading-snug group-hover:text-blue-700 transition-colors">{videoTitle}</p>
+          {authorName && <p className="text-xs text-gray-500 truncate">{authorName.startsWith('@') ? authorName : `@${authorName}`}</p>}
+          {hasDate && <p className="text-xs text-gray-400">{formatDistanceToNow(date, { addSuffix: true })}</p>}
+        </div>
+      )}
     </Link>
   );
 }

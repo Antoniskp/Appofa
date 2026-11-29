@@ -8,9 +8,9 @@ const mockGet = jest.fn();
 jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, prefetch, ...props }) => require('react').createElement('a', { href, ...props }, children) }));
 jest.mock('next/dynamic', () => loader => {
   const isMap = loader.toString().includes('PoliticalMapWidget');
-  return props => isMap
-    ? require('react').createElement('div', { 'data-testid': 'territory-map', 'data-home-location': props.homeLocationId })
-    : require('react').createElement('div', { 'data-testid': 'video' }, props.article.title);
+  return isMap
+    ? props => require('react').createElement('div', { 'data-testid': 'territory-map', 'data-home-location': props.homeLocationId })
+    : require('../components/articles/VideoThumbnailCard').default;
 });
 jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/api', () => ({
@@ -70,17 +70,53 @@ describe('Political map homepage', () => {
     for (const text of ['Local news', 'Community article', 'Community video', 'Public commitment']) expect(container.textContent).toContain(text);
     expect(container.querySelector('#home-area')).toBeNull();
   });
-  test('puts area activity first and removes it on logout', async () => {
-    mockUser = { id: 1, homeLocation: { id: 42, slug: 'athens' } };
+  test('shows varied activity for the saved area and removes it on logout', async () => {
+    mockUser = { id: 1, homeLocation: { id: 42, slug: 'athens', name: 'Athens', name_local: 'Αθήνα' } };
+    mockGet.mockImplementation(async locationId => ({ success: true, data: locationId === 42 ? {
+      latestNews: [{ id: 8, title: 'Road closure', newsApprovedAt: '2026-11-24T10:00:00Z' }],
+      suggestions: [
+        { id: 1, title: 'Broken streetlight', type: 'problem', createdAt: '2026-11-28T10:00:00Z' },
+        { id: 2, title: 'Better signs', type: 'idea', createdAt: '2026-11-27T10:00:00Z' },
+        { id: 3, title: 'More benches', type: 'idea', createdAt: '2026-11-26T10:00:00Z' },
+      ],
+      polls: [{ id: 7, title: 'Playground poll', createdAt: '2026-11-23T10:00:00Z' }],
+    } : payload }));
     await render();
     expect(mockGet).toHaveBeenCalledWith(42, ['latestNews', 'latestArticles', 'suggestions', 'polls']);
     expect(container.querySelector('[data-testid="territory-map"]').getAttribute('data-home-location')).toBe('42');
-    expect(container.querySelectorAll('section')[2].getAttribute('aria-label')).toBe('Στην περιοχή σου');
-    expect(container.querySelectorAll('section')[2].querySelector('a').getAttribute('href')).toBe('/locations/athens');
+    const activity = container.querySelectorAll('section')[2];
+    expect(activity.getAttribute('aria-label')).toBe('Στην περιοχή σου · Αθήνα');
+    expect(activity.querySelector('a[href="/locations/athens"]').textContent).toContain('Δες τη σελίδα της περιοχής');
+    expect([...activity.querySelectorAll('h3')].map(heading => heading.textContent)).toEqual(['Broken streetlight', 'Road closure', 'Playground poll']);
+    expect(activity.querySelector('a[href="/suggestions/1"]').textContent).toContain('Πρόβλημα');
+    expect(activity.querySelector('a[href="/news/8-road-closure"] time').dateTime).toBe('2026-11-24T10:00:00.000Z');
+    expect(activity.querySelector('a[href="/polls/7-playground-poll"]').textContent).toContain('Δες την ψηφοφορία');
     mockPositions.mockReset().mockResolvedValue({ data: { positions: [] } });
     mockUser = null;
     await render();
-    expect(container.querySelector('section[aria-label="Στην περιοχή σου"]')).toBeNull();
+    expect(container.querySelector('section[aria-label^="Στην περιοχή σου"]')).toBeNull();
+  });
+
+  test('shows three recent video cards with full-frame previews and a dated category', async () => {
+    mockGet.mockResolvedValue({ success: true, data: {
+      ...payload,
+      tags: { article: ['unrelated tag'] },
+      videos: [1, 2, 3, 4].map(id => ({
+        id, title: `Video ${id}`, sourceProvider: 'tiktok', category: 'Οικονομία',
+        sourceMeta: { thumbnailUrl: '/images/test-video.png', authorName: 'Video creator' },
+        createdAt: '2026-11-29T08:00:00Z',
+      })),
+    } });
+    await render();
+    const videos = container.querySelector('section[aria-label="Τελευταία Βίντεο"]');
+    expect(videos.querySelector('a[href="/videos"]').textContent).toBe('Όλα τα βίντεο');
+    expect([...videos.querySelectorAll('h3')].map(heading => heading.textContent)).toEqual(['Video 1', 'Video 2', 'Video 3']);
+    const first = videos.querySelector('a[href="/videos/1-video-1"]');
+    expect(first.querySelector('img').classList.contains('object-contain')).toBe(true);
+    expect(first.querySelector('time').dateTime).toBe('2026-11-29T08:00:00.000Z');
+    expect(first.textContent).toContain('Οικονομία');
+    expect(first.textContent).toContain('Video creator');
+    expect(videos.textContent).not.toContain('unrelated tag');
   });
 
   test('leads with the analysis and puts poll questions ahead of topics', async () => {
