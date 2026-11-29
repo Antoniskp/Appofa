@@ -104,7 +104,9 @@ const authController = {
             firstNameNative: user.firstNameNative,
             lastNameNative: user.lastNameNative,
             avatar: user.avatar,
-            avatarColor: user.avatarColor
+            avatarColor: user.avatarColor,
+            homeLocationId: user.homeLocationId,
+            electoralDistrictSlug: user.electoralDistrictSlug
           }
         }
       });

@@ -22,6 +22,7 @@ const INITIAL_PROFILE_DATA = {
   googleAvatar: '',
   avatarColor: '',
   homeLocationId: null,
+  electoralDistrictSlug: '',
   mobileTel: '',
   bio: '',
   socialLinks: {},
@@ -66,6 +67,7 @@ function normalizeProfileDataForComparison(data = {}) {
     googleAvatar: normalizeOptionalString(data.googleAvatar).trim(),
     avatarColor: normalizeOptionalString(data.avatarColor).trim(),
     homeLocationId: data.homeLocationId || null,
+    electoralDistrictSlug: normalizeOptionalString(data.electoralDistrictSlug),
     mobileTel: normalizeOptionalString(data.mobileTel).trim(),
     bio: normalizeOptionalString(data.bio).trim(),
     socialLinks: sortObjectKeys(data.socialLinks || {}),
@@ -177,6 +179,7 @@ export function useProfileForm() {
           googleAvatar,
           avatarColor,
           homeLocationId,
+          electoralDistrictSlug,
           profileCommentsEnabled,
           profileCommentsLocked,
           profileVisibility,
@@ -212,6 +215,7 @@ export function useProfileForm() {
           googleAvatar: googleAvatar || '',
           avatarColor: avatarColor || '',
           homeLocationId: homeLocationId || null,
+          electoralDistrictSlug: electoralDistrictSlug || '',
           mobileTel: mobileTel || '',
           bio: bio || '',
           socialLinks: socialLinks || {},
@@ -240,17 +244,6 @@ export function useProfileForm() {
         setGoogleLinked(!!googleId);
         setHasPassword(typeof userData.hasPassword === 'boolean' ? userData.hasPassword : !!userData.password);
 
-        if (homeLocationId) {
-          try {
-            const locationResponse = await locationAPI.getById(homeLocationId);
-            if (locationResponse.success) {
-              setHomeLocation(locationResponse.location);
-            }
-          } catch (err) {
-            console.error('Failed to load home location:', err);
-          }
-        }
-
         if (userData.id) {
           try {
             const countsRes = await authAPI.getFollowCounts(userData.id);
@@ -268,6 +261,19 @@ export function useProfileForm() {
       },
     }
   );
+
+  const homeLocationId = profileData.homeLocationId;
+  useEffect(() => {
+    if (!homeLocationId) return;
+
+    let cancelled = false;
+    locationAPI.getById(homeLocationId).then(response => {
+      if (!cancelled && response.success) setHomeLocation(response.location);
+    }).catch(err => {
+      if (!cancelled) console.error('Failed to load home location:', err);
+    });
+    return () => { cancelled = true; };
+  }, [homeLocationId]);
 
   useEffect(() => {
     const successParam = searchParams.get('success');
@@ -426,7 +432,10 @@ export function useProfileForm() {
     if (event?.preventDefault) event.preventDefault();
     setIsSaving(true);
     try {
-      const { twitchChannel, ...profileUpdate } = profileData;
+      const { electoralDistrictSlug, twitchChannel, ...profileUpdate } = profileData;
+      if (electoralDistrictSlug !== normalizeOptionalString(savedProfileData?.electoralDistrictSlug)) {
+        profileUpdate.electoralDistrictSlug = electoralDistrictSlug || null;
+      }
       if (twitchChannel.trim() !== normalizeOptionalString(savedProfileData?.twitchChannel).trim()) {
         profileUpdate.twitchChannel = twitchChannel;
       }
@@ -590,13 +599,6 @@ export function useProfileForm() {
 
   const handleLocationChange = (locationId) => {
     setProfileData((prev) => ({ ...prev, homeLocationId: locationId }));
-    if (locationId && locationId !== 'international') {
-      locationAPI.getById(locationId).then((res) => {
-        if (res.success) setHomeLocation(res.location);
-      });
-    } else {
-      setHomeLocation(null);
-    }
   };
 
   const handleAddProfession = () => {
@@ -651,7 +653,7 @@ export function useProfileForm() {
     savedProfileData,
     isDirty,
     isSaving,
-    homeLocation,
+    homeLocation: homeLocation?.id === homeLocationId ? homeLocation : null,
     showHomeLocation,
     badgeProgress,
     badgeEvaluating,

@@ -1256,6 +1256,17 @@
     "newsletter_settings_saved": "Newsletter preference updated.",
     "newsletter_settings_save_failed": "Failed to update newsletter preference.",
     "location_nationality": "Location & Nationality",
+    "electoral_district": {
+      "label": "Electoral district",
+      "automatic": "Use home location",
+      "resolved": "Your home location maps to {district}.",
+      "manual": "The homepage uses your selected district.",
+      "no_home_location": "Set your home municipality or choose your district above.",
+      "loading": "Looking up your electoral district…",
+      "multiple_matches": "Your home location matches several districts. Choose yours above.",
+      "no_match": "We couldn’t find a district for this home location. You can choose yours above.",
+      "lookup_failed": "We couldn’t check your home location. You can choose your district above."
+    },
     "political_position": "Political Position",
     "about_contact": "About Me & Contact",
     "social_links": "Social Links",

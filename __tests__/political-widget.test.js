@@ -78,6 +78,16 @@ test('saved area resolves a district but ambiguous areas require an explicit cho
   expect(container.querySelector('select').value).toBe('district-athens-a');
 });
 
+test('a saved profile choice takes precedence over the home area and can return to automatic', async () => {
+  await render({ homeLocationId: 10, electoralDistrictSlug: 'gr-electoral-arta' });
+  expect(container.querySelector('select').value).toBe('district-arta');
+  expect(electoralDistrictAPI.getMunicipalityDistricts).not.toHaveBeenCalled();
+
+  await render({ homeLocationId: 10, electoralDistrictSlug: null });
+  expect(electoralDistrictAPI.getMunicipalityDistricts).toHaveBeenCalledWith(10);
+  expect(container.querySelector('select').value).toBe('district-athens-a');
+});
+
 test('candidate and boundary failures leave the available MPs accessible', async () => {
   loadPoliticalCandidates.mockRejectedValue(new Error('offline'));
   global.fetch.mockRejectedValue(new Error('offline'));

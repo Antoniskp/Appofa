@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
 const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Bookmark, CalendarSubscription, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
 const {
   normalizeRequiredText,
@@ -193,9 +194,18 @@ async function getUserProfile(userId) {
 
 async function updateUserProfile(userId, data) {
   const { username, firstNameNative, lastNameNative, firstNameEn, lastNameEn, nickname, avatar, avatarColor, homeLocationId, profileVisibility, mobileTel, bio, socialLinks, dateOfBirth, professions, interests, expertiseArea, politicalAffiliationStatus, politicalAffiliationOtherText, nationality, twitchChannel } = data;
+  const { electoralDistrictSlug } = data;
 
   const user = await User.findByPk(userId);
   if (!user) throw new ServiceError(404, 'User not found.');
+
+  if (electoralDistrictSlug !== undefined) {
+    if (electoralDistrictSlug !== null && (typeof electoralDistrictSlug !== 'string'
+      || !Object.hasOwn(districtSlugs, electoralDistrictSlug) || districtSlugs[electoralDistrictSlug] === 'district-state')) {
+      throw new ServiceError(400, 'Invalid electoral district.');
+    }
+    user.electoralDistrictSlug = electoralDistrictSlug;
+  }
 
   if (username !== undefined) {
     const usernameResult = normalizeRequiredText(username, 'Username', USERNAME_MIN_LENGTH, USERNAME_MAX_LENGTH);
@@ -558,6 +568,7 @@ async function deleteUserAccount(userId, password, mode) {
         avatar: null,
         avatarColor: null,
         homeLocationId: null,
+        electoralDistrictSlug: null,
         profileVisibility: PROFILE_VISIBILITY.HIDDEN,
         githubId: null,
         githubAccessToken: null,

@@ -139,6 +139,10 @@ const User = sequelize.define('User', {
     },
     onDelete: 'SET NULL'
   },
+  electoralDistrictSlug: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
   profileVisibility: {
     type: DataTypes.ENUM('hidden', 'registered', 'public'),
     allowNull: false,

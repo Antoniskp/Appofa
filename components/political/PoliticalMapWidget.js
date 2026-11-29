@@ -6,8 +6,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { BuildingLibraryIcon, MagnifyingGlassIcon, MapPinIcon, UserGroupIcon } from '@heroicons/react/24/outline';
-import { electoralDistrictAPI, locationAPI } from '@/lib/api/locations';
-import { getLocationDistrictId, getProfileDistrictId } from '@/lib/parliamentary-districts';
+import { locationAPI } from '@/lib/api/locations';
+import { getElectoralDistrictId, loadMappedElectoralDistrictIds } from '@/lib/electoral-districts';
+import { getProfileDistrictId } from '@/lib/parliamentary-districts';
 import { loadParliamentarians, loadPoliticalCandidates, politicalPersonName } from '@/lib/political-map-data';
 import { mapGeometryBounds, normalizeMapSearch } from '@/lib/map-utils';
 import { mapLayerHref } from '@/lib/map-layers';
@@ -40,7 +41,7 @@ function PersonPreview({ person, registration }) {
   </li>;
 }
 
-export default function PoliticalMapWidget({ homeLocationId, homeLocation }) {
+export default function PoliticalMapWidget({ homeLocationId, homeLocation, electoralDistrictSlug }) {
   const t = useTranslations('politicalWidget');
   const mapText = useTranslations('homeMap');
   const id = useId();
@@ -114,15 +115,13 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation }) {
 
   const resolveArea = useCallback(async location => {
     const request = ++resolutionRequest.current;
-    const direct = getLocationDistrictId(location);
+    const direct = getElectoralDistrictId(location.slug);
     setSuggestedDistricts([]); setQuery(''); setDistrictId('');
     if (direct) { setDistrictId(direct); setQuery(''); setAreaStatus(''); return; }
     setAreaStatus('resolving');
     try {
-      const response = await electoralDistrictAPI.getMunicipalityDistricts(location.id);
+      const matches = await loadMappedElectoralDistrictIds(location.id);
       if (request !== resolutionRequest.current) return;
-      if (!response?.success) throw new Error('District unavailable');
-      const matches = [...new Set((response.districts || []).map(getLocationDistrictId).filter(Boolean))];
       if (matches.length === 1) {
         setDistrictId(matches[0]); setQuery(''); setAreaStatus('');
       } else {
@@ -134,10 +133,13 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation }) {
 
   useEffect(() => {
     if (manualSelection.current) return;
-    setDistrictId(''); setAreaStatus('');
-    if (homeLocationId) resolveArea({ id: homeLocationId, slug: homeLocation?.slug });
+    const savedDistrictId = getElectoralDistrictId(electoralDistrictSlug);
+    setSuggestedDistricts([]);
+    setDistrictId(savedDistrictId || '');
+    setAreaStatus('');
+    if (!savedDistrictId && homeLocationId) resolveArea({ id: homeLocationId, slug: homeLocation?.slug });
     return () => { resolutionRequest.current += 1; };
-  }, [homeLocationId, homeLocation?.slug, resolveArea]);
+  }, [electoralDistrictSlug, homeLocationId, homeLocation?.slug, resolveArea]);
   useEffect(() => () => { resolutionRequest.current += 1; }, []);
 
   useEffect(() => {

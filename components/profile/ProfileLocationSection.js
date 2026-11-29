@@ -1,6 +1,7 @@
 'use client';
 
 import NationalitySelector from '@/components/ui/NationalitySelector';
+import ProfileElectoralDistrictSelect from '@/components/profile/ProfileElectoralDistrictSelect';
 import ProfileHomeLocationSection from '@/components/profile/ProfileHomeLocationSection';
 
 /**
@@ -43,6 +44,12 @@ export default function ProfileLocationSection({
         isOpen={isOpen}
         onToggle={onToggle}
         onLocationChange={onLocationChange}
+      />
+      <ProfileElectoralDistrictSelect
+        homeLocationId={homeLocationId}
+        homeLocation={homeLocation}
+        value={profileData.electoralDistrictSlug}
+        onChange={onChange}
       />
     </div>
   );

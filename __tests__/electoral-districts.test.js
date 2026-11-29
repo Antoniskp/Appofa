@@ -102,6 +102,35 @@ describe('Electoral Districts API', () => {
     await sequelize.close();
   });
 
+  it('saves, restores, and clears a profile district independently of the home municipality', async () => {
+    const route = '/api/auth/profile';
+    const headers = csrfHeaders(regularToken, regularUser.id);
+    const save = body => request(app).put(route).set(headers).send(body);
+    const district = 'gr-electoral-athens-a';
+
+    const saved = await save({ homeLocationId: municipality.id, electoralDistrictSlug: district });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.user).toMatchObject({ homeLocationId: municipality.id, electoralDistrictSlug: district });
+
+    const rejected = await save({ homeLocationId: municipality2.id, electoralDistrictSlug: prefecture.slug });
+    expect(rejected.status).toBe(400);
+    const loaded = await request(app).get(route).set(headers);
+    expect(loaded.body.data.user).toMatchObject({ homeLocationId: municipality.id, electoralDistrictSlug: district });
+
+    const publicProfile = await request(app).get(`/api/auth/users/${regularUser.id}/public`).set(headers);
+    expect(publicProfile.status).toBe(200);
+    expect(publicProfile.body.data.user).not.toHaveProperty('electoralDistrictSlug');
+
+    const moved = await save({ homeLocationId: municipality2.id });
+    expect(moved.body.data.user).toMatchObject({ homeLocationId: municipality2.id, electoralDistrictSlug: district });
+
+    const login = await request(app).post('/api/auth/login').send({ email: regularUser.email, password: 'password123' });
+    expect(login.body.data.user).toMatchObject({ homeLocationId: municipality2.id, electoralDistrictSlug: district });
+
+    const automatic = await save({ electoralDistrictSlug: null });
+    expect(automatic.body.data.user).toMatchObject({ homeLocationId: municipality2.id, electoralDistrictSlug: null });
+  });
+
   // ---------------------------------------------------------------------------
   // Location model: electoral_district type
   // ---------------------------------------------------------------------------

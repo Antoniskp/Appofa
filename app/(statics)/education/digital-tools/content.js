@@ -24,7 +24,7 @@ const content = {
     checked: 'Sources checked',
     priceNote: 'Dollar amounts show US list prices. Taxes, local pricing and billing periods can affect the price you pay.',
     categories: { travel: 'Travel', vehicles: 'Vehicles', property: 'Real estate', creative: 'Creative tools', weather: 'Weather', knowledge: 'Knowledge', ai: 'AI' },
-    models: { commission: 'Commission', listingFees: 'Listings and promotion', openSource: 'Open source', freemium: 'Free + paid plans', nonprofit: 'Nonprofit', research: 'Research service', publicService: 'Public service' },
+    models: { commission: 'Commission', listingFees: 'Listings and promotion', openSource: 'Open source', freemium: 'Free + paid plans', nonprofit: 'Nonprofit', research: 'Research service', publicService: 'Public service', advertising: 'Ads and referrals' },
     sources: {
       fees: 'Airbnb service fees', partnerTerms: 'Accommodation agreement', earnings: 'Booking Holdings earnings',
       project: 'Software Freedom Conservancy', downloads: 'Official downloads', funding: 'Funding and donations',
@@ -35,6 +35,7 @@ const content = {
       networkListings: 'Agency distribution example', weatherService: 'About meteo.gr', researchNetwork: 'Observatory station network', advertising: 'Advertising disclosures',
       sellerGuide: 'Seller guide and fees', dealerPricing: 'Dealer pricing', aboutPlatform: 'About the platform',
       listingPackages: 'Listing packages', weatherProducts: 'Weather products and services', marketPricing: 'Local pricing',
+      mediaLicense: 'Pexels License', sponsoredContent: 'Sponsored content', canvaRevenue: 'Canva revenue sources',
     },
     entries: {
       airbnb: {
@@ -83,6 +84,11 @@ const content = {
         description: 'Retouch photos, edit layered images and create raster artwork on your computer.',
         price: 'Free, open-source downloads for Windows, macOS and Linux.',
         analysis: 'Volunteers and funded contributors maintain GIMP. The GNOME Foundation handles project donations, and users can also support developers directly.',
+      },
+      pexels: {
+        description: 'Find stock photos and videos for presentations, websites and other creative projects.',
+        price: 'Free to download and use in personal and commercial projects under the Pexels License. Giving credit is optional.',
+        analysis: 'Canva reports earning advertising and referral revenue through Pexels. Sponsored results link to partner sites that sell stock media.',
       },
       windy: {
         description: 'Explore interactive forecasts for wind, rain and waves, with radar and satellite layers.',
@@ -157,7 +163,7 @@ const content = {
     checked: 'Έλεγχος πηγών',
     priceNote: 'Οι τιμές σε δολάρια αφορούν τις ΗΠΑ. Οι φόροι, η χώρα και η περίοδος χρέωσης μπορούν να επηρεάσουν το τελικό κόστος.',
     categories: { travel: 'Ταξίδια', vehicles: 'Οχήματα', property: 'Ακίνητα', creative: 'Δημιουργία', weather: 'Καιρός', knowledge: 'Γνώση', ai: 'Τεχνητή νοημοσύνη' },
-    models: { commission: 'Προμήθεια', listingFees: 'Αγγελίες και προώθηση', openSource: 'Ανοιχτός κώδικας', freemium: 'Δωρεάν + συνδρομές', nonprofit: 'Μη κερδοσκοπικό', research: 'Ερευνητική υπηρεσία', publicService: 'Δημόσια υπηρεσία' },
+    models: { commission: 'Προμήθεια', listingFees: 'Αγγελίες και προώθηση', openSource: 'Ανοιχτός κώδικας', freemium: 'Δωρεάν + συνδρομές', nonprofit: 'Μη κερδοσκοπικό', research: 'Ερευνητική υπηρεσία', publicService: 'Δημόσια υπηρεσία', advertising: 'Διαφημίσεις και παραπομπές' },
     sources: {
       fees: 'Χρεώσεις Airbnb', partnerTerms: 'Σύμβαση καταλυμάτων', earnings: 'Αποτελέσματα Booking Holdings',
       project: 'Software Freedom Conservancy', downloads: 'Επίσημες λήψεις', funding: 'Χρηματοδότηση και δωρεές',
@@ -168,6 +174,7 @@ const content = {
       networkListings: 'Παράδειγμα προβολής από μεσιτικό γραφείο', weatherService: 'Σχετικά με το meteo.gr', researchNetwork: 'Δίκτυο σταθμών του Αστεροσκοπείου', advertising: 'Πληροφορίες για διαφημίσεις',
       sellerGuide: 'Οδηγός και χρεώσεις για πωλητές', dealerPricing: 'Τιμοκατάλογος εμπόρων', aboutPlatform: 'Σχετικά με την πλατφόρμα',
       listingPackages: 'Πακέτα αγγελιών', weatherProducts: 'Μετεωρολογικά προϊόντα και υπηρεσίες', marketPricing: 'Τιμές ανά χώρα',
+      mediaLicense: 'Άδεια χρήσης Pexels', sponsoredContent: 'Χορηγούμενο περιεχόμενο', canvaRevenue: 'Πηγές εσόδων της Canva',
     },
     entries: {
       airbnb: {
@@ -216,6 +223,11 @@ const content = {
         description: 'Επεξεργασία φωτογραφιών, σύνθεση εικόνων με επίπεδα και δημιουργία ψηφιακής ζωγραφικής.',
         price: 'Δωρεάν λήψη ανοιχτού κώδικα για Windows, macOS και Linux.',
         analysis: 'Το GIMP συντηρείται από εθελοντές και χρηματοδοτούμενους συντελεστές. Το Ίδρυμα GNOME διαχειρίζεται τις δωρεές του έργου και οι χρήστες μπορούν να στηρίξουν απευθείας τους προγραμματιστές.',
+      },
+      pexels: {
+        description: 'Αναζήτηση φωτογραφιών και βίντεο για παρουσιάσεις, ιστοσελίδες και άλλα δημιουργικά έργα.',
+        price: 'Δωρεάν λήψη και χρήση σε προσωπικά και εμπορικά έργα σύμφωνα με την άδεια Pexels. Η αναφορά του δημιουργού είναι προαιρετική.',
+        analysis: 'Η Canva αναφέρει έσοδα από διαφημίσεις και παραπομπές μέσω του Pexels. Τα χορηγούμενα αποτελέσματα οδηγούν σε ιστοτόπους συνεργατών που πωλούν φωτογραφίες και βίντεο.',
       },
       windy: {
         description: 'Διαδραστικοί χάρτες ανέμου, βροχής και κυμάτων, με δεδομένα από ραντάρ και δορυφόρους.',
@@ -290,7 +302,7 @@ const content = {
     checked: 'Surse verificate',
     priceNote: 'Sumele în dolari sunt prețuri de listă din SUA. Taxele, țara și perioada de facturare pot schimba prețul final.',
     categories: { travel: 'Călătorii', vehicles: 'Vehicule', property: 'Imobiliare', creative: 'Creație', weather: 'Vreme', knowledge: 'Cunoaștere', ai: 'AI' },
-    models: { commission: 'Comision', listingFees: 'Anunțuri și promovare', openSource: 'Sursă deschisă', freemium: 'Gratuit + abonamente', nonprofit: 'Nonprofit', research: 'Serviciu de cercetare', publicService: 'Serviciu public' },
+    models: { commission: 'Comision', listingFees: 'Anunțuri și promovare', openSource: 'Sursă deschisă', freemium: 'Gratuit + abonamente', nonprofit: 'Nonprofit', research: 'Serviciu de cercetare', publicService: 'Serviciu public', advertising: 'Publicitate și redirecționări' },
     sources: {
       fees: 'Comisioane Airbnb', partnerTerms: 'Contractul unităților de cazare', earnings: 'Rezultatele Booking Holdings',
       project: 'Software Freedom Conservancy', downloads: 'Descărcări oficiale', funding: 'Finanțare și donații',
@@ -301,6 +313,7 @@ const content = {
       networkListings: 'Exemplu de distribuție prin agenție', weatherService: 'Despre meteo.gr', researchNetwork: 'Rețeaua de stații a Observatorului', advertising: 'Informații despre publicitate',
       sellerGuide: 'Ghid și tarife pentru vânzători', dealerPricing: 'Tarife pentru dealeri', aboutPlatform: 'Despre platformă',
       listingPackages: 'Pachete pentru anunțuri', weatherProducts: 'Produse și servicii meteorologice', marketPricing: 'Prețuri locale',
+      mediaLicense: 'Licența Pexels', sponsoredContent: 'Conținut sponsorizat', canvaRevenue: 'Sursele de venit ale Canva',
     },
     entries: {
       airbnb: {
@@ -349,6 +362,11 @@ const content = {
         description: 'Retușează fotografii, editează imagini pe straturi și creează grafică raster.',
         price: 'Descărcare gratuită, cu sursă deschisă, pentru Windows, macOS și Linux.',
         analysis: 'Voluntarii și colaboratorii finanțați întrețin GIMP. Fundația GNOME gestionează donațiile proiectului, iar utilizatorii pot sprijini direct dezvoltatorii.',
+      },
+      pexels: {
+        description: 'Găsește fotografii și videoclipuri pentru prezentări, site-uri și alte proiecte creative.',
+        price: 'Poți descărca și folosi gratuit materialele în proiecte personale și comerciale, conform licenței Pexels. Menționarea autorului este opțională.',
+        analysis: 'Canva declară că obține venituri din publicitate și din trimiterile către parteneri prin Pexels. Rezultatele sponsorizate duc la site-uri partenere care vând fotografii și videoclipuri.',
       },
       windy: {
         description: 'Hărți interactive pentru vânt, ploaie și valuri, cu date radar și satelitare.',

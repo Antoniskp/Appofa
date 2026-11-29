@@ -1256,6 +1256,17 @@
     "newsletter_settings_saved": "Preferința newsletter a fost actualizată.",
     "newsletter_settings_save_failed": "Actualizarea preferinței newsletter a eșuat.",
     "location_nationality": "Locație și naționalitate",
+    "electoral_district": {
+      "label": "Circumscripție electorală",
+      "automatic": "Folosește localitatea de domiciliu",
+      "resolved": "Localitatea ta de domiciliu corespunde circumscripției {district}.",
+      "manual": "Pagina principală folosește circumscripția pe care ai ales-o.",
+      "no_home_location": "Setează localitatea de domiciliu sau alege circumscripția de mai sus.",
+      "loading": "Se caută circumscripția electorală…",
+      "multiple_matches": "Localitatea de domiciliu corespunde mai multor circumscripții. Alege-o pe a ta mai sus.",
+      "no_match": "Nu am găsit nicio circumscripție pentru această localitate. O poți alege mai sus.",
+      "lookup_failed": "Nu am putut verifica localitatea de domiciliu. Poți alege circumscripția mai sus."
+    },
     "political_position": "Poziție politică",
     "about_contact": "Despre mine și contact",
     "social_links": "Linkuri sociale",

@@ -83,7 +83,11 @@ export default function HomePageClient({ initialPayload = null }) {
           renderItem={() => null}
           mapSlot={
             <div className="-mt-2 md:-mt-3">
-              <PoliticalMapWidget homeLocationId={homeLocationId} homeLocation={user?.homeLocation} />
+              <PoliticalMapWidget
+                homeLocationId={homeLocationId}
+                homeLocation={user?.homeLocation}
+                electoralDistrictSlug={user?.electoralDistrictSlug}
+              />
             </div>
           }
         />

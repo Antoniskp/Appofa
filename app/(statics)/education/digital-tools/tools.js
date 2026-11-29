@@ -65,6 +65,15 @@ export const tools = [
     sources: [['downloads', 'https://www.gimp.org/downloads/'], ['funding', 'https://www.gimp.org/donating/']],
   },
   {
+    id: 'pexels', name: 'Pexels', category: 'creative', model: 'advertising',
+    domain: 'pexels.com', url: 'https://www.pexels.com/', logo: 'pexels.png', tint: '#e8f5f0',
+    sources: [
+      ['mediaLicense', 'https://www.pexels.com/license/'],
+      ['sponsoredContent', 'https://help.pexels.com/hc/en-us/articles/360042296574-What-are-sponsored-photos-and-videos'],
+      ['canvaRevenue', 'https://content-management-files.canva.com/fbfd7dc6-c9ae-4836-8a41-2b3e2ce941f7/CanvaAnti-SlaveryStatement-FY23.pdf#page=7'],
+    ],
+  },
+  {
     id: 'windy', name: 'Windy.com', category: 'weather', model: 'freemium',
     domain: 'windy.com', url: 'https://www.windy.com/', logo: 'windy.ico', tint: '#fff0f0',
     sources: [['premium', 'https://www.windy.com/subscription'], ['appStore', 'https://apps.apple.com/us/app/windy-com-weather-radar/id1161387262']],
