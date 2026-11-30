@@ -19,7 +19,7 @@ export function useAdminQueryState(key, initialValue, allowedValues) {
     const resolved = typeof next === 'function' ? next(value) : next;
     if (resolved === initialValue) url.searchParams.delete(key);
     else url.searchParams.set(key, String(resolved));
-    if (key !== 'page' && key !== 'report') url.searchParams.delete('page');
+    if (!['page', 'report', 'request', 'registration', 'item'].includes(key)) url.searchParams.delete('page');
     if (url.href !== window.location.href) {
       window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
     }

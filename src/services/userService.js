@@ -1,4 +1,6 @@
 const { Op } = require('sequelize');
+const { recordAdminActivity } = require('./adminActivityService');
+const { notifyRegistrationArea } = require('./notificationService');
 const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
 const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Bookmark, CalendarSubscription, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
 const {
@@ -141,7 +143,7 @@ async function getUserStatsForModeratorScope(moderatorUserId) {
 
 async function getUserProfile(userId) {
   const user = await User.findByPk(userId, {
-    attributes: { exclude: ['password'] },
+    attributes: { exclude: ['password', 'registrationAreaPending'] },
     include: [
       {
         model: Location,
@@ -510,9 +512,10 @@ async function updateUserProfile(userId, data) {
   }
 
   await user.save();
+  await notifyRegistrationArea(user);
 
   const updatedUser = await User.findByPk(user.id, {
-    attributes: { exclude: ['password'] }
+    attributes: { exclude: ['password', 'registrationAreaPending'] }
   });
 
   return updatedUser;
@@ -585,7 +588,7 @@ async function deleteUserAccount(userId, password, mode) {
   }
 }
 
-async function adminDeleteUser(actorId, actorRole, targetId) {
+async function adminDeleteUser(actorId, actorRole, targetId, actorUsername) {
   if (actorRole !== 'admin') {
     throw new ServiceError(403, 'Only admins can delete users.');
   }
@@ -621,6 +624,7 @@ async function adminDeleteUser(actorId, actorRole, targetId) {
       await Poll.destroy({ where: { creatorId: target.id }, transaction: t });
     }
     await target.destroy({ transaction: t });
+    await recordAdminActivity({ id: actorId, username: actorUsername }, 'account_removed', target.id, {}, t);
   });
 }
 
@@ -670,12 +674,17 @@ async function getUsers(actorId, actorRole) {
   return { users, stats };
 }
 
-async function getAdminUsers(actorId, actorRole, { search, role, verified, placeholder = 'false', page, limit } = {}) {
+async function getAdminUsers(actorId, actorRole, { userId, search, role, verified, placeholder = 'false', page, limit } = {}) {
   const pageNum = Math.max(1, parseInt(page) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
   const offset = (pageNum - 1) * limitNum;
 
   const whereClause = {};
+  if (userId !== undefined) {
+    const parsedId = normalizeInteger(userId, 'User ID', 1, 2147483647);
+    if (parsedId.error) throw new ServiceError(400, parsedId.error);
+    whereClause.id = parsedId.value;
+  }
 
   // Search by text (username, email, name)
   if (search && typeof search === 'string' && search.trim()) {
@@ -839,7 +848,7 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
   }
 
   const actingUser = await User.findByPk(actorId, {
-    attributes: ['id', 'role']
+    attributes: ['id', 'role', 'username']
   });
 
   if (!actingUser) throw new ServiceError(401, 'Authentication required.');
@@ -898,7 +907,8 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
       }
     }
 
-    const isSameRole = user.role === role;
+    const previousRole = user.role;
+    const isSameRole = previousRole === role;
 
     if (isSameRole && role !== 'moderator') {
       roleAlreadySet = true;
@@ -926,8 +936,9 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
     await user.save({ transaction });
 
     // Upsert the UserLocationRole record for moderator assignments
+    let assignmentCreated = false;
     if (role === 'moderator') {
-      await UserLocationRole.findOrCreate({
+      [, assignmentCreated] = await UserLocationRole.findOrCreate({
         where: { userId: user.id, locationId: validatedModeratorLocationId, roleKey: 'moderator' },
         transaction,
       });
@@ -939,6 +950,12 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
           transaction,
         });
       }
+    }
+
+    if (!isSameRole || assignmentCreated) {
+      await recordAdminActivity(actingUser, 'role_changed', user.id, {
+        previousRole, role, ...(validatedModeratorLocationId && { locationId: validatedModeratorLocationId }),
+      }, transaction);
     }
 
     updatedUser = await User.findByPk(user.id, {

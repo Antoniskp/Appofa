@@ -62,7 +62,7 @@ const articleController = {
 
   // Delete article
   deleteArticle: async (req, res) => {
-    const result = await articleService.deleteArticle(req.params.id, toUserObj(req.user));
+    const result = await articleService.deleteArticle(req.params.id, req.user);
     if (!result.success) {
       return res.status(result.status).json({ success: false, message: result.message });
     }

@@ -133,6 +133,18 @@ describe('Auth pages redirect behavior', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/onboarding');
     await act(async () => root.unmount());
   });
+  test('new OAuth accounts return to the saved page before considering onboarding', async () => {
+    const saved = '/polls/10?tab=results#results';
+    localStorage.setItem('returnTo', saved);
+    mockSearchParams.get.mockImplementation(key => ({ oauth: '1', new: '1' }[key] || null));
+    useAuth.mockReturnValue(buildAuthState({ user: { id: 1 } }));
+    const LoginPage = require('../app/login/page').default;
+    const { root } = await renderPage(LoginPage);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(saved);
+    expect(localStorage.getItem('returnTo')).toBeNull();
+    await act(async () => root.unmount());
+  });
   test('password login and auth-state update redirect only once to the saved draft', async () => {
     localStorage.setItem('returnTo', '/locations/athens/improve');
     const login = jest.fn().mockResolvedValue(undefined);

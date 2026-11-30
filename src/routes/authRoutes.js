@@ -5,6 +5,7 @@ const authMiddleware = require('../middleware/auth');
 const optionalAuthMiddleware = require('../middleware/optionalAuth');
 const csrfProtection = require('../middleware/csrfProtection');
 const checkRole = require('../middleware/checkRole');
+const logFailedSignIn = require('../middleware/logFailedSignIn');
 const {
   loginLimiter,
   registerLimiter,
@@ -23,13 +24,13 @@ router.get('/csrf', optionalAuthMiddleware, apiLimiter, authMiddleware, authCont
 
 // Public routes with rate limiting
 router.post('/register', registerLimiter, authController.register);
-router.post('/login', loginLimiter, authController.login);
+router.post('/login', logFailedSignIn('password'), loginLimiter, authController.login);
 router.post('/forgot-password', passwordResetRequestLimiter, authController.forgotPassword);
 router.post('/reset-password', passwordResetAttemptLimiter, authController.resetPassword);
 router.get('/verify-email', apiLimiter, authController.verifyEmail);
 // Passwordless sign-in / sign-up with a 6-digit email code (also verifies the address)
-router.post('/email-code/request', emailCodeRequestLimiter, authController.requestEmailCode);
-router.post('/email-code/verify', emailCodeVerifyLimiter, authController.verifyEmailCode);
+router.post('/email-code/request', logFailedSignIn('email_code_request'), emailCodeRequestLimiter, authController.requestEmailCode);
+router.post('/email-code/verify', logFailedSignIn('email_code'), emailCodeVerifyLimiter, authController.verifyEmailCode);
 router.post('/resend-verification', apiLimiter, authMiddleware, csrfProtection, authController.resendVerification);
 
 // OAuth routes

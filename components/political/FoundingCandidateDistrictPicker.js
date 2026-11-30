@@ -16,12 +16,14 @@ const districtsById = new Map(foundingCandidateDistricts.map(district => [distri
 export default function FoundingCandidateDistrictPicker() {
   const t = useTranslations('foundingInitiative.candidates');
   const [districtSlug, setDistrictSlug] = useState('');
+  const [mapRequested, setMapRequested] = useState(false);
   const [boundaries, setBoundaries] = useState(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const district = foundingCandidateDistricts.find(option => option.slug === districtSlug);
   const overviewBounds = useMemo(() => mapGeometryBounds(boundaries), [boundaries]);
 
   useEffect(() => {
+    if (!mapRequested) return;
     const controller = new AbortController();
     fetch('/api/electoral-districts', { signal: controller.signal })
       .then(async response => {
@@ -34,7 +36,7 @@ export default function FoundingCandidateDistrictPicker() {
         if (!controller.signal.aborted) setMapUnavailable(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [mapRequested]);
 
   const polygonLayers = useMemo(() => boundaries ? [{
     id: 'electoral-districts',
@@ -58,36 +60,42 @@ export default function FoundingCandidateDistrictPicker() {
   }, [boundaries, district]);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-      <div className="flex h-72 overflow-hidden rounded-xl border border-brand-border bg-sand sm:h-96">
-        {boundaries ? (
-          <BaseMap
-            center={greeceCenter}
-            bounds={overviewBounds}
-            boundsPadding={14}
-            zoomSnap={0.25}
-            focusTarget={focusTarget}
-            viewResetKey={districtSlug ? 1 : 0}
-            polygonLayers={polygonLayers}
-            showResetControl={Boolean(district)}
-            controlLabels={{ reset: t('mapReset') }}
-            ariaLabel={t('mapLabel')}
-            className="isolate h-full w-full"
-          />
-        ) : (
-          <p role="status" className="m-auto px-5 text-center text-sm text-slate-600">
-            {t(mapUnavailable ? 'mapUnavailable' : 'mapLoading')}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col justify-center rounded-xl border border-brand-border bg-ivory p-5 sm:p-6">
-        <FoundingDistrictSelect id="founding-map-district" value={districtSlug} onChange={setDistrictSlug} />
-        <p className="mt-3 text-sm leading-6 text-slate-600">{t('mapHelp')}</p>
-        <Link href={foundingCandidateRegistrationPath(districtSlug)}
-          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-[var(--brand)] px-4 py-2 text-center text-sm font-semibold text-white hover:bg-[var(--brand-hover)]">
+    <div className="rounded-xl border border-brand-border bg-ivory p-4 sm:p-5">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end">
+        <div className="w-full max-w-sm">
+          <FoundingDistrictSelect id="founding-map-district" value={districtSlug} onChange={setDistrictSlug} />
+        </div>
+        <Link href={foundingCandidateRegistrationPath(districtSlug)} className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-hover)] md:self-end">
           {t('applyAction')} <ArrowRightIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
         </Link>
       </div>
+      <p className="mt-3 text-sm leading-6 text-slate-700">{t('followUp')}</p>
+      <details className="mt-3 border-t border-brand-border pt-2" onToggle={event => {
+        if (event.currentTarget.open) setMapRequested(true);
+      }}>
+        <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-[var(--brand)]">{t('mapAction')}</summary>
+        <div className="mt-2 flex h-72 overflow-hidden rounded-xl border border-brand-border bg-sand sm:h-96">
+          {boundaries ? (
+            <BaseMap
+              center={greeceCenter}
+              bounds={overviewBounds}
+              boundsPadding={14}
+              zoomSnap={0.25}
+              focusTarget={focusTarget}
+              viewResetKey={districtSlug ? 1 : 0}
+              polygonLayers={polygonLayers}
+              showResetControl={Boolean(district)}
+              controlLabels={{ reset: t('mapReset') }}
+              ariaLabel={t('mapLabel')}
+              className="isolate h-full w-full"
+            />
+          ) : (
+            <p role="status" className="m-auto px-5 text-center text-sm text-slate-700">
+              {t(mapUnavailable ? 'mapUnavailable' : 'mapLoading')}
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

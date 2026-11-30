@@ -1,4 +1,5 @@
-const { Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision } = require('../models');
+const { Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision, sequelize } = require('../models');
+const { recordAdminActivity } = require('../services/adminActivityService');
 const badgeService = require('../services/badgeService');
 const notificationService = require('../services/notificationService');
 const { isValidProfileVisibility, VALID_PROFILE_VISIBILITY } = require('../utils/profileVisibility');
@@ -280,7 +281,16 @@ const commentController = {
         }
       }
 
-      await comment.destroy();
+      if (isMod) {
+        await sequelize.transaction(async transaction => {
+          const target = await Comment.findByPk(comment.id, { transaction, lock: transaction.LOCK.UPDATE });
+          if (!target) return;
+          await target.destroy({ transaction });
+          await recordAdminActivity(req.user, 'comment_removed', comment.id, {}, transaction);
+        });
+      } else {
+        await comment.destroy();
+      }
       return res.json({ success: true, message: 'Comment deleted.' });
     } catch (error) {
       console.error('Delete comment error:', error);

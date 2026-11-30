@@ -1,6 +1,8 @@
 const request = require('supertest');
+const axios = require('axios');
 const { sequelize, User } = require('../src/models');
 const { generateState, validateState, isOAuthConfigured } = require('../src/utils/oauthHelpers');
+const { handleGithubCallback, handleGoogleCallback } = require('../src/services/oauthService');
 
 // Create a test app instance
 const express = require('express');
@@ -57,6 +59,49 @@ describe('OAuth Integration Tests', () => {
 
   afterAll(async () => {
     await sequelize.close();
+  });
+
+  describe('OAuth signup and account linking', () => {
+    beforeEach(() => {
+      jest.spyOn(axios, 'post').mockResolvedValue({ data: { access_token: 'test-access-token' } });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    test('Google creates distinct handles for verified addresses with the same prefix', async () => {
+      const userInfo = jest.spyOn(axios, 'get');
+      userInfo.mockResolvedValueOnce({ data: { id: 'alex-1', email: 'Alex@first.example', verified_email: true } });
+      userInfo.mockResolvedValueOnce({ data: { id: 'alex-2', email: 'alex@second.example', verified_email: true } });
+      const first = await handleGoogleCallback('provider-code', generateState());
+      const second = await handleGoogleCallback('provider-code', generateState());
+      expect(first.user.email).toBe('alex@first.example');
+      expect(first.user.username).toMatch(/^citizen-/);
+      expect(second.user.username).toMatch(/^citizen-/);
+      expect(second.user.username).not.toBe(first.user.username);
+    });
+
+    test('Google requires an existing account to connect a provider from its profile', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue({ data: { id: 'google-connect', email: 'OAUTH@test.com', verified_email: true } });
+      await expect(handleGoogleCallback('provider-code', generateState())).rejects.toMatchObject({
+        redirectUrl: expect.stringContaining('error=oauth_link_required'),
+      });
+      await expect(handleGoogleCallback('provider-code', generateState(testUser.id, 'link'))).resolves.toMatchObject({
+        redirectUrl: expect.stringContaining('success=google_linked'),
+      });
+      const result = await handleGoogleCallback('provider-code', generateState());
+      expect(result.user.id).toBe(testUser.id);
+      await User.update({ googleId: null, googleAccessToken: null }, { where: { id: testUser.id } });
+    });
+
+    test('GitHub signup requires a verified primary address', async () => {
+      jest.spyOn(axios, 'get')
+        .mockResolvedValueOnce({ data: { id: 12345, login: 'test-user', email: 'github@example.com' } })
+        .mockResolvedValueOnce({ data: [{ email: 'github@example.com', primary: true, verified: false }] });
+      await expect(handleGithubCallback('provider-code', generateState())).rejects.toMatchObject({
+        redirectUrl: expect.stringContaining('error=oauth_email_unverified'),
+      });
+      expect(await User.count({ where: { githubId: '12345' } })).toBe(0);
+    });
   });
 
   describe('OAuth Helper Functions', () => {

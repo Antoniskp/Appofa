@@ -79,10 +79,11 @@ export default function FoundingRecognition() {
   const t = useTranslations('foundingInitiative.signatures');
   const { user, loading } = useAuth();
   const [refreshKey, setRefreshKey] = useState(0);
+  const progressRequest = useAsyncData(() => foundingInitiativeAPI.getProgress(true), [refreshKey]);
 
   return (
     <>
-      <FoundingSignatureProgress showNames refreshKey={refreshKey} />
+      <FoundingSignatureProgress showNames request={progressRequest} />
       {user ? <RecognitionForm key={user.id} onChange={() => setRefreshKey(value => value + 1)} /> : !loading && (
         <LoginLink redirectTo="/founding-initiative/first-200" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-hover)] underline">
           {t('signInForRecognition')}

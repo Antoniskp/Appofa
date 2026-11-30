@@ -2,13 +2,16 @@
 
 import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { personRemovalRequestAPI } from '@/lib/api';
 import AdminTable from '@/components/admin/AdminTable';
+import AdminReviewSort from '@/components/admin/AdminReviewSort';
 import Pagination from '@/components/ui/Pagination';
 import AdminLayout from '@/components/admin/AdminLayout';
+import Modal from '@/components/ui/Modal';
 
 const STATUS_COLORS = {
   pending: 'bg-yellow-100 text-yellow-800',
@@ -17,7 +20,10 @@ const STATUS_COLORS = {
 };
 
 function RemovalRequestsContent() {
+  const tw = useTranslations('adminWorkspace');
   const [statusFilter, setStatusFilter] = useAdminQueryState('status', '');
+  const [order, setOrder] = useAdminQueryState('order', 'desc', ['asc', 'desc']);
+  const [requestId, setRequestId] = useAdminQueryState('request', '');
   const [page, setPage] = useAdminQueryState('page', 1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -25,10 +31,28 @@ function RemovalRequestsContent() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState('');
+  const [openNext, setOpenNext] = useState(false);
+
+  useEffect(() => {
+    if (!/^\d+$/.test(requestId)) return undefined;
+    let cancelled = false;
+    personRemovalRequestAPI.getById(requestId).then(({ data }) => {
+      if (cancelled) return;
+      setSelectedRequest(data.request);
+      setAdminNotes(data.request.adminNotes || '');
+    }).catch(() => { if (!cancelled) setReviewError(tw('itemLoadFailed')); });
+    return () => { cancelled = true; };
+  }, [requestId, tw]);
+
+  function openRequest(id) {
+    setReviewError('');
+    setReviewSuccess('');
+    setRequestId(id ? String(id) : '');
+  }
 
   const { data: requests, loading, error, refetch } = useAsyncData(
     async () => {
-      const params = { page, limit: 20 };
+      const params = { page, limit: 20, order };
       if (statusFilter) params.status = statusFilter;
       const res = await personRemovalRequestAPI.getAll(params);
       if (res.success) {
@@ -37,7 +61,7 @@ function RemovalRequestsContent() {
       }
       return [];
     },
-    [statusFilter, page],
+    [statusFilter, page, order],
     { initialData: [] }
   );
 
@@ -52,6 +76,15 @@ function RemovalRequestsContent() {
         setReviewSuccess(`Request ${action === 'approve' ? 'approved' : 'rejected'} successfully.`);
         setSelectedRequest(res.data.request);
         refetch();
+        if (openNext) {
+          try {
+            const next = await personRemovalRequestAPI.getAll({ status: 'pending', order, limit: 1 });
+            if (!next.success) throw new Error();
+            const request = next.data.requests[0];
+            if (request) openRequest(request.id);
+            else setReviewSuccess(tw('savedQueueClear'));
+          } catch { setReviewError(tw('nextLoadFailed')); }
+        }
       } else {
         setReviewError(res.message || 'Review failed.');
       }
@@ -83,9 +116,15 @@ function RemovalRequestsContent() {
     <AdminLayout>
     <div className="p-6">
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Removal Requests</h1>
+      {requestId && String(selectedRequest?.id) !== requestId && (
+        reviewError || !/^\d+$/.test(requestId)
+          ? <p role="alert" className="mb-4">{tw('itemLoadFailed')} <button className="underline" onClick={() => openRequest(null)}>{tw('backToList')}</button></p>
+          : <p role="status" className="mb-4">{tw('loading')}</p>
+      )}
 
       {/* Filters */}
-      <div className="mb-4 flex gap-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm font-medium">Status
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -97,6 +136,8 @@ function RemovalRequestsContent() {
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
         </select>
+        </label>
+        <AdminReviewSort value={order} onChange={setOrder} />
       </div>
 
       {error && (
@@ -116,24 +157,15 @@ function RemovalRequestsContent() {
           <AdminTable
             columns={columns}
             data={requests}
-            onRowClick={(row) => { setSelectedRequest(row); setAdminNotes(row.adminNotes || ''); setReviewError(''); setReviewSuccess(''); }}
+            onRowClick={(row) => openRequest(row.id)}
           />
           <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
         </>
       )}
 
       {/* Detail Panel */}
-      {selectedRequest && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex justify-between items-start mb-4">
-              <h2 id="detail-title" className="text-xl font-bold text-gray-900">Removal Request #{selectedRequest.id}</h2>
-              <button onClick={() => setSelectedRequest(null)} className="text-gray-400 hover:text-gray-600" aria-label="Close">
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+      {requestId && String(selectedRequest?.id) === requestId && (
+        <Modal isOpen onClose={() => !reviewLoading && openRequest(null)} title={'Removal Request #' + requestId} size="lg">
 
             <dl className="grid grid-cols-2 gap-4 mb-6 text-sm">
               <div><dt className="font-medium text-gray-500">Person</dt><dd>{selectedRequest.person ? `${selectedRequest.person.firstNameNative} ${selectedRequest.person.lastNameNative}` : '-'}</dd></div>
@@ -142,6 +174,9 @@ function RemovalRequestsContent() {
               <div><dt className="font-medium text-gray-500">Email</dt><dd>{selectedRequest.requesterEmail}</dd></div>
               <div className="col-span-2"><dt className="font-medium text-gray-500">Message</dt><dd className="mt-1 whitespace-pre-wrap">{selectedRequest.message}</dd></div>
             </dl>
+
+            {reviewError && <div role="alert" className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-red-700">{reviewError}</div>}
+            {reviewSuccess && <div role="status" className="mb-3 rounded border border-green-200 bg-green-50 p-3 text-green-700">{reviewSuccess}</div>}
 
             {selectedRequest.status === 'pending' && (
               <div className="border-t pt-4">
@@ -155,8 +190,10 @@ function RemovalRequestsContent() {
                   placeholder="Internal notes..."
                 />
 
-                {reviewError && <div role="alert" className="mb-3 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">{reviewError}</div>}
-                {reviewSuccess && <div role="status" className="mb-3 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">{reviewSuccess}</div>}
+                <label className="mb-3 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={openNext} disabled={reviewLoading} onChange={event => setOpenNext(event.target.checked)} />
+                  {tw('openNextAfterSave')}
+                </label>
 
                 <div className="flex gap-3">
                   <button
@@ -176,8 +213,7 @@ function RemovalRequestsContent() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
     </AdminLayout>

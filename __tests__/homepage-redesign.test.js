@@ -5,7 +5,7 @@ const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let mockUser = null;
 const mockGet = jest.fn();
-jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, prefetch, ...props }) => require('react').createElement('a', { href, ...props }, children) }));
+jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, prefetch, scroll, ...props }) => require('react').createElement('a', { href, ...props }, children) }));
 jest.mock('next/dynamic', () => loader => {
   const isMap = loader.toString().includes('PoliticalMapWidget');
   return isMap
@@ -38,6 +38,7 @@ describe('Political map homepage', () => {
     expect(card.textContent).toContain('Safer crossings');
     expect(card.textContent).toContain('άτομα έχουν απαντήσει');
     expect(card.querySelector('a[href^="/register?next="]').href).toContain(encodeURIComponent('/#policy-vote'));
+    expect(card.querySelector('a[href="/profile#party-alignment"]')).toBeNull();
     expect(card.querySelector('button')).toBeNull();
     expect(mockVote).not.toHaveBeenCalled();
   });
@@ -153,6 +154,7 @@ describe('Political map homepage', () => {
     await act(async () => card.querySelector('button').click());
     expect(mockPositions).toHaveBeenLastCalledWith(expect.objectContaining({ voteView: 'unanswered', pool: 'home' }));
     expect(card.textContent).toContain('Δεν υπάρχουν άλλες θέσεις');
+    expect(card.querySelector('a[href="/profile#party-alignment"]').textContent).toBe(require('../messages/el.json').signupJourney.policy_results_link);
   });
   test('preserves featured-poll audience settings', async () => {
     mockGet.mockResolvedValue({ success: true, data: { ...payload, featuredPoll: { title: 'Members poll' }, homepageSettings: { featuredPoll: { enabled: true, audience: 'registered' } } } });

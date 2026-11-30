@@ -35,14 +35,14 @@ export const adminNavSections = [
   {
     label: 'Queues',
     items: [
-      { href: '/admin/reports', label: 'Reports', icon: FlagIcon, roles: STAFF_ROLES, translationKey: 'reports' },
-      { href: '/admin/messages', label: 'Messages', icon: EnvelopeIcon, roles: STAFF_ROLES, translationKey: 'manage_messages' },
-      { href: '/admin/feedback', label: 'Feedback', icon: ChatBubbleLeftEllipsisIcon, roles: ADMIN_ROLES },
-      { href: '/admin/persons/claims', label: 'Person Claims', icon: IdentificationIcon, roles: STAFF_ROLES },
-      { href: '/admin/candidates', label: 'Candidate Registrations', icon: UserPlusIcon, roles: STAFF_ROLES },
-      { href: '/admin/founding-initiative', label: 'Founding Initiative', icon: DocumentTextIcon, roles: ADMIN_ROLES },
-      { href: '/admin/creators', label: 'TikTok Creators', icon: UsersIcon, roles: STAFF_ROLES },
-      { href: '/admin/removal-requests', label: 'Removal Requests', icon: UserMinusIcon, roles: STAFF_ROLES },
+      { href: '/admin/reports', queueQuery: 'status=pending&order=asc', label: 'Reports', icon: FlagIcon, roles: STAFF_ROLES, translationKey: 'reports' },
+      { href: '/admin/messages', queueQuery: 'status=pending&order=asc', label: 'Messages', icon: EnvelopeIcon, roles: STAFF_ROLES, translationKey: 'manage_messages' },
+      { href: '/admin/feedback', queueQuery: 'status=pending&sort=oldest', label: 'Feedback', icon: ChatBubbleLeftEllipsisIcon, roles: ADMIN_ROLES },
+      { href: '/admin/persons/claims', queueQuery: '', label: 'Person Claims', icon: IdentificationIcon, roles: STAFF_ROLES },
+      { href: '/admin/candidates', queueQuery: 'status=submitted&order=asc', queueLabel: 'campaignQueue', label: 'Candidate Registrations', icon: UserPlusIcon, roles: STAFF_ROLES },
+      { href: '/admin/founding-initiative', queueQuery: 'status=requested&order=asc', queueLabel: 'signatureQueue', label: 'Founding Initiative', icon: DocumentTextIcon, roles: ADMIN_ROLES },
+      { href: '/admin/creators', queueQuery: 'view=listings&status=pending', queueLabel: 'creatorQueue', label: 'TikTok Creators', icon: UsersIcon, roles: STAFF_ROLES },
+      { href: '/admin/removal-requests', queueQuery: 'status=pending&order=asc', label: 'Removal Requests', icon: UserMinusIcon, roles: STAFF_ROLES },
     ],
   },
   {
@@ -64,6 +64,12 @@ export const adminNavSections = [
       { href: '/admin/topics', label: 'Topics', icon: TagIcon, roles: STAFF_ROLES },
       { href: '/admin/manifests', label: 'Manifests', icon: DocumentTextIcon, roles: STAFF_ROLES, translationKey: 'manage_manifests' },
       { href: '/admin/dream-team', label: 'Dream Team', icon: StarIcon, roles: STAFF_ROLES, translationKey: 'dream_team' },
+    ],
+  },
+  {
+    label: 'Communications',
+    items: [
+      { href: '/admin/communications', label: 'Broadcasts', icon: ChatBubbleLeftEllipsisIcon, roles: ADMIN_ROLES },
       { href: '/admin/newsletter', label: 'Newsletter', icon: EnvelopeIcon, roles: STAFF_ROLES },
     ],
   },
@@ -78,6 +84,8 @@ export const adminNavSections = [
   {
     label: 'System',
     items: [
+      { href: '/admin/failed-sign-ins', label: 'Failed Sign-ins', icon: ShieldExclamationIcon, roles: ADMIN_ROLES },
+      { href: '/admin/activity', label: 'Activity Log', icon: DocumentTextIcon, roles: ADMIN_ROLES },
       { href: '/admin/status', label: 'System Health', icon: HeartIcon, roles: ADMIN_ROLES, translationKey: 'system_health' },
       { href: '/admin/worker-status', label: 'Worker Status', icon: HeartIcon, roles: ADMIN_ROLES },
       { href: '/admin/onboarding', label: 'Onboarding Funnel', icon: ChartBarIcon, roles: ADMIN_ROLES },

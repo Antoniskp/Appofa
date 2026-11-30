@@ -162,7 +162,7 @@ router.get('/organizers', auth, admin, async (req, res) => {
     const { rows, count } = await FoundingSignature.findAndCountAll({
       limit, offset: (page - 1) * limit,
       attributes: ['id', 'legalName', 'recordReference', 'createdAt', 'verifiedByUserId'],
-      order: [['id', 'ASC']],
+      order: [['id', req.query.order === 'desc' ? 'DESC' : 'ASC']],
     });
     return res.json({ success: true, data: rows, pagination: { total: count, totalPages: Math.ceil(count / limit) } });
   }
@@ -171,10 +171,18 @@ router.get('/organizers', auth, admin, async (req, res) => {
   else if (statuses.includes(filter)) Object.assign(where, { wantsToSign: true, signingStatus: filter });
   else if (filter !== 'all') return res.status(400).json({ success: false, message: 'Invalid interest filter.' });
 
+  if (req.query.summary === 'true') {
+    const { rows, count } = await FoundingInterest.findAndCountAll({
+      where, limit: 1, attributes: ['createdAt'], order: [['createdAt', 'ASC']],
+      include: [{ model: User, as: 'participant', attributes: [], required: true }],
+    });
+    return res.json({ success: true, total: count, oldestAt: rows[0]?.createdAt ?? null });
+  }
+
   const { rows, count } = await FoundingInterest.findAndCountAll({
     where, limit, offset: (page - 1) * limit,
     include: [{ model: User, as: 'participant', attributes: ['username', 'email'], required: true }],
-    order: [['createdAt', 'DESC'], ['userId', 'DESC']],
+    order: [['createdAt', req.query.order === 'asc' ? 'ASC' : 'DESC'], ['userId', 'DESC']],
   });
   return res.json({
     success: true,

@@ -1,5 +1,7 @@
-const { Notification, User } = require('../models');
+const { Notification, User, UserLocationRole, sequelize } = require('../models');
+const { recordAdminActivity } = require('./adminActivityService');
 const { Op } = require('sequelize');
+const { getAncestorLocationIds } = require('../utils/locationUtils');
 const pushService = require('./pushService');
 
 // ── Core creation ──────────────────────────────────────────────────────────
@@ -85,18 +87,69 @@ function _fanOutPush(userIds, payload) {
   });
 }
 
-async function notifyMany(userIds, payload) {
+async function notifyMany(userIds, payload, transaction) {
   const unique = [...new Set(userIds)].filter(id => id !== payload.actorId);
   if (!unique.length) return [];
-  const results = await Notification.bulkCreate(unique.map(userId => ({ ...payload, userId })));
+  const results = await Notification.bulkCreate(unique.map(userId => ({ ...payload, userId })), { transaction });
 
   // Fire-and-forget Web Push to each recipient so closed-app badges update.
-  _fanOutPush(unique, payload);
+  if (transaction) transaction.afterCommit(() => _fanOutPush(unique, payload));
+  else _fanOutPush(unique, payload);
 
   return results;
 }
 
 // ── Convenience helpers ────────────────────────────────────────────────────
+
+function registrationNotification(userId, title) {
+  return {
+    type: 'user_registered',
+    actorId: userId,
+    entityType: 'user',
+    entityId: userId,
+    title,
+    actionUrl: `/admin/users?userId=${userId}`,
+  };
+}
+
+async function notifyNewRegistration(user) {
+  try {
+    const admins = await User.findAll({ where: { role: 'admin', claimStatus: null }, attributes: ['id'] });
+    await notifyMany(admins.map(admin => admin.id), registrationNotification(user.id, 'New user registered'));
+  } catch (error) {
+    console.error('[notificationService] Could not notify admins about registration', user.id, error.name);
+  }
+}
+
+async function notifyRegistrationArea(user) {
+  if (!user.registrationAreaPending || !user.homeLocationId) return;
+
+  try {
+    const locationIds = await getAncestorLocationIds(user.homeLocationId, true);
+    const assignments = await UserLocationRole.findAll({
+      where: { roleKey: 'moderator', locationId: { [Op.in]: locationIds } },
+      attributes: ['userId'],
+      include: [{ model: User, as: 'user', attributes: [], where: { role: 'moderator', claimStatus: null } }],
+    });
+
+    await sequelize.transaction(async transaction => {
+      // Claim the first saved location once, including simultaneous profile saves.
+      const [claimed] = await User.update({ registrationAreaPending: false }, {
+        where: { id: user.id, homeLocationId: user.homeLocationId, registrationAreaPending: true },
+        transaction,
+        silent: true,
+      });
+      if (!claimed) return;
+      await notifyMany(
+        assignments.map(assignment => assignment.userId),
+        registrationNotification(user.id, 'New user in your area'),
+        transaction
+      );
+    });
+  } catch (error) {
+    console.error('[notificationService] Could not notify area moderators about registration', user.id, error.name);
+  }
+}
 
 /**
  * Called when an admin approves a news article.
@@ -343,7 +396,7 @@ async function updateNotificationPreferences(userId, preferences) {
  * @param {string|null} targetRole - role to target, or null for all users
  * @returns {number} count of notifications created
  */
-async function broadcastNotification(payload, targetRole = null) {
+async function broadcastNotification(payload, targetRole = null, actor) {
   const where = broadcastAudienceWhere(targetRole);
 
   const users = await User.findAll({ where, attributes: ['id'] });
@@ -366,7 +419,10 @@ async function broadcastNotification(payload, targetRole = null) {
     updatedAt: new Date(),
   }));
 
-  await Notification.bulkCreate(notifications, { ignoreDuplicates: true });
+  await sequelize.transaction(async transaction => {
+    await Notification.bulkCreate(notifications, { ignoreDuplicates: true, transaction });
+    if (actor) await recordAdminActivity(actor, 'broadcast_sent', null, { targetRole, count: userIds.length }, transaction);
+  });
   console.log(`[notificationService] broadcastNotification: sent to ${userIds.length} users`);
 
   // Fire-and-forget Web Push to each recipient so closed-app badges update.
@@ -387,6 +443,8 @@ module.exports = {
   countBroadcastRecipients,
   createNotification,
   notifyMany,
+  notifyNewRegistration,
+  notifyRegistrationArea,
   notifyArticleApproved,
   notifyNewComment,
   notifyNewFollower,

@@ -32,19 +32,25 @@ function serialize(row, fields, voted = false) {
   };
 }
 
-async function list(req, res, where, fields) {
+async function list(req, res, where, fields, review = false) {
   const { type, status, sort, page = '1' } = req.query;
   const pageNumber = Number(page);
   if ((type && !types.includes(type)) || (status && !statuses.includes(status)) ||
-      (sort && !['top', 'newest'].includes(sort)) || typeof page !== 'string' ||
+      (sort && !['top', 'newest', ...(review ? ['oldest'] : [])].includes(sort)) || typeof page !== 'string' ||
       !/^[1-9]\d*$/.test(page) || pageNumber > 100000) {
     return res.status(400).json({ message: 'Invalid feedback filters.' });
   }
   const count = literal('(SELECT COUNT(*) FROM "PlatformFeedbackVotes" WHERE "feedbackId" = "PlatformFeedback"."id")');
-  const order = [['createdAt', 'DESC'], ['id', 'DESC']];
+  const direction = sort === 'oldest' ? 'ASC' : 'DESC';
+  const order = [['createdAt', direction], ['id', direction]];
   if (sort === 'top') order.unshift([col('voteCount'), 'DESC']);
+  const filters = { ...where, ...(type && { type }), ...(status && { status }) };
+  if (review && req.query.summary === 'true') {
+    const { count, rows } = await PlatformFeedback.findAndCountAll({ where: filters, attributes: ['createdAt'], order: [['createdAt', 'ASC']], limit: 1 });
+    return res.json({ total: count, oldestAt: rows[0]?.createdAt ?? null });
+  }
   const rows = await PlatformFeedback.findAll({
-    where: { ...where, ...(type && { type }), ...(status && { status }) },
+    where: filters,
     attributes: [...fields, [count, 'voteCount']],
     order,
     offset: (pageNumber - 1) * pageSize,
@@ -70,7 +76,7 @@ router.use((_req, res, next) => {
 
 router.get('/', optionalAuth, apiLimiter, (req, res) => list(req, res, publicWhere, publicFields));
 router.get('/mine', auth, apiLimiter, (req, res) => list(req, res, { authorId: req.user.id }, reviewFields));
-router.get('/review', auth, admin, apiLimiter, (req, res) => list(req, res, {}, reviewFields));
+router.get('/review', auth, admin, apiLimiter, (req, res) => list(req, res, {}, reviewFields, true));
 
 router.post('/', auth, createLimiter, csrf, async (req, res) => {
   const { requestId, type, isPrivate, sourcePath } = req.body || {};

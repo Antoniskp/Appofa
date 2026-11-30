@@ -20,6 +20,10 @@ const EmailLoginCode = sequelize.define('EmailLoginCode', {
     type: DataTypes.DATE,
     allowNull: false
   },
+  deliveredAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
   attempts: {
     type: DataTypes.INTEGER,
     allowNull: false,

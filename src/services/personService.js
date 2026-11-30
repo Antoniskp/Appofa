@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { Op } = require('sequelize');
+const { recordAdminActivity } = require('./adminActivityService');
 const {
   User,
   Location,
@@ -740,19 +741,20 @@ async function updateProfile(requestingUserId, requestingRole, profileId, data) 
   return profile;
 }
 
-async function deleteProfile(requestingUserId, requestingRole, profileId) {
+async function deleteProfile(requestingUserId, requestingRole, profileId, actorUsername) {
   if (!['admin', 'moderator'].includes(requestingRole)) {
     throw new ServiceError(403, 'Only admins and moderators can delete person profiles.');
   }
 
-  const profile = await User.findByPk(profileId);
-  if (!profile || profile.claimStatus === null) throw new ServiceError(404, 'Person profile not found.');
-
-  if (requestingRole === 'moderator' && profile.claimStatus !== 'unclaimed') {
-    throw new ServiceError(403, 'Moderators can only delete unclaimed profiles.');
-  }
-
-  await profile.destroy();
+  await dbConfig.transaction(async transaction => {
+    const profile = await User.findByPk(profileId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!profile || profile.claimStatus === null) throw new ServiceError(404, 'Person profile not found.');
+    if (requestingRole === 'moderator' && profile.claimStatus !== 'unclaimed') {
+      throw new ServiceError(403, 'Moderators can only delete unclaimed profiles.');
+    }
+    await profile.destroy({ transaction });
+    await recordAdminActivity({ id: requestingUserId, username: actorUsername }, 'profile_removed', profile.id, {}, transaction);
+  });
   return { deleted: true };
 }
 

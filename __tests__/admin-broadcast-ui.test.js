@@ -9,22 +9,20 @@ jest.mock('../components/admin/AdminLayout', () => ({ __esModule: true, default:
 jest.mock('../components/admin/AdminQueues', () => ({ __esModule: true, default: () => null }));
 jest.mock('../lib/auth-context', () => ({ useAuth: () => ({ user: { role: 'admin', username: 'Admin' } }) }));
 jest.mock('../lib/api', () => ({
-  authAPI: { getAdminUsers: jest.fn() },
   notificationAPI: { previewBroadcast: jest.fn(), broadcast: jest.fn() },
 }));
-const { authAPI, notificationAPI } = require('../lib/api');
-const Dashboard = require('../app/admin/page').default;
+const { notificationAPI } = require('../lib/api');
+const Communications = require('../app/admin/communications/page').default;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 test('announcement requires an explicit audience, preview, and final send', async () => {
-  authAPI.getAdminUsers.mockResolvedValue({ success: true, data: { stats: { total: 1, byRole: {} } } });
   notificationAPI.previewBroadcast.mockResolvedValue({ success: true, data: { count: 12 } });
   notificationAPI.broadcast.mockResolvedValue({ success: true, data: { count: 12 } });
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   try {
-    await act(async () => root.render(<Dashboard />));
+    await act(async () => root.render(<Communications />));
     const form = container.querySelector('form');
     expect(container.querySelector('button[type="submit"]').disabled).toBe(true);
     await act(async () => {

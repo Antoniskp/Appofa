@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { personAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { ConfirmDialog } from '@/components/ui/Modal';
 
 function ClaimDetailPageContent({ params }) {
+  const [page] = useAdminQueryState('page', 1);
   const { id } = use(params);
   const { loading: authLoading } = useAuth();
   const [reason, setReason] = useState('');
@@ -61,7 +63,7 @@ function ClaimDetailPageContent({ params }) {
     <AdminLayout>
       <div className="bg-gray-50 min-h-screen py-8">
         <div className="app-container max-w-2xl mx-auto">
-        <Link href="/admin/persons/claims" className="text-sm text-blue-600 hover:underline mb-4 inline-block">← Όλες οι Διεκδικήσεις</Link>
+        <Link href={`/admin/persons/claims${page > 1 ? `?page=${page}` : ''}`} className="text-sm text-blue-600 hover:underline mb-4 inline-block">← Όλες οι Διεκδικήσεις</Link>
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Αξιολόγηση Διεκδίκησης: {profile.fullName}</h1>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-4 mb-4">

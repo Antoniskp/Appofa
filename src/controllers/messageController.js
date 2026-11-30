@@ -235,7 +235,7 @@ const messageController = {
         where,
         limit: limitNum,
         offset: offsetNum,
-        order: [['createdAt', 'DESC']],
+        order: [['createdAt', req.query.order === 'asc' ? 'ASC' : 'DESC'], ['id', 'ASC']],
         include: [
           {
             model: User,

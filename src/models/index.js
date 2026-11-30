@@ -36,6 +36,7 @@ const SuggestionVote = require('./SuggestionVote');
 const LinkPreviewCache = require('./LinkPreviewCache');
 const PersonRemovalRequest = require('./PersonRemovalRequest');
 const Report = require('./Report');
+const AdminActivity = require('./AdminActivity');
 const { LegalLibraryTarget, LegalLibraryVote } = require('./LegalLibraryFeedback');
 const { PlatformFeedback, PlatformFeedbackVote } = require('./PlatformFeedback');
 const Formation = require('./Formation');
@@ -615,6 +616,7 @@ PositionVote.belongsTo(PositionRevision, { foreignKey: 'revisionId', as: 'revisi
 PositionVote.belongsTo(User, { foreignKey: 'userId', as: 'voter' });
 
 module.exports = {
+  AdminActivity,
   PolicyCategory,
   OrganizationPosition,
   PositionRevision,
@@ -624,6 +626,7 @@ module.exports = {
   IssueFollow: require('./IssueFollow'),
   ProposalDigestPreference: require('./ProposalDigestPreference'),
   EmailLoginCode: require('./EmailLoginCode'),
+  FailedSignIn: require('./FailedSignIn'),
   sequelize,
   User,
   Article,

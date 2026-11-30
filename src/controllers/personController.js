@@ -136,7 +136,7 @@ const personController = {
   // DELETE /api/persons/:id
   deleteProfile: async (req, res) => {
     try {
-      const result = await personService.deleteProfile(req.user.id, req.user.role, parseInt(req.params.id, 10));
+      const result = await personService.deleteProfile(req.user.id, req.user.role, parseInt(req.params.id, 10), req.user.username);
       return res.status(200).json({ success: true, data: result });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });

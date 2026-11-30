@@ -27,18 +27,19 @@ jest.mock('@/lib/auth-context', () => ({
 
 jest.mock('@/lib/api/adminSummary', () => ({
   adminSummaryAPI: {
-    getQueueCounts: jest.fn(),
+    getQueues: jest.fn(),
   },
 }));
 
 const { adminSummaryAPI } = require('@/lib/api/adminSummary');
+const { AdminQueuesProvider } = require('../hooks/useAdminQueues');
 const AdminSidebar = require('../components/admin/AdminSidebar').default;
 
 const renderSidebar = (user = { role: 'admin' }, pathname = '/admin') => {
   useAuth.mockReturnValue({ user });
   usePathname.mockReturnValue(pathname);
-  if (!adminSummaryAPI.getQueueCounts.getMockImplementation()) {
-    adminSummaryAPI.getQueueCounts.mockResolvedValue({});
+  if (!adminSummaryAPI.getQueues.getMockImplementation()) {
+    adminSummaryAPI.getQueues.mockResolvedValue({});
   }
 
   const container = document.createElement('div');
@@ -46,7 +47,7 @@ const renderSidebar = (user = { role: 'admin' }, pathname = '/admin') => {
   const root = createRoot(container);
 
   act(() => {
-    root.render(React.createElement(AdminSidebar));
+    root.render(React.createElement(AdminQueuesProvider, null, React.createElement(AdminSidebar)));
   });
 
   return { container, root };
@@ -54,7 +55,7 @@ const renderSidebar = (user = { role: 'admin' }, pathname = '/admin') => {
 
 afterEach(() => {
   jest.clearAllMocks();
-  adminSummaryAPI.getQueueCounts.mockReset();
+  adminSummaryAPI.getQueues.mockReset();
   document.body.innerHTML = '';
 });
 
@@ -83,10 +84,10 @@ describe('AdminSidebar', () => {
   });
 
   it('shows pending queue badges from the admin summary', async () => {
-    adminSummaryAPI.getQueueCounts.mockResolvedValue({
-      '/admin/reports': 3,
-      '/admin/messages': 125,
-      '/admin/persons/claims': 0,
+    adminSummaryAPI.getQueues.mockResolvedValue({
+      '/admin/reports': { count: 3 },
+      '/admin/messages': { count: 125 },
+      '/admin/persons/claims': { count: 0 },
     });
     const { container, root } = renderSidebar({ role: 'admin' });
 

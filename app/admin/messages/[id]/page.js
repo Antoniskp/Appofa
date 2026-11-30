@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useFormatter, useTranslations } from 'next-intl';
+import { messageStatuses, messageTypes } from '@/lib/adminMessages';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Card from '@/components/ui/Card';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -12,6 +14,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 
 /** Onboarding context card for moderator applications — admin/moderator only */
 function OnboardingContextCard({ userId }) {
+  const t = useTranslations('adminMessages');
+  const format = useFormatter();
   const { data: ctx, loading } = useAsyncData(
     async () => {
       if (!userId) return null;
@@ -22,7 +26,7 @@ function OnboardingContextCard({ userId }) {
     { initialData: null }
   );
 
-  if (loading) return <p className="text-sm text-gray-500 py-2">Loading context…</p>;
+  if (loading) return <p className="text-sm text-gray-500 py-2">{t('contextLoading')}</p>;
   if (!ctx) return null;
 
   const { profileCompleteness, contributions, onboardingGoal, homeLocation, emailVerified, followerCount, candidateRegistration, memberSince } = ctx;
@@ -32,49 +36,49 @@ function OnboardingContextCard({ userId }) {
 
   return (
     <Card>
-      <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider mb-4">Onboarding Context</h3>
+      <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider mb-4">{t('context')}</h3>
       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
         <div>
-          <dt className="text-gray-500">Onboarding Goal</dt>
+          <dt className="text-gray-500">{t('goal')}</dt>
           <dd className="font-medium text-gray-900 capitalize">{onboardingGoal || '—'}</dd>
         </div>
         <div>
-          <dt className="text-gray-500">Email Verified</dt>
+          <dt className="text-gray-500">{t('emailVerified')}</dt>
           <dd className={`font-medium ${emailVerified ? 'text-green-700' : 'text-red-600'}`}>
-            {emailVerified ? 'Yes' : 'No'}
+            {emailVerified ? t('yes') : t('no')}
           </dd>
         </div>
         <div>
-          <dt className="text-gray-500">Profile Completeness</dt>
+          <dt className="text-gray-500">{t('profileCompleteness')}</dt>
           <dd className="font-medium text-gray-900">{pct}% ({completeness}/{total})</dd>
         </div>
         <div>
-          <dt className="text-gray-500">Home Location</dt>
+          <dt className="text-gray-500">{t('homeLocation')}</dt>
           <dd className="font-medium text-gray-900">{homeLocation?.name || '—'}</dd>
         </div>
         <div>
-          <dt className="text-gray-500">Contributions</dt>
+          <dt className="text-gray-500">{t('contributions')}</dt>
           <dd className="font-medium text-gray-900">
             {contributions?.total ?? 0}
             <span className="font-normal text-gray-500 ml-1">
-              ({contributions?.articleCount ?? 0}A / {contributions?.pollCount ?? 0}P / {contributions?.suggestionCount ?? 0}S)
+              {t('contributionBreakdown', { articles: contributions?.articleCount ?? 0, polls: contributions?.pollCount ?? 0, suggestions: contributions?.suggestionCount ?? 0 })}
             </span>
           </dd>
         </div>
         <div>
-          <dt className="text-gray-500">Followers</dt>
+          <dt className="text-gray-500">{t('followers')}</dt>
           <dd className="font-medium text-gray-900">{followerCount ?? 0}</dd>
         </div>
         {candidateRegistration && (
           <div>
-            <dt className="text-gray-500">Candidate Reg.</dt>
+            <dt className="text-gray-500">{t('candidateRegistration')}</dt>
             <dd className="font-medium text-gray-900 capitalize">{candidateRegistration.status}</dd>
           </div>
         )}
         {memberSince && (
           <div>
-            <dt className="text-gray-500">Member Since</dt>
-            <dd className="font-medium text-gray-900">{new Date(memberSince).toLocaleDateString('el-GR')}</dd>
+            <dt className="text-gray-500">{t('memberSince')}</dt>
+            <dd className="font-medium text-gray-900">{format.dateTime(new Date(memberSince), { dateStyle: 'medium' })}</dd>
           </div>
         )}
       </dl>
@@ -83,6 +87,13 @@ function OnboardingContextCard({ userId }) {
 }
 
 function MessageDetailContent() {
+  const t = useTranslations('adminMessages');
+  const tw = useTranslations('adminWorkspace');
+  const format = useFormatter();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const query = searchParams.toString();
+  const suffix = query ? '?' + query : '';
   const params = useParams();
   const messageId = params?.id;
   const { addToast } = useToast();
@@ -90,6 +101,7 @@ function MessageDetailContent() {
   const [response, setResponse] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openNext, setOpenNext] = useState(false);
 
   const { data: message, loading, error, refetch } = useAsyncData(
     async () => {
@@ -99,7 +111,7 @@ function MessageDetailContent() {
         const msg = response.data?.message || null;
         if (msg) {
           setAdminNotes(msg.adminNotes || '');
-          if (msg.response) setResponse(msg.response);
+          setResponse(msg.response || '');
         }
         return msg;
       }
@@ -112,7 +124,7 @@ function MessageDetailContent() {
   const handleSubmitResponse = async (e) => {
     e.preventDefault();
     if (!response.trim()) {
-      addToast('Η απάντηση είναι υποχρεωτική.', { type: 'error' });
+      addToast(t('replyRequired'), { type: 'error' });
       return;
     }
 
@@ -123,10 +135,27 @@ function MessageDetailContent() {
         adminNotes: adminNotes.trim()
       });
       if (res.success) {
-        addToast('Η απάντηση στάλθηκε επιτυχώς.', { type: 'success' });
-        refetch();
+        addToast(t('replySent'), { type: 'success' });
+        if (openNext) {
+          const type = searchParams.get('type');
+          const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
+          const selectedStatus = searchParams.get('status');
+          const status = ['pending', 'read', 'in_progress'].includes(selectedStatus) ? selectedStatus : 'pending';
+          try {
+            const queue = await messageAPI.getAll({ type: messageTypes.includes(type) ? type : '', status, order, limit: 2 });
+            const next = queue.data?.messages?.find(item => String(item.id) !== messageId);
+            if (next) {
+              router.push('/admin/messages/' + next.id + suffix);
+              return;
+            }
+            addToast(tw('savedQueueClear'), { type: 'info' });
+          } catch {
+            addToast(tw('nextLoadFailed'), { type: 'error' });
+          }
+        }
+        await refetch();
       } else {
-        throw new Error(res.message || 'Αποτυχία αποστολής απάντησης.');
+        throw new Error(res.message || t('replyFailed'));
       }
     } catch (err) {
       addToast(err.message, { type: 'error' });
@@ -139,25 +168,14 @@ function MessageDetailContent() {
     try {
       const res = await messageAPI.updateStatus(messageId, newStatus);
       if (res.success) {
-        addToast('Η κατάσταση ενημερώθηκε.', { type: 'success' });
+        addToast(t('statusSaved'), { type: 'success' });
         refetch();
       } else {
-        throw new Error(res.message || 'Αποτυχία ενημέρωσης κατάστασης.');
+        throw new Error(res.message || t('statusFailed'));
       }
     } catch (err) {
       addToast(err.message, { type: 'error' });
     }
-  };
-
-  const getTypeLabel = (type) => {
-    const labels = {
-      contact: 'Επικοινωνία',
-      moderator_application: 'Αίτηση Moderator',
-      general: 'Γενικό',
-      bug_report: 'Αναφορά Bug',
-      feature_request: 'Αίτημα Feature'
-    };
-    return labels[type] || type;
   };
 
   return (
@@ -166,24 +184,21 @@ function MessageDetailContent() {
         <div className="app-container max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-6 flex justify-between items-end">
             <div>
-              <Link href="/admin/messages" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
-                ← Επιστροφή στα μηνύματα
+              <Link href={'/admin/messages' + suffix} className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                {t('back')}
               </Link>
-              <h1 className="text-3xl font-bold mt-2">Λεπτομέρειες Μηνύματος</h1>
+              <h1 className="text-3xl font-bold mt-2">{t('detailTitle')}</h1>
             </div>
             {message && (
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-gray-700">Κατάσταση:</span>
+                <label htmlFor="messageStatus" className="text-sm font-medium text-gray-700">{t('status')}</label>
                 <select
+                  id="messageStatus"
                   value={message.status}
                   onChange={(e) => handleStatusChange(e.target.value)}
                   className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 >
-                  <option value="pending">Εκκρεμεί</option>
-                  <option value="read">Αναγνωσμένο</option>
-                  <option value="in_progress">Σε εξέλιξη</option>
-                  <option value="responded">Απαντήθηκε</option>
-                  <option value="archived">Αρχειοθετημένο</option>
+                  {messageStatuses.map(status => <option key={status} value={status}>{t('statuses.' + status)}</option>)}
                 </select>
               </div>
             )}
@@ -191,19 +206,19 @@ function MessageDetailContent() {
 
           {loading && (
             <Card>
-              <p className="text-gray-500 text-center py-12">Φόρτωση...</p>
+              <p className="text-gray-500 text-center py-12">{t('loading')}</p>
             </Card>
           )}
 
           {error && (
             <Card>
-              <p className="text-red-600 text-center py-12">Αποτυχία φόρτωσης μηνύματος.</p>
+              <p className="text-red-600 text-center py-12">{t('detailLoadFailed')}</p>
             </Card>
           )}
 
           {!loading && !error && !message && (
             <Card>
-              <p className="text-gray-600 text-center py-12">Το μήνυμα δεν βρέθηκε.</p>
+              <p className="text-gray-600 text-center py-12">{t('notFound')}</p>
             </Card>
           )}
 
@@ -216,38 +231,32 @@ function MessageDetailContent() {
                       <div className="flex items-center gap-3 mb-1">
                         <h2 className="text-2xl font-bold text-gray-900">{message.subject}</h2>
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
-                          {getTypeLabel(message.type)}
+                          {messageTypes.includes(message.type) ? t('types.' + message.type) : message.type}
                         </span>
                       </div>
                       <p className="text-sm text-gray-500">
-                        Υποβλήθηκε στις {new Date(message.createdAt).toLocaleDateString('el-GR', {
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
+                        {t('submittedAt', { date: format.dateTime(new Date(message.createdAt), { dateStyle: 'medium', timeStyle: 'short' }) })}
                       </p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-b py-6">
                     <div>
-                      <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Αποστολέας</h3>
+                      <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('sender')}</h3>
                       <p className="text-gray-900 font-medium">
                         {message.user ? (
                           <Link href={`/users/${message.user.username}`} className="text-blue-600 hover:underline">
                             {message.user.firstNameNative} {message.user.lastNameNative} (@{message.user.username})
                           </Link>
                         ) : (
-                          message.name || 'Επισκέπτης'
+                          message.name || t('guest')
                         )}
                       </p>
                       <p className="text-gray-600 text-sm mt-1">{message.user?.email || message.email}</p>
                     </div>
                     {message.location && (
                       <div>
-                        <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Περιοχή Ενδιαφέροντος</h3>
+                        <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('interestLocation')}</h3>
                         <p className="text-gray-900 font-medium">{message.location.name}</p>
                         <p className="text-gray-600 text-xs mt-1 capitalize">{message.location.type}</p>
                       </div>
@@ -255,7 +264,7 @@ function MessageDetailContent() {
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Περιεχόμενο Μηνύματος</h3>
+                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">{t('content')}</h3>
                     <div className="bg-gray-100 rounded-xl p-5 text-gray-800 whitespace-pre-wrap leading-relaxed shadow-inner">
                       {message.message}
                     </div>
@@ -271,11 +280,11 @@ function MessageDetailContent() {
               {/* Response Form */}
               <Card>
                 <form onSubmit={handleSubmitResponse} className="space-y-6">
-                  <h3 className="text-xl font-bold text-gray-900">Απάντηση στο Μήνυμα</h3>
+                  <h3 className="text-xl font-bold text-gray-900">{t('replyTitle')}</h3>
 
                   <div>
                     <label htmlFor="response" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Το μήνυμά σας προς τον χρήστη
+                      {t('replyLabel')}
                     </label>
                     <textarea
                       id="response"
@@ -283,16 +292,16 @@ function MessageDetailContent() {
                       value={response}
                       onChange={(e) => setResponse(e.target.value)}
                       className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder-gray-400"
-                      placeholder="Γράψτε την απάντησή σας εδώ... (Ο χρήστης θα λάβει ειδοποίηση και email)"
+                      placeholder={t('replyPlaceholder')}
                     />
                     <p className="text-xs text-gray-400 mt-2">
-                      * Η απάντηση αυτή θα αποσταλεί μέσω email στον χρήστη και θα εμφανιστεί στις ειδοποιήσεις του.
+                      {t('replyDelivery')}
                     </p>
                   </div>
 
                   <div>
                     <label htmlFor="adminNotes" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Εσωτερικές σημειώσεις (ορατές μόνο σε διαχειριστές)
+                      {t('notesLabel')}
                     </label>
                     <textarea
                       id="adminNotes"
@@ -300,11 +309,15 @@ function MessageDetailContent() {
                       value={adminNotes}
                       onChange={(e) => setAdminNotes(e.target.value)}
                       className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder-gray-400"
-                      placeholder="Προσθέστε τυχόν εσωτερικές σημειώσεις για αυτό το μήνυμα..."
+                      placeholder={t('notesPlaceholder')}
                     />
                   </div>
 
-                  <div className="flex justify-end border-t pt-6">
+                  <div className="flex flex-wrap items-center justify-end gap-4 border-t pt-6">
+                    {['pending', 'read', 'in_progress'].includes(message.status) && <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={openNext} disabled={isSubmitting} onChange={event => setOpenNext(event.target.checked)} />
+                      {tw('openNextAfterSave')}
+                    </label>}
                     <button
                       type="submit"
                       disabled={isSubmitting || !response.trim()}
@@ -320,10 +333,10 @@ function MessageDetailContent() {
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                           </svg>
-                          Αποστολή...
+                          {t('sending')}
                         </span>
                       ) : (
-                        'Αποστολή Απάντησης'
+                        t('sendReply')
                       )}
                     </button>
                   </div>
@@ -333,15 +346,9 @@ function MessageDetailContent() {
               {message.respondedAt && (
                 <div className="bg-green-50 border border-green-200 rounded-2xl p-6 shadow-sm">
                   <div className="flex justify-between items-start mb-4">
-                    <h3 className="text-lg font-bold text-green-900">Τελευταία Απάντηση</h3>
+                    <h3 className="text-lg font-bold text-green-900">{t('lastResponse')}</h3>
                     <span className="text-xs font-medium text-green-700 bg-green-100 px-3 py-1 rounded-full">
-                      Στάλθηκε στις {new Date(message.respondedAt).toLocaleDateString('el-GR', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                      {t('sentAt', { date: format.dateTime(new Date(message.respondedAt), { dateStyle: 'medium', timeStyle: 'short' }) })}
                     </span>
                   </div>
                   <div className="text-green-800 whitespace-pre-wrap italic">
@@ -349,7 +356,7 @@ function MessageDetailContent() {
                   </div>
                   {message.responder && (
                     <p className="mt-4 text-sm text-green-700 font-medium">
-                      — Απαντήθηκε από {message.responder.firstNameNative} {message.responder.lastNameNative} (@{message.responder.username})
+                      {t('answeredBy', { name: '@' + message.responder.username })}
                     </p>
                   )}
                 </div>

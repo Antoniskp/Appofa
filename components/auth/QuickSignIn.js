@@ -19,8 +19,9 @@ import EmailCodeForm from './EmailCodeForm';
  * @param {(signingIn: boolean) => void} onPendingChange - see EmailCodeForm
  * @param {string} returnTo - safe relative path to come back to after Google sign-in
  * @param {boolean} autoFocus - focus the email field on mount
+ * @param {boolean} persistCodeRequest - restore the code step after a page reload
  */
-export default function QuickSignIn({ onSuccess, onPendingChange, returnTo, autoFocus = false }) {
+export default function QuickSignIn({ onSuccess, onPendingChange, returnTo, autoFocus = false, persistCodeRequest = false }) {
   const t = useTranslations('auth');
   const { config: oauthConfig } = useOAuthConfig();
   const [redirecting, setRedirecting] = useState(false);
@@ -50,7 +51,7 @@ export default function QuickSignIn({ onSuccess, onPendingChange, returnTo, auto
         </>
       )}
       {error && <AlertMessage message={error} />}
-      <EmailCodeForm onSuccess={onSuccess} onPendingChange={onPendingChange} autoFocus={autoFocus} />
+      <EmailCodeForm onSuccess={onSuccess} onPendingChange={onPendingChange} autoFocus={autoFocus} persistCodeRequest={persistCodeRequest} />
       <p className="text-xs leading-5 text-gray-500">
         {t('code_terms_prefix')}{' '}
         <Link href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{t('terms_link')}</Link>{' '}

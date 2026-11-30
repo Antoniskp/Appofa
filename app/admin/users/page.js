@@ -3,7 +3,7 @@
 import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 
 import { useState, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { TrashIcon, ShieldCheckIcon, UserGroupIcon, ShieldExclamationIcon, UserIcon } from '@heroicons/react/24/outline';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/ToastProvider';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { StatsCard } from '@/components/ui/Card';
-import { ConfirmDialog } from '@/components/ui/Modal';
+import Modal, { ConfirmDialog } from '@/components/ui/Modal';
 import Tooltip from '@/components/ui/Tooltip';
 import { TooltipIconButton } from '@/components/ui/Tooltip';
 import Pagination from '@/components/ui/Pagination';
@@ -23,12 +23,15 @@ import AdminHeader from '@/components/admin/AdminHeader';
 const USERS_PER_PAGE = 20;
 
 function AdminUsersContent() {
+  const t = useTranslations('adminUsers');
+  const format = useFormatter();
   const tConsultations = useTranslations('consultations');
   const tVoting = useTranslations('democracy');
   const { user } = useAuth();
   const { addToast } = useToast();
 
   // Filters
+  const [userId, setUserId] = useAdminQueryState('userId', 0);
   const [searchQuery, setSearchQuery] = useAdminQueryState('search', '');
   const [searchInput, setSearchInput] = useState(searchQuery);
   useEffect(() => setSearchInput(searchQuery), [searchQuery]);
@@ -38,6 +41,8 @@ function AdminUsersContent() {
   const [page, setPage] = useAdminQueryState('page', 1);
 
   // Dialogs
+  const [roleChange, setRoleChange] = useState(null);
+  const [updatingRole, setUpdatingRole] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [verifyingUserId, setVerifyingUserId] = useState(null);
@@ -49,6 +54,7 @@ function AdminUsersContent() {
   const { data: usersData, loading, error, refetch } = useAsyncData(
     async () => {
       const params = { page, limit: USERS_PER_PAGE };
+      if (userId) params.userId = userId;
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (roleFilter) params.role = roleFilter;
       if (verifiedFilter) params.verified = verifiedFilter;
@@ -57,9 +63,9 @@ function AdminUsersContent() {
       if (response.success) {
         return response.data;
       }
-      throw new Error(response.message || 'Αποτυχία φόρτωσης χρηστών.');
+      throw new Error(response.message || t('loadFailed'));
     },
-    [page, searchQuery, roleFilter, verifiedFilter, placeholderFilter],
+    [page, userId, searchQuery, roleFilter, verifiedFilter, placeholderFilter],
     {
       initialData: { users: [], stats: null, pagination: { currentPage: 1, totalPages: 1, totalItems: 0 } },
     }
@@ -72,31 +78,34 @@ function AdminUsersContent() {
   // Handle search submit (debounced by Enter or button)
   const handleSearch = (e) => {
     e?.preventDefault?.();
+    setUserId(0);
     setSearchQuery(searchInput);
     setPage(1);
   };
 
-  // Role change — moderator assignments are now managed from the location page
-  const handleRoleChange = async (targetUser, newRole) => {
-    if (newRole === 'moderator') {
-      // Direct admin to manage moderator assignments from the location edit page
-      addToast(
-        'Για να αναθέσετε ρόλο συντονιστή, επεξεργαστείτε την τοποθεσία από τη σελίδα διαχείρισης τοποθεσιών.',
-        { type: 'info' }
-      );
+  function requestRoleChange(target, role) {
+    if (target.role === role) return;
+    if (role === 'moderator') {
+      addToast(t('manageModeratorAtLocation'), { type: 'info' });
       return;
     }
+    setRoleChange({ target, role });
+  }
 
+  async function confirmRoleChange() {
+    if (!roleChange || updatingRole) return;
+    setUpdatingRole(true);
     try {
-      const response = await authAPI.updateUserRole(targetUser.id, newRole);
-      if (response.success) {
-        await refetch();
-        addToast('Ο ρόλος ενημερώθηκε επιτυχώς!', { type: 'success' });
-      }
+      await authAPI.updateUserRole(roleChange.target.id, roleChange.role);
+      await refetch();
+      addToast(t('roleSaved'), { type: 'success' });
+      setRoleChange(null);
     } catch (error) {
-      addToast(`Αποτυχία αλλαγής ρόλου: ${error.message}`, { type: 'error' });
+      addToast(t('roleFailed', { error: error.message }), { type: 'error' });
+    } finally {
+      setUpdatingRole(false);
     }
-  };
+  }
 
   // Verify user
   const handleVerifyUser = async (targetUser, isVerified) => {
@@ -105,10 +114,10 @@ function AdminUsersContent() {
       const response = await authAPI.verifyUser(targetUser.id, isVerified);
       if (response.success) {
         await refetch();
-        addToast(isVerified ? 'Ο χρήστης επαληθεύτηκε!' : 'Η επαλήθευση αφαιρέθηκε!', { type: 'success' });
+        addToast(isVerified ? t('verifiedSaved') : t('verificationRemoved'), { type: 'success' });
       }
     } catch (error) {
-      addToast(`Αποτυχία ενημέρωσης: ${error.message}`, { type: 'error' });
+      addToast(t('verificationFailed', { error: error.message }), { type: 'error' });
     } finally {
       setVerifyingUserId(null);
     }
@@ -156,9 +165,9 @@ function AdminUsersContent() {
     try {
       await authAPI.adminDeleteUser(deleteTarget.id);
       await refetch();
-      addToast('Ο χρήστης διαγράφηκε επιτυχώς.', { type: 'success' });
+      addToast(t('deleteSaved'), { type: 'success' });
     } catch (error) {
-      addToast(`Αποτυχία διαγραφής: ${error.message}`, { type: 'error' });
+      addToast(t('deleteFailed', { error: error.message }), { type: 'error' });
     } finally {
       setDeleteDialogOpen(false);
       setDeleteTarget(null);
@@ -170,16 +179,16 @@ function AdminUsersContent() {
     <AdminLayout>
       <div className="bg-gray-50 min-h-screen py-8">
         <div className="app-container">
-          <AdminHeader title="Διαχείριση Χρηστών" subtitle={error ? 'Αποτυχία φόρτωσης χρηστών' : loading ? 'Φόρτωση…' : `${pagination.totalItems} ${placeholderFilter === 'false' ? 'εγγεγραμμένοι χρήστες' : 'προφίλ'} με τα επιλεγμένα φίλτρα`} />
+          <AdminHeader title={t('title')} subtitle={error ? t('loadFailed') : loading ? t('loading') : t(placeholderFilter === 'false' ? 'userMatches' : 'profileMatches', { count: pagination.totalItems })} />
 
           {/* Stats Cards */}
           {!loading && !error && stats?.byRole && (
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-              <StatsCard title={placeholderFilter === 'false' ? 'Εγγεγραμμένοι χρήστες' : 'Προφίλ'} value={stats.total || 0} icon={UserGroupIcon} />
-              <StatsCard title="Διαχειριστές" value={stats.byRole.admin || 0} icon={ShieldCheckIcon} />
-              <StatsCard title="Συντονιστές" value={stats.byRole.moderator || 0} icon={ShieldExclamationIcon} />
-              <StatsCard title="Αρθρογράφοι" value={stats.byRole.editor || 0} icon={UserIcon} />
-              <StatsCard title="Χρήστες" value={stats.byRole.viewer || 0} icon={UserIcon} />
+              <StatsCard title={t(placeholderFilter === 'false' ? 'registered' : 'profiles')} value={stats.total || 0} icon={UserGroupIcon} />
+              <StatsCard title={t('admins')} value={stats.byRole.admin || 0} icon={ShieldCheckIcon} />
+              <StatsCard title={t('moderators')} value={stats.byRole.moderator || 0} icon={ShieldExclamationIcon} />
+              <StatsCard title={t('editors')} value={stats.byRole.editor || 0} icon={UserIcon} />
+              <StatsCard title={t('viewers')} value={stats.byRole.viewer || 0} icon={UserIcon} />
             </div>
           )}
 
@@ -187,68 +196,69 @@ function AdminUsersContent() {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
             <form onSubmit={handleSearch} className="flex flex-wrap gap-3 items-end">
               <div className="flex-1 min-w-[200px]">
-                <label htmlFor="userSearch" className="block text-xs font-medium text-gray-500 mb-1">Αναζήτηση</label>
+                <label htmlFor="userSearch" className="block text-xs font-medium text-gray-500 mb-1">{t('search')}</label>
                 <input
                   id="userSearch"
                   type="text"
-                  placeholder="Όνομα, email, username..."
+                  placeholder={t('searchPlaceholder')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
-                <label htmlFor="roleFilter" className="block text-xs font-medium text-gray-500 mb-1">Ρόλος</label>
+                <label htmlFor="roleFilter" className="block text-xs font-medium text-gray-500 mb-1">{t('role')}</label>
                 <select
                   id="roleFilter"
                   value={roleFilter}
                   onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
                   className="max-w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Όλοι</option>
-                  <option value="admin">Διαχειριστής</option>
-                  <option value="moderator">Συντονιστής</option>
-                  <option value="editor">Αρθρογράφος</option>
-                  <option value="viewer">Χρήστης</option>
+                  <option value="">{t('all')}</option>
+                  <option value="admin">{t('roles.admin')}</option>
+                  <option value="moderator">{t('roles.moderator')}</option>
+                  <option value="editor">{t('roles.editor')}</option>
+                  <option value="viewer">{t('roles.viewer')}</option>
                 </select>
               </div>
               <div>
-                <label htmlFor="verifiedFilter" className="block text-xs font-medium text-gray-500 mb-1">Επαλήθευση</label>
+                <label htmlFor="verifiedFilter" className="block text-xs font-medium text-gray-500 mb-1">{t('verification')}</label>
                 <select
                   id="verifiedFilter"
                   value={verifiedFilter}
                   onChange={(e) => { setVerifiedFilter(e.target.value); setPage(1); }}
                   className="max-w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Όλοι</option>
-                  <option value="true">Επαληθευμένοι</option>
-                  <option value="false">Μη επαληθευμένοι</option>
+                  <option value="">{t('all')}</option>
+                  <option value="true">{t('verified')}</option>
+                  <option value="false">{t('unverified')}</option>
                 </select>
               </div>
               <div className="min-w-0 w-full sm:w-auto">
-                <label htmlFor="placeholderFilter" className="block text-xs font-medium text-gray-500 mb-1">Τύπος</label>
+                <label htmlFor="placeholderFilter" className="block text-xs font-medium text-gray-500 mb-1">{t('type')}</label>
                 <select
                   id="placeholderFilter"
                   value={placeholderFilter}
                   onChange={(e) => { setPlaceholderFilter(e.target.value); setPage(1); }}
                   className="max-w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="false">Εγγεγραμμένοι χρήστες</option>
-                  <option value="true">Προφίλ προσώπων (χωρίς λογαριασμό)</option>
-                  <option value="all">Όλοι οι λογαριασμοί και τα προφίλ</option>
+                  <option value="false">{t('registered')}</option>
+                  <option value="true">{t('placeholderProfiles')}</option>
+                  <option value="all">{t('allProfiles')}</option>
                 </select>
               </div>
               <button
                 type="submit"
                 className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
               >
-                Αναζήτηση
+                {t('search')}
               </button>
-              {(searchQuery || roleFilter || verifiedFilter || placeholderFilter !== 'false') && (
+              {(userId > 0 || searchQuery || roleFilter || verifiedFilter || placeholderFilter !== 'false') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchInput('');
+                    setUserId(0);
                     setSearchQuery('');
                     setRoleFilter('');
                     setVerifiedFilter('');
@@ -257,20 +267,20 @@ function AdminUsersContent() {
                   }}
                   className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
                 >
-                  Καθαρισμός
+                  {t('clear')}
                 </button>
               )}
             </form>
           </div>
 
-          <p className="mb-4 text-sm text-gray-500">Οι εγγεγραμμένοι χρήστες δεν περιλαμβάνουν αδιεκδίκητα προφίλ προσώπων ή αιτήματα διεκδίκησης.</p>
-          {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{error} <button type="button" className="ml-2 underline" onClick={refetch}>Δοκιμάστε ξανά</button></div>}
+          <p className="mb-4 text-sm text-gray-500">{t('registeredHelp')}</p>
+          {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{error} <button type="button" className="ml-2 underline" onClick={refetch}>{t('retry')}</button></div>}
           {/* Users Table */}
           {loading && <SkeletonLoader count={5} type="card" />}
 
           {!loading && !error && users.length === 0 && (
             <div className="text-center py-12 text-gray-500 bg-white rounded-xl shadow-sm border border-gray-200">
-              Δεν βρέθηκαν χρήστες.
+              {t('empty')}
             </div>
           )}
 
@@ -280,14 +290,14 @@ function AdminUsersContent() {
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Χρήστης</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('user')}</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Email</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Ρόλος</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Αναθέσεις Συντονιστή</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Τοποθεσία</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Εγγραφή</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Κατάσταση</th>
-                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Ενέργειες</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('role')}</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('moderatorAssignments')}</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('location')}</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('joined')}</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('status')}</th>
+                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">{t('actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -303,7 +313,7 @@ function AdminUsersContent() {
                           </p>
                           {u.claimStatus !== null && u.claimStatus !== undefined && (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-600 mt-0.5">
-                              {u.claimStatus === 'unclaimed' ? 'Αδιεκδίκητο' : u.claimStatus === 'pending' ? 'Σε Αναμονή' : 'Διεκδικημένο'}
+                              {u.claimStatus === 'unclaimed' ? t('claimUnclaimed') : u.claimStatus === 'pending' ? t('claimPending') : t('claimClaimed')}
                             </span>
                           )}
                           {user?.role === 'admin' && u.claimStatus === null && u.isVerified && (
@@ -329,16 +339,18 @@ function AdminUsersContent() {
 
                         {/* Role */}
                         <td className="px-4 py-3">
-                          <Tooltip content="Αλλαγή ρόλου χρήστη" position="top">
+                          <Tooltip content={t('roleChange')} position="top">
                             <select
                               value={u.role}
-                              onChange={(e) => handleRoleChange(u, e.target.value)}
+                              aria-label={t('roleFor', { name: u.username })}
+                              disabled={updatingRole}
+                              onChange={(e) => requestRoleChange(u, e.target.value)}
                               className="border border-gray-300 rounded px-2 py-1 text-sm"
                             >
-                              <option value="viewer">Χρήστης</option>
-                              <option value="editor">Αρθρογράφος</option>
-                              <option value="moderator">Συντονιστής</option>
-                              <option value="admin">Διαχειριστής</option>
+                              <option value="viewer">{t('roles.viewer')}</option>
+                              <option value="editor">{t('roles.editor')}</option>
+                              <option value="moderator">{t('roles.moderator')}</option>
+                              <option value="admin">{t('roles.admin')}</option>
                             </select>
                           </Tooltip>
                         </td>
@@ -354,13 +366,13 @@ function AdminUsersContent() {
                                     key={a.id}
                                     href={`/locations/${a.location?.slug || a.locationId}`}
                                     className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
-                                    title="Διαχείριση από τη σελίδα τοποθεσίας"
+                                    title={t('manageAtLocation')}
                                   >
                                     {a.location?.name || `#${a.locationId}`}
                                   </Link>
                                 ))}
                               {(u.locationRoleAssignments || []).filter((a) => a.roleKey === 'moderator').length === 0 && (
-                                <span className="text-xs text-amber-600 italic">Χωρίς τοποθεσία</span>
+                                <span className="text-xs text-amber-600 italic">{t('noLocation')}</span>
                               )}
                             </div>
                           ) : (
@@ -375,7 +387,7 @@ function AdminUsersContent() {
 
                         {/* Created */}
                         <td className="px-4 py-3 text-sm text-gray-600">
-                          {new Date(u.createdAt).toLocaleDateString('el-GR')}
+                          {format.dateTime(new Date(u.createdAt), { dateStyle: 'medium' })}
                         </td>
 
                         {/* Verified status */}
@@ -392,11 +404,11 @@ function AdminUsersContent() {
                             >
                               {verifyingUserId === u.id
                                 ? '...'
-                                : u.isVerified ? '✓ Επαληθευμένος' : 'Επαλήθευση'}
+                                : u.isVerified ? t('verifiedMark') : t('verifyAction')}
                             </button>
                           ) : (
                             <span className={`text-xs ${u.isVerified ? 'text-blue-600' : 'text-gray-400'}`}>
-                              {u.isVerified ? '✓ Επαληθευμένος' : '—'}
+                              {u.isVerified ? t('verifiedMark') : '—'}
                             </span>
                           )}
                         </td>
@@ -404,8 +416,8 @@ function AdminUsersContent() {
                         {/* Actions */}
                         <td className="px-4 py-3 text-right">
                           {user?.role === 'admin' && u.claimStatus === null && <div className="mb-2 flex flex-col items-end gap-1 text-xs font-medium text-blue-700">
-                            <Link href={`/admin/newsletter/campaigns/new?recipientUserId=${u.id}`}>Email user</Link>
-                            {!(u.homeLocationId || u.homeLocation?.id) && <Link href={`/admin/newsletter/campaigns/new?template=profile_location_el&recipientUserId=${u.id}`}>Location reminder</Link>}
+                            <Link href={`/admin/newsletter/campaigns/new?recipientUserId=${u.id}`}>{t('emailUser')}</Link>
+                            {!(u.homeLocationId || u.homeLocation?.id) && <Link href={`/admin/newsletter/campaigns/new?template=profile_location_el&recipientUserId=${u.id}`}>{t('locationReminder')}</Link>}
                             {u.pollVotingBlocked && <span className="text-red-700">{tVoting('votingSuspended')}</span>}
                             <button type="button" className="underline disabled:opacity-50" disabled={updatingVotingId !== null} onClick={() => setVotingTarget(u)}>
                               {tVoting(u.pollVotingBlocked ? 'restoreVoting' : 'suspendVoting')}
@@ -414,7 +426,7 @@ function AdminUsersContent() {
                           {user?.role === 'admin' && u.role !== 'admin' && u.id !== user?.id && u.claimStatus === null && (
                             <TooltipIconButton
                               icon={TrashIcon}
-                              tooltip="Διαγραφή χρήστη"
+                              tooltip={t('deleteTitle')}
                               onClick={() => {
                                 setDeleteTarget(u);
                                 setDeleteDialogOpen(true);
@@ -446,6 +458,18 @@ function AdminUsersContent() {
         </div>
       </div>
 
+      <Modal
+        isOpen={Boolean(roleChange)}
+        onClose={() => !updatingRole && setRoleChange(null)}
+        title={t('roleChange')}
+        size="sm"
+        footer={<>
+          <button type="button" disabled={updatingRole} onClick={() => setRoleChange(null)} className="rounded border px-4 py-2">{t('cancel')}</button>
+          <button type="button" disabled={updatingRole} onClick={confirmRoleChange} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">{t(updatingRole ? 'saving' : 'confirmRoleAction')}</button>
+        </>}
+      >
+        {roleChange && <p>{t('confirmRole', { name: roleChange.target.username, from: t('roles.' + roleChange.target.role), to: t('roles.' + roleChange.role) })}</p>}
+      </Modal>
       <ConfirmDialog
         isOpen={Boolean(votingTarget)}
         onClose={() => setVotingTarget(null)}
@@ -462,10 +486,10 @@ function AdminUsersContent() {
         isOpen={deleteDialogOpen}
         onClose={() => { setDeleteDialogOpen(false); setDeleteTarget(null); }}
         onConfirm={handleDeleteUser}
-        title="Διαγραφή Χρήστη"
-        message={`Είστε σίγουροι ότι θέλετε να διαγράψετε μόνιμα τον χρήστη "${deleteTarget?.username}"; Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.`}
-        confirmText="Διαγραφή"
-        cancelText="Ακύρωση"
+        title={t('deleteTitle')}
+        message={t('confirmDelete', { name: deleteTarget?.username || '' })}
+        confirmText={t('delete')}
+        cancelText={t('cancel')}
         variant="danger"
       />
     </AdminLayout>

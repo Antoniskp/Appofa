@@ -45,6 +45,7 @@ function ReportsContent() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState('');
+  const [openNext, setOpenNext] = useState(false);
 
   const { data: reports, loading, error, refetch } = useAsyncData(
     async () => {
@@ -83,17 +84,21 @@ function ReportsContent() {
     return response.data.article;
   }, [selectedReport?.contentType, selectedReport?.contentId], { initialData: null });
 
-  const reviewNext = async () => {
-    setReviewLoading(true);
-    setReviewError('');
+  const openNextReport = async () => {
     try {
-      const response = await reportAPI.getAll({ status: 'pending', ...(contentTypeFilter ? { contentType: contentTypeFilter } : {}), page: 1, limit: 2, order: 'asc' });
+      const response = await reportAPI.getAll({ status: 'pending', ...(contentTypeFilter ? { contentType: contentTypeFilter } : {}), page: 1, limit: 2, order });
       if (!response.success) throw new Error('Unavailable');
       const next = response.data.reports.find((report) => report.id !== selectedReport?.id);
       if (next) { setSelectedReport(null); setReportId(String(next.id)); }
       else setReviewSuccess(tw('queueClear'));
-    } catch { setReviewError(t('loadFailed')); }
-    finally { setReviewLoading(false); }
+    } catch { setReviewError(tw('nextLoadFailed')); }
+  };
+
+  const reviewNext = async () => {
+    setReviewLoading(true);
+    setReviewError('');
+    await openNextReport();
+    setReviewLoading(false);
   };
 
   const handleReview = async (action) => {
@@ -107,6 +112,7 @@ function ReportsContent() {
         setReviewSuccess(t('updated'));
         setSelectedReport(res.data.report);
         refetch();
+        if (openNext && ['mark_reviewed', 'dismiss', 'action'].includes(action)) await openNextReport();
       } else {
         setReviewError(res.message || t('reviewFailed'));
       }
@@ -145,6 +151,7 @@ function ReportsContent() {
         setReviewSuccess(t('deleted'));
         setSelectedReport(res.data.report);
         refetch();
+        if (openNext) await openNextReport();
       } else {
         setReviewError(res.message || t('partiallyDeleted'));
       }
@@ -336,6 +343,10 @@ function ReportsContent() {
 
               {reviewError && <div role="alert" className="mb-3 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">{reviewError}</div>}
               {reviewSuccess && <div role="status" className="mb-3 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">{reviewSuccess}</div>}
+              {isPendingOrReviewed && <label className="mb-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={openNext} disabled={reviewLoading} onChange={event => setOpenNext(event.target.checked)} />
+                {tw('openNextAfterSave')}
+              </label>}
 
               {!isFinalized && <button disabled={reviewLoading || adminNotes === (selectedReport.adminNotes || '')} onClick={() => handleReview('update_notes')} className="mb-3 text-blue-700 underline disabled:opacity-50">{t('saveNotes')}</button>}
               {/* Actions for pending / reviewed */}

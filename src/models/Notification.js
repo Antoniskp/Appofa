@@ -35,6 +35,7 @@ const Notification = sequelize.define('Notification', {
       'badge_earned',
       'mention',
       'report_resolved',
+      'user_registered',
       'system_announcement',
       'org_invite_received',
       'org_join_approved',

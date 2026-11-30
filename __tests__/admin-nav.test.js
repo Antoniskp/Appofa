@@ -26,6 +26,7 @@ describe('admin navigation registry', () => {
       'Queues',
       'People & Orgs',
       'Content',
+      'Communications',
       'Locations',
       'System',
     ]);

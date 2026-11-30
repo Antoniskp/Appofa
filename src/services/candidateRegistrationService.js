@@ -285,6 +285,7 @@ async function listRegistrations({
   userId,
   status = 'approved',
   source,
+  order,
   includeDescendants = true,
   viewer = null,
 } = {}) {
@@ -359,7 +360,7 @@ async function listRegistrations({
     ],
     limit: limitNum,
     offset,
-    order: [['createdAt', 'DESC']],
+    order: [['createdAt', isStaff && order === 'asc' ? 'ASC' : 'DESC'], ['id', 'ASC']],
   });
 
   return {

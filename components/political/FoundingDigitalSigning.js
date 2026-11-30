@@ -71,7 +71,7 @@ export default function FoundingDigitalSigning({ document, headingLevel = 3, onI
   const { user, loading } = useAuth();
 
   return (
-    <div id="digital-signing" className="mt-4 scroll-mt-24 space-y-3 border-t border-brand-border pt-4">
+    <div className="mt-2 space-y-3">
       <Heading className="font-semibold text-slate-900">{t('title')}</Heading>
       {document ? (
         <>

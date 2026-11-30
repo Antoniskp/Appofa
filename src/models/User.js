@@ -139,6 +139,11 @@ const User = sequelize.define('User', {
     },
     onDelete: 'SET NULL'
   },
+  registrationAreaPending: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
   electoralDistrictSlug: {
     type: DataTypes.STRING,
     allowNull: true

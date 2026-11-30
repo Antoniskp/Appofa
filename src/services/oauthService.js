@@ -2,7 +2,8 @@ const axios = require('axios');
 const { User } = require('../models');
 const { generateState, validateState, isOAuthConfigured } = require('../utils/oauthHelpers');
 const { encryptToken } = require('../utils/encryption');
-const { generateToken } = require('./authService');
+const { generateToken, generateSignupUsername, findUserByEmail, createRegisteredUser } = require('./authService');
+const { normalizeEmail } = require('../utils/validators');
 require('dotenv').config();
 
 class OAuthRedirectError extends Error {
@@ -11,6 +12,17 @@ class OAuthRedirectError extends Error {
     this.redirectUrl = redirectUrl;
     this.name = 'OAuthRedirectError';
   }
+}
+
+async function getOAuthSignupEmail(frontendUrl, address) {
+  const email = normalizeEmail(address).value;
+  if (!email) throw new OAuthRedirectError(`${frontendUrl}/login?error=oauth_email_unverified`);
+
+  // Existing accounts connect new providers explicitly from profile settings.
+  if (await findUserByEmail(email)) {
+    throw new OAuthRedirectError(`${frontendUrl}/login?error=oauth_link_required`);
+  }
+  return email;
 }
 
 function initiateGithubOAuth(mode, userId) {
@@ -61,11 +73,6 @@ async function handleGithubCallback(code, state) {
   });
   const githubUser = userResponse.data;
 
-  const emailsResponse = await axios.get('https://api.github.com/user/emails', {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  });
-  const primaryEmail = emailsResponse.data.find((e) => e.primary)?.email || githubUser.email;
-
   if (stateData.mode === 'link') {
     if (!stateData.userId) {
       throw new OAuthRedirectError(`${frontendUrl}/profile?error=unauthorized`);
@@ -107,38 +114,26 @@ async function handleGithubCallback(code, state) {
       }
       await user.save();
     } else {
-      const existingEmailUser = await User.findOne({
-        where: { email: primaryEmail }
+      const emailsResponse = await axios.get('https://api.github.com/user/emails', {
+        headers: { Authorization: `Bearer ${accessToken}` }
       });
+      const primaryAddress = emailsResponse.data.find((address) => address.primary && address.verified === true);
+      const email = await getOAuthSignupEmail(frontendUrl, primaryAddress?.email);
+      const nameParts = (githubUser.name || '').split(' ');
 
-      if (existingEmailUser) {
-        existingEmailUser.githubId = githubUser.id.toString();
-        existingEmailUser.githubAccessToken = encryptToken(accessToken);
-        existingEmailUser.githubAvatar = githubUser.avatar_url || null;
-        if (!existingEmailUser.avatar && githubUser.avatar_url) {
-          existingEmailUser.avatar = githubUser.avatar_url;
-        }
-        await existingEmailUser.save();
-        user = existingEmailUser;
-      } else {
-        const username = githubUser.login || `github_${githubUser.id}`;
-        const name = githubUser.name || '';
-        const nameParts = name.split(' ');
-
-        user = await User.create({
-          username,
-          email: primaryEmail,
-          githubId: githubUser.id.toString(),
-          githubAccessToken: encryptToken(accessToken),
-          githubAvatar: githubUser.avatar_url || null,
-          firstNameNative: nameParts[0] || githubUser.login,
-          lastNameNative: nameParts.slice(1).join(' ') || '',
-          avatar: githubUser.avatar_url,
-          role: 'viewer',
-          emailVerified: true
-        });
-        isNewUser = true;
-      }
+      user = await createRegisteredUser({
+        username: generateSignupUsername(),
+        email,
+        githubId: githubUser.id.toString(),
+        githubAccessToken: encryptToken(accessToken),
+        githubAvatar: githubUser.avatar_url || null,
+        firstNameNative: nameParts[0] || githubUser.login,
+        lastNameNative: nameParts.slice(1).join(' ') || '',
+        avatar: githubUser.avatar_url,
+        role: 'viewer',
+        emailVerified: true
+      });
+      isNewUser = true;
     }
 
     const token = generateToken(user);
@@ -262,38 +257,22 @@ async function handleGoogleCallback(code, state) {
       }
       await user.save();
     } else {
-      const existingEmailUser = await User.findOne({
-        where: { email: googleUser.email }
+      const email = await getOAuthSignupEmail(frontendUrl, googleUser.verified_email === true ? googleUser.email : null);
+      const nameParts = (googleUser.name || '').split(' ');
+
+      user = await createRegisteredUser({
+        username: generateSignupUsername(),
+        email,
+        googleId: googleUser.id.toString(),
+        googleAccessToken: encryptToken(accessToken),
+        googleAvatar: googleUser.picture || null,
+        firstNameNative: googleUser.given_name || nameParts[0] || '',
+        lastNameNative: googleUser.family_name || nameParts.slice(1).join(' ') || '',
+        avatar: googleUser.picture,
+        role: 'viewer',
+        emailVerified: true
       });
-
-      if (existingEmailUser) {
-        existingEmailUser.googleId = googleUser.id.toString();
-        existingEmailUser.googleAccessToken = encryptToken(accessToken);
-        existingEmailUser.googleAvatar = googleUser.picture || null;
-        if (!existingEmailUser.avatar && googleUser.picture) {
-          existingEmailUser.avatar = googleUser.picture;
-        }
-        await existingEmailUser.save();
-        user = existingEmailUser;
-      } else {
-        const username = googleUser.email.split('@')[0] || `google_${googleUser.id}`;
-        const name = googleUser.name || '';
-        const nameParts = name.split(' ');
-
-        user = await User.create({
-          username,
-          email: googleUser.email,
-          googleId: googleUser.id.toString(),
-          googleAccessToken: encryptToken(accessToken),
-          googleAvatar: googleUser.picture || null,
-          firstNameNative: googleUser.given_name || nameParts[0] || '',
-          lastNameNative: googleUser.family_name || nameParts.slice(1).join(' ') || '',
-          avatar: googleUser.picture,
-          role: 'viewer',
-          emailVerified: true
-        });
-        isNewUser = true;
-      }
+      isNewUser = true;
     }
 
     const token = generateToken(user);

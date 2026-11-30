@@ -76,10 +76,14 @@ test('does not correct an OAuth account address', async () => {
 
 test('reports mail delivery failure instead of claiming that a message was sent', async () => {
   const { user } = await register();
+  const previousToken = lastToken();
   sendMail.mockRejectedValueOnce(new Error('mail offline'));
   const log = jest.spyOn(console, 'error').mockImplementation(() => {});
   try {
-    await expect(authService.resendVerificationEmail(user.id)).rejects.toMatchObject({ status: 503 });
+    await expect(authService.resendVerificationEmail(user.id, 'corrected@example.com')).rejects.toMatchObject({ status: 503 });
+    await user.reload();
+    expect(user.email).toBe('private.name@example.com');
+    await expect(authService.verifyEmailWithToken(previousToken)).resolves.toBeDefined();
   } finally { log.mockRestore(); }
 });
 

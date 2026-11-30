@@ -62,6 +62,11 @@ function PolicyVote({ user }) {
         {state.voteError && <p role="alert">Η ψήφος δεν καταχωρίστηκε. Δοκίμασε ξανά.</p>}
       </>}
     </>}
+    {user && (
+      <Link className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline" href="/profile#party-alignment" scroll={false}>
+        {t('policy_results_link')}
+      </Link>
+    )}
   </article>;
 }
 

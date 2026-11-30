@@ -15,19 +15,22 @@
 
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { sequelize, User, EmailLoginCode } = require('../models');
+const { EmailLoginCode } = require('../models');
 const { sendMail } = require('./mailService');
 const newsletterService = require('./newsletterService');
 const { normalizeEmail } = require('../utils/validators');
 const { PROFILE_VISIBILITY } = require('../utils/profileVisibility');
-const { ServiceError, generateToken } = require('./authService');
+const { ServiceError, generateToken, generateSignupUsername, findUserByEmail, createRegisteredUser } = require('./authService');
 
 const CODE_LENGTH = 6;
 const CODE_TTL_MINUTES = 10;
 const MAX_VERIFY_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
 const MAX_CODES_PER_HOUR = 5;
+const HOUR_MS = 60 * 60 * 1000;
 const SUPPORTED_LOCALES = ['el', 'en', 'ro'];
+
+const secondsUntil = (deadline, now) => Math.max(0, Math.ceil((deadline - now) / 1000));
 
 const normalizeLocale = (locale) => {
   const value = String(locale || '').toLowerCase();
@@ -80,11 +83,6 @@ const timingSafeEqualHex = (a, b) => {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
-const findUserByEmail = (email, options = {}) => User.findOne({
-  where: sequelize.where(sequelize.fn('lower', sequelize.col('email')), email),
-  ...options,
-});
-
 async function sendCodeEmail(email, code, locale) {
   const copy = codeCopy[normalizeLocale(locale)];
   const spacedCode = `${code.slice(0, 3)} ${code.slice(3)}`;
@@ -107,7 +105,7 @@ async function sendCodeEmail(email, code, locale) {
 /**
  * Send a sign-in code. The response is the same whether or not an account
  * exists, so the endpoint cannot be used to discover registered addresses.
- * @returns {Promise<{ cooldownSeconds: number }>}
+ * @returns {Promise<{ cooldownSeconds: number, expiresInSeconds: number }>}
  */
 async function requestEmailCode({ email, locale } = {}) {
   const emailResult = normalizeEmail(email);
@@ -116,37 +114,31 @@ async function requestEmailCode({ email, locale } = {}) {
 
   const now = Date.now();
   const recentCodes = await EmailLoginCode.findAll({
-    where: { email: normalizedEmail, createdAt: { [Op.gt]: new Date(now - 60 * 60 * 1000) } },
-    order: [['createdAt', 'DESC']],
+    where: { email: normalizedEmail, createdAt: { [Op.gt]: new Date(now - HOUR_MS) } },
+    order: [['createdAt', 'DESC'], ['id', 'DESC']],
+    limit: MAX_CODES_PER_HOUR,
   });
 
   const latest = recentCodes[0];
-  if (latest) {
-    const secondsSinceLatest = Math.floor((now - new Date(latest.createdAt).getTime()) / 1000);
-    if (secondsSinceLatest < RESEND_COOLDOWN_SECONDS) {
-      const error = new ServiceError(429, 'Please wait before requesting another code.');
-      error.code = 'EMAIL_CODE_COOLDOWN';
-      error.retryAfter = RESEND_COOLDOWN_SECONDS - secondsSinceLatest;
-      throw error;
-    }
-  }
-  if (recentCodes.length >= MAX_CODES_PER_HOUR) {
-    const error = new ServiceError(429, 'Too many codes requested for this address. Please try again later.');
-    error.code = 'EMAIL_CODE_HOURLY_LIMIT';
-    error.retryAfter = 60 * 60;
+  const hourlyWaitSeconds = recentCodes.length === MAX_CODES_PER_HOUR
+    ? secondsUntil(recentCodes.at(-1).createdAt.getTime() + HOUR_MS, now)
+    : 0;
+  const cooldownSeconds = latest
+    ? secondsUntil(latest.createdAt.getTime() + RESEND_COOLDOWN_SECONDS * 1000, now)
+    : 0;
+  if (cooldownSeconds || hourlyWaitSeconds) {
+    const error = new ServiceError(429, 'Please wait before requesting another code.');
+    error.code = hourlyWaitSeconds >= cooldownSeconds ? 'EMAIL_CODE_HOURLY_LIMIT' : 'EMAIL_CODE_COOLDOWN';
+    error.retryAfter = Math.max(cooldownSeconds, hourlyWaitSeconds);
     throw error;
   }
 
   const code = generateCode();
-  // A new code replaces every earlier unused code for this address.
-  await EmailLoginCode.update(
-    { consumedAt: new Date(now) },
-    { where: { email: normalizedEmail, consumedAt: null } }
-  );
+  const expiresInSeconds = CODE_TTL_MINUTES * 60;
   const record = await EmailLoginCode.create({
     email: normalizedEmail,
     codeHash: hashCode(normalizedEmail, code),
-    expiresAt: new Date(now + CODE_TTL_MINUTES * 60 * 1000),
+    expiresAt: new Date(now + expiresInSeconds * 1000),
   });
 
   try {
@@ -157,7 +149,16 @@ async function requestEmailCode({ email, locale } = {}) {
     throw new ServiceError(503, 'The code could not be sent. Please try again.');
   }
 
-  return { cooldownSeconds: RESEND_COOLDOWN_SECONDS };
+  const deliveredAt = new Date();
+  await record.update({ deliveredAt, expiresAt: new Date(deliveredAt.getTime() + expiresInSeconds * 1000) });
+  const nextResendAt = record.createdAt.getTime() + RESEND_COOLDOWN_SECONDS * 1000;
+  const nextHourlySlotAt = recentCodes.length === MAX_CODES_PER_HOUR - 1
+    ? recentCodes.at(-1).createdAt.getTime() + HOUR_MS
+    : 0;
+  return {
+    cooldownSeconds: secondsUntil(Math.max(nextResendAt, nextHourlySlotAt), Date.now()),
+    expiresInSeconds,
+  };
 }
 
 const invalidCodeError = (code = 'EMAIL_CODE_INVALID', message = 'The code is incorrect or has expired.') => {
@@ -178,11 +179,13 @@ async function verifyEmailCode({ email, code, locale, newsletterOptIn } = {}) {
   const normalizedCode = normalizeCode(code);
   if (normalizedCode.length !== CODE_LENGTH) throw invalidCodeError();
 
+  // Pending sends leave the previously delivered code in place. A consumed
+  // replacement still takes precedence over every earlier code.
   const record = await EmailLoginCode.findOne({
-    where: { email: normalizedEmail, consumedAt: null },
-    order: [['createdAt', 'DESC']],
+    where: { email: normalizedEmail, deliveredAt: { [Op.ne]: null } },
+    order: [['id', 'DESC']],
   });
-  if (!record) throw invalidCodeError();
+  if (!record || record.consumedAt) throw invalidCodeError();
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
     throw invalidCodeError('EMAIL_CODE_EXPIRED', 'The code has expired. Request a new one.');
   }
@@ -226,8 +229,8 @@ async function verifyEmailCode({ email, code, locale, newsletterOptIn } = {}) {
     }
   } else {
     try {
-      user = await User.create({
-        username: `citizen-${crypto.randomBytes(12).toString('hex')}`,
+      user = await createRegisteredUser({
+        username: generateSignupUsername(),
         email: normalizedEmail,
         password: null,
         role: 'viewer',

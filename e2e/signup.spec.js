@@ -128,12 +128,13 @@ test('founding initiative signup returns to the signing interest form', async ({
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'el', domain: '127.0.0.1', path: '/' }]);
   await page.goto('/founding-initiative');
 
-  const join = page.getByRole('link', { name: founding.joinAction, exact: true });
-  await expect(join).toHaveAccessibleDescription(founding.joinNote);
+  const join = page.getByRole('link', { name: founding.signingActions.pending, exact: true });
+  await expect(join).toHaveAccessibleDescription(founding.signingNotes.pending);
   const documents = founding.documents;
   await page.getByRole('link', { name: documents.heroAction, exact: true }).click();
   await expect(page).toHaveURL(/\/founding-initiative#proclamation$/);
   const review = page.getByRole('region', { name: documents.title, exact: true });
+  await expect(review.getByRole('heading', { name: founding.proclamation.summaryTitle })).toBeVisible();
   const currentDocuments = [
     ['proclamation', 'founding-proclamation', 2],
     ['statement', 'founding-statement', 2],
@@ -144,6 +145,7 @@ test('founding initiative signup returns to the signing interest form', async ({
     const heading = page.getByRole('heading', { name: documents[key].title, exact: true });
     const card = review.getByRole('listitem').filter({ has: heading });
     await expect(card.getByText(documents.version.replace('{number}', String(version)))).toBeVisible();
+    await expect(card).toContainText(documents[key].changes[`v${version}`]);
     const href = `/documents/founding-initiative/${slug}-v${version}.el.pdf`;
     await expect(card.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
     const pdf = await page.request.get(href);
@@ -177,9 +179,34 @@ test('founding initiative signup returns to the signing interest form', async ({
 
   const progress = page.getByRole('region', { name: founding.signatures.signingInterestTitle, exact: true });
   await expect(progress.getByRole('status')).toHaveText('1 άτομο έχει δηλώσει ενδιαφέρον για υπογραφή');
+  await expect(progress.getByRole('progressbar')).toHaveAttribute('value', '0');
   await form.getByRole('button', { name: founding.withdrawInterest, exact: true }).click();
   await expect(page.getByText(founding.interestWithdrawn, { exact: true })).toBeVisible();
   await expect(progress.getByRole('status')).toHaveText('0 άτομα έχουν δηλώσει ενδιαφέρον για υπογραφή');
+});
+
+test('founding initiative signing action follows document and gov.gr availability', async ({ page }) => {
+  const founding = en.foundingInitiative;
+  const document = { version: 'Test final', pdfUrl: '/documents/founding-initiative/founding-proclamation-v2.el.pdf', sha256: 'a'.repeat(64) };
+  let digitalOpen = false;
+
+  await page.route('**/api/founding-initiative/progress', route => route.fulfill({ json: {
+    success: true,
+    data: { document, govGrEnabled: digitalOpen, verifiedCount: 0, signingInterestCount: 3, goal: 200 },
+  } }));
+
+  await page.goto('/founding-initiative');
+  await expect(page.getByText(founding.signingStage.documentReady, { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: founding.signingActions.documentReady })).toHaveAttribute('href', '#get-involved');
+  await expect(page.getByRole('link', { name: founding.digitalSigning.openGovGr })).toHaveCount(0);
+
+  digitalOpen = true;
+  await page.reload();
+  await page.getByRole('link', { name: founding.signingActions.open }).click();
+  await expect(page).toHaveURL(/\/founding-initiative#digital-signing$/);
+  const progress = page.getByRole('region', { name: founding.signatures.signingInterestTitle, exact: true });
+  await expect(progress.getByRole('link', { name: founding.signatures.viewDocument.replace('{version}', document.version) })).toHaveAttribute('href', document.pdfUrl);
+  await expect(progress.getByRole('link', { name: founding.digitalSigning.openGovGr })).toBeVisible();
 });
 
 test('signup opens a saved checklist without asking users to choose a role', async ({ page }) => {

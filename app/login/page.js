@@ -11,7 +11,7 @@ import OAuthButtons from '@/components/ui/OAuthButtons';
 import { authAPI } from '@/lib/api';
 import { useOAuthConfig } from '@/hooks/useOAuthConfig';
 import Button from '@/components/ui/Button';
-import { buildAuthPath, getAuthDestinationFromSearchParams, getPendingAuthDestination, resolveAuthDestination, saveReturnTo } from '@/lib/auth-redirect';
+import { buildAuthPath, getPendingAuthDestination, resolveAuthDestination, saveReturnTo } from '@/lib/auth-redirect';
 import AlertMessage from '@/components/ui/AlertMessage';
 import QuickSignIn from '@/components/auth/QuickSignIn';
 
@@ -34,12 +34,12 @@ function LoginForm() {
   const redirectStarted = useRef(false);
   // Email-code sign-in picks its own destination (onboarding for new accounts).
   const codeSignInOwnsRedirect = useRef(false);
-  const redirectAfterLogin = useCallback((destination) => {
+  const redirectAfterLogin = useCallback((fallback) => {
     // Both the login promise and the auth-state effect may finish together.
     // Consume the saved destination only once, or the second redirect goes home.
     if (redirectStarted.current) return;
     redirectStarted.current = true;
-    router.push(destination || resolveAuthDestination(searchParams));
+    router.push(resolveAuthDestination(searchParams, fallback));
   }, [router, searchParams]);
 
   useEffect(() => {
@@ -53,14 +53,8 @@ function LoginForm() {
         .then((response) => {
           if (response.success) {
             success(tAuth('welcome_redirect'));
-            // New OAuth users who have no explicit next destination go to onboarding
             const isNewOAuthUser = searchParams.get('new') === '1';
-            const explicitNext = getAuthDestinationFromSearchParams(searchParams);
-            if (isNewOAuthUser && !explicitNext) {
-              redirectAfterLogin('/onboarding');
-            } else {
-              redirectAfterLogin();
-            }
+            redirectAfterLogin(isNewOAuthUser ? '/onboarding' : '/');
           }
         })
         .catch((err) => {
@@ -76,7 +70,11 @@ function LoginForm() {
         oauth_failed: tAuth('oauth_failed'),
         google_already_linked: tAuth('google_already_linked')
       };
-      error(errorMessages[errorParam] || tAuth('oauth_failed'));
+      if (errorParam === 'oauth_link_required' || errorParam === 'oauth_email_unverified') {
+        setInlineError(tAuth(errorParam));
+      } else {
+        error(errorMessages[errorParam] || tAuth('oauth_failed'));
+      }
     }
   }, [searchParams, redirectAfterLogin, success, error, tAuth]);
 
@@ -113,8 +111,7 @@ function LoginForm() {
 
   const handleCodeSignIn = ({ isNewUser }) => {
     success(tAuth('welcome_redirect'));
-    const explicitNext = getAuthDestinationFromSearchParams(searchParams);
-    redirectAfterLogin(isNewUser && !explicitNext ? '/onboarding' : undefined);
+    redirectAfterLogin(isNewUser ? '/onboarding' : '/');
   };
 
   const handleGithubLogin = async () => {
@@ -159,6 +156,7 @@ function LoginForm() {
             onSuccess={handleCodeSignIn}
             onPendingChange={(pending) => { codeSignInOwnsRedirect.current = pending; }}
             returnTo={nextDestination}
+            persistCodeRequest
           />
         </div>
 

@@ -10,6 +10,28 @@ const dreamTeamController = require('../controllers/dreamTeamController');
 const workerTokenService = require('../services/workerTokenService');
 const { sendRequest, sendTaskToWorker, getConnectedWorkers, getFirstConnectedWorkerId, updateWorkerLibraryAccess } = require('../websocket/workerWsServer');
 const { clearLibraryStatus } = require('../services/legalLibraryService');
+const { listAdminActivity, recordAdminActivity } = require('../services/adminActivityService');
+const { listFailedSignIns } = require('../services/failedSignInService');
+
+router.get('/activity', apiLimiter, authMiddleware, checkRole('admin'), async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json({ success: true, data: await listAdminActivity(req.query) });
+});
+router.get('/failed-sign-ins', apiLimiter, authMiddleware, checkRole('admin'), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { before } = req.query;
+  if (before !== undefined && (typeof before !== 'string' || !/^[1-9]\d{0,9}$/.test(before) || Number(before) > 2147483647)) {
+    return res.status(400).json({ success: false, message: 'Invalid sign-in log cursor.' });
+  }
+
+  try {
+    const data = await listFailedSignIns(before === undefined ? null : Number(before));
+    return res.json({ success: true, data });
+  } catch {
+    console.error('Failed to load the failed sign-in log.');
+    return res.status(500).json({ success: false, message: 'Could not load failed sign-ins.' });
+  }
+});
 
 router.put('/users/:id/poll-voting', apiLimiter, authMiddleware, checkRole('admin'), csrfProtection, async (req, res) => {
   const id = Number(req.params.id);
@@ -17,8 +39,14 @@ router.put('/users/:id/poll-voting', apiLimiter, authMiddleware, checkRole('admi
   if (!/^\d+$/.test(req.params.id) || id < 1 || id > 2147483647 || typeof blocked !== 'boolean') {
     return res.status(400).json({ success: false, message: 'A valid user ID and voting restriction are required.' });
   }
-  const [updated] = await User.update({ pollVotingBlocked: blocked }, { where: { id } });
-  if (!updated) return res.status(404).json({ success: false, message: 'User not found.' });
+  const target = await sequelize.transaction(async transaction => {
+    const user = await User.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!user || user.pollVotingBlocked === blocked) return user;
+    await user.update({ pollVotingBlocked: blocked }, { transaction });
+    await recordAdminActivity(req.user, 'voting_restriction', id, { blocked }, transaction);
+    return user;
+  });
+  if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
   return res.json({ success: true, data: { pollVotingBlocked: blocked } });
 });
 

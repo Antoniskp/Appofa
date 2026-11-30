@@ -7,7 +7,29 @@ import { useAuth } from '@/lib/auth-context';
 import AlertMessage from '@/components/ui/AlertMessage';
 
 const CODE_LENGTH = 6;
+const CODE_TTL_SECONDS = 10 * 60;
+const CODE_REQUEST_KEY = 'appofa_email_code_request';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const readCodeRequest = () => {
+  try {
+    const request = JSON.parse(sessionStorage.getItem(CODE_REQUEST_KEY));
+    if (request && EMAIL_PATTERN.test(request.email) && request.expiresAt > Date.now()) return request;
+    sessionStorage.removeItem(CODE_REQUEST_KEY);
+  } catch {
+    // A blocked or stale storage entry should leave the form usable.
+  }
+  return null;
+};
+
+const saveCodeRequest = (request) => {
+  try {
+    if (request) sessionStorage.setItem(CODE_REQUEST_KEY, JSON.stringify(request));
+    else sessionStorage.removeItem(CODE_REQUEST_KEY);
+  } catch {
+    // Email codes still work when browser storage is unavailable.
+  }
+};
 
 const errorKeyFor = (err, step) => {
   if (err?.code === 'EMAIL_CODE_EXPIRED') return 'code_expired';
@@ -25,12 +47,13 @@ const errorKeyFor = (err, step) => {
  * @param {(result: { isNewUser: boolean, claimedVotes: number }) => void} onSuccess
  * @param {(signingIn: boolean) => void} onPendingChange - true just before the session is created, false if that fails
  * @param {boolean} autoFocus - focus the email field on mount
+ * @param {boolean} persistCodeRequest - restore the code step after a page reload
  */
-export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = false }) {
+export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = false, persistCodeRequest = false }) {
   const t = useTranslations('auth');
   const locale = useLocale();
   const { signInWithEmailCode } = useAuth();
-  const [step, setStep] = useState('email');
+  const [codeRequest, setCodeRequest] = useState(null);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,19 +61,43 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
   const [cooldown, setCooldown] = useState(0);
   const codeInputRef = useRef(null);
   const emailInputRef = useRef(null);
+  const retryAt = codeRequest?.retryAt;
+  const enteringCode = Boolean(codeRequest);
 
   useEffect(() => {
-    if (cooldown <= 0) return undefined;
-    const timer = setTimeout(() => setCooldown((seconds) => Math.max(0, seconds - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+    if (!persistCodeRequest) return;
+    const saved = readCodeRequest();
+    if (saved) {
+      setCodeRequest(saved);
+      setEmail(saved.email);
+    }
+  }, [persistCodeRequest]);
 
   useEffect(() => {
-    if (step === 'code') codeInputRef.current?.focus();
+    const secondsRemaining = () => Math.max(0, Math.ceil(((retryAt || 0) - Date.now()) / 1000));
+    const seconds = secondsRemaining();
+    setCooldown(seconds);
+    if (!seconds) return undefined;
+    const timer = setInterval(() => {
+      const remaining = secondsRemaining();
+      setCooldown(remaining);
+      if (!remaining) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+
+  useEffect(() => {
+    if (enteringCode) codeInputRef.current?.focus();
     else if (autoFocus) emailInputRef.current?.focus();
-  }, [step, autoFocus]);
+  }, [enteringCode, autoFocus]);
+
+  const updateCodeRequest = (request) => {
+    setCodeRequest(request);
+    if (persistCodeRequest) saveCodeRequest(request);
+  };
 
   const sendCode = async () => {
+    if (busy || retryAt > Date.now()) return;
     const trimmedEmail = email.trim();
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
       setError(t('email_invalid'));
@@ -60,12 +107,29 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
     setError('');
     try {
       const response = await authAPI.requestEmailCode({ email: trimmedEmail, locale });
+      const now = Date.now();
       setEmail(trimmedEmail);
       setCode('');
-      setStep('code');
-      setCooldown(response?.data?.cooldownSeconds || 60);
+      updateCodeRequest({
+        email: trimmedEmail,
+        sent: true,
+        retryAt: now + (response?.data?.cooldownSeconds ?? 60) * 1000,
+        expiresAt: now + (response?.data?.expiresInSeconds ?? CODE_TTL_SECONDS) * 1000,
+      });
     } catch (err) {
-      if (err?.status === 429 && err?.retryAfter && step === 'code') setCooldown(err.retryAfter);
+      if (err?.status === 429 && err.retryAfter) {
+        const now = Date.now();
+        const couldHaveCode = err.code === 'EMAIL_CODE_COOLDOWN' || err.code === 'EMAIL_CODE_HOURLY_LIMIT';
+        if (codeRequest || couldHaveCode) {
+          setEmail(trimmedEmail);
+          updateCodeRequest({
+            email: trimmedEmail,
+            sent: codeRequest?.sent || false,
+            retryAt: now + err.retryAfter * 1000,
+            expiresAt: codeRequest?.expiresAt ?? now + CODE_TTL_SECONDS * 1000,
+          });
+        }
+      }
       setError(t(errorKeyFor(err, 'email')));
     } finally {
       setBusy(false);
@@ -79,6 +143,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
     onPendingChange?.(true);
     try {
       const response = await signInWithEmailCode({ email, code: value, locale });
+      if (persistCodeRequest) saveCodeRequest(null);
       onSuccess?.({
         isNewUser: Boolean(response?.data?.isNewUser),
         claimedVotes: response?.data?.claimedVotes || 0,
@@ -99,7 +164,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
     if (digits.length === CODE_LENGTH) verify(digits);
   };
 
-  if (step === 'email') {
+  if (!enteringCode) {
     return (
       <form
         data-auth-form="email-code"
@@ -146,7 +211,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
       noValidate
       onSubmit={(event) => { event.preventDefault(); verify(); }}
     >
-      <p className="text-sm text-gray-700" role="status">{t('code_sent_to', { email })}</p>
+      <p className="text-sm text-gray-700" role="status">{t(codeRequest.sent ? 'code_sent_to' : 'code_enter_existing', { email })}</p>
       <label htmlFor="email-code-value" className="block text-sm font-medium text-gray-800">{t('code_label')}</label>
       <input
         ref={codeInputRef}
@@ -156,7 +221,6 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="[0-9]*"
-        maxLength={CODE_LENGTH}
         value={code}
         disabled={busy}
         onChange={handleCodeChange}
@@ -177,7 +241,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <button
           type="button"
-          onClick={() => { setStep('email'); setError(''); setCode(''); }}
+          onClick={() => { updateCodeRequest(null); setError(''); setCode(''); }}
           disabled={busy}
           className="min-h-11 font-medium text-blue-700 underline disabled:opacity-60"
         >

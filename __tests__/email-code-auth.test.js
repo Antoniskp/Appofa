@@ -136,15 +136,41 @@ describe('email code sign-in', () => {
       expect((await verifyCode('again@example.com', first)).status).toBe(400);
     }
     expect((await verifyCode('again@example.com', second)).status).toBe(201);
+    expect((await verifyCode('again@example.com', first)).status).toBe(400);
   });
 
-  test('reports a failed email instead of claiming the code was sent', async () => {
+  test('a failed resend leaves the previous code usable', async () => {
+    const email = 'offline@example.com';
+    expect((await requestCode(email)).status).toBe(200);
+    const original = lastCode();
+    await EmailLoginCode.update({ createdAt: new Date(Date.now() - 120000) }, { where: { email }, silent: true });
     sendMail.mockRejectedValueOnce(new Error('mail offline'));
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await requestCode('offline@example.com');
-    log.mockRestore();
-    expect(res.status).toBe(503);
-    expect(await EmailLoginCode.count({ where: { email: 'offline@example.com' } })).toBe(0);
+    try {
+      expect((await requestCode(email)).status).toBe(503);
+      expect(await EmailLoginCode.count({ where: { email } })).toBe(1);
+      expect((await verifyCode(email, original)).status).toBe(201);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('reports the remaining hourly wait after the final allowed send', async () => {
+    const email = 'hourly@example.com';
+    const now = Date.now();
+    await EmailLoginCode.bulkCreate([55, 45, 35, 15].map((minutes) => {
+      const createdAt = new Date(now - minutes * 60 * 1000);
+      return { email, codeHash: 'previous-code', createdAt, deliveredAt: createdAt, expiresAt: createdAt };
+    }));
+
+    const sent = await requestCode(email);
+    expect(sent.status).toBe(200);
+    expect(sent.body.data.cooldownSeconds).toBeGreaterThan(60);
+    expect(sent.body.data.cooldownSeconds).toBeLessThanOrEqual(300);
+    const limited = await requestCode(email);
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('EMAIL_CODE_HOURLY_LIMIT');
+    expect(limited.body.retryAfter).toBeLessThanOrEqual(sent.body.data.cooldownSeconds);
   });
 
   test('rejects an invalid address', async () => {

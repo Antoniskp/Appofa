@@ -57,12 +57,46 @@ describe('email code sign-in and vote-before-sign-in', () => {
 
     const codeInput = container.querySelector('input[name="code"]');
     expect(codeInput.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(codeInput.hasAttribute('maxlength')).toBe(false);
     await act(async () => {
       setInputValue(codeInput, '123 456');
       await flush();
     });
     expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'person@example.com', code: '123456', locale: 'el' });
     expect(onSuccess).toHaveBeenCalledWith({ isNewUser: true, claimedVotes: 0 });
+  });
+
+  test('restores the email and remaining resend countdown after a reload', async () => {
+    jest.useFakeTimers();
+    try {
+      const signInWithEmailCode = jest.fn().mockResolvedValue({ success: true, data: { isNewUser: true } });
+      useAuth.mockReturnValue({ user: null, signInWithEmailCode });
+      authAPI.requestEmailCode.mockResolvedValue({ success: true, data: { cooldownSeconds: 42 } });
+      const form = React.createElement(EmailCodeForm, { persistCodeRequest: true });
+      await act(async () => root.render(form));
+      await act(async () => {
+        setInputValue(container.querySelector('input[name="email"]'), 'resume@example.com');
+        container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await flush();
+      });
+      await act(async () => root.unmount());
+      jest.advanceTimersByTime(40000);
+      root = createRoot(container);
+      await act(async () => root.render(form));
+
+      const resend = [...container.querySelectorAll('button')].at(-1);
+      expect(resend.disabled).toBe(true);
+      await act(async () => jest.advanceTimersByTime(2000));
+      expect(resend.disabled).toBe(false);
+      await act(async () => {
+        setInputValue(container.querySelector('input[name="code"]'), '123456');
+        await flush();
+      });
+      expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'resume@example.com', code: '123456', locale: 'el' });
+      expect(authAPI.requestEmailCode).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('shows a clear message for a wrong code and stays on the code step', async () => {

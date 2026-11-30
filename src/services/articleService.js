@@ -2,6 +2,7 @@
 
 const { Article, User, LocationLink, TaggableItem, Tag, UserLocationRole, MediaAsset, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const { recordAdminActivity } = require('./adminActivityService');
 const { ARTICLE_TYPES } = require('../constants/articleTypes');
 const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
 const { syncTags, attachTags } = require('../utils/tagUtils');
@@ -813,7 +814,16 @@ const deleteArticle = async (articleId, user) => {
       return { success: false, status: 403, message: 'You do not have permission to delete this article.' };
     }
 
-    await article.destroy();
+    if (['admin', 'moderator'].includes(user.role)) {
+      await sequelize.transaction(async transaction => {
+        const target = await Article.findByPk(article.id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!target) return;
+        await target.destroy({ transaction });
+        await recordAdminActivity(user, 'article_removed', article.id, {}, transaction);
+      });
+    } else {
+      await article.destroy();
+    }
     return { success: true };
   } catch (error) {
     console.error('Delete article error:', error);

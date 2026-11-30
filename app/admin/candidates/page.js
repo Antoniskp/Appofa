@@ -2,12 +2,15 @@
 
 import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminTable from '@/components/admin/AdminTable';
+import AdminReviewSort from '@/components/admin/AdminReviewSort';
 import Pagination from '@/components/ui/Pagination';
+import Modal from '@/components/ui/Modal';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { candidateRegistrationAPI, adminAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
@@ -75,21 +78,39 @@ function CandidateOnboardingContext({ userId }) {
 }
 
 function AdminCandidatesContent() {
+  const tw = useTranslations('adminWorkspace');
   const { success: toastSuccess, error: toastError } = useToast();
   const { user } = useAuth();
-  const [status, setStatus] = useAdminQueryState('status', 'submitted');
-  const [queue, setQueue] = useAdminQueryState('queue', 'campaigns');
+  const [status, setStatus] = useAdminQueryState('status', 'submitted', STATUS_OPTIONS);
+  const [order, setOrder] = useAdminQueryState('order', 'desc', ['asc', 'desc']);
+  const [queue, setQueue] = useAdminQueryState('queue', 'campaigns', ['campaigns', 'founding_initiative']);
+  const [registrationId, setRegistrationId] = useAdminQueryState('registration', '');
   const foundingQueue = user?.role === 'admin' && queue === 'founding_initiative';
   const [page, setPage] = useAdminQueryState('page', 1);
   const [totalPages, setTotalPages] = useState(1);
   const [selected, setSelected] = useState(null);
   const [processingId, setProcessingId] = useState(null);
   const [reviewNotes, setReviewNotes] = useState('');
+  const [openNext, setOpenNext] = useState(false);
+  const [detailError, setDetailError] = useState(null);
+
+  useEffect(() => {
+    if (!registrationId) return undefined;
+    let cancelled = false;
+    if (/^\d+$/.test(registrationId)) {
+      candidateRegistrationAPI.getById(registrationId).then(({ data }) => {
+        if (cancelled) return;
+        setSelected(data.registration);
+        setReviewNotes(data.registration.reviewNotes || '');
+      }).catch(() => { if (!cancelled) setDetailError(registrationId); });
+    }
+    return () => { cancelled = true; };
+  }, [registrationId]);
 
   const { data: registrations, loading, error, refetch } = useAsyncData(
     async () => {
       const res = await candidateRegistrationAPI.getAll({
-        status, page, limit: 20, includeDescendants: false,
+        status, page, limit: 20, order, includeDescendants: false,
         ...(foundingQueue ? { source: 'founding_initiative' } : {}),
       });
       if (res.success) {
@@ -98,24 +119,31 @@ function AdminCandidatesContent() {
       }
       return [];
     },
-    [status, page, foundingQueue],
+    [status, page, order, foundingQueue],
     { initialData: [] }
   );
 
   const openDetails = (registration) => {
-    setSelected(registration);
-    setReviewNotes(registration.reviewNotes || '');
+    setDetailError(null);
+    setRegistrationId(registration ? String(registration.id) : '');
   };
 
-  const updateStatus = async (registration, nextStatus, notes = reviewNotes) => {
+  const updateStatus = async (registration, nextStatus, notes = reviewNotes, advance = false) => {
     setProcessingId(registration.id);
     try {
       await candidateRegistrationAPI.update(registration.id, { status: nextStatus, reviewNotes: notes });
       toastSuccess(`Candidate registration ${nextStatus}.`);
-      if (selected?.id === registration.id) {
-        setSelected((prev) => prev ? { ...prev, status: nextStatus, reviewNotes: notes } : prev);
-      }
+      setSelected(prev => prev?.id === registration.id ? { ...prev, status: nextStatus, reviewNotes: notes } : prev);
       refetch();
+      if (advance) {
+        try {
+          const response = await candidateRegistrationAPI.getAll({ status: 'submitted', order, limit: 1, ...(foundingQueue && { source: 'founding_initiative' }) });
+          if (!response.success) throw new Error();
+          const next = response.data.registrations[0];
+          if (next) openDetails(next);
+          else toastSuccess(tw('savedQueueClear'));
+        } catch { toastError(tw('nextLoadFailed')); }
+      }
     } catch (err) {
       toastError(err.message || 'Could not update candidate registration.');
     } finally {
@@ -229,7 +257,7 @@ function AdminCandidatesContent() {
           </Link>
         </div>
 
-        <div className="mb-4 flex flex-wrap gap-3">
+        <div className="mb-4 flex flex-wrap items-end gap-3">
           {user?.role === 'admin' && (
             <select
               value={queue}
@@ -257,6 +285,7 @@ function AdminCandidatesContent() {
               <option key={option} value={option}>{option === 'all' ? 'All statuses' : option}</option>
             ))}
           </select>
+          <AdminReviewSort value={order} onChange={setOrder} />
         </div>
 
         {error && (
@@ -280,29 +309,17 @@ function AdminCandidatesContent() {
           </div>
         )}
 
-        {selected && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">{getCandidateName(selected.candidate)}</h2>
-                  <p className="text-sm text-gray-500">
+        {registrationId && registrationId !== String(selected?.id) && (
+          detailError === registrationId || !/^\d+$/.test(registrationId)
+            ? <p role="alert">{tw('itemLoadFailed')} <button className="underline" onClick={() => openDetails(null)}>{tw('backToList')}</button></p>
+            : <p role="status">{tw('loading')}</p>
+        )}
+        {registrationId && registrationId === String(selected?.id) && (
+          <Modal isOpen onClose={() => processingId === null && openDetails(null)} title={getCandidateName(selected.candidate)} size="lg">
+                  <p className="mb-4 text-sm text-gray-500">
                     {selected.positionTitle || POSITION_TYPE_LABELS[selected.positionType] || selected.positionType}
                     {selected.location ? ` - ${selected.location.name_local || selected.location.name}` : ''}
                   </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(null);
-                    setReviewNotes('');
-                  }}
-                  className="rounded p-1 text-gray-500 hover:bg-gray-100"
-                  aria-label="Close"
-                >
-                  X
-                </button>
-              </div>
 
               <dl className="grid gap-4 text-sm md:grid-cols-2">
                 <div>
@@ -363,10 +380,14 @@ function AdminCandidatesContent() {
                 <CandidateOnboardingContext userId={selected.candidate.id} />
               )}
 
-              <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 pt-4">
+                {selected.status === 'submitted' && <label className="mr-auto flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={openNext} disabled={processingId !== null} onChange={event => setOpenNext(event.target.checked)} />
+                  {tw('openNextAfterSave')}
+                </label>}
                 <button
                   type="button"
-                  onClick={() => updateStatus(selected, 'approved')}
+                  onClick={() => updateStatus(selected, 'approved', reviewNotes, openNext && selected.status === 'submitted')}
                   disabled={processingId === selected.id || selected.status === 'approved'}
                   className="rounded bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
                 >
@@ -374,7 +395,7 @@ function AdminCandidatesContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => updateStatus(selected, 'rejected')}
+                  onClick={() => updateStatus(selected, 'rejected', reviewNotes, openNext && selected.status === 'submitted')}
                   disabled={processingId === selected.id || selected.status === 'rejected'}
                   className="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                 >
@@ -382,15 +403,14 @@ function AdminCandidatesContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => updateStatus(selected, 'archived')}
+                  onClick={() => updateStatus(selected, 'archived', reviewNotes, openNext && selected.status === 'submitted')}
                   disabled={processingId === selected.id || selected.status === 'archived'}
                   className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   Archive
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
       </div>
     </AdminLayout>

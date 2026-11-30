@@ -118,7 +118,8 @@ exports.adminBroadcast = async (req, res) => {
     }
     const count = await notificationService.broadcastNotification(
       { title: title.trim(), body, actionUrl },
-      targetRole || null
+      targetRole || null,
+      req.user
     );
     return res.status(200).json({
       success: true,

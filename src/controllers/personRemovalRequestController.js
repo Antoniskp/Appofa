@@ -1,6 +1,7 @@
 'use strict';
 
-const { PersonRemovalRequest, User } = require('../models');
+const { PersonRemovalRequest, User, sequelize } = require('../models');
+const { recordAdminActivity } = require('../services/adminActivityService');
 
 const personRemovalRequestController = {
   // POST /api/person-removal-requests — public
@@ -50,7 +51,7 @@ const personRemovalRequestController = {
       ],
       limit: parseInt(limit),
       offset,
-      order: [['createdAt', 'DESC']]
+      order: [['createdAt', req.query.order === 'asc' ? 'ASC' : 'DESC'], ['id', 'ASC']]
     });
 
     return res.status(200).json({
@@ -90,17 +91,18 @@ const personRemovalRequestController = {
       return res.status(400).json({ success: false, message: 'Action must be "approve" or "reject".' });
     }
 
-    const removalRequest = await PersonRemovalRequest.findByPk(req.params.id);
+    const removalRequest = await sequelize.transaction(async transaction => {
+      const request = await PersonRemovalRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!request) return null;
+      const previousStatus = request.status;
+      const status = action === 'approve' ? 'approved' : 'rejected';
+      await request.update({ status, adminNotes: adminNotes || null, reviewedBy: req.user.id, reviewedAt: new Date() }, { transaction });
+      await recordAdminActivity(req.user, 'removal_reviewed', request.id, { previousStatus, status }, transaction);
+      return request;
+    });
     if (!removalRequest) {
       return res.status(404).json({ success: false, message: 'Removal request not found.' });
     }
-
-    await removalRequest.update({
-      status: action === 'approve' ? 'approved' : 'rejected',
-      adminNotes: adminNotes || null,
-      reviewedBy: req.user.id,
-      reviewedAt: new Date()
-    });
 
     return res.status(200).json({ success: true, data: { request: removalRequest } });
   }

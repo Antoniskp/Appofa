@@ -9,6 +9,8 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import Pagination from '@/components/ui/Pagination';
 import AlertMessage from '@/components/ui/AlertMessage';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useAdminQueryState } from '@/hooks/useAdminQueryState';
+import AdminReviewSort from '@/components/admin/AdminReviewSort';
 import { foundingInitiativeAPI } from '@/lib/api/foundingInitiative';
 
 const statuses = ['requested', 'contacted', 'received'];
@@ -116,13 +118,14 @@ function VerificationForm({ userId, govVerificationCode, document, saving, submi
 
 function FoundingRequests() {
   const t = useTranslations('foundingInitiative');
-  const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useAdminQueryState('status', 'all', ['all', ...statuses, 'verified', 'volunteer']);
+  const [order, setOrder] = useAdminQueryState('order', filter === 'verified' ? 'asc' : 'desc', ['asc', 'desc']);
+  const [page, setPage] = useAdminQueryState('page', 1);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [notice, setNotice] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(null);
-  const { data, loading, error, refetch } = useAsyncData(() => foundingInitiativeAPI.listInterests(page, filter), [page, filter]);
+  const { data, loading, error, refetch } = useAsyncData(() => foundingInitiativeAPI.listInterests(page, filter, { order }), [page, filter, order]);
   const { data: progress, loading: loadingDocument, error: documentError, refetch: refetchProgress } = useAsyncData(() => foundingInitiativeAPI.getProgress(), []);
   const document = progress?.data?.document;
 
@@ -151,11 +154,14 @@ function FoundingRequests() {
         : <SigningDocument document={document} govGrEnabled={progress?.data?.govGrEnabled} loading={loadingDocument || saving} submit={save} />}
       {progress?.data && <p className="mt-4 text-sm font-semibold text-[var(--brand-hover)]">{t('signatures.progressCount', { count: progress.data.verifiedCount, goal: progress.data.goal })}</p>}
       <div className="mt-3 space-y-4">
-        <label className="block text-sm font-medium text-slate-800">{t('filterRequests')}
-          <select value={filter} onChange={event => { setFilter(event.target.value); setPage(1); setNotice(false); setSaveError(''); setConfirmRemoval(null); }} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2">
-            {['all', ...statuses, 'verified', 'volunteer'].map(item => <option key={item} value={item}>{t(`status_${item}`)}</option>)}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm font-medium text-slate-800">{t('filterRequests')}
+            <select value={filter} onChange={event => { setFilter(event.target.value); setNotice(false); setSaveError(''); setConfirmRemoval(null); }} className="mt-1 block min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2">
+              {['all', ...statuses, 'verified', 'volunteer'].map(item => <option key={item} value={item}>{t(`status_${item}`)}</option>)}
+            </select>
+          </label>
+          <AdminReviewSort value={order} onChange={setOrder} />
+        </div>
         {notice && <p role="status" className="text-sm text-[var(--brand-hover)]">{t('statusSaved')}</p>}
         {saveError && <AlertMessage message={saveError} />}
         {loading ? <p role="status" className="text-sm text-slate-600">{t('loading')}</p> : error ? (

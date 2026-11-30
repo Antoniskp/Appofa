@@ -82,7 +82,8 @@ async function listCreators(query, { review = false, viewer = null } = {}) {
   }
 
   const page = positiveId(query.page) || 1;
-  const offset = (page - 1) * PAGE_SIZE;
+  const limit = review ? Math.min(positiveId(query.limit) || PAGE_SIZE, PAGE_SIZE) : PAGE_SIZE;
+  const offset = (page - 1) * limit;
   const memberCandidates = query.category ? [] : matchingMembers.filter(member => !locationIds || locationIds.includes(member.locationId));
   const moderatedHandles = memberCandidates.length ? await TikTokCreator.findAll({
     where: { handle: { [Op.in]: memberCandidates.map(member => member.handle) }, status: { [Op.in]: ['approved', 'rejected'] } },
@@ -93,14 +94,14 @@ async function listCreators(query, { review = false, viewer = null } = {}) {
   const memberListings = memberCandidates.filter(member => !moderated.has(member.handle));
   memberListings.sort((a, b) => a.handle.localeCompare(b.handle));
   // Member profiles come first, followed by the independently moderated directory entries.
-  const memberPage = memberListings.slice(offset, offset + PAGE_SIZE);
+  const memberPage = memberListings.slice(offset, offset + limit);
 
   const { rows, count } = await TikTokCreator.findAndCountAll({
     where,
-    attributes: ['id', 'handle', 'displayName', 'category', 'locationId', ...(review ? ['status'] : [])],
+    attributes: ['id', 'handle', 'displayName', 'category', 'locationId', ...(review ? ['status', 'createdAt'] : [])],
     include: [{ model: Location, as: 'location', attributes: LOCATION_FIELDS }],
-    order: review && status === 'pending' ? [['id', 'ASC']] : [['handle', 'ASC']],
-    limit: PAGE_SIZE - memberPage.length,
+    order: review && status === 'pending' ? [['createdAt', 'ASC'], ['id', 'ASC']] : [['handle', 'ASC']],
+    limit: limit - memberPage.length,
     offset: Math.max(0, offset - memberListings.length),
   });
   const listings = rows.map(row => {
@@ -112,7 +113,7 @@ async function listCreators(query, { review = false, viewer = null } = {}) {
       location: row.location ?? member.location,
     } : row;
   });
-  return { creators: [...memberPage, ...listings], totalPages: Math.ceil((count + memberListings.length) / PAGE_SIZE) };
+  return { creators: [...memberPage, ...listings], totalPages: Math.ceil((count + memberListings.length) / limit), ...(review && { total: count }) };
 }
 
 async function submitCreator(input) {

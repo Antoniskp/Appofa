@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { personAPI } from '@/lib/api';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 import Pagination from '@/components/ui/Pagination';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -14,7 +15,7 @@ import Modal, { ConfirmDialog } from '@/components/ui/Modal';
 
 function AdminClaimsPageContent() {
   const { addToast } = useToast();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useAdminQueryState('page', 1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
@@ -133,7 +134,7 @@ function AdminClaimsPageContent() {
                           >
                             <XMarkIcon className="h-4 w-4" />
                           </button>
-                          <Link href={`/admin/persons/claims/${profile.id}`} className="text-xs text-blue-600 hover:underline">Προβολή</Link>
+                          <Link href={`/admin/persons/claims/${profile.id}${page > 1 ? `?page=${page}` : ''}`} className="text-xs text-blue-600 hover:underline">Προβολή</Link>
                         </div>
                       </td>
                     </tr>

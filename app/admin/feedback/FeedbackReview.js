@@ -6,6 +6,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { FeedbackCard, FeedbackListState, FeedbackPager, actionClass, fieldClass, primaryClass } from '@/components/feedback/FeedbackItems';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useAdminQueryState } from '@/hooks/useAdminQueryState';
+import AdminReviewSort from '@/components/admin/AdminReviewSort';
 import { feedbackAPI } from '@/lib/api/platformFeedback';
 import { statuses } from '@/config/platformFeedback.json';
 
@@ -79,18 +81,20 @@ function ReviewCard({ item, onSave }) {
 
 function ReviewQueue() {
   const t = useTranslations('feedback');
-  const [status, setStatus] = useState('pending');
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useAdminQueryState('status', 'pending', ['', ...statuses]);
+  const [sort, setSort] = useAdminQueryState('sort', 'newest', ['oldest', 'newest']);
+  const [page, setPage] = useAdminQueryState('page', 1);
   const [saved, setSaved] = useState(false);
   const { data, loading, error, refetch } = useAsyncData(
-    () => feedbackAPI.list('review', { status: status || undefined, page }),
-    [status, page],
+    () => feedbackAPI.list('review', { status: status || undefined, sort, page }),
+    [status, sort, page],
   );
 
   return (
     <AdminLayout>
       <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
         <h1 className="text-3xl font-bold text-charcoal">{t('reviewTitle')}</h1>
+        <div className="flex flex-wrap items-end gap-3">
         <label className="block max-w-xs text-sm font-medium text-gray-800">
           {t('statusLabel')}
           <select value={status} className={fieldClass + ' mt-1'}
@@ -99,6 +103,8 @@ function ReviewQueue() {
             {statuses.map(value => <option value={value} key={value}>{t('statuses.' + value)}</option>)}
           </select>
         </label>
+        <AdminReviewSort value={sort} onChange={setSort} oldest="oldest" newest="newest" />
+        </div>
         {saved && <p role="status" className="text-sm font-medium text-green-800">{t('reviewSaved')}</p>}
         {loading || error || !data?.items.length ? (
           <FeedbackListState loading={loading} error={error} retry={refetch} empty="emptyReview" />

@@ -1,11 +1,12 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { User } = require('../models');
+const { sequelize, User } = require('../models');
 const { PROFILE_VISIBILITY, isValidProfileVisibility } = require('../utils/profileVisibility');
 const { getJwtExpiresIn } = require('../config/session');
 const { sendMail } = require('./mailService');
 const newsletterService = require('./newsletterService');
+const { notifyNewRegistration, notifyRegistrationArea } = require('./notificationService');
 const {
   normalizeRequiredText,
   normalizeOptionalText,
@@ -31,6 +32,12 @@ const verificationCopy = {
   ro: { subject: 'Confirmă adresa de e-mail pentru Appofasi', welcome: 'Bun venit pe Appofasi', intro: 'Confirmă adresa de e-mail pentru a continua.', action: 'Confirmă e-mailul', expiry: 'Linkul este valabil timp de 24 de ore.', next: 'Descoperă subiecte din zona ta și începe să participi.', fallback: 'Dacă butonul nu funcționează, deschide acest link:', ignore: 'Dacă nu ai creat acest cont, poți ignora acest e-mail.' },
 };
 const normalizeLocale = (locale) => SUPPORTED_LOCALES.includes(String(locale || '').toLowerCase()) ? String(locale).toLowerCase() : 'el';
+
+const generateSignupUsername = () => `citizen-${crypto.randomBytes(12).toString('hex')}`;
+
+const findUserByEmail = (email) => User.findOne({
+  where: sequelize.where(sequelize.fn('lower', sequelize.col('email')), email),
+});
 
 class ServiceError extends Error {
   constructor(status, message) {
@@ -140,6 +147,13 @@ const sendVerificationEmail = async (email, token, locale = 'el') => {
   });
 };
 
+async function createRegisteredUser(values) {
+  const user = await User.create({ ...values, registrationAreaPending: true });
+  await notifyNewRegistration(user);
+  await notifyRegistrationArea(user);
+  return user;
+}
+
 async function registerUser({
   username,
   email,
@@ -156,7 +170,7 @@ async function registerUser({
 }) {
   // Do not derive public handles from email addresses or require one during signup.
   const generatedUsername = username == null || username === ''
-    ? `citizen-${crypto.randomBytes(12).toString('hex')}`
+    ? generateSignupUsername()
     : username;
   const usernameResult = normalizeRequiredText(generatedUsername, 'Username', USERNAME_MIN_LENGTH, USERNAME_MAX_LENGTH);
   if (usernameResult.error) throw new ServiceError(400, usernameResult.error);
@@ -206,7 +220,7 @@ async function registerUser({
     ? null
     : parsedHomeLocationId;
 
-  const user = await User.create({
+  const user = await createRegisteredUser({
     username: usernameResult.value,
     email: emailResult.value,
     password: passwordResult.value,
@@ -419,13 +433,6 @@ async function resendVerificationEmail(userId, correctedEmail) {
   if (!user.email) throw new ServiceError(400, 'No email address on this account.');
 
   const rawToken = crypto.randomBytes(EMAIL_VERIF_TOKEN_BYTES).toString('hex');
-  user.emailVerifToken = getEmailVerifTokenHash(rawToken);
-  user.emailVerifExpires = new Date(Date.now() + EMAIL_VERIF_DEFAULT_TTL_HOURS * 60 * 60 * 1000);
-  const [updated] = await User.update({ email: user.email, emailVerifToken: user.emailVerifToken, emailVerifExpires: user.emailVerifExpires }, {
-    where: { id: user.id, emailVerified: false, email: previousEmail, emailVerifToken: previousToken },
-  });
-  if (!updated) throw new ServiceError(409, 'The account changed. Please refresh and try again.');
-
   try {
     await sendVerificationEmail(user.email, rawToken, user.preferredLocale);
   } catch (error) {
@@ -433,12 +440,24 @@ async function resendVerificationEmail(userId, correctedEmail) {
     throw new ServiceError(503, 'The verification email could not be sent. Please try again.');
   }
 
+  const [updated] = await User.update({
+    email: user.email,
+    emailVerifToken: getEmailVerifTokenHash(rawToken),
+    emailVerifExpires: new Date(Date.now() + EMAIL_VERIF_DEFAULT_TTL_HOURS * 60 * 60 * 1000),
+  }, {
+    where: { id: user.id, emailVerified: false, email: previousEmail, emailVerifToken: previousToken },
+  });
+  if (!updated) throw new ServiceError(409, 'The account changed. Please refresh and try again.');
+
   return { message: 'Verification email sent.' };
 }
 
 module.exports = {
+  generateSignupUsername,
+  findUserByEmail,
   ServiceError,
   generateToken,
+  createRegisteredUser,
   registerUser,
   loginUser,
   changePassword,

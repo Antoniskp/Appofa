@@ -1,79 +1,62 @@
-jest.mock('../lib/api/reports.js', () => ({
-  reportAPI: {
-    getAll: jest.fn(),
-  },
-}));
-
-jest.mock('../lib/api/candidateRegistrations.js', () => ({
-  candidateRegistrationAPI: { getAll: jest.fn() },
-}));
-const { candidateRegistrationAPI } = require('../lib/api/candidateRegistrations.js');
-
-jest.mock('../lib/api/messages.js', () => ({
-  messageAPI: {
-    getAll: jest.fn(),
-  },
-}));
-
-jest.mock('../lib/api/persons.js', () => ({
-  personAPI: {
-    getPendingClaims: jest.fn(),
-  },
-}));
-
-jest.mock('../lib/api/personRemovalRequests.js', () => ({
-  personRemovalRequestAPI: {
-    getAll: jest.fn(),
-  },
-}));
+jest.mock('../lib/api/reports.js', () => ({ reportAPI: { getAll: jest.fn() } }));
+jest.mock('../lib/api/messages.js', () => ({ messageAPI: { getAll: jest.fn() } }));
+jest.mock('../lib/api/persons.js', () => ({ personAPI: { getPendingClaims: jest.fn() } }));
+jest.mock('../lib/api/personRemovalRequests.js', () => ({ personRemovalRequestAPI: { getAll: jest.fn() } }));
+jest.mock('../lib/api/candidateRegistrations.js', () => ({ candidateRegistrationAPI: { getAll: jest.fn() } }));
+jest.mock('../lib/api/platformFeedback.js', () => ({ feedbackAPI: { list: jest.fn() } }));
+jest.mock('../lib/api/foundingInitiative.js', () => ({ foundingInitiativeAPI: { listInterests: jest.fn() } }));
+jest.mock('../lib/api/tiktokCreators.js', () => ({ tiktokCreatorAPI: { getReviewQueue: jest.fn() } }));
 
 const { reportAPI } = require('../lib/api/reports.js');
 const { messageAPI } = require('../lib/api/messages.js');
 const { personAPI } = require('../lib/api/persons.js');
 const { personRemovalRequestAPI } = require('../lib/api/personRemovalRequests.js');
+const { candidateRegistrationAPI } = require('../lib/api/candidateRegistrations.js');
+const { feedbackAPI } = require('../lib/api/platformFeedback.js');
+const { foundingInitiativeAPI } = require('../lib/api/foundingInitiative.js');
+const { tiktokCreatorAPI } = require('../lib/api/tiktokCreators.js');
 const { adminSummaryAPI } = require('../lib/api/adminSummary.js');
 
-describe('adminSummaryAPI', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    candidateRegistrationAPI.getAll.mockResolvedValue({ data: { pagination: { totalItems: 6 } } });
+const oldestAt = '2026-11-15T12:00:00Z';
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  reportAPI.getAll.mockResolvedValue({ data: { pagination: { total: 4 }, reports: [{ id: 2, createdAt: oldestAt }] } });
+  messageAPI.getAll.mockResolvedValue({ data: { pagination: { total: 2 }, messages: [{ createdAt: oldestAt }] } });
+  personAPI.getPendingClaims.mockResolvedValue({ data: { pagination: { totalItems: 3 }, profiles: [{ claimRequestedAt: oldestAt }] } });
+  personRemovalRequestAPI.getAll.mockResolvedValue({ data: { pagination: { total: 1 }, requests: [{ createdAt: oldestAt }] } });
+  candidateRegistrationAPI.getAll.mockResolvedValue({ data: { pagination: { totalItems: 6 }, registrations: [{ createdAt: oldestAt }] } });
+  feedbackAPI.list.mockResolvedValue({ total: 7, oldestAt });
+  foundingInitiativeAPI.listInterests.mockResolvedValue({ total: 8, oldestAt });
+  tiktokCreatorAPI.getReviewQueue.mockResolvedValue({ data: { total: 9, creators: [{ createdAt: oldestAt }] } });
+});
+
+test('fetches the count and oldest timestamp for each dashboard queue', async () => {
+  const queues = await adminSummaryAPI.getQueues('admin');
+  expect(queues).toEqual({
+    '/admin/reports': { count: 4, oldestAt, reports: [{ id: 2, createdAt: oldestAt }] },
+    '/admin/messages': { count: 2, oldestAt },
+    '/admin/persons/claims': { count: 3, oldestAt },
+    '/admin/removal-requests': { count: 1, oldestAt },
+    '/admin/candidates': { count: 6, oldestAt },
+    '/admin/creators': { count: 9, oldestAt },
+    '/admin/feedback': { count: 7, oldestAt },
+    '/admin/founding-initiative': { count: 8, oldestAt },
   });
+  expect(messageAPI.getAll).toHaveBeenCalledWith({ status: 'pending', limit: 1, order: 'asc' });
+  expect(tiktokCreatorAPI.getReviewQueue).toHaveBeenCalledWith({ status: 'pending', limit: 1 });
+  expect(foundingInitiativeAPI.listInterests).toHaveBeenCalledWith(1, 'requested', { summary: true });
+});
 
-  test('fetches compact pending counts for admin queues', async () => {
-    reportAPI.getAll.mockResolvedValue({ data: { pagination: { total: 4 } } });
-    messageAPI.getAll.mockResolvedValue({ data: { pagination: { total: 2 } } });
-    personAPI.getPendingClaims.mockResolvedValue({ data: { pagination: { totalItems: 3 } } });
-    personRemovalRequestAPI.getAll.mockResolvedValue({ data: { pagination: { total: 1 } } });
-
-    await expect(adminSummaryAPI.getQueueCounts()).resolves.toEqual({
-      '/admin/reports': 4,
-      '/admin/messages': 2,
-      '/admin/persons/claims': 3,
-      '/admin/removal-requests': 1,
-      '/admin/candidates': 6,
-    });
-
-    expect(reportAPI.getAll).toHaveBeenCalledWith({ status: 'pending', page: 1, limit: 1 });
-    expect(messageAPI.getAll).toHaveBeenCalledWith({ status: 'pending', limit: 1 });
-    expect(personAPI.getPendingClaims).toHaveBeenCalledWith({ page: 1, limit: 1 });
-    expect(personRemovalRequestAPI.getAll).toHaveBeenCalledWith({ status: 'pending', page: 1, limit: 1 });
-    expect(candidateRegistrationAPI.getAll).toHaveBeenCalledWith({ status: 'submitted', page: 1, limit: 1 });
-  });
-
-  test('preserves successful queues when one request fails', async () => {
-    reportAPI.getAll.mockRejectedValue(new Error('Offline'));
-    messageAPI.getAll.mockResolvedValue({ data: { pagination: { total: 0 } } });
-    const counts = await adminSummaryAPI.getQueueCounts();
-    expect(counts['/admin/reports']).toBeNull();
-    expect(counts['/admin/messages']).toBe(0);
-    expect(counts['/admin/candidates']).toBe(6);
-  });
-
-  test('does not display malformed responses as empty queues', async () => {
-    reportAPI.getAll.mockResolvedValue({ success: false });
-    messageAPI.getAll.mockResolvedValue({ data: {} });
-    const counts = await adminSummaryAPI.getQueueCounts();
-    expect(counts['/admin/reports']).toBeNull();
-    expect(counts['/admin/messages']).toBeNull();
-  });
+test('keeps unavailable queues distinct from empty queues and skips admin-only data for moderators', async () => {
+  reportAPI.getAll.mockRejectedValue(new Error('Offline'));
+  messageAPI.getAll.mockResolvedValue({ data: { pagination: { total: 0 } } });
+  personAPI.getPendingClaims.mockResolvedValue({ data: { pagination: {} } });
+  const queues = await adminSummaryAPI.getQueues('moderator');
+  expect(queues['/admin/reports'].count).toBeNull();
+  expect(queues['/admin/messages'].count).toBe(0);
+  expect(queues['/admin/persons/claims'].count).toBeNull();
+  expect(queues['/admin/candidates'].count).toBe(6);
+  expect(feedbackAPI.list).not.toHaveBeenCalled();
+  expect(foundingInitiativeAPI.listInterests).not.toHaveBeenCalled();
 });

@@ -135,10 +135,12 @@ const startServer = async () => {
     const { startNewsletterCampaignScheduler } = require('./jobs/newsletterCampaignScheduler');
     const { startProposalDigestScheduler } = require('./jobs/proposalDigestScheduler');
     const { startOnboardingFollowupScheduler } = require('./jobs/onboardingFollowupScheduler');
+    const { startFailedSignInCleanup } = require('./services/failedSignInService');
     startNotificationCleanupJob();
     startNewsletterCampaignScheduler();
     startProposalDigestScheduler();
     startOnboardingFollowupScheduler();
+    startFailedSignInCleanup();
   } catch (error) {
     console.error('Unable to start server:', error);
     process.exit(1);

@@ -35,7 +35,7 @@ export default function AdminSidebar() {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = useTranslations('adminWorkspace');
-  const { data: queueCounts } = useAdminQueues(user?.role);
+  const { data: queues } = useAdminQueues();
   const navSections = getVisibleAdminNavSections(user?.role);
 
   const activeHref = navSections.flatMap((section) => section.items)
@@ -67,7 +67,7 @@ export default function AdminSidebar() {
                   >
                     <item.icon className={`h-5 w-5 flex-shrink-0 ${active ? 'text-blue-600' : 'text-gray-400'}`} />
                     <span className="truncate">{t(`nav.${item.label.replace(/[^a-zA-Z]/g, '')}`)}</span>
-                    <AdminQueueBadge count={queueCounts[item.href]} />
+                    <AdminQueueBadge count={queues[item.href]?.count} />
                   </Link>
                 );
               })}

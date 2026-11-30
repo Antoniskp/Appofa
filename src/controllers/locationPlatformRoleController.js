@@ -14,7 +14,8 @@
  *   DELETE /api/locations/:locationId/platform-roles/:id   remove one assignment
  */
 
-const { UserLocationRole, User, Location } = require('../models');
+const { UserLocationRole, User, Location, sequelize } = require('../models');
+const { recordAdminActivity } = require('../services/adminActivityService');
 const { getAncestorLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
 
 const ALLOWED_ROLE_KEYS = ['moderator'];
@@ -191,16 +192,20 @@ exports.addAssignment = async (req, res) => {
       });
     }
 
-    const assignment = await UserLocationRole.create({
-      userId: parsedUserId,
-      locationId: parsedLocationId,
-      roleKey,
+    const assignment = await sequelize.transaction(async transaction => {
+      const target = await User.findByPk(parsedUserId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!target) return null;
+      const previousRole = target.role;
+      const row = await UserLocationRole.create({ userId: parsedUserId, locationId: parsedLocationId, roleKey }, { transaction });
+      if (roleKey === 'moderator' && !['moderator', 'admin'].includes(previousRole)) {
+        await target.update({ role: 'moderator' }, { transaction });
+      }
+      await recordAdminActivity(req.user, 'location_role_granted', parsedUserId, {
+        locationId: parsedLocationId, roleKey, previousRole, role: target.role,
+      }, transaction);
+      return row;
     });
-
-    // Ensure user's global role is set to 'moderator' when adding a moderator assignment
-    if (roleKey === 'moderator' && user.role !== 'moderator' && user.role !== 'admin') {
-      await user.update({ role: 'moderator' });
-    }
+    if (!assignment) return res.status(404).json({ success: false, message: 'User not found.' });
 
     return res.status(201).json({
       success: true,
@@ -271,21 +276,21 @@ exports.removeAssignment = async (req, res) => {
     }
 
     const { userId, roleKey } = assignment;
-    await assignment.destroy();
-
-    // If moderator role was removed and user has no remaining moderator assignments,
-    // downgrade their global role to 'viewer'.
-    if (roleKey === 'moderator') {
-      const remainingCount = await UserLocationRole.count({
-        where: { userId, roleKey: 'moderator' },
-      });
-      if (remainingCount === 0) {
-        const user = await User.findByPk(userId, { attributes: ['id', 'role'] });
-        if (user && user.role === 'moderator') {
-          await user.update({ role: 'viewer' });
-        }
+    const removed = await sequelize.transaction(async transaction => {
+      const user = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+      const count = await UserLocationRole.destroy({ where: { id: parsedAssignmentId, locationId: parsedLocationId }, transaction });
+      if (!count) return false;
+      const previousRole = user?.role;
+      if (roleKey === 'moderator' && previousRole === 'moderator') {
+        const remaining = await UserLocationRole.count({ where: { userId, roleKey }, transaction });
+        if (remaining === 0) await user.update({ role: 'viewer' }, { transaction });
       }
-    }
+      await recordAdminActivity(req.user, 'location_role_revoked', userId, {
+        locationId: parsedLocationId, roleKey, previousRole, role: user?.role,
+      }, transaction);
+      return true;
+    });
+    if (!removed) return res.status(404).json({ success: false, message: 'Assignment not found.' });
 
     return res.status(200).json({ success: true, message: 'Assignment removed.' });
   } catch (err) {

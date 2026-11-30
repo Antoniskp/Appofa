@@ -70,8 +70,8 @@ function InterestForm({ initialInterest, onInterestChange }) {
     <form onSubmit={save} className="space-y-3 rounded-xl border border-brand-border bg-ivory p-4 sm:p-5">
       <fieldset disabled={saving} className="space-y-3">
         <legend className="mb-2 font-semibold text-slate-900">{t('chooseInvolvement')}</legend>
-        <label className="flex items-start gap-3 text-sm font-medium text-slate-900">
-          <input type="checkbox" checked={wantsToSign} onChange={event => setWantsToSign(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />{t('wantToSign')}
+        <label className="flex min-h-11 items-center gap-3 rounded-lg border border-brand-border bg-white px-3 py-2 text-sm font-medium text-slate-900">
+          <input type="checkbox" checked={wantsToSign} onChange={event => setWantsToSign(event.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--brand)]" />{t('wantToSign')}
         </label>
         {wantsToSign && <div className="pl-7 text-sm text-slate-900">
           <label htmlFor="founding-signing-preference" className="font-medium">{t('signingPreference')}</label>
@@ -85,8 +85,8 @@ function InterestForm({ initialInterest, onInterestChange }) {
           <input id="founding-contact-phone" type="tel" autoComplete="tel" maxLength={32} value={contactPhone}
             onChange={event => setContactPhone(event.target.value)} className="mt-1 block w-full rounded-lg border border-brand-border bg-white px-3 py-2" />
         </div>}
-        <label className="flex items-start gap-3 text-sm font-medium text-slate-900">
-          <input type="checkbox" checked={wantsToVolunteer} onChange={event => setWantsToVolunteer(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />{t('wantToVolunteer')}
+        <label className="flex min-h-11 items-center gap-3 rounded-lg border border-brand-border bg-white px-3 py-2 text-sm font-medium text-slate-900">
+          <input type="checkbox" checked={wantsToVolunteer} onChange={event => setWantsToVolunteer(event.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--brand)]" />{t('wantToVolunteer')}
         </label>
         <label className="flex items-start gap-3 border-t border-brand-border pt-3 text-sm leading-6 text-slate-700">
           <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]" />{t('consent')}
@@ -98,7 +98,7 @@ function InterestForm({ initialInterest, onInterestChange }) {
       </fieldset>
       {interest?.signingStatus && <p className="text-sm text-slate-700">{t('mySigningStatus', { status: t(`status_${interest.signingStatus}`) })}</p>}
       {notice && <p role="status" className="text-sm font-medium text-[var(--brand-hover)]">{t(notice)}</p>}
-        {error && <AlertMessage message={t(error)} />}
+      {error && <AlertMessage message={t(error)} />}
     </form>
   );
 }
@@ -120,7 +120,8 @@ export default function FoundingInterestForm({ onInterestChange }) {
   if (user) return <SavedInterest key={user.id} userId={user.id} onInterestChange={onInterestChange} />;
 
   return <div className="rounded-xl border border-brand-border bg-ivory p-4 sm:p-5">
-    <p className="text-sm leading-6 text-slate-700">{t('privateInterest')}</p>
+    <h3 className="font-semibold text-slate-900">{t('chooseInvolvement')}</h3>
+    <p className="mt-2 text-sm leading-6 text-slate-700">{t('privateInterest')}</p>
     <div className="mt-3 flex flex-wrap gap-3">
       <LoginLink redirectTo="/founding-initiative#get-involved" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-hover)]">{t('signInToHelp')}</LoginLink>
       <Link href={buildAuthPath('/register', '/founding-initiative#get-involved')} className="inline-flex min-h-11 items-center rounded-lg border border-brand-border bg-white px-4 text-sm font-semibold text-[var(--brand-hover)] hover:bg-ivory">{t('createAccount')}</Link>

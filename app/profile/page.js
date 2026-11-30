@@ -24,6 +24,7 @@ const PROFILE_TABS = [
 const PROFILE_TAB_IDS = new Set(PROFILE_TABS.map((t) => t.id));
 
 function getTabFromHash(hash) {
+  if (hash === '#party-alignment') return 'location-politics';
   const id = hash ? hash.replace(/^#/, '') : '';
   return PROFILE_TAB_IDS.has(id) ? id : null;
 }
@@ -48,6 +49,7 @@ function ProfileContent() {
       if (tab) setActiveTab(tab);
     };
     window.addEventListener('hashchange', handleHashChange);
+    handleHashChange();
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 

@@ -37,7 +37,7 @@ export default function EmailVerificationNotice({ inline = false }) {
       const duplicate = /already in use/i.test(err.message || '');
       setError(t(duplicate ? 'email_in_use' : 'verification_error'));
     } finally {
-      // A corrected address may have saved even if the mail provider was unavailable.
+      // Refresh after saving or if another request changed the address.
       try { await refreshUser(); } catch { /* Keep the notice available for retry. */ }
       setBusy(false);
     }

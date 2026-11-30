@@ -8,6 +8,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Pagination from '@/components/ui/Pagination';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useAdminQueryState } from '@/hooks/useAdminQueryState';
 import { tiktokCreatorAPI } from '@/lib/api/tiktokCreators';
 import { videoPinAPI } from '@/lib/api/videoPins';
 import { getVideoPinWatchUrl } from '@/lib/utils/videoPinMarkers';
@@ -19,9 +20,9 @@ const actionClass = 'min-h-10 rounded-lg border border-gray-300 bg-white px-3 py
 
 function TikTokReviewQueue() {
   const t = useTranslations('tiktokCreators');
-  const [view, setView] = useState('listings');
-  const [status, setStatus] = useState('pending');
-  const [page, setPage] = useState(1);
+  const [view, setView] = useAdminQueryState('view', 'listings', ['listings', 'streams']);
+  const [status, setStatus] = useAdminQueryState('status', 'pending', REVIEW_STATUSES);
+  const [page, setPage] = useAdminQueryState('page', 1);
   const [savingId, setSavingId] = useState(null);
   const [notice, setNotice] = useState(null);
   const { data, loading, error, refetch } = useAsyncData(async () => {

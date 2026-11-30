@@ -111,7 +111,7 @@ function RegisterForm() {
     setLoading(true);
     setSubmitError('');
     try {
-      saveReturnTo(nextDestination || '/onboarding');
+      saveReturnTo(nextDestination);
       const response = await (provider === 'google' ? authAPI.initiateGoogleOAuth('signup') : authAPI.initiateGithubOAuth('signup'));
       if (!response.success || !response.data?.authUrl) throw new Error('OAuth unavailable');
       window.location.href = response.data.authUrl;
@@ -133,7 +133,8 @@ function RegisterForm() {
           <QuickSignIn
             onSuccess={handleCodeSignIn}
             onPendingChange={(pending) => { registrationOwnsRedirect.current = pending; }}
-            returnTo={nextDestination || '/onboarding'}
+            returnTo={nextDestination}
+            persistCodeRequest
           />
           <details className="mt-6 border-t border-gray-200 pt-4 text-sm">
           <summary className="cursor-pointer py-2 font-medium text-gray-700">{t('register_with_password')}</summary>

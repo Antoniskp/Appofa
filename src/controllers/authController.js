@@ -130,11 +130,11 @@ const authController = {
   requestEmailCode: async (req, res) => {
     try {
       const { email, locale } = req.body || {};
-      const { cooldownSeconds } = await emailCodeAuthService.requestEmailCode({ email, locale });
+      const codeRequest = await emailCodeAuthService.requestEmailCode({ email, locale });
       return res.status(200).json({
         success: true,
         message: 'If the address is valid, a sign-in code has been sent.',
-        data: { cooldownSeconds },
+        data: codeRequest,
       });
     } catch (error) {
       if (error.status) {
@@ -324,9 +324,9 @@ const authController = {
   // Get users with server-side pagination/filtering (admin/moderator only)
   getAdminUsers: async (req, res) => {
     try {
-      const { search, role, verified, placeholder, page, limit } = req.query;
+      const { userId, search, role, verified, placeholder, page, limit } = req.query;
       const result = await userService.getAdminUsers(req.user.id, req.user.role, {
-        search, role, verified, placeholder, page, limit
+        userId, search, role, verified, placeholder, page, limit
       });
       res.status(200).json({ success: true, data: result });
     } catch (error) {
@@ -711,7 +711,7 @@ const authController = {
   adminDeleteUser: async (req, res) => {
     try {
       const targetId = parseInt(req.params.id, 10);
-      await userService.adminDeleteUser(req.user.id, req.user.role, targetId);
+      await userService.adminDeleteUser(req.user.id, req.user.role, targetId, req.user.username);
       res.status(200).json({ success: true, message: 'User deleted successfully.' });
     } catch (error) {
       if (error.status) {

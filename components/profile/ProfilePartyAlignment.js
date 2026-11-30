@@ -30,6 +30,14 @@ export default function ProfilePartyAlignment() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (window.location.hash === '#party-alignment') {
+      const heading = document.getElementById('party-alignment');
+      heading.scrollIntoView({ block: 'start' });
+      heading.focus({ preventScroll: true });
+    }
+  }, []);
+
+  useEffect(() => {
     let current = true;
     async function load() {
       try {
@@ -50,7 +58,7 @@ export default function ProfilePartyAlignment() {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-gray-900">Party alignment</h2>
+      <h2 id="party-alignment" tabIndex={-1} className="scroll-mt-32 text-lg font-semibold text-gray-900">Party alignment</h2>
       <p className="mt-1 text-sm text-gray-600">Based on how you voted on each party’s published policy positions. Unsure and unanswered positions are excluded.</p>
       {loading ? <p className="mt-4 text-sm text-gray-500" aria-live="polite">Calculating your alignment…</p>
         : error ? <p className="mt-4 text-sm text-red-700" role="alert">Party alignment could not be loaded. Please try again later.</p>
