@@ -136,9 +136,9 @@ test('founding initiative signup returns to the signing interest form', async ({
   const review = page.getByRole('region', { name: documents.title, exact: true });
   await expect(review.getByRole('heading', { name: founding.proclamation.summaryTitle })).toBeVisible();
   const currentDocuments = [
-    ['proclamation', 'founding-proclamation', 2],
-    ['statement', 'founding-statement', 2],
-    ['statute', 'party-statute', 3],
+    ['proclamation', 'founding-proclamation', 3],
+    ['statement', 'founding-statement', 3],
+    ['statute', 'party-statute', 4],
   ];
   for (const [key, slug, version] of currentDocuments) {
     const name = documents.pdfLabel.replace('{title}', documents[key].title);

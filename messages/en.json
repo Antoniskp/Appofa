@@ -3194,12 +3194,13 @@
       "history": "Previous versions",
       "versionPdf": "Version {number} (PDF)",
       "olderDraft": "Earlier draft (PDF)",
-      "feedbackNote": "When suggesting a correction, include the document title, version, and page or article number.",
+      "feedbackNote": "When suggesting a correction, include the document title, version, and either the page number or the article and paragraph numbers.",
       "feedbackAction": "Send feedback on the drafts",
       "proclamation": {
         "title": "Founding proclamation",
         "description": "The party’s principles and how citizens would take part in decisions.",
         "changes": {
+          "v3": "Clarifies when citizens are consulted, what party members vote on, and what signing the proclamation means.",
           "v2": "Adds a 30-day deadline for replies to member proposals and common rules for MPs’ consultations. Clarifies how to become a member."
         }
       },
@@ -3207,6 +3208,7 @@
         "title": "Founding statement",
         "description": "The draft filing statement addressed to the Prosecutor of Greece’s Supreme Court.",
         "changes": {
+          "v3": "Identifies each attachment by title and includes fields for its final version and date.",
           "v2": "Clarifies the interim chair’s role and adds the founding assembly minutes recording the appointment to the filing documents."
         }
       },
@@ -3214,6 +3216,7 @@
         "title": "Party statute",
         "description": "The rules for membership, governance, and decision-making.",
         "changes": {
+          "v4": "Defines which parliamentary votes require consultation and what happens if the text changes substantially. Clarifies how the governing committee is elected and how the founding assembly makes decisions.",
           "v3": "Expands the rules on quorum, consultation and data protection. Adds a seven-day deadline for MPs to publish their positions and recusal rules for the Ethics and Oversight Committee."
         }
       },
@@ -3223,7 +3226,7 @@
       "summaryTitle": "The proclamation in brief",
       "purpose": "The aim is for citizens to take a real part in public decisions, with transparency and respect for fundamental rights.",
       "ask": "Before important decisions, the party's MPs ask the citizens of their constituency for their view. The vote is advisory.",
-      "explain": "After the vote, they explain publicly how they voted and how they took citizens into account, and citizens can rate the decision.",
+      "explain": "Within seven days, MPs explain publicly how they voted, how they weighed the result, and why they differed from the participating majority if they did. Citizens can then evaluate their position.",
       "members": "Members propose and vote on the party's statute, programme and major decisions."
     },
     "signingStage": {

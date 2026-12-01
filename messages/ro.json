@@ -3194,12 +3194,13 @@
       "history": "Versiuni anterioare",
       "versionPdf": "Versiunea {number} (PDF)",
       "olderDraft": "Proiect anterior (PDF)",
-      "feedbackNote": "Dacă propui o corectură, precizează titlul documentului, versiunea și pagina sau articolul.",
+      "feedbackNote": "Dacă propui o corectură, precizează titlul și versiunea documentului, precum și pagina sau articolul și alineatul.",
       "feedbackAction": "Trimite observații despre documente",
       "proclamation": {
         "title": "Proclamația fondatoare",
         "description": "Principiile partidului și modul în care cetățenii ar participa la decizii.",
         "changes": {
+          "v3": "Precizează când sunt consultați cetățenii, în ce chestiuni votează membrii partidului și ce înseamnă semnarea proclamației.",
           "v2": "Adaugă un termen de 30 de zile pentru răspunsurile la propunerile membrilor și reguli comune pentru consultările parlamentarilor. Clarifică procedura de înscriere ca membru."
         }
       },
@@ -3207,6 +3208,7 @@
         "title": "Declarația de înființare",
         "description": "Proiectul declarației adresate procurorului de pe lângă Curtea Supremă a Greciei.",
         "changes": {
+          "v3": "Identifică fiecare anexă prin titlu și include câmpuri pentru versiunea și data finală.",
           "v2": "Clarifică rolul președintelui interimar și adaugă la dosar procesul-verbal al adunării de constituire prin care este desemnat."
         }
       },
@@ -3214,6 +3216,7 @@
         "title": "Statutul partidului",
         "description": "Regulile privind membrii, conducerea și luarea deciziilor.",
         "changes": {
+          "v4": "Precizează ce voturi parlamentare necesită consultare și ce se întâmplă dacă textul se modifică substanțial. Clarifică alegerea comitetului de conducere și luarea deciziilor în adunarea de constituire.",
           "v3": "Detaliază regulile privind cvorumul, consultarea și protecția datelor. Adaugă un termen de șapte zile pentru publicarea poziției parlamentarului și reguli de abținere pentru Comisia de etică și control."
         }
       },
@@ -3223,7 +3226,7 @@
       "summaryTitle": "Proclamația pe scurt",
       "purpose": "Scopul este ca cetățenii să participe cu adevărat la deciziile publice, cu transparență și respect pentru drepturile fundamentale.",
       "ask": "Înaintea deciziilor importante, deputații partidului cer părerea cetățenilor din circumscripția lor. Votul este consultativ.",
-      "explain": "După vot, explică public cum au votat și cum au ținut cont de cetățeni, iar aceștia pot evalua decizia.",
+      "explain": "În termen de șapte zile, deputații explică public cum au votat, cum au ținut cont de rezultat și de ce s-au abătut de la poziția majorității participanților, dacă este cazul. Cetățenii le pot evalua poziția.",
       "members": "Membrii propun și votează statutul, programul și deciziile importante ale partidului."
     },
     "signingStage": {
