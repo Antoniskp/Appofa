@@ -4,6 +4,7 @@ const GovernmentPosition = require('./GovernmentPosition');
 const GovernmentCurrentHolder = require('./GovernmentCurrentHolder');
 const GovernmentPositionSuggestion = require('./GovernmentPositionSuggestion');
 const DreamTeamVote = require('./DreamTeamVote');
+const ProfileVoteShowcase = require('./ProfileVoteShowcase');
 const Article = require('./Article');
 const Location = require('./Location');
 const LocationImprovement = require('./LocationImprovement');
@@ -669,6 +670,7 @@ module.exports = {
   GovernmentCurrentHolder,
   GovernmentPositionSuggestion,
   DreamTeamVote,
+  ProfileVoteShowcase,
   Formation,
   FormationPick,
   FormationLike,

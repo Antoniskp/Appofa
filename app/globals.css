@@ -49,6 +49,17 @@ html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
 }
 h1, h2, h3 { text-wrap: balance; }
 a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+
+/* Keep WebKit from magnifying the page when a compact form field gets focus. */
+@media (pointer: coarse) {
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="color"], [type="file"], [type="hidden"])),
+  select,
+  textarea,
+  :where(input, select, textarea):is(.text-xs, .text-sm) {
+    font-size: max(16px, 1em);
+  }
+}
+
 :focus-visible { outline: 2px solid #955438; outline-offset: 4px; }
 .editorial-copy { font-size: 1.0625rem; line-height: 1.85; overflow-wrap: anywhere; }
 .editorial-copy p, .editorial-copy li { max-width: 72ch; }

@@ -1447,6 +1447,48 @@
     "completeness_resend_success": "E-mailul de verificare a fost trimis.",
     "completeness_resend_error": "Retrimiterea e-mailului de verificare a eșuat."
   },
+  "profileVoteHighlights": {
+    "title": "Voturi și preferințe evidențiate",
+    "publicDescription": "Opțiuni din sondaje, alegeri Dream Team și partide susținute pe care membrul a ales să le afișeze.",
+    "editorDescription": "Alege ce vrei să faci vizibil și pune opțiunile importante pe primul loc.",
+    "edit": "Editează voturile evidențiate",
+    "viewProfile": "Vezi profilul",
+    "kind": { "poll": "Vot în sondaj", "dreamTeam": "Alegere Dream Team", "party": "Susținere declarată pentru un partid" },
+    "category": { "poll": "Voturi în sondaje", "dreamTeam": "Dream Team", "party": "Partide" },
+    "help": {
+      "poll": "Poți evidenția voturile din sondajele publice în care ai ales să îți afișezi numele.",
+      "dreamTeam": "Arată pe cine ai ales pentru rolurile active din Dream Team, dacă persoanele au un profil public.",
+      "party": "Declară ce partide susții. Această alegere este independentă de votul tău secret."
+    },
+    "audience": {
+      "public": "Oricine îți deschide profilul poate vedea opțiunile salvate aici.",
+      "registered": "Membrii autentificați pot vedea opțiunile salvate aici.",
+      "hidden": "Profilul tău este ascuns. Poți pregăti opțiunile acum și le poți afișa mai târziu schimbând vizibilitatea profilului."
+    },
+    "numberedOption": "Opțiunea {number}",
+    "emptySelection": "Alege mai jos prima opțiune de evidențiat.",
+    "emptyCategory": "Momentan nu există opțiuni eligibile în această categorie.",
+    "openPicker": "Alege ce să afișezi",
+    "closePicker": "Închide lista de opțiuni",
+    "count": "{count} din {max} selectate",
+    "add": "Adaugă",
+    "added": "Adăugat",
+    "moveUp": "Mută în sus",
+    "moveDown": "Mută în jos",
+    "remove": "Elimină din selecție",
+    "previous": "Înapoi",
+    "next": "Înainte",
+    "loading": "Se încarcă opțiunile…",
+    "loadError": "Opțiunile nu au putut fi încărcate.",
+    "retry": "Încearcă din nou",
+    "save": "Salvează selecția",
+    "saving": "Se salvează…",
+    "saved": "Selecția a fost salvată.",
+    "discard": "Renunță la modificări",
+    "saveError": "Selecția nu a putut fi salvată. Încearcă din nou.",
+    "conflict": "Selecția ta s-a schimbat sau o opțiune nu mai este disponibilă.",
+    "reload": "Reîncarcă opțiunile"
+  },
   "publicProfile": {
     "tab_overview": "Overview",
     "tab_polls": "Polls",

@@ -8,6 +8,7 @@ import ProfileBasicInfoForm from '@/components/profile/ProfileBasicInfoForm';
 import ProfileBioSection from '@/components/profile/ProfileBioSection';
 import ProfileSocialLinksSection from '@/components/profile/ProfileSocialLinksSection';
 import ProfileTwitchSection from '@/components/profile/ProfileTwitchSection';
+import ProfileVoteShowcaseEditor from '@/components/profile/ProfileVoteShowcaseEditor';
 
 export default function ProfileTab({
   user,
@@ -47,6 +48,8 @@ export default function ProfileTab({
         displayBadge={displayBadge}
         interactionSettings={interactionSettings}
       />
+
+      {user && <ProfileVoteShowcaseEditor key={user.id} user={user} />}
 
       <Card>
         <h2 id="profile-basic-info-heading" className="text-lg font-semibold text-gray-900 mb-4">{tProfile('personal_info')}</h2>

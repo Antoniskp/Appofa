@@ -25,6 +25,7 @@ const PROFILE_TAB_IDS = new Set(PROFILE_TABS.map((t) => t.id));
 
 function getTabFromHash(hash) {
   if (hash === '#party-alignment') return 'location-politics';
+  if (hash === '#vote-highlights') return 'profile';
   const id = hash ? hash.replace(/^#/, '') : '';
   return PROFILE_TAB_IDS.has(id) ? id : null;
 }
@@ -115,6 +116,12 @@ function ProfileContent() {
     handleAddInterest,
     handleRemoveInterest,
   } = useProfileForm();
+
+  useEffect(() => {
+    if (!loading && activeTab === 'profile' && window.location.hash === '#vote-highlights') {
+      document.getElementById('vote-highlights')?.scrollIntoView();
+    }
+  }, [loading, activeTab]);
 
   const handleNavigateToSection = useCallback((tabId, sectionId) => {
     if (!PROFILE_TAB_IDS.has(tabId)) return;

@@ -1447,6 +1447,48 @@
     "completeness_resend_success": "Verification email sent.",
     "completeness_resend_error": "Failed to resend verification email."
   },
+  "profileVoteHighlights": {
+    "title": "Voting highlights",
+    "publicDescription": "Poll choices, Dream Team picks and party support shared by this member.",
+    "editorDescription": "Choose what you want to share and put your most important picks first.",
+    "edit": "Edit voting highlights",
+    "viewProfile": "View profile",
+    "kind": { "poll": "Poll vote", "dreamTeam": "Dream Team pick", "party": "Declared party support" },
+    "category": { "poll": "Poll votes", "dreamTeam": "Dream Team", "party": "Parties" },
+    "help": {
+      "poll": "You can feature votes from public polls where you chose to show your name.",
+      "dreamTeam": "Share people you picked for active Dream Team roles who have a public profile.",
+      "party": "Declare which parties you support. This choice is independent of your private ballot."
+    },
+    "audience": {
+      "public": "Anyone who opens your profile can see the highlights you save here.",
+      "registered": "Signed-in members can see the highlights you save here.",
+      "hidden": "Your profile is hidden. You can prepare highlights and share them later by changing profile visibility."
+    },
+    "numberedOption": "Option {number}",
+    "emptySelection": "Choose your first highlight below.",
+    "emptyCategory": "There are no eligible choices in this category yet.",
+    "openPicker": "Choose highlights",
+    "closePicker": "Close picker",
+    "count": "{count} of {max} selected",
+    "add": "Add",
+    "added": "Added",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove highlight",
+    "previous": "Previous",
+    "next": "Next",
+    "loading": "Loading highlights…",
+    "loadError": "Highlights could not be loaded.",
+    "retry": "Try again",
+    "save": "Save highlights",
+    "saving": "Saving…",
+    "saved": "Highlights saved.",
+    "discard": "Discard changes",
+    "saveError": "Highlights could not be saved. Try again.",
+    "conflict": "Your highlights changed or a choice is no longer available.",
+    "reload": "Reload highlights"
+  },
   "publicProfile": {
     "tab_overview": "Overview",
     "tab_polls": "Polls",

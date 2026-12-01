@@ -3,6 +3,7 @@ const oauthService = require('../services/oauthService');
 const emailCodeAuthService = require('../services/emailCodeAuthService');
 const { claimGuestVotesForRequest } = require('../services/guestVoteService');
 const userService = require('../services/userService');
+const profileVoteShowcase = require('../services/profileVoteShowcaseService');
 const badgeService = require('../services/badgeService');
 const { User, Article, Poll, Suggestion, CandidateRegistration, Follow } = require('../models');
 const { generateCsrfToken, storeCsrfToken, ensureCsrfToken, CSRF_COOKIE } = require('../utils/csrf');
@@ -49,6 +50,16 @@ const ensureUserCsrfCookie = (req, res, userId) => {
 const clearAuthCookies = (res) => {
   res.clearCookie(AUTH_COOKIE, { path: '/' });
   res.clearCookie(CSRF_COOKIE, { path: '/' });
+};
+
+const sendPublicProfile = async (res, user, viewer) => {
+  const featuredVotes = await profileVoteShowcase.getPublicEntries(user, viewer);
+  return res.json({ success: true, data: { user: { ...user.toJSON(), featuredVotes } } });
+};
+
+const sendShowcaseResult = (res, result) => {
+  if (result.status) return res.status(result.status).json({ success: false, message: result.message });
+  return res.json({ success: true, data: result.data });
 };
 
 const authController = {
@@ -547,10 +558,11 @@ const authController = {
 
   // Get public user profile with visibility enforcement
   getPublicUserProfile: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
     try {
       const userId = parseInt(req.params.id, 10);
       const user = await userService.getPublicUserProfile(userId, req.user || null);
-      res.status(200).json({ success: true, data: { user } });
+      await sendPublicProfile(res, user, req.user);
     } catch (error) {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
@@ -562,10 +574,11 @@ const authController = {
 
   // Get public user profile by username with visibility enforcement
   getPublicUserProfileByUsername: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
     try {
       const { username } = req.params;
       const user = await userService.getPublicUserProfileByUsername(username, req.user || null);
-      res.status(200).json({ success: true, data: { user } });
+      await sendPublicProfile(res, user, req.user);
     } catch (error) {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
@@ -573,6 +586,18 @@ const authController = {
       console.error('Get public user profile by username error:', error);
       res.status(500).json({ success: false, message: 'Error fetching public user profile.' });
     }
+  },
+
+  getProfileVoteShowcase: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const { kind, page = '1' } = req.query;
+    const pageNumber = typeof page === 'string' && /^\d+$/.test(page) ? Number(page) : NaN;
+    return sendShowcaseResult(res, await profileVoteShowcase.getEditor(req.user.id, kind, pageNumber));
+  },
+
+  updateProfileVoteShowcase: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    return sendShowcaseResult(res, await profileVoteShowcase.updateEntries(req.user.id, req.body?.keys, req.body?.revision));
   },
 
   // Search users with visibility enforcement

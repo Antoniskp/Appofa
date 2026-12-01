@@ -19,6 +19,7 @@ import EndorsementPanel from '@/components/EndorsementPanel';
 import PublicProfileHeader from '@/components/profile/public/PublicProfileHeader';
 import PublicProfileOverview from '@/components/profile/public/PublicProfileOverview';
 import PublicProfileBadges from '@/components/profile/public/PublicProfileBadges';
+import ProfileVoteHighlights from '@/components/profile/public/ProfileVoteHighlights';
 import { getProfileDisplayName } from '@/components/profile/public/profileDisplayUtils';
 
 function FollowCounts({ userId, username }) {
@@ -262,7 +263,10 @@ export default function PublicUserProfilePage() {
               </div>
 
               {activeTab === 'overview' && (
-                <PublicProfileOverview user={user} labels={publicLabels} />
+                <div className="space-y-6">
+                  <ProfileVoteHighlights entries={user.featuredVotes} isOwner={authUser?.id === user.id} />
+                  <PublicProfileOverview user={user} labels={publicLabels} />
+                </div>
               )}
 
               {activeTab === 'polls' && <PollsTab userId={user.id} />}

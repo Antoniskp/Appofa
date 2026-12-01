@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { EyeIcon } from '@heroicons/react/24/outline';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { pollAPI } from '@/lib/api';
@@ -22,6 +23,7 @@ function PollStatusBadge({ status }) {
 function MyVotesContent() {
   const { user } = useAuth();
   const router = useRouter();
+  const t = useTranslations('profileVoteHighlights');
 
   const { data: votedPolls, loading, error, refetch } = useAsyncData(
     async () => {
@@ -40,6 +42,7 @@ function MyVotesContent() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold">Οι ψήφοι μου</h1>
           <p className="text-gray-600 mt-1">Όλες οι ψηφοφορίες στις οποίες έχετε ψηφίσει.</p>
+          <Link href="/profile#vote-highlights" className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">{t('edit')}</Link>
         </div>
 
         <Card>
