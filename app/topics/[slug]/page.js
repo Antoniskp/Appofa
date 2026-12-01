@@ -5,9 +5,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ArrowLeftIcon, NewspaperIcon, ChatBubbleLeftRightIcon, ChartBarIcon, LinkIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, NewspaperIcon, ChatBubbleLeftRightIcon, ChartBarIcon, LinkIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import { articleAPI, pollAPI, suggestionAPI, topicAPI } from '@/lib/api';
 import ArticleCard from '@/components/articles/ArticleCard';
+import VideoThumbnailCard from '@/components/articles/VideoThumbnailCard';
 import PollCard from '@/components/polls/PollCard';
 import SuggestionCard from '@/components/SuggestionCard';
 import EmptyState from '@/components/ui/EmptyState';
@@ -79,11 +80,13 @@ function ExternalLinkCard({ link }) {
 
 export default function TopicDetailPage() {
   const t = useTranslations('topics');
+  const tVideos = useTranslations('videos');
   const format = useFormatter();
   const params = useParams();
   const slug = params?.slug ? decodeURIComponent(params.slug) : '';
   const [topic, setTopic] = useState(null);
-  const [articles, setArticles] = useState([]);
+  const [articles, setArticles] = useState({ items: [], total: 0 });
+  const [videos, setVideos] = useState({ items: [], total: 0 });
   const [polls, setPolls] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -103,9 +106,10 @@ export default function TopicDetailPage() {
         }
         const topicData = topicRes.topic;
         const tag = topicData.tagName || topicData.name;
-        const [articleRes, newsRes, pollRes, suggestionRes] = await Promise.all([
+        const [articleRes, newsRes, videoRes, pollRes, suggestionRes] = await Promise.all([
           articleAPI.getAll({ tag, status: 'published', type: 'articles', limit: 6 }),
           articleAPI.getAll({ tag, status: 'published', type: 'news', limit: 6 }),
+          articleAPI.getAll({ tag, status: 'published', type: 'video', limit: 6 }),
           pollAPI.getAll({ tag, limit: 6 }),
           suggestionAPI.getAll({ tag, limit: 6 }),
         ]);
@@ -113,8 +117,14 @@ export default function TopicDetailPage() {
 
         const articleItems = articleRes?.data?.articles || [];
         const newsItems = newsRes?.data?.articles || [];
+        const videoItems = videoRes?.data?.articles || [];
         setTopic(topicData);
-        setArticles([...newsItems, ...articleItems].slice(0, 6));
+        setArticles({
+          items: [...newsItems, ...articleItems].slice(0, 6),
+          total: (newsRes?.data?.pagination?.total ?? newsItems.length) +
+            (articleRes?.data?.pagination?.total ?? articleItems.length),
+        });
+        setVideos({ items: videoItems, total: videoRes?.data?.pagination?.total ?? videoItems.length });
         setPolls(pollRes?.data || []);
         setSuggestions(suggestionRes?.data || []);
       })
@@ -187,7 +197,7 @@ export default function TopicDetailPage() {
           </div>
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
             <div className="bg-white border border-gray-200 rounded-lg px-4 py-3">
-              <div className="text-2xl font-bold text-gray-900">{format.number(topic.counts?.article || 0)}</div>
+              <div className="text-2xl font-bold text-gray-900">{format.number(articles.total)}</div>
               <div className="text-sm text-gray-500">{t('articlesAndNews')}</div>
             </div>
             <div className="bg-white border border-gray-200 rounded-lg px-4 py-3">
@@ -212,15 +222,25 @@ export default function TopicDetailPage() {
           </Section>
         )}
 
+        {videos.items.length > 0 && (
+          <Section title={tVideos('title')} icon={VideoCameraIcon} href={`/videos?tag=${topicTagQuery}`} count={videos.total}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {videos.items.map((video) => (
+                <VideoThumbnailCard key={video.id} article={video} />
+              ))}
+            </div>
+          </Section>
+        )}
+
         <Section
           title={t('articlesAndNews')}
           icon={NewspaperIcon}
           href={`/articles?tag=${topicTagQuery}`}
-          count={topic.counts?.article || 0}
+          count={articles.total}
         >
-          {articles.length > 0 ? (
+          {articles.items.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {articles.map((article) => (
+              {articles.items.map((article) => (
                 <ArticleCard key={article.id} article={article} variant="grid" />
               ))}
             </div>

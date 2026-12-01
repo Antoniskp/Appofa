@@ -3836,6 +3836,11 @@
     "kind_label": "Tipul videoclipului",
     "choose_kind": "Alege un tip",
     "topics": "Subiecte",
+    "topic": "Subiectul videoclipului",
+    "choose_topic": "Alege un subiect",
+    "open_tags": "Etichete libere",
+    "open_tags_help": "Alege o sugestie sau scrie propriile etichete, separate prin virgule.",
+    "remove_tag_filter": "Elimină filtrul după etichetă: {tag}",
     "all_topics": "Toate subiectele"
   },
   "reportContent": {

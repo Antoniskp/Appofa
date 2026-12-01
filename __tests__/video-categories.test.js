@@ -1,5 +1,6 @@
-const { sequelize, Article, User } = require('../src/models');
-const { getAllArticles, getCategoryCounts } = require('../src/services/articleService');
+const { sequelize, Article, Location, LocationLink, User } = require('../src/models');
+const { createArticle, getAllArticles, getCategoryCounts } = require('../src/services/articleService');
+const { getTopicBySlug } = require('../src/services/topicService');
 
 describe('Video kind and topic filtering', () => {
   beforeAll(async () => {
@@ -31,5 +32,28 @@ describe('Video kind and topic filtering', () => {
   test('rejects invalid kinds', async () => {
     expect((await getAllArticles({ videoKind: 'invalid' }, null)).status).toBe(400);
     expect((await getCategoryCounts({ videoKind: 'invalid' })).status).toBe(400);
+  });
+
+  test('publishes an open tag that can be used with a video topic and location filter', async () => {
+    const user = await User.findOne({ where: { username: 'videoeditor' } });
+    const location = await Location.create({ name: 'Test town', slug: 'test-town', type: 'municipality' });
+    const matching = await createArticle(user.id, user.role, {
+      title: 'Local employment video', type: 'video', status: 'published', category: 'Οικονομία',
+      sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', sourceProvider: 'youtube', tags: ['Local jobs'],
+    });
+    expect(matching.success).toBe(true);
+    const { article } = matching.data;
+    await LocationLink.create({ location_id: location.id, entity_type: 'article', entity_id: article.id });
+
+    const outsideLocation = await createArticle(user.id, user.role, {
+      title: 'Other employment video', type: 'video', status: 'published', category: 'Οικονομία',
+      sourceUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', sourceProvider: 'youtube', tags: ['Local jobs'],
+    });
+    expect(outsideLocation.success).toBe(true);
+    expect(await getTopicBySlug('local-jobs')).toMatchObject({ tagName: 'local jobs', count: 2 });
+
+    const result = await getAllArticles({ type: 'video', category: 'Οικονομία', tag: 'local jobs', locationId: location.id }, null);
+    expect(result.data.articles.map((item) => item.id)).toEqual([article.id]);
+    expect(result.data.articles[0].tags).toEqual(['local jobs']);
   });
 });

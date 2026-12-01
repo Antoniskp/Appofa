@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
-import { articleAPI, locationAPI } from '@/lib/api';
+import TagInput from '@/components/ui/TagInput';
+import { articleAPI, locationAPI, tagAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import categoriesConfig from '@/config/articleCategories.json';
 import { useTranslations } from 'next-intl';
@@ -21,6 +22,7 @@ const videoCategories = categoriesConfig.articleTypes?.video?.categories || [];
 export default function VideoPostForm() {
   const tArticles = useTranslations('articles');
   const tCommon = useTranslations('common');
+  const tVideos = useTranslations('videos');
   const router = useRouter();
   const { addToast } = useToast();
 
@@ -29,8 +31,10 @@ export default function VideoPostForm() {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [category, setCategory] = useState('');
+  const [tags, setTags] = useState([]);
+  const [tagSuggestions, setTagSuggestions] = useState([]);
+  const tagSearchRef = useRef(0);
   const [videoKind, setVideoKind] = useState('');
-  const tVideos = useTranslations('videos');
   const [linkedLocationId, setLinkedLocationId] = useState(null);
   const [previewData, setPreviewData] = useState(null);
 
@@ -77,6 +81,18 @@ export default function VideoPostForm() {
     [isTitleDirty],
   );
 
+  const handleTagSearch = useCallback(async (query) => {
+    const requestId = ++tagSearchRef.current;
+    try {
+      const { tags: matches = [] } = await tagAPI.getSuggestions(query ? { q: query } : {});
+      if (requestId === tagSearchRef.current) {
+        setTagSuggestions(matches.slice(0, 10).map((tag) => tag.name));
+      }
+    } catch {
+      if (requestId === tagSearchRef.current) setTagSuggestions([]);
+    }
+  }, []);
+
   /** Submit the video post. */
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -101,6 +117,7 @@ export default function VideoPostForm() {
         type: 'video',
         status: 'published',
         category: category || undefined,
+        tags,
         sourceUrl: previewData.url,
         sourceProvider: previewData.provider,
         sourceMeta: {
@@ -224,11 +241,10 @@ export default function VideoPostForm() {
         </select>
       </div>
 
-      {/* 4 ── Category ───────────────────────────────────────────── */}
       {videoCategories.length > 0 && (
         <div>
           <label htmlFor="video-category" className="block text-sm font-medium text-gray-700 mb-1">
-            {tArticles('category')}{' '}
+            {tVideos('topic')}{' '}
             <span className="text-gray-400 font-normal">({tCommon('optional')})</span>
           </label>
           <select
@@ -237,7 +253,7 @@ export default function VideoPostForm() {
             onChange={(e) => setCategory(e.target.value)}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
           >
-            <option value="">{tArticles('select_category')}</option>
+            <option value="">{tVideos('choose_topic')}</option>
             {videoCategories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -246,6 +262,16 @@ export default function VideoPostForm() {
           </select>
         </div>
       )}
+
+      <TagInput
+        label={`${tVideos('open_tags')} (${tCommon('optional')})`}
+        value={tags}
+        onChange={setTags}
+        suggestions={tagSuggestions}
+        onSearch={handleTagSearch}
+        placeholder={tArticles('form_tags_placeholder')}
+        helpText={tVideos('open_tags_help')}
+      />
 
       {/* 5 ── Location ───────────────────────────────────────────── */}
       <div>

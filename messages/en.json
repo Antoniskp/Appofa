@@ -4196,6 +4196,11 @@
     "kind_label": "Video kind",
     "choose_kind": "Choose a kind",
     "topics": "Topics",
+    "topic": "Video topic",
+    "choose_topic": "Choose a topic",
+    "open_tags": "Open tags",
+    "open_tags_help": "Choose a suggestion or type your own tags, separated by commas.",
+    "remove_tag_filter": "Remove tag filter: {tag}",
     "all_topics": "All topics"
   },
   "reportContent": {

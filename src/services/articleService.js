@@ -498,7 +498,9 @@ const getAllArticles = async (queryParams, user) => {
           raw: true
         });
         const linkedIds = [...new Set(linkedItems.map((i) => i.entityId))];
-        where.id = { [Op.in]: linkedIds.length > 0 ? linkedIds : [-1] };
+        where[Op.and] = (where[Op.and] || []).concat({
+          id: { [Op.in]: linkedIds.length > 0 ? linkedIds : [-1] }
+        });
       }
     }
 

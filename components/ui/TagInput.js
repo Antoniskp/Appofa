@@ -3,10 +3,6 @@
 import { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
-// Delay before closing the dropdown on blur so that a mousedown on a
-// suggestion option fires before the blur handler hides the list.
-const DROPDOWN_CLOSE_DELAY_MS = 150;
-
 // Debounce delay for server-side search (ms)
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -34,6 +30,7 @@ export default function TagInput({
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef(null);
+  const inputId = useId();
   const listboxId = useId();
   const debounceRef = useRef(null);
 
@@ -63,13 +60,17 @@ export default function TagInput({
       !value.some((t) => t.toLowerCase() === s.toLowerCase())
   );
 
-  const commitTag = (raw) => {
-    // Trim and collapse internal whitespace
-    const tag = raw.trim().replace(/\s+/g, ' ');
-    if (!tag) return;
-    // Case-insensitive dedup: skip if already present
-    if (value.some((t) => t.toLowerCase() === tag.toLowerCase())) return;
-    onChange([...value, tag]);
+  const commitTags = (rawTags) => {
+    const seen = new Set(value.map((tag) => tag.toLowerCase()));
+    const additions = [];
+    for (const raw of rawTags) {
+      const tag = raw.trim().replace(/\s+/g, ' ');
+      const key = tag.toLowerCase();
+      if (!tag || seen.has(key)) continue;
+      seen.add(key);
+      additions.push(tag);
+    }
+    if (additions.length > 0) onChange([...value, ...additions]);
   };
 
   const removeTag = (index) => {
@@ -77,18 +78,19 @@ export default function TagInput({
   };
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent.isComposing) return;
     // Backspace with empty input removes the last tag
     if (e.key === 'Backspace' && !inputValue && value.length > 0) {
       onChange(value.slice(0, -1));
       return;
     }
 
-    if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',') {
+    if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       if (activeIndex >= 0 && filtered[activeIndex]) {
-        commitTag(filtered[activeIndex]);
+        commitTags([filtered[activeIndex]]);
       } else if (inputValue) {
-        commitTag(inputValue);
+        commitTags([inputValue]);
       }
       setInputValue('');
       setShowDropdown(false);
@@ -119,7 +121,7 @@ export default function TagInput({
     if (val.includes(',')) {
       // Commit everything before the last comma as separate tags
       const parts = val.split(',');
-      parts.slice(0, -1).forEach((p) => commitTag(p));
+      commitTags(parts.slice(0, -1));
       const remaining = parts[parts.length - 1];
       setInputValue(remaining);
       debouncedSearch(remaining.trim());
@@ -132,7 +134,7 @@ export default function TagInput({
   };
 
   const handleSuggestionMouseDown = (suggestion) => {
-    commitTag(suggestion);
+    commitTags([suggestion]);
     setInputValue('');
     setShowDropdown(false);
     setActiveIndex(-1);
@@ -142,7 +144,7 @@ export default function TagInput({
   return (
     <div className="mb-4">
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-1">
           {label}
         </label>
       )}
@@ -171,6 +173,7 @@ export default function TagInput({
         ))}
 
         <input
+          id={inputId}
           ref={inputRef}
           type="text"
           value={inputValue}
@@ -181,13 +184,12 @@ export default function TagInput({
             // Trigger an initial search to populate suggestions on focus
             if (onSearch && !inputValue) onSearch('');
           }}
-          onBlur={() =>
-            // Delay so mousedown on suggestion fires first
-            setTimeout(() => {
-              setShowDropdown(false);
-              setActiveIndex(-1);
-            }, DROPDOWN_CLOSE_DELAY_MS)
-          }
+          onBlur={() => {
+            commitTags([inputValue]);
+            setInputValue('');
+            setShowDropdown(false);
+            setActiveIndex(-1);
+          }}
           className="flex-1 min-w-[120px] outline-none text-sm py-0.5 bg-transparent"
           placeholder={value.length === 0 ? placeholder : ''}
           role="combobox"
@@ -195,6 +197,7 @@ export default function TagInput({
           aria-expanded={showDropdown && filtered.length > 0}
           aria-controls={listboxId}
           aria-autocomplete="list"
+          aria-describedby={helpText ? `${inputId}-help` : undefined}
           aria-activedescendant={
             activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
           }
@@ -213,7 +216,10 @@ export default function TagInput({
                 id={`${listboxId}-opt-${i}`}
                 role="option"
                 aria-selected={i === activeIndex}
-                onMouseDown={() => handleSuggestionMouseDown(s)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSuggestionMouseDown(s);
+                }}
                 className={`px-3 py-2 cursor-pointer text-sm ${
                   i === activeIndex ? 'bg-blue-100 text-blue-900' : 'hover:bg-gray-100'
                 }`}
@@ -226,7 +232,7 @@ export default function TagInput({
       </div>
 
       {helpText && (
-        <p className="mt-1 text-sm text-gray-500">{helpText}</p>
+        <p id={`${inputId}-help`} className="mt-1 text-sm text-gray-500">{helpText}</p>
       )}
     </div>
   );

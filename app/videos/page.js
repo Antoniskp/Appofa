@@ -32,10 +32,13 @@ function VideosContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
+  const tag = searchParams.get('tag') || '';
+  const untaggedParams = new URLSearchParams(searchParams);
+  untaggedParams.delete('tag');
 
   // Filter state
   const [search, setSearch] = useState(initialSearch);
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(() => searchParams.get('category') || '');
   const [videoKind, setVideoKind] = useState('');
   const tVideos = useTranslations('videos');
   const [locationId, setLocationId] = useState(null);
@@ -56,14 +59,14 @@ function VideosContent() {
   const fetchingRef = useRef(false);
   const requestRef = useRef(0);
   // Track current filters so we can reset feed when they change
-  const filtersRef = useRef({ search, category, locationId, videoKind });
+  const filtersRef = useRef({ search, category, locationId, videoKind, tag });
 
   const videoCategoryOptions = (articleCategories.articleTypes?.video?.categories ?? []).map(
     (cat) => (typeof cat === 'string' ? { value: cat, label: cat } : cat)
   );
 
   /** Fetch one page of videos and append (or replace on reset) */
-  const fetchPage = useCallback(async (pageNum, currentSearch, currentCategory, currentLocationId, currentVideoKind, replace = false) => {
+  const fetchPage = useCallback(async (pageNum, filters, replace = false) => {
     if (fetchingRef.current && !replace) return;
     const requestId = ++requestRef.current;
     fetchingRef.current = true;
@@ -82,10 +85,9 @@ function VideosContent() {
         type: 'video',
         status: 'published',
       };
-      if (currentVideoKind) params.videoKind = currentVideoKind;
-      if (currentSearch) params.search = currentSearch;
-      if (currentCategory) params.category = currentCategory;
-      if (currentLocationId) params.locationId = currentLocationId;
+      for (const [name, value] of Object.entries(filters)) {
+        if (value) params[name] = value;
+      }
 
       const response = await articleAPI.getAll(params);
       if (requestId !== requestRef.current) return;
@@ -111,14 +113,14 @@ function VideosContent() {
     }
   }, []);
 
-  /** Initial load — runs when search or category filter changes */
+  /** Restart pagination when a filter changes. */
   useEffect(() => {
-    filtersRef.current = { search, category, locationId, videoKind };
+    filtersRef.current = { search, category, locationId, videoKind, tag };
     pageRef.current = 1;
     setHasMore(true);
     // fetchPage is a stable useCallback — safe to include in deps
-    fetchPage(1, search, category, locationId, videoKind, true);
-  }, [search, category, locationId, videoKind, fetchPage]);
+    fetchPage(1, filtersRef.current, true);
+  }, [search, category, locationId, videoKind, tag, fetchPage]);
 
   /** Refresh topic counts for the selected video kind. */
   useEffect(() => {
@@ -140,7 +142,7 @@ function VideosContent() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && hasMore && !fetchingRef.current) {
-          fetchPage(pageRef.current + 1, filtersRef.current.search, filtersRef.current.category, filtersRef.current.locationId, filtersRef.current.videoKind, false);
+          fetchPage(pageRef.current + 1, filtersRef.current);
         }
       },
       { rootMargin: '300px 0px', threshold: 0 }
@@ -193,6 +195,17 @@ function VideosContent() {
               </Link>
             )}
           </div>
+          {tag && (
+            <Link
+              href={untaggedParams.size ? `/videos?${untaggedParams}` : '/videos'}
+              replace
+              scroll={false}
+              aria-label={tVideos('remove_tag_filter', { tag })}
+              className="w-fit rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-sm text-purple-700 hover:bg-purple-100"
+            >
+              {tag} <span aria-hidden="true">×</span>
+            </Link>
+          )}
           <div>
             <p className="mb-2 text-sm font-semibold text-gray-700">{tVideos('topics')}</p>
             <div className="flex flex-wrap gap-2">
@@ -229,7 +242,7 @@ function VideosContent() {
               text: 'Δοκιμάστε Ξανά',
               onClick: () => {
                 setError(null);
-                fetchPage(1, search, category, locationId, videoKind, true);
+                fetchPage(1, filtersRef.current, true);
               },
             }}
           />
