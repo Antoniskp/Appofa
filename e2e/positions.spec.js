@@ -62,6 +62,16 @@ test('create, review, compare, vote and revise an organization position', async 
     await expect(voterPage.getByRole('combobox', { name: t.topic, exact: true })).toHaveCount(0);
     await voterPage.getByText(t.view_all, { exact: true }).click();
     await expect(voterPage.getByRole('radio', { name: t.view_all, exact: true })).toBeChecked();
+    const publisher = voterPage.getByRole('combobox', { name: t.party_filter, exact: true });
+    await publisher.selectOption('civic-policy-lab');
+    await expect(voterPage).toHaveURL(/[?&]organization=civic-policy-lab/);
+    await voterPage.reload();
+    await expect(publisher).toHaveValue('civic-policy-lab');
+    await expect(voterPage.getByRole('radio', { name: t.view_all, exact: true })).toBeChecked();
+    await publisher.selectOption('community-forum');
+    await expect(voterPage.locator('article')).toHaveCount(0);
+    await voterPage.goBack();
+    await expect(publisher).toHaveValue('civic-policy-lab');
     let voterCard = voterPage.locator('article').filter({ hasText: title });
     await expect(voterCard.getByText('Housing', { exact: true })).toBeVisible();
     await voteButton(voterCard, t.support, 0).click();
@@ -83,7 +93,9 @@ test('create, review, compare, vote and revise an organization position', async 
     await expect(voterPage.locator('article')).toHaveCount(0);
     await voterPage.getByRole('searchbox', { name: t.search }).fill(title);
     await expect(voterPage.locator('article')).toHaveCount(1);
+    expect(new URL(voterPage.url()).searchParams.get('search')).toBe(title);
     await voterPage.getByRole('combobox', { name: t.category, exact: true }).selectOption({ label: 'Housing' });
+    await expect(voterPage).toHaveURL(/[?&]categoryId=\d+/);
     await voterPage.getByRole('button', { name: t.compare, exact: true }).click();
     await voterPage.getByRole('checkbox', { name: 'Civic Policy Lab', exact: true }).check();
     await voterPage.getByRole('checkbox', { name: 'Community Forum', exact: true }).check();

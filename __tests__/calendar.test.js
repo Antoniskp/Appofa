@@ -127,6 +127,20 @@ test('invalid dates, zones, links and excessive ranges fail validation', async (
   expect((await request(app).get('/api/calendar?start=2020-01-01T00:00:00Z&end=2026-01-01T00:00:00Z')).status).toBe(400);
 });
 
+test('venue pins can be placed, moved and removed while older clients preserve saved pins', async () => {
+  for (const pin of [{ mapLat: 38 }, { mapLat: null, mapLng: 23 }, { mapLat: '38', mapLng: 23 },
+    { mapLat: 91, mapLng: 23 }, { mapLat: 38, mapLng: 181 }]) {
+    expect((await create(moderator, pin)).status).toBe(400);
+  }
+  const created = await create(moderator, { mapLat: 38, mapLng: 23.7 });
+  expect(created.status).toBe(201);
+  const { id } = created.body.data;
+  expect((await request(app).get(`/api/calendar/events/${id}`)).body.data).toMatchObject({ mapLat: 38, mapLng: 23.7 });
+  expect((await update(id, moderator, { ...payload, revision: 0 })).body.data).toMatchObject({ mapLat: 38, mapLng: 23.7 });
+  expect((await update(id, moderator, { ...payload, revision: 1, mapLat: 0, mapLng: 24 })).body.data).toMatchObject({ mapLat: 0, mapLng: 24 });
+  expect((await update(id, moderator, { ...payload, revision: 2, mapLat: null, mapLng: null })).body.data).toMatchObject({ mapLat: null, mapLng: null });
+});
+
 test('complete month returns more than 100 events, without exposing pending entries', async () => {
   await LocationEvent.bulkCreate(Array.from({ length: 125 }, (_, i) => ({
     ...payload, locationId: town.id, authorId: author.id, title: `Event ${i}`, status: 'published',

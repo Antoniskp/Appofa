@@ -48,7 +48,7 @@ function NewsContent() {
       .then((res) => { if (res?.success) setCategoryCounts(res.data.counts); })
       .catch((err) => console.error('Failed to fetch news category counts:', err))
       .finally(() => setCountsLoaded(true));
-    tagAPI.getSuggestions({ entityType: 'article' })
+    tagAPI.getSuggestions({ articleType: 'news' })
       .then((res) => {
         const tags = Array.isArray(res?.tags) ? res.tags : [];
         setTopTags(tags.slice(0, 5).map((t) => t?.name || t).filter(Boolean));

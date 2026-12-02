@@ -4409,14 +4409,18 @@
     "loadMore": "Mai multe",
     "areas": "Explorează zone",
     "scopeHint": "Activitate publică în zona selectată. Mărește harta pentru puncte individuale. Știrile folosesc poziții aproximative ale zonelor; transmisiunile provin de la comunitate.",
+    "events": "Evenimente",
+    "eventScopeHint": "Evenimente viitoare și în desfășurare cu un marcaj pe hartă. Mărește harta pentru a vedea fiecare eveniment.",
+    "emptyEvents": "În această zonă nu sunt evenimente viitoare sau în desfășurare cu un marcaj pe hartă.",
     "legend": "Legenda hărții",
-    "pinLegend": "Pictograme probleme · voturi mov · camere turcoaz · știri albastre · transmisiuni roșii",
+    "pinLegend": "Pictograme probleme · voturi mov · camere turcoaz · știri albastre · transmisiuni roșii · evenimente verzi",
     "open": {
       "issues": "Deschide problema",
       "polls": "Deschide votul",
       "cameras": "Deschide camera",
       "news": "Citește știrea",
-      "live": "Urmărește transmisia"
+      "live": "Urmărește transmisia",
+      "events": "Deschide evenimentul"
     },
     "types": {
       "country": "Țară",

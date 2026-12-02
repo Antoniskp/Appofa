@@ -227,7 +227,7 @@ jest.mock('next/headers', () => ({
 }));
 
 const { useAuth } = require('@/lib/auth-context');
-const { geoAPI, homepageAPI, locationAPI, pollAPI } = require('@/lib/api');
+const { articleAPI, geoAPI, homepageAPI, locationAPI, pollAPI, tagAPI } = require('@/lib/api');
 
 const buildAuthState = (overrides = {}) => ({
   user: null,
@@ -455,11 +455,23 @@ describe('Frontend smoke tests', () => {
 
   test('renders news page filters', async () => {
     useAuth.mockReturnValue(buildAuthState());
+    tagAPI.getSuggestions.mockResolvedValueOnce({ success: true, tags: [{ name: 'δημόσια υγεία', count: 1 }] });
     const NewsPage = require('../app/news/page').default;
     const { container, root } = await renderPage(NewsPage);
 
     expect(container.textContent).toContain('Όλες οι κατηγορίες');
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
+    expect(tagAPI.getSuggestions).toHaveBeenLastCalledWith({ articleType: 'news' });
+
+    const tagPill = [...container.querySelectorAll('button')].find((button) => button.textContent === '#δημόσια υγεία');
+    expect(tagPill).toBeDefined();
+    await act(async () => {
+      tagPill.click();
+      await flushPromises();
+    });
+    expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'news', status: 'published', tag: 'δημόσια υγεία', page: 1,
+    }));
 
     await act(async () => {
       root.unmount();

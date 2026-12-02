@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
-import { MapPinIcon, VideoCameraIcon, HandRaisedIcon, ArrowPathIcon, BuildingLibraryIcon, NewspaperIcon, SignalIcon } from '@heroicons/react/24/outline';
+import { useFormatter, useTranslations } from 'next-intl';
+import { MapPinIcon, VideoCameraIcon, HandRaisedIcon, ArrowPathIcon, BuildingLibraryIcon, NewspaperIcon, SignalIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 import { locationAPI } from '@/lib/api/locations';
 import { hasMapPoint, mapGeometryBounds, normalizeMapBoundary } from '@/lib/map-utils';
 import { MAP_LAYERS, mapLayerHref } from '@/lib/map-layers';
@@ -13,12 +13,13 @@ import { MapExplorerLayout, MapExplorerLoading, MapExplorerToolbar } from './Map
 
 const Canvas = dynamic(() => import('./HomeMapCanvas'), { ssr: false, loading: MapExplorerLoading });
 const EMPTY = [];
-const LAYERS = ['issues', 'polls', 'cameras', 'news', 'live'];
-const ICONS = { issues: MapPinIcon, polls: HandRaisedIcon, cameras: VideoCameraIcon, parliamentarians: BuildingLibraryIcon, news: NewspaperIcon, live: SignalIcon };
+const LAYERS = ['issues', 'polls', 'cameras', 'news', 'live', 'events'];
+const ICONS = { issues: MapPinIcon, polls: HandRaisedIcon, cameras: VideoCameraIcon, parliamentarians: BuildingLibraryIcon, news: NewspaperIcon, live: SignalIcon, events: CalendarDaysIcon };
 
 export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationId, className, loading: initialLoading = false,
   initialLayer = 'issues', activeLayer, onLayerChange, showLayerControls = true, initialDistrictId = '', showMapLink = false }) {
   const t = useTranslations('homeMap');
+  const format = useFormatter();
   const element = useRef(null), results = useRef(null), lastFocused = useRef(undefined);
   const [enabled, setEnabled] = useState(false);
   const [rootId, setRootId] = useState(null);
@@ -141,7 +142,7 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   </ul>;
 
   return <div ref={element} className={`home-map overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm ${className || ''}`}>
-    {showLayerControls && <div className="grid auto-rows-fr grid-cols-3 gap-2 border-b border-brand-border p-3 sm:px-4 lg:grid-cols-6" role="group" aria-label={t('layers')}>
+    {showLayerControls && <div className="grid auto-rows-fr grid-cols-3 gap-2 border-b border-brand-border p-3 sm:grid-cols-4 sm:px-4 lg:grid-cols-7" role="group" aria-label={t('layers')}>
       {MAP_LAYERS.map(kind => {
         const Icon = ICONS[kind];
         return <button key={kind} type="button" aria-pressed={layer === kind} onClick={() => changeLayer(kind)}
@@ -176,7 +177,7 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
               <Link href={areaHref} className="inline-flex min-h-11 items-center rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-brand-hover">{t('exploreArea')} →</Link>
               {homeLocationId && <button type="button" onClick={() => chooseArea(homeLocationId)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-copper/30 px-3 text-xs font-semibold text-copper"><MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('myArea')}</button>}
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-gray-600">{t('scopeHint')}</p>
+            <p className="mt-3 text-xs leading-relaxed text-gray-600">{t(layer === 'events' ? 'eventScopeHint' : 'scopeHint')}</p>
           </div>
           <div className="p-3">
             {loading && <p role="status" className="flex items-center gap-2 p-2 text-xs text-gray-500"><ArrowPathIcon className="h-4 w-4 animate-spin" />{t('loading')}</p>}
@@ -184,12 +185,17 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
             {!loading && !error && !current?.location && <p className="p-3 text-sm text-gray-500">{t('unavailable')}</p>}
             {detail ? <>
               {!loading && !error && <p className="mb-3 px-1 text-[11px] text-gray-500" aria-live="polite">{t('visibleCount', { count: data?.key === requestKey ? data.pagination.total : 0 })}</p>}
-              {!loading && !error && !items.length && <p className="py-4 text-sm text-gray-500">{t('empty')}</p>}
+              {!loading && !error && !items.length && <p className="py-4 text-sm text-gray-500">{t(layer === 'events' ? 'emptyEvents' : 'empty')}</p>}
               {items.map(item => { const Icon = ICONS[item.kind]; const active = selectedId === item.id || hoveredId === item.id; return <article key={item.id} data-home-map-item={item.id} className={`mb-3 overflow-hidden rounded-xl border ${active ? 'border-copper bg-ivory/50' : 'border-brand-border'}`}>
                 <button type="button" aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)} onMouseEnter={() => setHoveredId(item.id)} onMouseLeave={() => setHoveredId(null)} onFocus={() => setHoveredId(item.id)} onBlur={() => setHoveredId(null)} className="block w-full p-3 text-left">
                   <Icon className={`mb-2 h-5 w-5 ${item.kind === 'cameras' ? 'text-teal-700' : item.kind === 'polls' ? 'text-violet-700' : 'text-copper'}`} aria-hidden="true" />
                   <h4 className="break-words text-sm font-semibold text-charcoal">{item.title}</h4>
                   <p className="mt-1 text-xs text-gray-500">{item.location?.name_local || item.location?.name}</p>
+                  {item.kind === 'events' && <p className="mt-1 text-xs text-gray-600"><time dateTime={item.allDay ? item.start.slice(0, 10) : item.start}>
+                    {format.dateTime(new Date(item.start), item.allDay
+                      ? { dateStyle: 'medium', timeZone: 'UTC' }
+                      : { dateStyle: 'medium', timeStyle: 'short', timeZone: item.timezone })}
+                  </time></p>}
                   {item.approximate && <p className="mt-2 text-[10px] text-gray-500">{t('areaPin')}</p>}
                   {item.kind === 'cameras' && <p className={`mt-2 text-[10px] font-semibold ${item.isWorking ? 'text-teal-700' : 'text-gray-500'}`}>{t(item.isWorking ? 'working' : 'offline')}</p>}
                 </button>

@@ -47,7 +47,7 @@ function ReviewCard({ item, onSave }) {
   }
 
   return (
-    <FeedbackCard item={item} showVisibility>
+    <FeedbackCard item={item} showVisibility colorLabels>
       <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
         <label className="text-sm font-medium text-gray-800">
           {t('statusLabel')}

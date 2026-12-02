@@ -1,11 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import { calendarAPI } from '@/lib/api/calendar';
 import { useAuth } from '@/lib/auth-context';
 import EventForm from './EventForm';
 import { eventToICalendar } from '@/lib/calendar/ical';
+import { hasMapPoint } from '@/lib/map-utils';
+
+const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
 
 export default function EventDetail({ id }) {
   const t = useTranslations('calendar');
@@ -53,6 +57,14 @@ export default function EventDetail({ id }) {
     <Link href={`/locations/${event.location.slug}?tab=events`} className="text-blue-700">{event.location.name_local || event.location.name}</Link>
     <p className="whitespace-pre-wrap break-words">{event.description}</p>
     {event.venue && <p>{t('venue')}: {event.venue}</p>}
+    {!editing && hasMapPoint(event, 'mapLat', 'mapLng') && <section aria-label={t('venueMap')} className="space-y-2">
+      <h2 className="font-semibold">{t('venueMap')}</h2>
+      <BaseMap center={[event.mapLat, event.mapLng]} zoom={15}
+        markers={[{ id: `event-${event.id}`, lat: event.mapLat, lng: event.mapLng, label: event.venue || event.title }]}
+        className="isolate h-64 w-full overflow-hidden rounded-lg border" />
+      <a href={`https://www.openstreetmap.org/?mlat=${event.mapLat}&mlon=${event.mapLng}#map=16/${event.mapLat}/${event.mapLng}`}
+        target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">{t('openVenueMap')} ↗</a>
+    </section>}
     {event.organizer && <p>{t('organizer')}: {event.organizer}</p>}
     {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-blue-700">{t('information')} ↗</a>}
     {event.reviewNote && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">

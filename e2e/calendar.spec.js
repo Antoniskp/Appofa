@@ -2,6 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { submitPasswordLogin } = require('./helpers/password-auth');
 const t = require('../messages/calendar/en.json');
+const map = require('../messages/en.json').homeMap;
 
 async function prepareCalendarContext(context) {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
@@ -61,6 +62,49 @@ test('create a location event, display in both calendar views, export and cancel
   await page.goto(detailUrl);
   await page.getByRole('button', { name: t.cancel, exact: true }).click();
   await expect(page.getByText(t.statuses.cancelled, { exact: true })).toBeVisible();
+});
+
+test('place a venue pin, find the event on the map, then remove the pin', async ({ page }) => {
+  await page.goto('/login');
+  await submitPasswordLogin(page, 'author@example.test');
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto('/events/new?locationId=3');
+  const title = 'Pinned community meeting';
+  const eventDay = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  await page.getByLabel(t.eventTitle, { exact: true }).fill(title);
+  await page.getByLabel(t.description, { exact: true }).fill('Meet in the town square.');
+  await page.getByLabel(t.allDay, { exact: true }).check();
+  await page.getByLabel(t.start, { exact: true }).fill(eventDay);
+  await page.getByLabel(t.end, { exact: true }).fill(eventDay);
+  await page.getByRole('button', { name: t.addPin }).click();
+  await page.locator('#event-map-picker .leaflet-container').click({ position: { x: 150, y: 120 } });
+  await expect(page.locator('#event-map-picker .leaflet-marker-icon')).toBeVisible();
+  await page.getByLabel(t.latitude, { exact: true }).fill('37.98');
+  await page.getByLabel(t.longitude, { exact: true }).fill('23.73');
+  await page.getByRole('button', { name: t.save, exact: true }).click();
+  await expect(page.getByRole('region', { name: t.venueMap })).toBeVisible();
+  const detailPath = new URL(page.url()).pathname;
+
+  await page.getByRole('link', { name: new RegExp(t.back) }).click();
+  await page.getByRole('link', { name: t.eventsMap, exact: true }).click();
+  await expect(page).toHaveURL(/\/map\?layer=events$/);
+  const explorer = page.getByRole('region', { name: map.pageTitle, exact: true });
+  await expect(explorer.getByRole('button', { name: map.events, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await explorer.getByRole('searchbox', { name: map.search }).fill('Test Municipality');
+  await explorer.getByRole('button', { name: /Test Municipality/ }).first().click();
+  await explorer.locator(`.leaflet-marker-icon[title="${title}"]`).click();
+  const eventLink = explorer.getByRole('link', { name: map.openNamed.replace('{title}', title), exact: true });
+  await expect(eventLink).toHaveAttribute('href', detailPath);
+  await eventLink.click();
+
+  await page.getByRole('button', { name: t.edit, exact: true }).click();
+  await page.getByRole('button', { name: t.editPin }).click();
+  await expect(page.getByLabel(t.latitude, { exact: true })).toHaveValue('37.98');
+  await page.getByRole('button', { name: t.removePin }).click();
+  await expect(page.locator('#event-map-picker .leaflet-marker-icon')).toHaveCount(0);
+  await page.getByRole('button', { name: t.save, exact: true }).click();
+  await expect(page.getByRole('button', { name: t.save, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: t.venueMap })).toHaveCount(0);
 });
 
 test('personal calendar opens empty and shows events from enabled subscriptions', async ({ page }) => {

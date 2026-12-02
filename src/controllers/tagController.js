@@ -1,5 +1,6 @@
-const { Tag, TaggableItem, sequelize } = require('../models');
+const { Article, Tag, TaggableItem, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const { ARTICLE_TYPES } = require('../constants/articleTypes');
 const { escapeLikePattern } = require('../utils/validators');
 const { slugifyTopic } = require('../utils/topicUtils');
 
@@ -47,11 +48,16 @@ const findTopicBySlug = async (slug) => {
  *
  * Query params:
  *   ?entityType=article|poll|suggestion  (optional) scope results to one entity type
+ *   ?articleType=news|articles|analysis|personal|video  (optional) count public articles of this type
  *   ?q=partial                           (optional) prefix search on tag name
  */
 const getSuggestions = async (req, res) => {
   try {
-    const { entityType, q } = req.query;
+    const { entityType, articleType, q } = req.query;
+
+    if (articleType !== undefined && !ARTICLE_TYPES.includes(articleType)) {
+      return res.status(400).json({ success: false, message: 'Invalid article type.' });
+    }
 
     const itemWhere = {};
     if (entityType && VALID_ENTITY_TYPES.includes(entityType)) {
@@ -70,17 +76,28 @@ const getSuggestions = async (req, res) => {
       }
     }
 
+    const usage = articleType ? {
+      model: Article,
+      as: 'articles',
+      where: {
+        type: articleType,
+        status: 'published',
+        ...(articleType === 'news' ? { newsApprovedAt: { [Op.ne]: null } } : {})
+      },
+      through: { attributes: [] },
+      required: false,
+      attributes: ['id']
+    } : {
+      model: TaggableItem,
+      as: 'taggableItems',
+      where: Object.keys(itemWhere).length ? itemWhere : undefined,
+      required: false,
+      attributes: ['id']
+    };
+
     const tags = await Tag.findAll({
       where: tagWhere,
-      include: [
-        {
-          model: TaggableItem,
-          as: 'taggableItems',
-          where: Object.keys(itemWhere).length ? itemWhere : undefined,
-          required: false,
-          attributes: ['id']
-        }
-      ],
+      include: [usage],
       attributes: ['name']
     });
 
@@ -88,7 +105,7 @@ const getSuggestions = async (req, res) => {
       .map((tag) => ({
         name: tag.name,
         slug: slugifyTopic(tag.name),
-        count: tag.taggableItems ? tag.taggableItems.length : 0
+        count: tag[usage.as]?.length ?? 0
       }))
       // When searching by prefix, include all matching tags (even unused ones)
       // When browsing without a query, only show tags that are actually in use

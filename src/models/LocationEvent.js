@@ -12,6 +12,8 @@ module.exports = sequelize.define('LocationEvent', {
   allDay: { type: S.BOOLEAN, allowNull: false, defaultValue: false },
   timezone: { type: S.STRING(100), allowNull: false },
   venue: { type: S.STRING(500), allowNull: false, defaultValue: '' },
+  mapLat: { type: S.DOUBLE, allowNull: true },
+  mapLng: { type: S.DOUBLE, allowNull: true },
   organizer: { type: S.STRING(200), allowNull: false, defaultValue: '' },
   sourceUrl: { type: S.STRING(2048), allowNull: false, defaultValue: '' },
   category: { type: S.STRING(30), allowNull: false, defaultValue: 'community' },

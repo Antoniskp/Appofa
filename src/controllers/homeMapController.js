@@ -1,12 +1,13 @@
 const { Op, fn, col } = require('sequelize');
-const { Location, Suggestion, Poll, LocationSection, Article, LocationLink, VideoPin } = require('../models');
+const { Location, Suggestion, Poll, LocationSection, Article, LocationLink, VideoPin, LocationEvent } = require('../models');
+const { hasEnded } = require('../services/calendarSources/locationEvents');
 
 const fields = ['id', 'name', 'name_local', 'slug', 'type', 'parent_id', 'lat', 'lng'];
 const point = item => item?.lat != null && item?.lng != null && item.lat !== '' && item.lng !== ''
   && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))
   && Math.abs(Number(item.lat)) <= 90 && Math.abs(Number(item.lng)) <= 180;
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const empty = () => ({ issues: 0, polls: 0, cameras: 0, news: 0, live: 0 });
+const empty = () => ({ issues: 0, polls: 0, cameras: 0, news: 0, live: 0, events: 0 });
 const watchUrl = pin => {
   try {
     const url = new URL(pin.canonicalUrl || pin.sourceUrl);
@@ -21,7 +22,7 @@ exports.list = async (req, res) => {
   const hasBounds = values.some(value => value !== undefined);
   if ((locationId !== undefined && (typeof locationId !== 'string' || !/^\d+$/.test(locationId) || !Number.isSafeInteger(Number(locationId)) || Number(locationId) < 1))
     || (search !== undefined && (typeof search !== 'string' || search.length > 100))
-    || !['issues', 'polls', 'cameras', 'news', 'live'].includes(layer) || !['true', 'false'].includes(detail)
+    || !['issues', 'polls', 'cameras', 'news', 'live', 'events'].includes(layer) || !['true', 'false'].includes(detail)
     || typeof page !== 'string' || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))
     || (detail === 'true' && !hasBounds)
     || (hasBounds && (values.some(value => typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)))
@@ -63,7 +64,8 @@ exports.list = async (req, res) => {
     const pollWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: 'active',
       [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: new Date() } }] };
     const groupCount = (model, where) => model.findAll({ where, attributes: ['locationId', [fn('COUNT', col('id')), 'count']], group: ['locationId'], raw: true });
-    const [issueCounts, pollCounts, sections, areaRows, newsArticles, livePins] = await Promise.all([
+    const now = new Date();
+    const [issueCounts, pollCounts, sections, areaRows, newsArticles, livePins, eventRows] = await Promise.all([
       groupCount(Suggestion, issueWhere), groupCount(Poll, pollWhere),
       LocationSection.findAll({ where: { locationId: { [Op.in]: ids }, type: 'webcams', isPublished: true }, attributes: ['id', 'locationId', 'content'], order: [['id', 'ASC']] }),
       Location.findAll({ where: { parent_id: rootId, type: { [Op.ne]: 'electoral_district' } }, attributes: [...fields, 'boundary_geojson', 'bounding_box'], raw: true }),
@@ -74,6 +76,14 @@ exports.list = async (req, res) => {
           { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] },
           { [Op.or]: [{ locationId: { [Op.in]: ids } }, ...(rootId === country.id ? [{ locationId: null, lat: { [Op.between]: [34.5, 42] }, lng: { [Op.between]: [19, 30] } }] : [])] },
         ] }, attributes: ['id', 'title', 'lat', 'lng', 'locationId', 'expiresAt', 'sourceUrl', 'canonicalUrl'], order: [['createdAt', 'DESC'], ['id', 'DESC']], raw: true }),
+      LocationEvent.findAll({
+        where: { status: 'published', locationId: { [Op.in]: ids },
+          mapLat: { [Op.between]: [-90, 90] }, mapLng: { [Op.between]: [-180, 180] },
+          [Op.or]: [{ end: { [Op.gt]: now } }, { allDay: true, end: { [Op.gt]: new Date(now.getTime() - 86400000) } }],
+        },
+        attributes: ['id', 'title', 'locationId', 'mapLat', 'mapLng', 'start', 'end', 'allDay', 'timezone'],
+        order: [['start', 'ASC'], ['id', 'ASC']],
+      }),
     ]);
     const newsLinks = newsArticles.length ? await LocationLink.findAll({
       where: { entity_type: 'article', entity_id: { [Op.in]: newsArticles.map(article => article.id) }, location_id: { [Op.in]: ids } },
@@ -90,10 +100,12 @@ exports.list = async (req, res) => {
       try { return ['https:', 'http:'].includes(new URL(camera.href).protocol); } catch { return false; }
     }));
     const counts = new Map(ids.map(id => [id, empty()]));
+    const eventPins = eventRows.filter(event => !hasEnded(event, now));
     issueCounts.forEach(row => { counts.get(row.locationId).issues = Number(row.count); });
     pollCounts.forEach(row => { counts.get(row.locationId).polls = Number(row.count); });
     cameras.forEach(camera => { counts.get(camera.locationId).cameras += 1; });
     livePins.forEach(pin => { counts.get(pin.locationId || country.id).live += 1; });
+    eventPins.forEach(event => { counts.get(event.locationId).events += 1; });
     const summarize = scope => scope.reduce((total, id) => {
       for (const key of Object.keys(total)) total[key] += counts.get(id)?.[key] || 0;
       return total;
@@ -123,6 +135,8 @@ exports.list = async (req, res) => {
       const coordinateWhere = (latKey, lngKey) => ({ [latKey]: { [Op.between]: [south, north] },
         ...(west <= east ? { [lngKey]: { [Op.between]: [west, east] } }
           : { [Op.or]: [{ [lngKey]: { [Op.gte]: west } }, { [lngKey]: { [Op.lte]: east } }] }) });
+      const visiblePoint = item => point(item) && Number(item.lat) >= south && Number(item.lat) <= north
+        && (west <= east ? Number(item.lng) >= west && Number(item.lng) <= east : Number(item.lng) >= west || Number(item.lng) <= east);
       const offset = (Number(page) - 1) * limit;
       if (layer === 'issues') {
         const result = await Suggestion.findAndCountAll({ where: { ...issueWhere, ...coordinateWhere('mapLat', 'mapLng') },
@@ -138,9 +152,15 @@ exports.list = async (req, res) => {
         total = result.count;
         items = result.rows.map(item => ({ id: `poll-${item.id}`, title: item.title, lat: item.location.lat, lng: item.location.lng,
           kind: 'polls', approximate: true, deadline: item.deadline, location: item.location, href: `/polls/${item.id}` }));
+      } else if (layer === 'events') {
+        const visible = eventPins.map(event => ({
+          id: `event-${event.id}`, title: event.title, lat: event.mapLat, lng: event.mapLng, kind: 'events',
+          start: event.start, timezone: event.timezone, allDay: event.allDay,
+          location: byId.get(event.locationId), href: `/events/${event.id}`,
+        })).filter(visiblePoint);
+        total = visible.length;
+        items = visible.slice(offset, offset + limit);
       } else if (layer === 'news' || layer === 'live') {
-        const visiblePoint = item => point(item) && Number(item.lat) >= south && Number(item.lat) <= north
-          && (west <= east ? Number(item.lng) >= west && Number(item.lng) <= east : Number(item.lng) >= west || Number(item.lng) <= east);
         const candidates = layer === 'live' ? livePins.filter(pin => watchUrl(pin)).map(pin => ({
           id: `live-${pin.id}`, title: pin.title, lat: pin.lat, lng: pin.lng, expiresAt: pin.expiresAt, kind: 'live',
           location: byId.get(pin.locationId) || country, href: watchUrl(pin) }))
@@ -153,8 +173,7 @@ exports.list = async (req, res) => {
         total = visible.length;
         items = visible.slice(offset, offset + limit);
       } else {
-        const visible = cameras.filter(camera => point(camera) && Number(camera.lat) >= south && Number(camera.lat) <= north
-          && (west <= east ? Number(camera.lng) >= west && Number(camera.lng) <= east : Number(camera.lng) >= west || Number(camera.lng) <= east));
+        const visible = cameras.filter(visiblePoint);
         total = visible.length;
         items = visible.slice(offset, offset + limit);
       }

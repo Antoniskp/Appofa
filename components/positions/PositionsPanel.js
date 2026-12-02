@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { HandThumbUpIcon, HandThumbDownIcon, ArrowTopRightOnSquareIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { positionAPI } from '@/lib/api/positions';
@@ -15,6 +16,66 @@ const buttonClass = 'rounded-lg border border-gray-300 px-3 py-2 text-sm font-me
 const primaryClass = 'rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const blankSource = () => ({ provider: 'website', sourceUrl: '', originalSourceUrl: '', sourcePublishedAt: '' });
 const blankForm = () => ({ title: '', body: '', explanation: '', attribution: 'sourced', categoryId: '', topicIds: [], sources: [blankSource()] });
+const sorts = ['shuffle', 'top', 'support', 'approval', 'divisive', 'newest'];
+const voteViews = ['unanswered', 'agree', 'disagree', 'unsure', 'all'];
+
+function positiveNumber(value, max) {
+  return /^\d+$/.test(value) && Number(value) > 0 && Number(value) <= max ? Number(value) : undefined;
+}
+
+function usePositionFilters(standalone, query) {
+  const defaultSort = standalone ? 'shuffle' : 'top';
+  const defaults = { categoryId: '', organization: '', search: '', sort: defaultSort, voteView: 'unanswered', page: 1 };
+  const [local, setLocal] = useState(defaults);
+  const [visitSeed] = useState(() => Math.floor(Math.random() * 2147483646) + 1);
+  const queryCategory = query?.get('categoryId');
+  const querySort = query?.get('sort');
+  const queryView = query?.get('voteView');
+  const categoryId = query ? String(positiveNumber(queryCategory, 2147483647) || '') : local.categoryId;
+  const organization = query ? (query.get('organization') || '').trim().slice(0, 255) : local.organization;
+  const sort = query ? (sorts.includes(querySort) ? querySort : defaultSort) : local.sort;
+  const committedSearch = query ? (query.get('search') || '').slice(0, 200) : local.search;
+  const voteView = query ? (voteViews.includes(queryView) ? queryView : defaults.voteView) : local.voteView;
+  const page = query ? positiveNumber(query.get('page'), 100000) || 1 : local.page;
+  const seed = positiveNumber(query?.get('seed'), 2147483646) || visitSeed;
+  const [searchField, setSearchField] = useState({ committed: committedSearch, value: committedSearch });
+  if (searchField.committed !== committedSearch) {
+    setSearchField({ committed: committedSearch, value: committedSearch });
+  }
+  const search = searchField.value;
+  const commitSearch = useEffectEvent(value => updateFilters({ search: value }, true));
+  useEffect(() => {
+    if (search === committedSearch) return;
+    const timer = setTimeout(() => commitSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search, committedSearch]);
+
+  const filteredSearch = committedSearch.trim();
+  const filters = useMemo(() => ({ categoryId, organization, sort, seed, search: filteredSearch }),
+    [categoryId, organization, sort, seed, filteredSearch]);
+
+  function updateFilters(changes, replace = false) {
+    const next = { page: 1, ...changes };
+    if (!query) {
+      setLocal(previous => ({ ...previous, ...next }));
+      return;
+    }
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(next)) {
+      if (!value || value === defaults[key]) url.searchParams.delete(key);
+      else url.searchParams.set(key, value);
+    }
+    if (url.href !== window.location.href) {
+      window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    }
+  }
+
+  function setSearch(value) {
+    setSearchField({ committed: committedSearch, value });
+  }
+
+  return { filters, search, setSearch, voteView, page, updateFilters };
+}
 
 function publisherGroups(organizations) {
   const groups = { foundations: [], political_parties: [], other_publishers: [] };
@@ -235,23 +296,26 @@ function ComparisonColumn({ organization, filters, cardProps, refresh }) {
   </section>;
 }
 
-export default function PositionsPanel({ organizationId, topicId, onChange, standalone = false }) {
+export function StandalonePositionsPanel() {
+  const query = useSearchParams();
+  return <PositionsPanel standalone query={query} />;
+}
+
+export default function PositionsPanel({ organizationId, topicId, onChange, standalone = false, query }) {
   const Heading = standalone ? 'h1' : 'h2';
   const t = useTranslations('positions');
   const locale = useLocale();
   const { user } = useAuth();
   const [metadata, setMetadata] = useState({ categories: [], topics: [], organizations: [] });
   const [result, setResult] = useState({ positions: [], pagination: {} });
-  const [filters, setFilters] = useState(() => ({ categoryId: '', organizationId: '', sort: standalone ? 'shuffle' : 'top', seed: Math.floor(Math.random() * 2147483646) + 1, search: '' }));
-  const [search, setSearch] = useState('');
-  const [voteView, setVoteView] = useState('unanswered');
+  const { filters, search, setSearch, voteView, page, updateFilters } = usePositionFilters(standalone, query);
   const answerViewId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparison, setComparison] = useState(false);
   const [selectedOrganizations, setSelectedOrganizations] = useState([]);
   const [manage, setManage] = useState(false);
   const personalView = standalone && user && !manage ? voteView : undefined;
-  const [page, setPage] = useState(1);
+  const setPage = (page, replace) => updateFilters({ page, ...(filters.sort === 'shuffle' && page > 1 ? { seed: filters.seed } : {}) }, replace);
   const resultsTop = useRef(null);
   function changePage(nextPage) {
     setPage(nextPage);
@@ -273,31 +337,30 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError('');
-    positionAPI.list({ ...filters, voteView: personalView, organizationId: organizationId || filters.organizationId, topicId, manage: manage ? 'true' : undefined, page }).then(response => { if (!cancelled) setResult(response.data); }).catch(err => { if (!cancelled) { setError(err.message); setResult({ positions: [], pagination: {} }); } }).finally(() => { if (!cancelled) setLoading(false); });
+    positionAPI.list({ ...filters, voteView: personalView, organizationId, topicId, manage: manage ? 'true' : undefined, page }).then(response => { if (!cancelled) setResult(response.data); }).catch(err => { if (!cancelled) { setError(err.message); setResult({ positions: [], pagination: {} }); } }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [organizationId, topicId, filters, personalView, manage, page, refresh, user?.id]);
-  useEffect(() => {
-    const timer = setTimeout(() => { setFilters(previous => previous.search === search.trim() ? previous : { ...previous, search: search.trim() }); setPage(1); }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
   const vote = async (revisionId, value) => {
     const data = await updateVote(setResult, revisionId, value);
     if (personalView && personalView !== 'all') {
-      if (result.positions.length === 1 && page > 1) setPage(page - 1);
+      if (result.positions.length === 1 && page > 1) setPage(page - 1, true);
       setNotice(t(value === 0 ? 'vote_removed' : 'vote_saved'));
       setRefresh(previous => previous + 1);
     }
     onChange?.();
     return data;
   };
-  const filter = (key, value) => { setFilters(previous => ({ ...previous, [key]: value })); setPage(1); setFiltersOpen(false); };
-  const hasFilters = filters.categoryId || filters.organizationId || filters.search;
-  const activeFilterCount = Number(Boolean(filters.categoryId)) + Number(Boolean(filters.organizationId)) + Number(Boolean(filters.search));
+  const filter = (key, value) => {
+    if (key === 'search') setSearch(value);
+    updateFilters({ [key]: value });
+    setFiltersOpen(false);
+  };
+  const hasFilters = filters.categoryId || filters.organization || search.trim();
+  const activeFilterCount = Number(Boolean(filters.categoryId)) + Number(Boolean(filters.organization)) + Number(Boolean(search.trim()));
   const showReviewAnswers = personalView === 'unanswered' && !hasFilters && result.allAnswered;
   const clearFilters = () => {
     setSearch('');
-    setFilters(previous => ({ ...previous, categoryId: '', organizationId: '', search: '' }));
-    setPage(1);
+    updateFilters({ categoryId: '', organization: '', search: '' });
     setNotice('');
   };
   const action = async operation => {
@@ -328,8 +391,8 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
       {personalView && !comparison && <fieldset aria-describedby={answerViewId + '-hint'} className="min-w-0">
         <legend className="mb-2 text-sm font-semibold text-gray-700">{t('my_answers')}</legend>
         <div className="flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-gray-100 p-1">
-          {['unanswered', 'agree', 'disagree', 'unsure', 'all'].map(view => <label key={view} className="relative flex min-w-0 cursor-pointer">
-            <input type="radio" name={answerViewId} value={view} checked={view === voteView} className="peer sr-only" onChange={() => { setVoteView(view); setPage(1); setNotice(''); }} />
+          {voteViews.map(view => <label key={view} className="relative flex min-w-0 cursor-pointer">
+            <input type="radio" name={answerViewId} value={view} checked={view === voteView} className="peer sr-only" onChange={() => { updateFilters({ voteView: view }); setNotice(''); }} />
             <span className="flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-white peer-checked:bg-white peer-checked:text-blue-800 peer-checked:shadow-sm peer-checked:ring-1 peer-checked:ring-blue-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">{t('view_' + view)}</span>
           </label>)}
         </div>
@@ -337,7 +400,7 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
       </fieldset>}
       <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium text-gray-600 sm:ml-auto">
         {t('sort')}
-        <select disabled={manage} className={inputClass + ' !w-auto max-w-full'} value={manage ? 'newest' : filters.sort} onChange={event => filter('sort', event.target.value)}>{[...(standalone ? ['shuffle'] : []), 'top', 'support', 'approval', 'divisive', 'newest'].map(sort => <option key={sort} value={sort}>{t('sort_' + sort)}</option>)}</select>
+        <select disabled={manage} className={inputClass + ' !w-auto max-w-full'} value={manage ? 'newest' : filters.sort} onChange={event => filter('sort', event.target.value)}>{(standalone ? sorts : sorts.slice(1)).map(sort => <option key={sort} value={sort}>{t('sort_' + sort)}</option>)}</select>
       </label>
     </div>
     {standalone && !manage && <button type="button" aria-expanded={filtersOpen} aria-controls="position-filter-options" onClick={() => setFiltersOpen(open => !open)} className="flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-3 text-left text-sm font-semibold text-gray-800 shadow-sm md:hidden">
@@ -348,10 +411,10 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
       <div className={`grid min-w-0 gap-4 ${!organizationId && !comparison ? 'md:grid-cols-2' : ''}`}>
         {!organizationId && !comparison && <label className="block min-w-0 text-sm font-semibold text-gray-700">
           {t('party_filter')}
-          <select className={inputClass + ' mt-2 min-h-11'} value={filters.organizationId} onChange={event => filter('organizationId', event.target.value)}>
+          <select className={inputClass + ' mt-2 min-h-11'} value={filters.organization} onChange={event => filter('organization', event.target.value)}>
             <option value="">{t('all_entities')}</option>
             {publisherGroups(metadata.organizations).map(([key, members]) => <optgroup key={key} label={t(key)}>
-              {members.map(org => <option key={org.id} value={String(org.id)}>{publisherName(org, t)}</option>)}
+              {members.map(org => <option key={org.id} value={org.slug}>{publisherName(org, t)}</option>)}
             </optgroup>)}
           </select>
         </label>}
@@ -367,10 +430,13 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
     </div>
     <div ref={resultsTop} className="scroll-mt-24 flex flex-wrap items-center gap-2" aria-live="polite">
       {!comparison && !loading && !error && <span className="text-sm text-gray-600">{t('result_count', { count: result.pagination.total || 0 })}</span>}
-      {['categoryId', 'organizationId', 'search'].filter(key => filters[key] && !(comparison && key === 'organizationId')).map(key => {
-        const item = (key === 'categoryId' ? metadata.categories : metadata.organizations).find(item => String(item.id) === filters[key]);
-        const label = key === 'search' ? filters.search : item ? key === 'categoryId' ? categoryName(item) : item.name : filters[key];
-        return <button type="button" key={key} className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-800" aria-label={t('remove_filter', { name: label })} onClick={() => { filter(key, ''); if (key === 'search') setSearch(''); }}>{label} <XMarkIcon aria-hidden="true" className="inline h-3 w-3" /></button>;
+      {[
+        ['categoryId', filters.categoryId, metadata.categories.find(item => String(item.id) === filters.categoryId), categoryName],
+        ['organization', comparison ? '' : filters.organization, metadata.organizations.find(item => item.slug === filters.organization), item => publisherName(item, t)],
+        ['search', search.trim()],
+      ].filter(([, value]) => value).map(([key, value, item, name]) => {
+        const label = item ? name(item) : value;
+        return <button type="button" key={key} className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-800" aria-label={t('remove_filter', { name: label })} onClick={() => filter(key, '')}>{label} <XMarkIcon aria-hidden="true" className="inline h-3 w-3" /></button>;
       })}
       {hasFilters && <button type="button" className="ml-auto text-sm font-medium text-blue-700 hover:underline" onClick={clearFilters}>{t('clear_position_filters')}</button>}
     </div>
@@ -384,7 +450,7 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
 
     {(!comparison || manage) && <PositionPagination page={page} pages={result.pagination.pages} loading={loading} onChange={changePage} t={t} />}
     {(!comparison || manage) && (loading && !result.positions.length ? <div role="status" className="rounded-xl border border-gray-200 p-10 text-center text-gray-500">{t('loading')}</div> : result.positions.length ? <div className="grid items-start gap-5 lg:grid-cols-2">{result.positions.map(row => <PositionCard key={row.id + ':' + row.status} row={row} manage={manage} metadata={metadata} user={user} busy={busy} onVote={vote} onEdit={setEditing} onAction={action} t={t} categoryName={categoryName} formatDate={formatDate} />)}</div> : !error && <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-10 text-center"><h3 className="font-semibold text-gray-800">{t(showReviewAnswers ? 'all_answered' : 'empty')}</h3>
-      {showReviewAnswers ? <button type="button" className={buttonClass + ' mt-3'} onClick={() => { setVoteView('all'); setPage(1); setNotice(''); }}>{t('review_answers')}</button>
+      {showReviewAnswers ? <button type="button" className={buttonClass + ' mt-3'} onClick={() => { updateFilters({ voteView: 'all' }); setNotice(''); }}>{t('review_answers')}</button>
         : <><p className="mt-2 text-sm text-gray-500">{t(manage ? 'empty_manage' : 'empty_public')}</p>
 </>}
     </div>)}

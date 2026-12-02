@@ -15,6 +15,7 @@ import CalendarPill from './CalendarPill';
 import CalendarSubscriptions from './CalendarSubscriptions';
 import { CALENDAR_CATEGORIES } from '@/lib/calendar/categories';
 import { calendarEntryDays, localDateTime, shiftDate } from '@/lib/calendar/dates';
+import { mapLayerHref } from '@/lib/map-layers';
 
 const CATEGORY_STYLES = {
   community: { dot: 'bg-emerald-700', label: 'bg-emerald-50 text-emerald-900' },
@@ -251,7 +252,12 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   return <section className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div><h2 className="text-2xl font-bold sm:text-3xl">{t('title')}</h2><p className="mt-2 max-w-xl text-sm text-gray-600">{t('intro')}</p></div>
-      <Link href={addHref} className="shrink-0 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">{t('suggestEvent')}</Link>
+      <div className="flex flex-wrap gap-2">
+        {!fixedLocationId && <Link href={mapLayerHref('events')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-border px-3 text-sm font-semibold text-blue-700 hover:bg-ivory ${FOCUS_RING}`}>
+          <MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('eventsMap')}
+        </Link>}
+        <Link href={addHref} className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white">{t('suggestEvent')}</Link>
+      </div>
     </header>
     {hasPersonalCalendar && <div role="group" aria-label={t('calendarScope')} className="flex flex-wrap gap-2">
       <button type="button" aria-pressed={personal}

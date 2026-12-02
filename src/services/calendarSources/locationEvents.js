@@ -14,6 +14,15 @@ function toEntry(event) {
   };
 }
 
+function hasEnded(event, cutoff) {
+  if (!event.allDay) return event.end <= cutoff;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: event.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(cutoff).map(part => [part.type, part.value]));
+  const today = `${parts.year}-${parts.month}-${parts.day}`;
+  return event.end.toISOString().slice(0, 10) <= today;
+}
+
 async function list({ start, end, locationId, descendants, view, categories, selection, limit, offset, period }, user) {
   const where = { start: { [Op.lt]: end }, end: { [Op.gt]: start } };
   // Expand around the cutoff for floating all-day dates, then compare those
@@ -43,21 +52,13 @@ async function list({ start, end, locationId, descendants, view, categories, sel
   }
   const options = {
     where,
-    attributes: { exclude: ['description', 'reviewNote', 'venue', 'organizer', 'sourceUrl'] },
+    attributes: { exclude: ['description', 'reviewNote', 'venue', 'organizer', 'sourceUrl', 'mapLat', 'mapLng'] },
     include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'slug'] }],
     order: [['start', period === 'past' ? 'DESC' : 'ASC'], ['id', period === 'past' ? 'DESC' : 'ASC']],
   };
   if (period) {
     const cutoff = period === 'upcoming' ? start : end;
-    const rows = (await LocationEvent.findAll(options)).filter(event => {
-      if (!event.allDay) return period === 'upcoming' ? event.end > cutoff : event.end <= cutoff;
-      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-        timeZone: event.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-      }).formatToParts(cutoff).map(part => [part.type, part.value]));
-      const today = `${parts.year}-${parts.month}-${parts.day}`;
-      const ended = event.end.toISOString().slice(0, 10) <= today;
-      return period === 'past' ? ended : !ended;
-    });
+    const rows = (await LocationEvent.findAll(options)).filter(event => hasEnded(event, cutoff) === (period === 'past'));
     return { data: rows.slice(offset, limit == null ? undefined : offset + limit).map(toEntry), total: rows.length, canManage: allowed };
   }
   if (limit == null) {
@@ -68,4 +69,4 @@ async function list({ start, end, locationId, descendants, view, categories, sel
   return { data: rows.map(toEntry), total: count, canManage: allowed };
 }
 
-module.exports = { list };
+module.exports = { list, hasEnded };

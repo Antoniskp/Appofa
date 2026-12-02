@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const { sequelize, User, Location, LocationSection, Suggestion, Poll, Article, LocationLink, VideoPin } = require('../src/models');
+const { sequelize, User, Location, LocationSection, Suggestion, Poll, Article, LocationLink, VideoPin, LocationEvent } = require('../src/models');
 const app = express();
 app.get('/map', require('../src/controllers/homeMapController').list);
 let country, region, town, author;
@@ -33,7 +33,7 @@ afterAll(async () => { await sequelize.close(); });
 test('national summaries roll up descendants and exclude nonpublic and inactive content', async () => {
   const response = await request(app).get('/map');
   expect(response.status).toBe(200);
-  expect(response.body.totals).toEqual({ issues: 1, polls: 1, cameras: 2, news: 0, live: 0 });
+  expect(response.body.totals).toEqual({ issues: 1, polls: 1, cameras: 2, news: 0, live: 0, events: 0 });
   expect(response.body.areas[0]).toMatchObject({ id: region.id, lat: 38, lng: 23.7, totals: response.body.totals });
   expect(response.body.items).toEqual([]);
 });
@@ -62,6 +62,35 @@ test('search handles Greek accents and stays within Greece', async () => {
   const response = await request(app).get('/map').query({ search: 'αθηνα' });
   expect(response.body.locations.map(item => item.id)).toEqual([town.id]);
   expect((await request(app).get('/map').query({ search: 'Outside' })).body.locations).toEqual([]);
+});
+
+test('event summaries and pins include only published, upcoming or ongoing events with exact points', async () => {
+  const now = Date.now();
+  const [ongoing, upcoming] = await LocationEvent.bulkCreate([
+    { title: 'Ongoing event', start: new Date(now - 3600000) },
+    { title: 'Upcoming event' },
+    { title: 'Pending event', status: 'pending' },
+    { title: 'Rejected event', status: 'rejected' },
+    { title: 'Cancelled event', status: 'cancelled' },
+    { title: 'Ended event', start: new Date(now - 7200000), end: new Date(now - 3600000) },
+    { title: 'No pin', mapLat: null, mapLng: null },
+    { title: 'Outside view', mapLat: 39 },
+  ].map(event => ({ description: 'Public event description.', authorId: author.id, locationId: town.id,
+    start: new Date(now + 3600000), end: new Date(now + 7200000), timezone: 'Europe/Athens',
+    mapLat: 38, mapLng: 23.7, status: 'published', ...event })));
+
+  const response = await request(app).get('/map').query({ layer: 'events', detail: true, ...bounds });
+  expect(response.status).toBe(200);
+  expect(response.body.totals.events).toBe(3);
+  expect(response.body.areas[0].totals.events).toBe(3);
+  expect(response.body.pagination.total).toBe(2);
+  expect(response.body.items).toEqual([ongoing, upcoming].map(event => expect.objectContaining({
+    id: `event-${event.id}`, title: event.title, kind: 'events', lat: 38, lng: 23.7,
+    href: `/events/${event.id}`, start: event.start.toISOString(),
+  })));
+  expect(response.body.items[0]).not.toHaveProperty('authorId');
+  const scoped = await request(app).get('/map').query({ layer: 'events', locationId: town.id, detail: true, ...bounds });
+  expect(scoped.body.items).toEqual(response.body.items);
 });
 
 test('news pins require published approved stories and deduplicate area totals', async () => {

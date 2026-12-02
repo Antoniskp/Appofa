@@ -4409,14 +4409,18 @@
     "loadMore": "Load more",
     "areas": "Explore areas",
     "scopeHint": "Public activity in the selected area. Zoom in for individual pins. News uses approximate area locations; live streams are community submitted.",
+    "events": "Events",
+    "eventScopeHint": "Upcoming and ongoing events with a venue pin. Zoom in to see individual events.",
+    "emptyEvents": "No upcoming or ongoing events with a venue pin in this view.",
     "legend": "Map legend",
-    "pinLegend": "Issue icons · purple votes · teal cameras · blue news · red live streams",
+    "pinLegend": "Issue icons · purple votes · teal cameras · blue news · red live streams · green events",
     "open": {
       "issues": "Open issue",
       "polls": "Open vote",
       "cameras": "Open camera",
       "news": "Read news",
-      "live": "Watch stream"
+      "live": "Watch stream",
+      "events": "Open event"
     },
     "types": {
       "country": "Country",

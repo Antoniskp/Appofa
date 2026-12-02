@@ -128,10 +128,20 @@ describe('Organization positions workflow', () => {
     await publish(created.revisionId);
     const global = await service.list({}, viewer);
     expect(global.positions.some(row => row.position.organization.id === org.id)).toBe(false);
+    expect((await service.list({ organization: org.slug }, viewer)).positions).toHaveLength(0);
     await expect(service.list({ organizationId: org.id }, viewer)).rejects.toMatchObject({ status: 404 });
     await expect(service.history(created.positionId, viewer)).rejects.toMatchObject({ status: 404 });
     await expect(service.vote(created.revisionId, 1, viewer)).rejects.toMatchObject({ status: 404 });
     expect((await service.list({ organizationId: org.id }, owner)).positions).toHaveLength(1);
+  });
+
+  test('public publisher slugs scope the list and unknown slugs return no positions', async () => {
+    const created = await service.create(org.id, input(), owner);
+    await publish(created.revisionId);
+    const response = await request(app).get('/api/positions').query({ organization: org.slug });
+    expect(response.status).toBe(200);
+    expect(response.body.data.positions.map(row => row.id)).toEqual([created.revisionId]);
+    expect((await service.list({ organization: 'missing-publisher' }, viewer)).positions).toHaveLength(0);
   });
 
   test('category/topic filters, all ranking modes, and multi-topic pagination return unique positions', async () => {

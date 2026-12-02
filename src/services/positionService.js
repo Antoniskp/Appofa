@@ -127,6 +127,7 @@ async function detail(positionId, user) {
 
 async function list(query, user) {
   const organizationId = query.organizationId ? id(query.organizationId) : null;
+  const publisherSlug = query.organization ? requiredText(query.organization, 255) : null;
   const manage = query.manage === 'true';
   if (manage && !organizationId) fail(400, 'Select an organization to manage.');
   if (organizationId) await access(organizationId, user, manage);
@@ -160,7 +161,10 @@ async function list(query, user) {
     model: OrganizationPosition, as: 'position', required: true, where: positionWhere,
     include: [
       { model: Organization, as: 'organization', required: true, attributes: ['id', 'name', 'slug', 'type', 'logo'],
-        where: organizationId ? {} : { isPublic: true, ...(query.pool === 'home' ? { [Op.or]: [{ type: 'party' }, { slug: 'appofasi' }] } : {}) } },
+        where: {
+          ...(organizationId ? {} : { isPublic: true, ...(query.pool === 'home' ? { [Op.or]: [{ type: 'party' }, { slug: 'appofasi' }] } : {}) }),
+          ...(publisherSlug ? { slug: publisherSlug } : {}),
+        } },
       { model: PolicyCategory, as: 'category' },
       { model: Topic, as: 'topics', through: { attributes: [] }, attributes: ['id', 'name', 'slug'],
         ...(query.topicId ? { where: { id: id(query.topicId) }, required: true } : {}) },
@@ -203,7 +207,7 @@ async function list(query, user) {
   }));
   let allAnswered = false;
   if (!count && user && !manage && query.voteView === 'unanswered' &&
-      !organizationId && !query.topicId && !query.categoryId && !query.search && !query.positionId) {
+      !organizationId && !publisherSlug && !query.topicId && !query.categoryId && !query.search && !query.positionId) {
     allAnswered = Boolean(await PositionRevision.findOne({
       attributes: ['id'], where: { status: 'published' }, include, subQuery: false,
     }));

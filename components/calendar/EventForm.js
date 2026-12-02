@@ -1,13 +1,18 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { calendarAPI } from '@/lib/api/calendar';
+import { locationAPI } from '@/lib/api/locations';
+import { hasMapPoint } from '@/lib/map-utils';
 import LocationSelector from '@/components/ui/LocationSelector';
 import { localDateTime, toInstant, shiftDate } from '@/lib/calendar/dates';
 import { useAuth } from '@/lib/auth-context';
 import LoginLink from '@/components/ui/LoginLink';
 import { useTranslations } from 'next-intl';
 import TimezoneSelector from './TimezoneSelector';
+
+const LocationPickerMap = dynamic(() => import('@/components/map/LocationPickerMap'), { ssr: false });
 
 export default function EventForm({ locationId: initialLocationId = '', event, onSaved }) {
   const router = useRouter();
@@ -18,11 +23,35 @@ export default function EventForm({ locationId: initialLocationId = '', event, o
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [timezone, setTimezone] = useState(event?.timezone || 'Europe/Athens');
+  const [pin, setPin] = useState({ lat: event?.mapLat ?? '', lng: event?.mapLng ?? '' });
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapArea, setMapArea] = useState(null);
+  const hasPin = hasMapPoint(pin);
+  const hasPinInput = pin.lat !== '' || pin.lng !== '';
+
+  useEffect(() => {
+    if (!mapOpen || hasPinInput || !locationId) return;
+    let active = true;
+    locationAPI.getById(locationId).then(({ location }) => {
+      if (active) setMapArea({ locationId, location });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [mapOpen, hasPinInput, locationId]);
+
   async function submit(e) {
-    e.preventDefault(); setSaving(true); setError('');
+    e.preventDefault();
+    if (hasPinInput && !hasPin) {
+      setMapOpen(true);
+      setError(t('invalidPin'));
+      return;
+    }
+    setSaving(true); setError('');
     try {
       const form = Object.fromEntries(new FormData(e.currentTarget));
-      const data = { ...form, locationId, allDay, start: allDay ? `${form.start}T00:00:00.000Z` : toInstant(form.start, form.timezone), end: allDay ? `${shiftDate(form.end, 1)}T00:00:00.000Z` : toInstant(form.end, form.timezone) };
+      const data = { ...form, locationId, allDay,
+        start: allDay ? `${form.start}T00:00:00.000Z` : toInstant(form.start, form.timezone),
+        end: allDay ? `${shiftDate(form.end, 1)}T00:00:00.000Z` : toInstant(form.end, form.timezone),
+        mapLat: hasPin ? Number(pin.lat) : null, mapLng: hasPin ? Number(pin.lng) : null };
       const result = event ? await calendarAPI.update(event.id, { ...data, revision: event.revision }) : await calendarAPI.create(data);
       if (onSaved) await onSaved();
       else router.push(`/events/${result.data.id}`);
@@ -39,7 +68,29 @@ export default function EventForm({ locationId: initialLocationId = '', event, o
     <p className="text-sm text-gray-600">{t(allDay ? 'allDayHint' : 'timeHint')}</p>
     {['start', 'end'].map(name => <label key={`${name}-${allDay}`} className="block">{t(name)}<input type={allDay ? 'date' : 'datetime-local'} name={name} required defaultValue={event ? (allDay ? (name === 'end' && event.allDay ? shiftDate(event.end.slice(0, 10), -1) : event[name].slice(0, 10)) : localDateTime(event[name], event.timezone)) : ''} className="block w-full rounded-lg border p-2" /></label>)}
     <TimezoneSelector value={timezone} onChange={setTimezone} />
-    {input('venue', t('venue'), false, 500)}{input('organizer', t('organizer'))}{input('sourceUrl', t('sourceUrl'), false, 2048)}
+    {input('venue', t('venue'), false, 500)}
+    <div className="space-y-3 rounded-lg border p-3">
+      <button type="button" aria-expanded={mapOpen} aria-controls="event-map-picker"
+        className="min-h-11 rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-ivory"
+        onClick={() => setMapOpen(value => !value)}>
+        {t(mapOpen ? 'hideMap' : hasPinInput ? 'editPin' : 'addPin')}
+      </button>
+      <div id="event-map-picker" hidden={!mapOpen} className="space-y-3">
+        {mapOpen && <>
+          <LocationPickerMap lat={pin.lat} lng={pin.lng} defaultCenter={mapArea?.locationId === locationId ? mapArea.location : undefined}
+            className="isolate h-64 w-full overflow-hidden rounded-lg" hint={t('pinHint')}
+            onChange={({ lat, lng }) => setPin({ lat: lat.toFixed(6), lng: lng.toFixed(6) })} />
+          <div className="grid grid-cols-2 gap-3">
+            {[['lat', 'latitude', 90], ['lng', 'longitude', 180]].map(([key, label, limit]) => <label key={key} className="min-w-0 text-sm">
+              {t(label)}<input type="number" step="any" min={-limit} max={limit} value={pin[key]}
+                onChange={e => setPin({ ...pin, [key]: e.target.value })} className="mt-1 block w-full rounded-lg border p-2" />
+            </label>)}
+          </div>
+          {hasPinInput && <button type="button" onClick={() => setPin({ lat: '', lng: '' })} className="min-h-11 text-sm text-red-700 underline">{t('removePin')}</button>}
+        </>}
+      </div>
+    </div>
+    {input('organizer', t('organizer'))}{input('sourceUrl', t('sourceUrl'), false, 2048)}
     <label className="block">{t('category')}<select name="category" defaultValue={event?.category || 'community'} className="block w-full rounded-lg border p-2">{['community', 'meeting', 'culture', 'action', 'other'].map(value => <option key={value} value={value}>{t(`categories.${value}`)}</option>)}</select></label>
     <p className="text-sm text-gray-600">{t('moderationHint')}</p>
     {error && <p role="alert" className="text-red-700">{error}</p>}

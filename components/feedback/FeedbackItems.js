@@ -6,14 +6,32 @@ export const fieldClass = 'w-full min-h-11 rounded-lg border border-gray-300 bg-
 export const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50';
 export const primaryClass = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50';
 
-export function FeedbackCard({ item, showVisibility, children }) {
+const labelClass = 'rounded-md px-2 py-1';
+const neutralColor = 'bg-gray-100 text-gray-800';
+const statusColors = {
+  pending: 'bg-amber-100 text-amber-900',
+  reviewing: 'bg-sky-100 text-sky-900',
+  planned: 'bg-indigo-100 text-indigo-900',
+  shipped: 'bg-green-100 text-green-900',
+  closed: neutralColor,
+};
+const typeColors = {
+  bug: 'bg-red-100 text-red-900',
+  improvement: 'bg-teal-100 text-teal-900',
+  idea: 'bg-purple-100 text-purple-900',
+};
+
+export function FeedbackCard({ item, showVisibility, colorLabels = false, children }) {
   const t = useTranslations('feedback');
   const format = useFormatter();
+  const typeColor = colorLabels ? (typeColors[item.type] ?? neutralColor) : 'bg-blue-50 text-blue-800';
+  const statusClass = colorLabels ? `${labelClass} ${statusColors[item.status] ?? neutralColor}` : undefined;
+
   return (
     <article className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-gray-600">
-        <span className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">{t('types.' + item.type)}</span>
-        <span>{t('statuses.' + item.status)}</span>
+        <span className={`${labelClass} ${typeColor}`}>{t('types.' + item.type)}</span>
+        <span className={statusClass}>{t('statuses.' + item.status)}</span>
         {showVisibility && <span>{t(item.isPrivate ? 'privateVisibility' : item.published ? 'publicVisibility' : 'awaitingPublication')}</span>}
         <time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { dateStyle: 'medium', timeZone: 'UTC' })}</time>
       </div>

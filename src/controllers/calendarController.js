@@ -20,6 +20,15 @@ function date(value) {
   if (new Date(`${calendarDate}T00:00:00Z`).toISOString().slice(0, 10) !== calendarDate || Number(value.slice(11, 13)) > 23) fail(400, 'Invalid date.');
   return new Date(value);
 }
+function mapPin(body) {
+  const { mapLat, mapLng } = body;
+  if (mapLat === undefined && mapLng === undefined) return {};
+  if (mapLat === null && mapLng === null) return { mapLat, mapLng };
+  if (!Number.isFinite(mapLat) || Math.abs(mapLat) > 90 || !Number.isFinite(mapLng) || Math.abs(mapLng) > 180) {
+    fail(400, 'Choose a valid map point or clear both coordinates.');
+  }
+  return { mapLat, mapLng };
+}
 function validate(body) {
   const start = date(body.start), end = date(body.end);
   if (end <= start) fail(400, 'End must be after start.');
@@ -34,7 +43,7 @@ function validate(body) {
   }
   if (!EVENT_CATEGORIES.includes(body.category)) fail(400, 'Invalid category.');
   return { title: text(body.title, 200, true), description: text(body.description, 10000, true), start, end, timezone, allDay: body.allDay,
-    venue: text(body.venue, 500), organizer: text(body.organizer, 200), sourceUrl, category: body.category };
+    venue: text(body.venue, 500), organizer: text(body.organizer, 200), sourceUrl, category: body.category, ...mapPin(body) };
 }
 const handle = fn => async (req, res) => {
   res.set('Cache-Control', 'private, no-store');

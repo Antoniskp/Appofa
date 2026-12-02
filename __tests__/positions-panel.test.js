@@ -4,12 +4,13 @@ const { act } = React;
 const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children, ...props }) => <a {...props}>{children}</a> }));
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 jest.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => Object.assign(key => key, { has: () => false }) }));
 jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 jest.mock('@/components/ui/LoginLink', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/lib/api/positions', () => ({ positionAPI: { metadata: jest.fn(), list: jest.fn(), vote: jest.fn() } }));
 const { positionAPI } = require('@/lib/api/positions');
-const PositionsPanel = require('@/components/positions/PositionsPanel').default;
+const { default: PositionsPanel, StandalonePositionsPanel } = require('@/components/positions/PositionsPanel');
 const organization = { id: 1, name: 'Test party', slug: 'test', logo: '/party.png' };
 const row = id => ({ id, positionId: id, title: `Proposal ${id}`, body: 'A proposal', sources: [], status: 'published', attribution: 'sourced', support: 2, oppose: 0, myVote: 1, position: { status: 'active', organization, category: { name: 'Housing', slug: 'housing' }, topics: [] } });
 
@@ -22,7 +23,7 @@ describe('position cards retain their place after voting', () => {
     container = document.createElement('div'); document.body.append(container); root = createRoot(container);
     await act(async () => { root.render(<PositionsPanel standalone />); });
   });
-  afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
+  afterEach(async () => { await act(async () => root.unmount()); container.remove(); window.history.replaceState(null, '', '/'); });
   const button = (card, label) => [...card.querySelectorAll('button')].find(element => element.textContent.startsWith(label));
   const view = value => container.querySelector(`input[type="radio"][value="${value}"]`);
   test('switch and remove update counts without refetching, moving or remounting cards', async () => {
@@ -55,11 +56,20 @@ describe('position cards retain their place after voting', () => {
     positionAPI.list.mockResolvedValueOnce({ data: { positions: [], pagination: { total: 0 } } });
     await act(async () => {
       const select = [...container.querySelectorAll('select')].find(element => element.closest('label').textContent.includes('party_filter'));
-      select.value = '1';
+      select.value = 'test';
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await act(async () => button(container, 'clear_position_filters').click());
-    expect(positionAPI.list).toHaveBeenLastCalledWith(expect.objectContaining({ organizationId: '', voteView: 'unanswered', page: 1 }));
+    expect(positionAPI.list).toHaveBeenLastCalledWith(expect.objectContaining({ organization: '', voteView: 'unanswered', page: 1 }));
+  });
+  test('a shared URL loads the publisher and other filters on the first request', async () => {
+    window.history.replaceState(null, '', '/positions?organization=test&categoryId=5&search=public+housing&sort=newest&voteView=all&page=2');
+    positionAPI.list.mockClear();
+    await act(async () => root.render(<StandalonePositionsPanel />));
+    expect(positionAPI.list).toHaveBeenCalledTimes(1);
+    expect(positionAPI.list).toHaveBeenCalledWith(expect.objectContaining({
+      organization: 'test', categoryId: '5', search: 'public housing', sort: 'newest', voteView: 'all', page: 2,
+    }));
   });
   test('failure leaves the vote intact and reports the error on that card', async () => {
     const card = container.querySelector('article');

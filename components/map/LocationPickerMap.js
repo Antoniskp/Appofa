@@ -7,13 +7,15 @@
  *   - click anywhere to place / move a marker
  *   - drag the existing marker to refine the point
  *
- * The map starts on Greece when no initial coordinates are provided.
+ * The map starts at the selected point or a supplied default center, falling back to Greece.
  *
  * Props:
  *   lat       {number|string}  – current latitude  (may be '' or null for no initial marker)
  *   lng       {number|string}  – current longitude (may be '' or null for no initial marker)
  *   onChange  {function}       – called with { lat: number, lng: number } on every coordinate change
  *   className {string}         – override the map container class (default: 'h-64 w-full rounded-lg overflow-hidden')
+ *   defaultCenter {object}     – optional { lat, lng, zoom } for an unset point
+ *   hint      {string}         – optional localized instructions
  *
  * Architecture note:
  *   This component manages its own Leaflet marker directly rather than going through BaseMap's
@@ -24,6 +26,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { STANDARD_MAP_TILES } from '@/lib/map-tiles';
+import { validMapCoordinate } from '@/lib/map-utils';
 import 'leaflet/dist/leaflet.css';
 
 // Same icon fix as BaseMap — webpack loses the default marker asset URLs.
@@ -41,15 +44,10 @@ const PICKER_ICON = L.icon({
 const GREECE_CENTER = [38.5, 23.8];
 const GREECE_ZOOM = 6;
 
-function isValidCoord(value, min, max) {
-  if (value == null || value === '') return false;
-  const n = Number(value);
-  return isFinite(n) && n >= min && n <= max;
-}
-
-export default function LocationPickerMap({ lat, lng, onChange, className }) {
+export default function LocationPickerMap({ lat, lng, onChange, className, defaultCenter, hint }) {
   const hasCoords =
-    isValidCoord(lat, -90, 90) && isValidCoord(lng, -180, 180);
+    validMapCoordinate(lat, -90, 90) && validMapCoordinate(lng, -180, 180);
+  const { lat: centerLat, lng: centerLng, zoom: centerZoom = 12 } = defaultCenter || {};
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const initialCoordinatesRef = useRef({ hasCoords, lat, lng });
@@ -92,7 +90,7 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
       }).addTo(map);
 
       marker.on('dragend', () => {
-        const pos = marker.getLatLng();
+        const pos = marker.getLatLng().wrap();
         onChangeRef.current({ lat: pos.lat, lng: pos.lng });
       });
 
@@ -101,7 +99,7 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
 
     // Click on map → place / move marker
     map.on('click', (e) => {
-      const { lat: clickLat, lng: clickLng } = e.latlng;
+      const { lat: clickLat, lng: clickLng } = e.latlng.wrap();
 
       if (markerRef.current) {
         markerRef.current.setLatLng([clickLat, clickLng]);
@@ -112,7 +110,7 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
         }).addTo(map);
 
         marker.on('dragend', () => {
-          const pos = marker.getLatLng();
+          const pos = marker.getLatLng().wrap();
           onChangeRef.current({ lat: pos.lat, lng: pos.lng });
         });
 
@@ -133,20 +131,26 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
     // Coordinate prop changes are handled by the sync useEffect below.
   }, []);
 
+  useEffect(() => {
+    if (!markerRef.current && validMapCoordinate(centerLat, -90, 90) && validMapCoordinate(centerLng, -180, 180)) {
+      mapRef.current?.setView([Number(centerLat), Number(centerLng)], centerZoom);
+    }
+  }, [centerLat, centerLng, centerZoom]);
+
   // Keep marker position in sync when parent lat/lng change externally
   // (e.g. when a user types into the number inputs directly)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    if (isValidCoord(lat, -90, 90) && isValidCoord(lng, -180, 180)) {
+    if (hasCoords) {
       const pos = [Number(lat), Number(lng)];
       if (markerRef.current) {
         markerRef.current.setLatLng(pos);
       } else {
         const marker = L.marker(pos, { icon: PICKER_ICON, draggable: true }).addTo(map);
         marker.on('dragend', () => {
-          const p = marker.getLatLng();
+          const p = marker.getLatLng().wrap();
           onChangeRef.current({ lat: p.lat, lng: p.lng });
         });
         markerRef.current = marker;
@@ -156,7 +160,7 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
       markerRef.current.remove();
       markerRef.current = null;
     }
-  }, [lat, lng]);
+  }, [lat, lng, hasCoords]);
 
   return (
     <div>
@@ -165,7 +169,7 @@ export default function LocationPickerMap({ lat, lng, onChange, className }) {
         className={className || 'h-64 w-full rounded-lg overflow-hidden'}
       />
       <p className="mt-1 text-xs text-gray-400">
-        Κάνε κλικ στον χάρτη για να ορίσεις συντεταγμένες, ή σύρε το pin για να το μετακινήσεις.
+        {hint ?? 'Κάνε κλικ στον χάρτη για να ορίσεις συντεταγμένες, ή σύρε το pin για να το μετακινήσεις.'}
       </p>
     </div>
   );
