@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import BaseMap from '@/components/map/BaseMap';
 import { hasMapPoint, normalizeMapBoundary } from '@/lib/map-utils';
 import { MAP_ISSUE_TYPE_COLORS } from '@/lib/constants/mapIssues';
@@ -11,6 +12,7 @@ const colorForCount = count => count > 20 ? '#80462f' : count > 5 ? '#bc8868' : 
 
 export default function HomeMapCanvas({ areas, items, location, layer, detail, loading, selectedId, hoveredId,
   onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, tileMode, label, controlLabels }) {
+  const t = useTranslations('homeMap');
   const markers = useMemo(() => detail ? items.filter(item => hasMapPoint(item)).map(item => ({
     id: item.id, lat: Number(item.lat), lng: Number(item.lng), label: item.title,
     tooltip: escape(item.title), href: item.href,
@@ -21,12 +23,15 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
       : item.kind === 'live' ? '#e11d48' : item.kind === 'news' ? '#2563eb'
         : item.kind === 'polls' ? '#7c3aed' : item.kind === 'events' ? '#047857'
           : MAP_ISSUE_TYPE_COLORS[item.issueType] || '#80462f',
-  })) : areas.filter(area => hasMapPoint(area)).map(area => ({
-    id: `area-${area.id}`, lat: Number(area.lat), lng: Number(area.lng),
-    label: area.name_local || area.name, tooltip: escape(area.name_local || area.name),
-    count: loading || !area.totals ? undefined : area.totals[layer],
-    iconColor: '#80462f', variant: hoveredId === `area-${area.id}` ? 'hovered' : 'explorer',
-  })), [detail, items, areas, selectedId, hoveredId, layer, loading]);
+  })) : areas.filter(area => hasMapPoint(area)).map(area => {
+    const name = area.name_local || area.name;
+    const count = loading ? undefined : area.totals?.[layer];
+    const label = count == null ? name : t('areaMarker', { name, count, kind: t(layer) });
+    return {
+      id: `area-${area.id}`, lat: Number(area.lat), lng: Number(area.lng), label, tooltip: escape(label), count,
+      iconColor: '#80462f', variant: hoveredId === `area-${area.id}` ? 'hovered' : 'explorer',
+    };
+  }), [detail, items, areas, selectedId, hoveredId, layer, loading, t]);
   const polygons = useMemo(() => {
     const layers = areas.flatMap(area => {
       const geojson = normalizeMapBoundary(area.boundary_geojson);

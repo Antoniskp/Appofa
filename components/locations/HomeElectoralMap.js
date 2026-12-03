@@ -21,44 +21,48 @@ const personName = person => [person.firstNameNative, person.lastNameNative].fil
   || [person.firstNameEn, person.lastNameEn].filter(Boolean).join(' ') || person.nickname || person.username || person.slug;
 
 export default function HomeElectoralMap({ enabled = true, tileMode = 'light', onTileModeChange, onDistrictChange,
-  initialDistrictId = '', sheetOpen = true, setSheetOpen }) {
+  initialDistrictId = '', activeDistrictId, sheetOpen = true, setSheetOpen }) {
   const t = useTranslations('homeMap');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
-  const [districtId, setDistrictId] = useState(() => initialDistrictId === 'district-state'
-    || DISTRICTS.some(district => district.id === initialDistrictId) ? initialDistrictId : '');
-  const [peopleMode, setPeopleMode] = useState('representatives');
+  const [localDistrictId, setDistrictId] = useState(initialDistrictId);
+  const requestedDistrict = activeDistrictId ?? localDistrictId;
+  const [peopleMode, setPeopleMode] = useState(() => requestedDistrict === 'unassigned' ? 'candidates' : 'representatives');
+  const candidateMode = peopleMode === 'candidates' || requestedDistrict === 'unassigned';
   const [cycle, setCycle] = useState('');
   const [candidates, setCandidates] = useState(null);
   const [candidateError, setCandidateError] = useState(false);
   const [candidateRetry, setCandidateRetry] = useState(0);
   const [hoveredId, setHoveredId] = useState(null);
-  const [focusTarget, setFocusTarget] = useState(null);
   const [viewResetKey, setViewResetKey] = useState(0);
   const results = useRef(null);
-  const initialFocus = useRef(false);
   const areaControls = useRef(null);
   const areasReady = useCallback(controls => { areaControls.current = controls; }, []);
   const highlight = id => { setHoveredId(id); areaControls.current?.highlight(id); };
   const unhighlight = id => { setHoveredId(null); areaControls.current?.unhighlight(id); };
   const districts = useMemo(() => [...DISTRICTS, { id: 'district-state', name: t('electoral.state') },
-    ...(peopleMode === 'candidates' ? [{ id: 'unassigned', name: t('electoral.unassigned') }] : [])], [t, peopleMode]);
-  const selectedDistrict = districts.find(district => district.id === districtId);
+    ...(candidateMode ? [{ id: 'unassigned', name: t('electoral.unassigned') }] : [])], [t, candidateMode]);
+  const selectedDistrict = districts.find(district => district.id === requestedDistrict);
+  const districtId = selectedDistrict?.id || '';
+  const focusTarget = useMemo(() => {
+    const feature = data?.geojson.features.find(item => item.properties?.id === districtId);
+    const bounds = feature && mapGeometryBounds(feature);
+    return bounds ? { bounds } : null;
+  }, [data, districtId]);
 
   useEffect(() => {
-    if (!enabled || peopleMode !== 'candidates') return;
+    if (!enabled || !candidateMode) return;
     let cancelled = false;
     const controller = new AbortController();
     setCandidates(null); setCandidateError(false);
     loadPoliticalCandidates(controller.signal).then(items => { if (!cancelled) setCandidates(items); })
       .catch(() => { if (!cancelled) setCandidateError(true); });
     return () => { cancelled = true; controller.abort(); };
-  }, [enabled, peopleMode, candidateRetry]);
+  }, [enabled, candidateMode, candidateRetry]);
   const cycles = useMemo(() => [...new Set((candidates || []).map(item => item.electionCycle || 'current'))].sort().reverse(), [candidates]);
-  const candidateMode = peopleMode === 'candidates';
   const peopleLoading = loading || (candidateMode && candidates === null && !candidateError);
   const peopleError = error || (candidateMode && candidateError);
   const countLabel = candidateMode ? 'electoral.candidateCount' : 'electoral.mpCount';
@@ -86,14 +90,6 @@ export default function HomeElectoralMap({ enabled = true, tileMode = 'light', o
     return () => { cancelled = true; controller.abort(); };
   }, [enabled, retry]);
 
-  useEffect(() => {
-    if (!data || initialFocus.current) return;
-    initialFocus.current = true;
-    const feature = data.geojson.features.find(item => item.properties?.id === initialDistrictId);
-    const bounds = feature && mapGeometryBounds(feature);
-    if (bounds) setFocusTarget({ bounds });
-  }, [data, initialDistrictId]);
-
   const matchingProfiles = useMemo(() => {
     const term = normalizeMapSearch(query);
     return people.filter(person => !term || normalizeMapSearch([
@@ -113,13 +109,11 @@ export default function HomeElectoralMap({ enabled = true, tileMode = 'light', o
   const visibleProfiles = matchingProfiles.filter(person => person.districtId === districtId);
 
   const chooseDistrict = useCallback(id => {
-    setDistrictId(id); setHoveredId(null); setSheetOpen?.(true);
-    onDistrictChange?.(id);
-    const feature = data?.geojson.features.find(item => item.properties?.id === id);
-    const bounds = feature && mapGeometryBounds(feature);
-    setFocusTarget(bounds ? { bounds } : null);
+    if (activeDistrictId === undefined) setDistrictId(id);
+    if (id !== requestedDistrict) onDistrictChange?.(id);
+    setHoveredId(null); setSheetOpen?.(true);
     if (results.current) results.current.scrollTop = 0;
-  }, [data, onDistrictChange, setSheetOpen]);
+  }, [activeDistrictId, requestedDistrict, onDistrictChange, setSheetOpen]);
   const polygons = useMemo(() => data ? [{
     id: 'home-electoral-districts', geojson: data.geojson,
     style: { color: '#b5a598', weight: 1, fillColor: '#e9cbb9', fillOpacity: 0.4 },
@@ -142,7 +136,7 @@ export default function HomeElectoralMap({ enabled = true, tileMode = 'light', o
     }} onReset={reset} />
     <MapExplorerLayout
       map={enabled ? <BaseMap center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="isolate h-full w-full" focusTarget={focusTarget} viewResetKey={viewResetKey} tileMode={tileMode} ariaLabel={t('electoral.mapLabel')} showResetControl showFullscreenControl controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
-      hint={t('electoral.hint')} tileMode={tileMode} onTileModeChange={onTileModeChange}
+      hint={selectedDistrict?.name || t('electoral.hint')} place={selectedDistrict?.name || t('country')} tileMode={tileMode} onTileModeChange={onTileModeChange}
       resultsLabel={t('electoral.results')} resultsRef={results} loading={peopleLoading} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
       footer={<>
         <Link href="/citizen-help/regions-electoral-map" className="hover:underline">{t('electoral.boundaries')}</Link>
@@ -155,9 +149,9 @@ export default function HomeElectoralMap({ enabled = true, tileMode = 'light', o
           {districtId && !peopleLoading && !peopleError && <p className="mt-1 text-xs text-gray-600" aria-live="polite">{t(countLabel, { count: visibleProfiles.length })}</p>}
         </div>
         <div role="group" aria-label={t('electoral.people')} className="flex flex-wrap gap-2">
-          {['representatives', 'candidates'].map(mode => <button key={mode} type="button" aria-pressed={peopleMode === mode}
-            onClick={() => { setPeopleMode(mode); if (districtId === 'unassigned') chooseDistrict(''); }}
-            className={`min-h-11 flex-1 rounded-lg border px-2 text-xs font-semibold ${peopleMode === mode ? 'border-charcoal bg-charcoal text-white' : 'border-brand-border bg-white text-gray-600'}`}>{t(`electoral.${mode}`)}</button>)}
+          {['representatives', 'candidates'].map(mode => <button key={mode} type="button" aria-pressed={candidateMode === (mode === 'candidates')}
+            onClick={() => { setPeopleMode(mode); if (mode === 'representatives' && districtId === 'unassigned') chooseDistrict(''); }}
+            className={`min-h-11 flex-1 rounded-lg border px-2 text-xs font-semibold ${candidateMode === (mode === 'candidates') ? 'border-charcoal bg-charcoal text-white' : 'border-brand-border bg-white text-gray-600'}`}>{t(`electoral.${mode}`)}</button>)}
         </div>
         <label className="sr-only" htmlFor="home-electoral-district">{t('electoral.district')}</label>
         <select id="home-electoral-district" value={districtId} onChange={event => chooseDistrict(event.target.value)} className="min-h-11 w-full rounded-lg border border-brand-border bg-white px-3 text-sm">

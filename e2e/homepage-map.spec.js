@@ -3,6 +3,19 @@ const { test, expect } = require('@playwright/test');
 const { homeMap, politicalWidget, profile } = require('../messages/en.json');
 const { submitPasswordLogin } = require('./helpers/password-auth');
 
+async function selectMapLayer(section, layer, labels = homeMap) {
+  const picker = section.getByRole('combobox', { name: labels.layers, exact: true });
+  if (await picker.isVisible()) {
+    await picker.selectOption(layer);
+    await expect(picker).toHaveValue(layer);
+    return;
+  }
+  const label = layer === 'parliamentarians' ? labels.political : labels[layer];
+  const button = section.getByRole('group', { name: labels.layers, exact: true }).getByRole('button', { name: label, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
   await context.addInitScript(() => {
@@ -125,18 +138,16 @@ test('homepage local map keeps the layout fixed across layers and candidate filt
   await expect.poll(layout).toEqual(initialLayout);
   await aboutCandidates.click();
   await section.screenshot({ path: testInfo.outputPath('political-map-candidates.png') });
-  const layers = section.getByRole('group', { name: 'Map content', exact: true });
-  for (const [label, value] of [['Cameras', 'cameras'], ['Live streams', 'live'], ['News', 'news'], ['Issues', 'issues'], ['Votes', 'polls']]) {
-    await layers.getByRole('button', { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`layer=${value}$`));
-    await expect(layers.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  for (const layer of ['cameras', 'live', 'news', 'issues', 'polls']) {
+    await selectMapLayer(section, layer);
+    await expect(page).toHaveURL(new RegExp(`layer=${layer}&district=district-athens-a$`));
     await expect(section.getByRole('region', { name: /^Local activity map:/ })).toBeVisible();
     await expect.poll(layout).toEqual(initialLayout);
   }
   if (testInfo.project.name === 'mobile') {
     await section.getByRole('button', { name: 'Collapse results' }).click();
   }
-  await layers.getByRole('button', { name: 'Political map', exact: true }).click();
+  await selectMapLayer(section, 'parliamentarians');
   await expect(page).toHaveURL(/layer=political&district=district-athens-a$/);
   if (testInfo.project.name === 'mobile') {
     await expect(section.getByRole('button', { name: 'Show results' })).toHaveAttribute('aria-expanded', 'false');
@@ -188,6 +199,8 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   const areas = section.getByRole('list', { name: 'Explore areas', exact: true });
   await expect(areas.getByRole('button', { name: /Attica/ })).toBeVisible();
   await expect(section.locator('.home-map-count')).toHaveCount(1);
+  await expect(section.getByRole('region', { name: /^Local activity map:/ })
+    .getByRole('button', { name: /Attica, Issues \(\d+\)/i })).toBeVisible();
   await areas.getByRole('button', { name: /Attica/ }).click();
   await expect(section.getByRole('heading', { name: 'Broken light on Oak Street', exact: true })).toBeVisible();
   // Reporting journeys may already have added public issues to this shared area.
@@ -208,12 +221,16 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   await result.press('Enter');
   await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
   await expect(section.getByRole('link', { name: 'Explore this area', exact: false })).toHaveAttribute('href', '/locations/test-municipality');
-  const layers = section.getByRole('group', { name: 'Map content' });
-  await layers.getByRole('button', { name: 'Votes', exact: true }).click();
+  await expect(page).toHaveURL(/layer=issues&area=\d+$/);
+  await section.getByRole('group', { name: homeMap.areaLayers }).getByRole('button', { name: /^Votes \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/layer=polls&area=\d+$/);
+  await page.reload();
+  await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Improve our local park', exact: true })).toBeVisible();
   await expect(section.locator('.map-poll-marker')).toHaveCount(1);
   await expect(section.getByText('Area location — approximate pin', { exact: true })).toBeVisible();
-  await layers.getByRole('button', { name: 'Cameras', exact: true }).click();
+  await selectMapLayer(section, 'cameras');
+  await expect(section.getByRole('link', { name: /Browse all cameras/ })).toHaveAttribute('href', '/cameras');
   await expect(section.locator('.map-camera-marker')).toHaveCount(2);
   await expect(section.getByRole('heading', { name: 'Harbour camera', exact: true })).toBeVisible();
   await expect(section.getByText('Temporarily unavailable', { exact: true })).toBeVisible();
@@ -230,6 +247,7 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   await section.locator('img.leaflet-tile-loaded').first().waitFor({ timeout: 5000 }).catch(() => {});
   await section.screenshot({ path: testInfo.outputPath('homepage-local-map.png') });
   await section.getByRole('button', { name: 'All Greece', exact: true }).click();
+  await expect(page).toHaveURL(/layer=cameras$/);
   await expect(section.getByRole('heading', { name: 'Greece', exact: true })).toBeVisible();
   await expect(section.locator('.home-map-count')).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -248,7 +266,7 @@ test('homepage local map loads electoral boundaries in Greek without translation
   const section = page.getByRole('region', { name: labels.pageTitle, exact: true });
   await section.scrollIntoViewIfNeeded();
   const boundaries = page.waitForResponse(response => new URL(response.url()).pathname === '/api/electoral-districts');
-  await section.getByRole('button', { name: labels.political, exact: true }).click();
+  await selectMapLayer(section, 'parliamentarians', labels);
   const response = await boundaries;
   expect(response.status()).toBe(200);
   expect((await response.json()).features).toHaveLength(59);
@@ -286,16 +304,16 @@ test('homepage local map shows electoral districts and their MPs', async ({ page
   await page.goto('/map?layer=issues');
   const section = page.getByRole('region', { name: 'Explore the map', exact: true });
   await section.scrollIntoViewIfNeeded();
-  const layers = section.getByRole('group', { name: 'Map content' });
-  await layers.getByRole('button', { name: 'Political map', exact: true }).click();
-  await expect(layers.getByRole('button', { name: 'Political map', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await selectMapLayer(section, 'parliamentarians');
   const districts = section.getByRole('list', { name: 'All electoral districts', exact: true });
   await expect(districts.getByRole('button')).toHaveCount(60);
   await expect(section.locator('path.leaflet-interactive')).toHaveCount(59);
   await districts.getByRole('button', { name: 'Α΄ Αθηνών 1 MP', exact: true }).click();
+  await expect(page).toHaveURL(/layer=political&district=district-athens-a$/);
   await expect(section.getByRole('link', { name: 'Άννα Δοκιμή Test Party', exact: true })).toHaveAttribute('href', '/persons/test-athens-mp');
   await expect(section.getByRole('heading', { name: 'Α΄ Αθηνών', exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'All Greece', exact: true }).click();
+  await expect(page).toHaveURL(/layer=political$/);
   // A real Leaflet feature event must select its electoral district.
   await section.locator('path.leaflet-interactive').first().dispatchEvent('click');
   await expect(section.getByRole('heading', { name: 'Αχαΐας', exact: true })).toBeVisible();
@@ -314,7 +332,7 @@ test('homepage local map shows electoral districts and their MPs', async ({ page
   }).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await section.screenshot({ path: testInfo.outputPath('homepage-electoral-map.png') });
-  await layers.getByRole('button', { name: 'Issues', exact: true }).click();
+  await selectMapLayer(section, 'issues');
   await expect(section.getByRole('searchbox', { name: 'Search a municipality or area', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

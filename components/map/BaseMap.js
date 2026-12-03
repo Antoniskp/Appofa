@@ -491,6 +491,7 @@ export default function BaseMap({
     function renderSingleMarker({ lat, lng, popup, tooltip, label, id, variant, iconColor, issueType, markerType, count }) {
       const icon = resolveMarkerIcon(variant, iconColor, issueType, markerType, count);
       const marker = L.marker([lat, lng], { icon, title: label || '', alt: label || 'Map marker', bubblingMouseEvents: false }).addTo(layer);
+      if (label) marker.getElement?.()?.setAttribute('aria-label', label);
       if (popup) {
         marker.bindPopup(popup, { maxWidth: 260 });
       }

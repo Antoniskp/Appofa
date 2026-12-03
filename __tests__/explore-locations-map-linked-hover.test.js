@@ -78,6 +78,35 @@ test('failed activity shows a retry instead of a false zero count', async () => 
   expect(container.textContent).toContain('Attica');
 });
 
+test('empty map results offer whole-area pins, available layers and the parent area', async () => {
+  const localTown = { ...town, parent_id: region.id };
+  const item = { id: 'issue-1', kind: 'issues', title: 'Broken light', lat: 38, lng: 23.7, href: '/suggestions/1' };
+  locationAPI.getMapActivity.mockImplementation(async ({ locationId, layer, north }) => {
+    const items = layer === 'issues' && north === 90 ? [item] : [];
+    return { success: true, location: locationId === region.id ? region : localTown, areas: [],
+      totals: { issues: 1, polls: 1, events: 0 }, items, pagination: { total: items.length, totalPages: 1 } };
+  });
+  await render({ homeLocationId: localTown.id });
+  await act(async () => button(t.myArea).click());
+  await act(async () => mockCanvas.onViewportChange(view));
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(container.textContent).toContain(t.empty);
+  await act(async () => button(t.showWholeArea).click());
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'true', north: 90, south: -90, locationId: localTown.id }));
+  expect(container.querySelector('[data-home-map-item]').textContent).toContain(item.title);
+  await act(async () => button(t.showViewport).click());
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining(view));
+
+  const eventsCount = button(`0${t.events}`);
+  await act(async () => eventsCount.click());
+  expect(container.textContent).toContain(t.emptyArea);
+  await act(async () => button(t.showLayer).click());
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ layer: 'issues', locationId: localTown.id }));
+  await act(async () => eventsCount.click());
+  await act(async () => button(t.widenArea).click());
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ layer: 'events', locationId: region.id }));
+});
+
 test('MP mode avoids sending an unsupported activity layer and can return to issues', async () => {
   await render();
   locationAPI.getMapActivity.mockClear();

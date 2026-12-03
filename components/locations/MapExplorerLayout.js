@@ -44,7 +44,7 @@ export function MapExplorerLoading() {
   return <div role="status" className="flex h-full items-center justify-center text-sm text-gray-600">{t('mapLoading')}</div>;
 }
 
-export function MapExplorerLayout({ map, hint, tileMode, onTileModeChange, resultsLabel, resultsRef, loading,
+export function MapExplorerLayout({ map, hint, place, tileMode, onTileModeChange, resultsLabel, resultsRef, loading,
   sheetOpen, setSheetOpen, footer, children }) {
   const t = useTranslations('homeMap');
 
@@ -53,7 +53,10 @@ export function MapExplorerLayout({ map, hint, tileMode, onTileModeChange, resul
       <div className="relative h-[320px] min-w-0 bg-ivory md:h-full">
         {map}
         <div className="pointer-events-none absolute left-14 right-28 top-3 z-[450] flex justify-center">
-          <span className="rounded-xl border border-brand-border bg-white/95 px-3 py-2 text-center text-[11px] font-medium text-charcoal shadow-sm">{hint}</span>
+          <span className="max-w-full rounded-xl border border-brand-border bg-white/95 px-3 py-2 text-center text-[11px] font-medium text-charcoal shadow-sm">
+            <span className="hidden md:inline">{hint}</span>
+            <span className="block truncate md:hidden">{place || hint}</span>
+          </span>
         </div>
         <div className="absolute bottom-7 left-3 z-[450] flex gap-1 rounded-lg border border-brand-border bg-white/95 p-1 shadow-sm" role="group" aria-label={t('background')}>
           {['light', 'satellite'].map(mode => <button key={mode} type="button" aria-pressed={tileMode === mode} onClick={() => onTileModeChange(mode)}
