@@ -298,6 +298,9 @@ export default function PropertyTransferPage() {
             στοιχείων και απουσία βαρών. Τυχόν σφάλματα στο Κτηματολόγιο διορθώνονται μέσω
             αίτησης διόρθωσης.
           </p>
+          <Link href="/digital-services/ktimatologio" className="inline-block font-semibold text-copper hover:underline">
+            Οδηγός ψηφιακών υπηρεσιών Κτηματολογίου
+          </Link>
         </div>
       </section>
 

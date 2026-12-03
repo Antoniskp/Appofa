@@ -16,6 +16,7 @@ import {
   ComputerDesktopIcon,
   CurrencyEuroIcon,
   MagnifyingGlassIcon,
+  MapIcon,
 } from '@heroicons/react/24/outline';
 import { StaticPageLayout } from '@/components/layout';
 
@@ -73,6 +74,8 @@ const categories = [
     pages: [
       { href: '/rental-guide', label: 'Οδηγός Ενοικίασης', description: 'Συμβόλαια, δικαιώματα ενοικιαστών', Icon: HomeIcon },
       { href: '/property-transfer', label: 'Μεταβίβαση Ακινήτου', description: 'Βήματα για αγορά και μεταβίβαση', Icon: BuildingOfficeIcon },
+      { href: '/digital-services/ktimatologio', label: 'Ελληνικό Κτηματολόγιο', description: 'Χάρτης, δήλωση ακινήτου και πιστοποιητικά', Icon: MapIcon },
+      { href: '/digital-services/pleistiriasmoi', label: 'Ηλεκτρονικοί πλειστηριασμοί', description: 'Αναζήτηση και οδηγίες συμμετοχής στο eAuction', Icon: ScaleIcon },
     ],
   },
   {

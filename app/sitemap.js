@@ -46,6 +46,8 @@ const STATIC_ROUTES = [
   { url: '/rental-guide', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/kep-services', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/digital-services', priority: 0.6, changeFrequency: 'monthly' },
+  { url: '/digital-services/ktimatologio', priority: 0.6, changeFrequency: 'monthly' },
+  { url: '/digital-services/pleistiriasmoi', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/taxation-guide', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/start-business', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/labor-market', priority: 0.6, changeFrequency: 'monthly' },

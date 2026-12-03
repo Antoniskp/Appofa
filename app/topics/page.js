@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { CheckCircleIcon, TagIcon } from '@heroicons/react/24/outline';
@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import EmptyState from '@/components/ui/EmptyState';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import SearchInput from '@/components/ui/SearchInput';
+import FormSelect from '@/components/ui/FormSelect';
 
 function TopicCard({ topic }) {
   const t = useTranslations('topics');
@@ -31,7 +32,7 @@ function TopicCard({ topic }) {
         <span>{t('pollCount', { count: topic.counts?.poll || 0 })}</span>
         <span>{t('suggestionCount', { count: topic.counts?.suggestion || 0 })}</span>
         {topic.externalLinks?.length > 0 && <span>{t('linkCount', { count: topic.externalLinks.length })}</span>}
-        {topic.followersCount > 0 && <span>{t('followerCount', { count: topic.followersCount })}</span>}
+        <span>{t('followerCount', { count: topic.followersCount ?? 0 })}</span>
       </div>
     </Link>
   );
@@ -43,30 +44,34 @@ export default function TopicsPage() {
   const [topics, setTopics] = useState([]);
   const [followedTopics, setFollowedTopics] = useState([]);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('articles');
   const [loading, setLoading] = useState(true);
   const [followingLoading, setFollowingLoading] = useState(false);
   const [error, setError] = useState(false);
+  const term = query.trim();
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    topicAPI.getAll({ limit: 100 })
-      .then((res) => {
-        if (cancelled) return;
-        setTopics(Array.isArray(res?.topics) ? res.topics : []);
-        setError(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const timer = setTimeout(() => {
+      topicAPI.getAll({ limit: 100, sort, q: term || undefined })
+        .then((res) => {
+          if (cancelled) return;
+          setTopics(Array.isArray(res?.topics) ? res.topics : []);
+          setError(false);
+        })
+        .catch(() => {
+          if (!cancelled) setError(true);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, term ? 250 : 0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [sort, term]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -93,12 +98,6 @@ export default function TopicsPage() {
     };
   }, [authLoading, user]);
 
-  const filteredTopics = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return topics;
-    return topics.filter((topic) => topic.name.toLowerCase().includes(term));
-  }, [query, topics]);
-
   return (
     <div className="bg-gray-50 min-h-screen py-8">
       <div className="app-container">
@@ -111,17 +110,6 @@ export default function TopicsPage() {
           <p className="text-gray-600 max-w-3xl">
             {t('directoryDescription')}
           </p>
-        </div>
-
-        <div className="mb-6 max-w-xl">
-          <SearchInput
-            name="topic-search"
-            label={t('search')}
-            placeholder={t('searchPlaceholder')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="w-full"
-          />
         </div>
 
         {!authLoading && user && (followingLoading || followedTopics.length > 0) && (
@@ -144,6 +132,29 @@ export default function TopicsPage() {
           </section>
         )}
 
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <SearchInput
+            name="topic-search"
+            label={t('search')}
+            placeholder={t('searchPlaceholder')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="w-full sm:max-w-xl"
+          />
+          <FormSelect
+            name="topic-sort"
+            label={t('sortBy')}
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+            options={[
+              { value: 'articles', label: t('sortArticles') },
+              { value: 'followers', label: t('sortFollowers') },
+            ]}
+            showPlaceholder={false}
+            className="sm:shrink-0"
+          />
+        </div>
+
         {loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <SkeletonLoader type="card" count={6} />
@@ -154,7 +165,7 @@ export default function TopicsPage() {
           <EmptyState type="error" title={t('directoryError')} />
         )}
 
-        {!loading && !error && filteredTopics.length === 0 && (
+        {!loading && !error && topics.length === 0 && (
           <EmptyState
             type="empty"
             title={t('emptyTitle')}
@@ -162,9 +173,9 @@ export default function TopicsPage() {
           />
         )}
 
-        {!loading && !error && filteredTopics.length > 0 && (
+        {!loading && !error && topics.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredTopics.map((topic) => (
+            {topics.map((topic) => (
               <TopicCard key={topic.slug} topic={topic} />
             ))}
           </div>

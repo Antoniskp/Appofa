@@ -10,6 +10,7 @@ const listTopics = async (req, res) => {
     const topics = await topicService.listTopics({
       q: req.query.q,
       limit: req.query.limit,
+      sort: req.query.sort,
       includeHidden: req.query.includeHidden === 'true' && req.user?.role === 'admin',
       userId: req.user?.id || null
     });

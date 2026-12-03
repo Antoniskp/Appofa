@@ -3,7 +3,7 @@
 const { Op } = require('sequelize');
 const { Tag, TaggableItem, Topic, TopicExternalLink, TopicFollow, sequelize } = require('../models');
 const { slugifyTopic } = require('../utils/topicUtils');
-const { normalizePublicHttpUrl } = require('../utils/validators');
+const { escapeLikePattern, normalizePublicHttpUrl } = require('../utils/validators');
 
 const ENTITY_TYPES = ['article', 'poll', 'suggestion'];
 const TOPIC_STATUSES = ['active', 'hidden', 'merged'];
@@ -165,18 +165,34 @@ function fallbackTopicDto(tag, counts = {}) {
   };
 }
 
-async function listTopics({ includeHidden = false, q = '', limit = 100, userId = null } = {}) {
+function compareTopics(a, b, sort) {
+  switch (sort) {
+    case 'articles':
+      return (b.counts.article || 0) - (a.counts.article || 0)
+        || b.followersCount - a.followersCount
+        || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug);
+    case 'followers':
+      return b.followersCount - a.followersCount
+        || (b.counts.article || 0) - (a.counts.article || 0)
+        || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug);
+    default:
+      return Number(b.isFeatured) - Number(a.isFeatured) || b.count - a.count || a.name.localeCompare(b.name);
+  }
+}
+
+async function listTopics({ includeHidden = false, q = '', limit = 100, sort, userId = null } = {}) {
   const parsedLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 100));
   const term = String(q || '').trim().toLowerCase();
-  const searchOperator = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
+  const isPostgres = sequelize.getDialect() === 'postgres';
+  const searchOperator = isPostgres ? Op.iLike : Op.like;
+  const namePattern = `%${isPostgres ? escapeLikePattern(term) : term}%`;
 
   const topicWhere = {};
   if (!includeHidden) topicWhere.status = 'active';
   if (term) {
-    topicWhere[Op.or] = [
-      { name: { [searchOperator]: `%${term}%` } },
-      { slug: { [searchOperator]: `%${slugifyTopic(term)}%` } }
-    ];
+    topicWhere[Op.or] = [{ name: { [searchOperator]: namePattern } }];
+    const slugTerm = slugifyTopic(term);
+    if (slugTerm) topicWhere[Op.or].push({ slug: { [searchOperator]: `%${slugTerm}%` } });
   }
 
   const topics = await Topic.findAll({
@@ -209,7 +225,7 @@ async function listTopics({ includeHidden = false, q = '', limit = 100, userId =
   const usedSlugs = new Set(curated.map((topic) => topic.slug));
   const tagWhere = {};
   if (term) {
-    tagWhere.name = { [searchOperator]: `%${term}%` };
+    tagWhere.name = { [searchOperator]: namePattern };
   }
 
   const tags = await Tag.findAll({
@@ -226,7 +242,7 @@ async function listTopics({ includeHidden = false, q = '', limit = 100, userId =
 
   return [...curated, ...fallback]
     .filter((topic) => includeHidden || topic.status === 'active')
-    .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.count - a.count || a.name.localeCompare(b.name))
+    .sort((a, b) => compareTopics(a, b, sort))
     .slice(0, parsedLimit);
 }
 
