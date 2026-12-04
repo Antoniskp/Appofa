@@ -2,7 +2,7 @@
 
 `/map` opens the political layer. URLs support `layer=political|cameras|live|news|events|issues|polls`. Political URLs can also select a district with `district=district-athens-a`.
 
-`ExploreLocationsMap` is the shared client component. Embed a single layer anywhere using `initialLayer`, `showLayerControls={false}`, and `showMapLink`. The internal political layer name is `parliamentarians`. The homepage uses the compact `PoliticalMapWidget`, sharing the same boundaries, profile feeds and district assignments. It previews two MPs and two candidates together, with a full-map link preserving the selected district. On mobile, profiles precede an expandable map; map code is only loaded after expansion.
+`ExploreLocationsMap` is the shared client component. Embed a single layer anywhere using `initialLayer`, `showLayerControls={false}`, and `showMapLink`. The internal political layer name is `parliamentarians`. The homepage uses the full-width `PoliticalMapWidget`, sharing the same boundaries, profile feeds and district assignments. A district selection previews up to two MPs and two candidates in a desktop popup or below the map on mobile. The full-map link preserves the selected district. The widget loads boundaries as the map approaches the viewport.
 
 The widget resolves the saved home area using existing municipality-to-district mappings. Multiple districts require a visitor choice. Search supports municipalities and district names; a manual district selector remains available when mapping or search data is missing. A delayed area lookup cannot overwrite a manual selection.
 

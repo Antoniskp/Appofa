@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { linkPreviewAPI } from '@/lib/api';
@@ -20,6 +20,7 @@ export default function VideoEmbedField({
 }) {
   const tArticles = useTranslations('articles');
   const tCommon = useTranslations('common');
+  const inputId = useId();
   const [inputValue, setInputValue] = useState(value || '');
   const [status, setStatus] = useState('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -172,13 +173,14 @@ export default function VideoEmbedField({
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-gray-700">
+      <label htmlFor={inputId} className="block text-sm font-medium text-gray-700">
         {tArticles('video_url')}
         <span className="ml-1 text-xs font-normal text-gray-500">({tArticles('video_url_hint')})</span>
       </label>
 
       <div className="relative">
         <input
+          id={inputId}
           type="url"
           value={inputValue}
           onChange={handleInputChange}

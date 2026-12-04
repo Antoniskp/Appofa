@@ -58,6 +58,7 @@ export default function HomePageClient({ initialPayload = null }) {
           title={tMap('political')}
           subtitle={tMap('widgetDescription')}
           linkHref="/map?layer=political"
+          linkLabel={tMap('openMap')}
           loading={false}
           items={[]}
           emptyTitle=""

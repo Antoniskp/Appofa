@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { BuildingLibraryIcon, MagnifyingGlassIcon, MapPinIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, MagnifyingGlassIcon, MapPinIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { locationAPI } from '@/lib/api/locations';
 import { getElectoralDistrictId, loadMappedElectoralDistrictIds } from '@/lib/electoral-districts';
 import { getProfileDistrictId } from '@/lib/parliamentary-districts';
@@ -27,14 +27,13 @@ function PersonPreview({ person, registration }) {
   const href = registration ? `/candidate-registrations/${registration.id}` : `/persons/${person.slug}`;
   const party = registration ? registration.isIndependent ? t('independent') : registration.partyName
     : person.politicalAffiliations?.find(item => item.organization)?.organization.name;
-  return <li className="rounded-xl border border-brand-border bg-white p-3">
-    <Link href={href} className="flex items-start gap-3 rounded-lg hover:text-copper" aria-label={t(registration ? 'openCampaign' : 'openProfile', { name })}>
-      {image ? <Image src={image} alt="" width={40} height={40} unoptimized className="h-10 w-10 shrink-0 rounded-full object-cover" />
-        : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ivory text-sm font-semibold text-copper" aria-hidden="true">{name.slice(0, 1)}</span>}
-      <span className="min-w-0"><span className="block break-words text-sm font-semibold text-charcoal">{name}</span>
-        <span className="mt-1 block text-xs text-gray-500">{party || t('noParty')}</span>
-        {registration && <span className="mt-2 block text-[10px] font-semibold text-copper">{t('cycle', { cycle: registration.electionCycle && registration.electionCycle !== 'current' ? registration.electionCycle : t('unspecifiedCycle') })}</span>}
-        {(registration?.slogan || registration?.platform || person.bio) && <span className="mt-2 line-clamp-2 text-xs leading-relaxed text-gray-600">{registration?.slogan || registration?.platform || person.bio}</span>}
+  return <li className="rounded-xl border border-brand-border bg-white p-2.5">
+    <Link href={href} className="group flex items-start gap-2.5 rounded-lg" aria-label={t(registration ? 'openCampaign' : 'openProfile', { name })}>
+      {image ? <Image src={image} alt="" width={36} height={36} unoptimized className="h-9 w-9 shrink-0 rounded-full object-cover" />
+        : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ivory text-sm font-semibold text-copper" aria-hidden="true">{name.slice(0, 1)}</span>}
+      <span className="min-w-0"><span className="block break-words text-sm font-semibold text-charcoal group-hover:text-copper">{name}</span>
+        <span className="block break-words text-xs text-gray-600">{party || t('noParty')}</span>
+        {registration && <span className="mt-1 block text-xs text-copper">{t('cycle', { cycle: registration.electionCycle && registration.electionCycle !== 'current' ? registration.electionCycle : t('unspecifiedCycle') })}</span>}
       </span>
     </Link>
     {registration && <ConsultationCommitment registration={registration} compact />}
@@ -55,14 +54,22 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
   const [geojson, setGeojson] = useState(null);
   const [boundaryError, setBoundaryError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [mapOpen, setMapOpen] = useState(false);
   const [desktop, setDesktop] = useState(false);
+  const [mapRequested, setMapRequested] = useState(false);
+  const mapFrame = useRef(null);
+  const searchInput = useRef(null);
+  const districtSelect = useRef(null);
   const manualSelection = useRef(false);
   const resolutionRequest = useRef(0);
+  const savedDistrictId = getElectoralDistrictId(electoralDistrictSlug);
   const districts = useMemo(() => [...DISTRICTS, { id: 'district-state', name: mapText('electoral.state') }], [mapText]);
   const district = districts.find(item => item.id === districtId);
   const selectedFeature = geojson?.features.find(feature => feature.properties?.id === districtId);
-  const focusTarget = useMemo(() => selectedFeature ? { bounds: mapGeometryBounds(selectedFeature) } : null, [selectedFeature]);
+  const focusTarget = useMemo(() => selectedFeature ? {
+    bounds: mapGeometryBounds(selectedFeature),
+    // Leave room for the 384px desktop preview and its gutter.
+    paddingBottomRight: desktop ? [420, 40] : undefined,
+  } : null, [selectedFeature, desktop]);
   const href = mapLayerHref('parliamentarians', districtId);
 
   useEffect(() => {
@@ -90,10 +97,20 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
     return () => { cancelled = true; controller.abort(); };
   }, [peopleRequested, retry]);
 
-  // District boundaries are only drawn when the map is visible (desktop, or opened on mobile).
-  const mapVisible = desktop || mapOpen;
-  const [mapRequested, setMapRequested] = useState(false);
-  useEffect(() => { if (mapVisible) setMapRequested(true); }, [mapVisible]);
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function') {
+      setMapRequested(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setMapRequested(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '250px' });
+    observer.observe(mapFrame.current);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (!mapRequested) return undefined;
     let cancelled = false;
@@ -112,6 +129,11 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
     manualSelection.current = true; resolutionRequest.current += 1;
     setDistrictId(value); setQuery(''); setSuggestedDistricts([]); setAreaStatus('');
   }, []);
+
+  const closePreview = () => {
+    chooseDistrict('');
+    districtSelect.current?.focus({ preventScroll: true });
+  };
 
   const resolveArea = useCallback(async location => {
     const request = ++resolutionRequest.current;
@@ -133,13 +155,12 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
 
   useEffect(() => {
     if (manualSelection.current) return;
-    const savedDistrictId = getElectoralDistrictId(electoralDistrictSlug);
     setSuggestedDistricts([]);
     setDistrictId(savedDistrictId || '');
     setAreaStatus('');
     if (!savedDistrictId && homeLocationId) resolveArea({ id: homeLocationId, slug: homeLocation?.slug });
     return () => { resolutionRequest.current += 1; };
-  }, [electoralDistrictSlug, homeLocationId, homeLocation?.slug, resolveArea]);
+  }, [savedDistrictId, homeLocationId, homeLocation?.slug, resolveArea]);
   useEffect(() => () => { resolutionRequest.current += 1; }, []);
 
   useEffect(() => {
@@ -157,6 +178,7 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
   }, [query]);
 
   const districtMatches = query.trim().length >= 2 ? districts.filter(item => normalizeMapSearch(item.name).includes(normalizeMapSearch(query))).slice(0, 4) : [];
+  const showSearchResults = query.trim().length >= 2;
   const mps = representatives.items.filter(person => getProfileDistrictId(person) === districtId);
   const campaigns = candidates.items.filter(item => item.districtId === districtId);
   const polygons = useMemo(() => geojson ? [{ id: 'political-widget-districts', geojson,
@@ -170,67 +192,82 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
   }] : [], [geojson, districtId, chooseDistrict]);
 
   const renderPeople = (feed, people, isCandidate) => <section aria-label={t(isCandidate ? 'candidates' : 'representatives')} className="min-w-0">
-    <div className="mb-3 flex items-center gap-2">
-      {isCandidate ? <UserGroupIcon className="h-4 w-4 text-copper" aria-hidden="true" /> : <BuildingLibraryIcon className="h-4 w-4 text-copper" aria-hidden="true" />}
+    <div className="mb-2 flex items-center gap-2">
       <h4 className="text-sm font-semibold text-charcoal">{t(isCandidate ? 'candidates' : 'representatives')}</h4>
       {!feed.loading && !feed.error && <span className="ml-auto rounded-full bg-ivory px-2 py-1 text-xs font-semibold text-gray-600">{people.length}</span>}
     </div>
     {feed.loading ? <p role="status" className="text-xs text-gray-500">{t('loading')}</p> : feed.error ? <p role="alert" className="text-xs text-red-700">{t('peopleError')} <button type="button" onClick={() => setRetry(value => value + 1)} className="min-h-9 underline">{mapText('retry')}</button></p>
-      : people.length ? <ul className="space-y-3">{people.slice(0, 2).map(item => <PersonPreview key={item.id} person={isCandidate ? item.candidate : item} registration={isCandidate ? item : undefined} />)}</ul>
+      : people.length ? <ul className="space-y-2">{people.slice(0, 2).map(item => <PersonPreview key={item.id} person={isCandidate ? item.candidate : item} registration={isCandidate ? item : undefined} />)}</ul>
         : <p className="rounded-xl bg-ivory/50 p-3 text-xs leading-relaxed text-gray-500">{t(isCandidate ? 'emptyCandidates' : 'emptyRepresentatives')}</p>}
-    {people.length > 2 && <Link href={href} className="mt-2 inline-flex min-h-10 items-center text-xs font-semibold text-copper hover:underline">{t('seeAll', { count: people.length })} →</Link>}
   </section>;
 
-  return <div className="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm">
-    <div className="border-b border-brand-border bg-ivory/40 p-4 sm:p-5">
-      <label htmlFor={`${id}-search`} className="mb-2 block text-base font-semibold text-charcoal">{t('findDistrict')}</label>
-      <div className="flex flex-wrap gap-2">
-        <div className="flex min-w-0 basis-full items-center gap-2 rounded-xl border border-brand-border bg-white px-3 sm:flex-1 sm:basis-auto">
-          <MagnifyingGlassIcon className="h-5 w-5 shrink-0 text-copper" aria-hidden="true" />
-          <input id={`${id}-search`} type="search" maxLength={100} value={query} onChange={event => { manualSelection.current = true; resolutionRequest.current += 1; setAreaStatus(''); setQuery(event.target.value); }} placeholder={t('searchPlaceholder')} aria-controls={query.trim().length >= 2 ? `${id}-matches` : undefined} className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+  return <div className="rounded-2xl border border-brand-border bg-white shadow-sm">
+    <div className="relative z-10 rounded-t-2xl border-b border-brand-border bg-ivory/40 p-3 sm:p-4">
+      <label htmlFor={`${id}-search`} className="mb-2 block text-sm font-semibold text-charcoal">{t('findDistrict')}</label>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-auto" onKeyDown={event => {
+          if (event.key === 'Escape' && showSearchResults) {
+            searchInput.current?.focus();
+            setQuery('');
+          }
+        }}>
+          <div className="flex items-center gap-2 rounded-xl border border-brand-border bg-white px-3 focus-within:ring-2 focus-within:ring-copper">
+            <MagnifyingGlassIcon className="h-5 w-5 shrink-0 text-copper" aria-hidden="true" />
+            <input ref={searchInput} id={`${id}-search`} type="search" maxLength={100} value={query} onChange={event => { manualSelection.current = true; resolutionRequest.current += 1; setAreaStatus(''); setSuggestedDistricts([]); setQuery(event.target.value); }} placeholder={t('searchPlaceholder')} aria-controls={showSearchResults ? `${id}-matches` : undefined} className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
+          </div>
+          {showSearchResults && <div id={`${id}-matches`} className="absolute inset-x-0 top-full mt-2 max-h-60 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-brand-border bg-white p-2 shadow-lg" aria-live="polite">
+            {districtMatches.map(item => <button key={item.id} type="button" onClick={() => { districtSelect.current?.focus(); chooseDistrict(item.id); }} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-charcoal hover:bg-ivory focus-visible:bg-ivory">
+              <span>{item.name}</span><span className="text-xs font-normal text-gray-600">{t('districtResult')}</span>
+            </button>)}
+            {areaSearch.items.map(location => <button key={location.id} type="button" onClick={() => { districtSelect.current?.focus(); resolveArea(location); }} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-charcoal hover:bg-ivory focus-visible:bg-ivory">
+              <span>{location.name_local || location.name}</span><span className="text-xs font-normal text-gray-600">{t(location.type === 'municipality' ? 'municipalityResult' : 'areaResult')}</span>
+            </button>)}
+            {areaSearch.loading && <p role="status" className="px-2.5 py-2 text-xs text-gray-600">{mapText('searching')}</p>}
+            {areaSearch.error && <p className="px-2.5 py-2 text-xs text-gray-600">{t('areaError')}</p>}
+            {!areaSearch.loading && !areaSearch.error && !areaSearch.items.length && !districtMatches.length && <p className="px-2.5 py-2 text-xs text-gray-600">{mapText('noAreas')}</p>}
+          </div>}
         </div>
-        <select aria-label={t('districtSelect')} value={districtId} onChange={event => chooseDistrict(event.target.value)} className="min-h-11 min-w-0 max-w-full flex-1 rounded-xl border border-brand-border bg-white px-3 text-sm sm:max-w-64">
+        <select ref={districtSelect} aria-label={t('districtSelect')} value={districtId} onChange={event => chooseDistrict(event.target.value)} className="min-h-11 min-w-0 max-w-full flex-1 truncate rounded-xl border border-brand-border bg-white px-3 text-sm text-charcoal sm:max-w-64">
           <option value="">{t('chooseDistrict')}</option>
           {districts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        {homeLocationId && <button type="button" onClick={() => { manualSelection.current = true; resolveArea({ id: homeLocationId, slug: homeLocation?.slug }); }} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-brand-border px-3 text-xs font-semibold text-copper"><MapPinIcon className="h-4 w-4" />{mapText('myArea')}</button>}
+        {(savedDistrictId || homeLocationId) && <button type="button" onClick={() => {
+          if (savedDistrictId) chooseDistrict(savedDistrictId);
+          else {
+            manualSelection.current = true;
+            resolveArea({ id: homeLocationId, slug: homeLocation?.slug });
+          }
+        }} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand-border bg-white px-3 text-sm font-semibold text-copper hover:bg-ivory"><MapPinIcon aria-hidden="true" className="h-4 w-4" />{mapText('myArea')}</button>}
       </div>
-      {query.trim().length >= 2 && <div id={`${id}-matches`} className="mt-3 grid gap-2 sm:grid-cols-2" aria-live="polite">
-        {districtMatches.map(item => <button key={item.id} type="button" onClick={() => chooseDistrict(item.id)} className="min-h-11 rounded-lg border border-brand-border bg-white p-2 text-left text-xs font-semibold hover:border-copper">{item.name}</button>)}
-        {areaSearch.items.map(location => <button key={location.id} type="button" onClick={() => resolveArea(location)} className="min-h-11 rounded-lg border border-brand-border bg-white p-2 text-left text-xs hover:border-copper">{location.name_local || location.name}</button>)}
-        {areaSearch.loading && <p role="status" className="text-xs text-gray-500">{mapText('searching')}</p>}
-        {areaSearch.error && <p className="text-xs text-gray-500">{t('areaError')}</p>}
-        {!areaSearch.loading && !areaSearch.error && !areaSearch.items.length && !districtMatches.length && <p className="text-xs text-gray-500">{mapText('noAreas')}</p>}
-      </div>}
       {areaStatus && <p role="status" className="mt-3 text-xs leading-relaxed text-gray-600">{t(areaStatus)}</p>}
-      {suggestedDistricts.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{districts.filter(item => suggestedDistricts.includes(item.id)).map(item => <button key={item.id} type="button" onClick={() => chooseDistrict(item.id)} className="min-h-11 rounded-xl border border-copper/30 bg-white px-3 text-xs font-semibold text-copper">{item.name}</button>)}</div>}
+      {suggestedDistricts.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{districts.filter(item => suggestedDistricts.includes(item.id)).map(item => <button key={item.id} type="button" onClick={() => { districtSelect.current?.focus(); chooseDistrict(item.id); }} className="min-h-11 rounded-xl border border-copper/30 bg-white px-3 text-xs font-semibold text-copper">{item.name}</button>)}</div>}
     </div>
-    <div className="flex flex-col lg:grid lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.4fr)]">
-      <div className="order-1 min-w-0 p-4 sm:p-5 lg:order-2">
-        {district ? <>
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-            <div><p className="text-[10px] font-semibold uppercase tracking-widest text-copper">{t('yourDistrict')}</p><h3 className="mt-1 text-xl font-semibold text-charcoal" aria-live="polite">{district.name}</h3></div>
-            <button type="button" onClick={() => chooseDistrict('')} className="min-h-10 text-xs font-semibold text-copper hover:underline">{t('changeDistrict')}</button>
-          </div>
-          {districtId === 'district-state' && <p className="mb-3 text-xs text-gray-500">{mapText('electoral.stateHint')}</p>}
-          <div className="grid gap-5 sm:grid-cols-2">{renderPeople(representatives, mps, false)}{renderPeople(candidates, campaigns, true)}</div>
-          <p className="mt-4 text-[10px] leading-relaxed text-gray-500">{t('cycleNote')}</p>
-        </> : <div className="flex min-h-40 flex-col justify-center rounded-xl border border-dashed border-brand-border bg-ivory/30 p-5 lg:min-h-[320px]">
-          <MapPinIcon className="mb-3 h-7 w-7 text-copper" aria-hidden="true" />
-          <h3 className="text-xl font-semibold text-charcoal">{t('promptTitle')}</h3>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-gray-600">{t('promptBody')}</p>
-        </div>}
+    <div className="relative isolate overflow-hidden rounded-b-2xl">
+      <div ref={mapFrame} className="relative isolate h-80 w-full bg-ivory sm:h-96 lg:h-[34rem]">
+        {boundaryError ? <p role="alert" className="p-4 text-sm text-red-700">{t('mapError')} <button type="button" onClick={() => setRetry(value => value + 1)} className="min-h-10 underline">{mapText('retry')}</button></p>
+          : geojson ? <BaseMap center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="h-full w-full" focusTarget={focusTarget} viewResetKey={selectedFeature ? 0 : 1} ariaLabel={t('mapLabel')} />
+            : <p role="status" className="grid h-full place-items-center text-sm text-gray-600">{t('loadingMap')}</p>}
       </div>
-      <div className="order-2 border-t border-brand-border lg:order-1 lg:border-r lg:border-t-0">
-        <button type="button" aria-expanded={mapOpen} aria-controls={`${id}-map`} onClick={() => setMapOpen(value => !value)} className="flex min-h-12 w-full items-center justify-between px-4 text-xs font-semibold text-copper lg:hidden">{t(mapOpen ? 'hideMap' : 'showMap')}<span aria-hidden="true">{mapOpen ? '−' : '+'}</span></button>
-        <div id={`${id}-map`} className={`${mapOpen ? 'block' : 'hidden'} relative h-[260px] bg-ivory lg:block lg:h-full lg:min-h-[360px]`}>
-          {(desktop || mapOpen) && (boundaryError ? <p role="alert" className="p-4 text-xs text-red-700">{t('mapError')} <button type="button" onClick={() => setRetry(value => value + 1)} className="min-h-10 underline">{mapText('retry')}</button></p> : <BaseMap center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="h-full w-full" focusTarget={focusTarget} viewResetKey={districtId ? 0 : 1} ariaLabel={t('mapLabel')} />)}
+      {district && <section aria-labelledby={`${id}-district`} onKeyDown={event => {
+        if (event.key === 'Escape' && !event.defaultPrevented) closePreview();
+      }} className="relative flex min-w-0 flex-col border-t border-brand-border bg-white lg:absolute lg:right-4 lg:top-4 lg:max-h-[calc(100%_-_3.5rem)] lg:w-96 lg:rounded-2xl lg:border lg:shadow-xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-border px-4 py-2">
+          <h3 id={`${id}-district`} className="break-words text-xl font-semibold text-charcoal" aria-live="polite">{district.name}</h3>
+          <button type="button" aria-label={t('closePreview')} onClick={closePreview} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-ivory hover:text-charcoal">
+            <XMarkIcon aria-hidden="true" className="h-5 w-5" />
+          </button>
         </div>
-      </div>
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border bg-ivory/40 px-4 py-3 sm:px-5">
-      <p className="text-xs text-gray-500">{t('fullMapHint')}</p>
-      <Link href={href} className="inline-flex min-h-11 items-center rounded-xl bg-charcoal px-4 text-sm font-semibold text-white hover:bg-copper">{t(district ? 'exploreDistrict' : 'openMap')} →</Link>
+        <div className="min-h-0 px-4 py-3 lg:overflow-y-auto lg:overscroll-contain">
+          {districtId === 'district-state' && <p className="mb-3 text-xs text-gray-600">{mapText('electoral.stateHint')}</p>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">{renderPeople(representatives, mps, false)}{renderPeople(candidates, campaigns, true)}</div>
+          {campaigns.length > 0 && <p className="mt-3 text-xs leading-relaxed text-gray-600">{t('cycleNote')}</p>}
+        </div>
+        <div className="shrink-0 rounded-b-2xl border-t border-brand-border bg-ivory/40 p-3">
+          <Link href={href} className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-charcoal px-3 text-sm font-semibold text-white hover:bg-copper">
+            {t('exploreDistrict')}<ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+          </Link>
+        </div>
+      </section>}
     </div>
   </div>;
 }

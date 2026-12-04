@@ -12,7 +12,10 @@ jest.mock('next-intl', () => ({ useTranslations: namespace => (key, values = {})
   const label = key.split('.').reduce((value, part) => value?.[part], messages[namespace]);
   return String(label || key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 } }));
-jest.mock('next/dynamic', () => () => props => { mockMap = props; return null; });
+jest.mock('next/dynamic', () => () => props => {
+  mockMap = props;
+  return React.createElement('div', { 'data-testid': 'base-map' });
+});
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children, href, ...props }) => React.createElement('a', { href, ...props }, children) }));
 jest.mock('@/lib/political-map-data', () => ({ ...jest.requireActual('@/lib/political-map-data'), loadParliamentarians: jest.fn(), loadPoliticalCandidates: jest.fn() }));
 jest.mock('@/lib/api/locations', () => ({ electoralDistrictAPI: { getMunicipalityDistricts: jest.fn() }, locationAPI: { getMapActivity: jest.fn() } }));
@@ -42,7 +45,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 test('shows two MPs and two candidates together with cycle labels and honest commitment states', async () => {
   await render();
-  expect(container.textContent).toContain(text.promptTitle);
+  expect(container.querySelector('h3')).toBeNull();
   await choose('district-athens-a');
   expect(container.querySelectorAll('a[href^="/persons/"]')).toHaveLength(2);
   expect(container.querySelectorAll('a[href^="/candidate-registrations/"]')).toHaveLength(2);
@@ -55,15 +58,24 @@ test('shows two MPs and two candidates together with cycle labels and honest com
   expect(container.querySelector('a[href="/map?layer=political&district=district-athens-a"]')).toBeTruthy();
 });
 
-test('mobile loads the map only when expanded and preserves people before the map', async () => {
-  await render(); await choose('district-athens-a');
-  expect(mockMap).toBeUndefined();
-  await act(async () => button(text.showMap).click());
-  expect(mockMap.focusTarget.bounds).toEqual({ north: 38, south: 37.9, east: 23.8, west: 23.7 });
-  const profile = container.querySelector('a[href="/persons/mp-1"]');
-  expect(profile.compareDocumentPosition(button(text.hideMap)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+test('mobile shows the chosen district below the map and clears it when closed', async () => {
+  await render();
   await act(async () => mockMap.polygonLayers[0].onFeatureClick(feature));
+  expect(mockMap.focusTarget.bounds).toEqual({ north: 38, south: 37.9, east: 23.8, west: 23.7 });
+  expect(mockMap.focusTarget.paddingBottomRight).toBeUndefined();
+  const profile = container.querySelector('a[href="/persons/mp-1"]');
+  expect(container.querySelector('[data-testid="base-map"]').compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(container.querySelector('h3').textContent).toBe('Α΄ Αθηνών');
+  await act(async () => container.querySelector(`button[aria-label="${text.closePreview}"]`).click());
+  expect(container.querySelector('h3')).toBeNull();
+  expect(document.activeElement).toBe(container.querySelector('select'));
+});
+
+test('fits the selected district beside the desktop popup', async () => {
+  window.matchMedia.mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+  await render();
+  await choose('district-athens-a');
+  expect(mockMap.focusTarget.paddingBottomRight).toEqual([420, 40]);
 });
 
 test('saved area resolves a district but ambiguous areas require an explicit choice', async () => {
@@ -95,7 +107,6 @@ test('candidate and boundary failures leave the available MPs accessible', async
   expect(container.querySelector('a[href="/persons/mp-1"]')).toBeTruthy();
   expect(container.textContent).toContain(text.peopleError);
   expect(container.textContent).not.toContain(text.emptyCandidates);
-  await act(async () => button(text.showMap).click());
   expect(container.textContent).toContain(text.mapError);
 });
 
@@ -114,21 +125,34 @@ test.each(['el', 'en', 'ro'])('new widget and commitment labels exist in %s', lo
     const source = fs.readFileSync(path.join(__dirname, `../components/political/${file}.js`), 'utf8');
     for (const match of source.matchAll(/\bt\('([^']+)'/g)) expect(messages[match[1]]).toEqual(expect.any(String));
   }
+  for (const key of ['districtResult', 'municipalityResult', 'areaResult']) expect(messages[key]).toEqual(expect.any(String));
 });
 
-test('does not download MPs, candidates or boundaries until they are needed', async () => {
-  await render();
-  expect(loadParliamentarians).not.toHaveBeenCalled();
-  expect(loadPoliticalCandidates).not.toHaveBeenCalled();
-  expect(global.fetch).not.toHaveBeenCalled();
-  await choose('district-athens-a');
-  expect(loadParliamentarians).toHaveBeenCalledTimes(1);
-  expect(loadPoliticalCandidates).toHaveBeenCalledTimes(1);
-  expect(global.fetch).not.toHaveBeenCalled();
-  await act(async () => button(text.showMap).click());
-  await act(async () => button(text.hideMap).click());
-  await act(async () => button(text.showMap).click());
-  expect(global.fetch).toHaveBeenCalledTimes(1);
-  await choose('district-state');
-  expect(loadParliamentarians).toHaveBeenCalledTimes(1);
+test('loads people on selection and loads boundaries as the map approaches the viewport', async () => {
+  const originalObserver = global.IntersectionObserver;
+  let onIntersection;
+  global.IntersectionObserver = class {
+    constructor(callback) { onIntersection = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    await render();
+    expect(loadParliamentarians).not.toHaveBeenCalled();
+    expect(loadPoliticalCandidates).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+    await choose('district-athens-a');
+    expect(loadParliamentarians).toHaveBeenCalledTimes(1);
+    expect(loadPoliticalCandidates).toHaveBeenCalledTimes(1);
+    expect(global.fetch).not.toHaveBeenCalled();
+    await act(async () => onIntersection([{ isIntersecting: false }]));
+    expect(global.fetch).not.toHaveBeenCalled();
+    await act(async () => onIntersection([{ isIntersecting: true }]));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    await choose('district-state');
+    expect(loadParliamentarians).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    global.IntersectionObserver = originalObserver;
+  }
 });

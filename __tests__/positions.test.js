@@ -72,6 +72,25 @@ describe('Organization positions workflow', () => {
     expect(await PositionVote.count({ where: { revisionId: created.revisionId } })).toBe(0);
   });
 
+  test('the quiz offers only public party positions and preserves the unanswered filter', async () => {
+    const partyPosition = await service.create(org.id, input(), owner);
+    await publish(partyPosition.revisionId);
+    const platform = await Organization.create({ name: 'Appofasi', slug: 'appofasi', type: 'institution', createdByUserId: owner.id });
+    await OrganizationMember.create({ organizationId: platform.id, userId: owner.id, role: 'owner' });
+    const platformPosition = await service.create(platform.id, input(), owner);
+    await publish(platformPosition.revisionId);
+
+    const home = await service.list({ pool: 'home' });
+    expect(home.positions.map(position => position.id)).toContain(platformPosition.revisionId);
+    const quiz = await service.list({ pool: 'quiz' });
+    expect(quiz.positions.map(position => position.id)).toContain(partyPosition.revisionId);
+    expect(quiz.positions.every(position => position.position.organization.type === 'party')).toBe(true);
+
+    await service.vote(partyPosition.revisionId, 2, viewer);
+    const unanswered = await service.list({ pool: 'quiz', voteView: 'unanswered' }, viewer);
+    expect(unanswered.positions.map(position => position.id)).not.toContain(partyPosition.revisionId);
+  });
+
   test('profile totals and detail exclude drafts and votes from superseded revisions', async () => {
     const first = await service.create(org.id, input(), owner);
     await service.create(org.id, input(), owner);

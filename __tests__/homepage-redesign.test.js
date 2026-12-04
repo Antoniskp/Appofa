@@ -1,11 +1,12 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, Node */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let mockUser = null;
 const mockGet = jest.fn();
-jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, prefetch, scroll, ...props }) => require('react').createElement('a', { href, ...props }, children) }));
+jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, prefetch: _prefetch, scroll: _scroll, ...props }) => require('react').createElement('a', { href, ...props }, children) }));
 jest.mock('next/dynamic', () => loader => {
   const isMap = loader.toString().includes('PoliticalMapWidget');
   return isMap
@@ -30,21 +31,50 @@ const mockVote = jest.fn();
 jest.mock('@/lib/api/positions', () => ({ positionAPI: { list: (...args) => mockPositions(...args), vote: (...args) => mockVote(...args) } }));
 const Home = require('../components/home/HomePageClient').default;
 const payload = { suggestions: [{ id: 1, title: 'Public sample proposal' }], polls: [], latestNews: [{ id: 2, title: 'Local news', type: 'news' }], latestArticles: [{ id: 3, title: 'Community article', type: 'articles' }], videos: [{ id: 4, title: 'Community video' }], prefectures: [{ id: 12, name: 'Attica' }], manifestData: [{ slug: 'public-commitment', title: 'Public commitment', randomSupporters: [] }] };
+const quizText = require('../messages/el.json').policyQuiz;
+const policy = (id, title, partyId = 1, categoryId = 1) => ({
+  id, positionId: id + 100, title, body: 'Policy text',
+  position: { organization: { id: partyId, type: 'party', name: `Party ${partyId}` }, category: { id: categoryId, slug: 'housing', name: 'Housing' } },
+  explanation: 'A plain-language explanation.',
+  sources: [{ sourceUrl: 'https://example.org/article', originalSourceUrl: 'https://example.org/manifesto' }],
+});
+
 describe('Political map homepage', () => {
-  test('lets visitors read a real position before asking them to register', async () => {
-    mockPositions.mockResolvedValue({ data: { positions: [{ id: 9, title: 'Safer crossings', body: 'Add a crossing near the school.', support: 2, oppose: 1, unsure: 0 }] } });
+  const clickQuizButton = name => act(async () => {
+    const buttons = [...container.querySelectorAll('#policy-vote button')];
+    expect(buttons.map(button => button.textContent)).toContain(name);
+    buttons.find(button => button.textContent === name).click();
+  });
+
+  test('lets guests answer, see the source and review results before signing up', async () => {
+    mockPositions.mockResolvedValue({ data: { positions: [policy(9, 'Safer crossings'), policy(10, 'Public housing'), policy(11, 'Accessible buses', 2, 2)] } });
     await render();
     const card = container.querySelector('#policy-vote');
     expect(card.textContent).toContain('Safer crossings');
-    expect(card.textContent).toContain('άτομα έχουν απαντήσει');
+    expect(card.textContent).toContain('A plain-language explanation.');
+    expect(card.textContent).not.toContain('Party 1');
+    expect(card.querySelector('a[href^="/register?next="]')).toBeNull();
+    await clickQuizButton(quizText.agree);
+    expect(card.querySelector('a[href="https://example.org/manifesto"]').textContent).toBe(quizText.source);
+    await clickQuizButton(quizText.next);
+    expect(card.textContent).toContain('Accessible buses');
+    await clickQuizButton(quizText.skip);
+    expect(card.textContent).toContain('Public housing');
+    await clickQuizButton(quizText.unsure);
+    await clickQuizButton(quizText.see_results);
+    expect(card.textContent).toContain(quizText.results);
+    expect(card.querySelector('details a[href="/positions/109"]').textContent).toBe('Safer crossings');
+    expect(card.querySelector('details a[href="/positions/110"]').textContent).toBe('Public housing');
+    expect(card.querySelector('details a[href="/positions/111"]')).toBeNull();
     expect(card.querySelector('a[href^="/register?next="]').href).toContain(encodeURIComponent('/#policy-vote'));
     expect(card.querySelector('a[href="/profile#party-alignment"]')).toBeNull();
-    expect(card.querySelector('button')).toBeNull();
     expect(mockVote).not.toHaveBeenCalled();
   });
   let container, root;
   beforeEach(() => {
+    sessionStorage.clear();
     mockPositions.mockReset().mockResolvedValue({ data: { positions: [] } });
+    mockVote.mockReset().mockResolvedValue({ data: {} });
     mockUser = null;
     mockGet.mockReset().mockResolvedValue({ success: true, data: payload });
     container = document.createElement('div');
@@ -63,7 +93,7 @@ describe('Political map homepage', () => {
     expect(sections[0].contains(widget)).toBe(true);
     expect(sections[0].querySelector('a[href="/map?layer=political"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="original-hero"]').compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(mockPositions).toHaveBeenCalledWith(expect.objectContaining({ voteView: 'all', pool: 'home' }));
+    expect(mockPositions).toHaveBeenCalledWith(expect.objectContaining({ voteView: 'all', pool: 'quiz' }));
     expect(sections[1].querySelector('#policy-vote')).toBeTruthy();
     expect(sections[2].textContent).toContain('Local news');
     expect(sections[3].textContent).toContain('Δημοφιλείς ψηφοφορίες');
@@ -141,20 +171,63 @@ describe('Political map homepage', () => {
     expect(polls.querySelector('nav').previousElementSibling.textContent).toBe('Street safety poll');
   });
 
-  test('reveals attribution after a saved vote and fetches another unanswered position', async () => {
+  test('reveals attribution after a signed-in vote and advances through the loaded round', async () => {
     mockUser = { id: 17 };
-    mockPositions.mockResolvedValueOnce({ data: { positions: [{ id: 9, title: 'Sample policy', body: 'Policy text', position: { organization: { name: 'Sample party' } } }] } });
+    mockPositions.mockResolvedValueOnce({ data: { positions: [policy(9, 'Sample policy'), policy(10, 'Second policy')] } });
     await render();
     const card = container.querySelector('#policy-vote');
     expect(card.textContent).toContain('Sample policy');
-    expect(card.textContent).not.toContain('Sample party');
-    await act(async () => card.querySelector('button').click());
+    expect(card.textContent).not.toContain('Party 1');
+    await clickQuizButton(quizText.agree);
     expect(mockVote).toHaveBeenCalledWith(9, 1);
-    expect(card.textContent).toContain('Sample party');
-    await act(async () => card.querySelector('button').click());
-    expect(mockPositions).toHaveBeenLastCalledWith(expect.objectContaining({ voteView: 'unanswered', pool: 'home' }));
-    expect(card.textContent).toContain('Δεν υπάρχουν άλλες θέσεις');
+    expect(card.querySelector('a[href="https://example.org/manifesto"]')).toBeTruthy();
+    await clickQuizButton(quizText.next);
+    expect(card.textContent).toContain('Second policy');
+    expect(mockPositions).toHaveBeenCalledTimes(1);
+    expect(mockPositions).toHaveBeenLastCalledWith(expect.objectContaining({ voteView: 'unanswered', pool: 'quiz' }));
     expect(card.querySelector('a[href="/profile#party-alignment"]').textContent).toBe(require('../messages/el.json').signupJourney.policy_results_link);
+  });
+
+  test('restores guest results after auth and retries only answers that remain unsaved', async () => {
+    mockPositions.mockResolvedValueOnce({ data: { positions: [policy(9, 'First proposal'), policy(10, 'Second proposal')] } });
+    await render();
+    await clickQuizButton(quizText.agree);
+    await clickQuizButton(quizText.next);
+    await clickQuizButton(quizText.disagree);
+    await clickQuizButton(quizText.see_results);
+    await act(async () => {
+      const link = container.querySelector('#policy-vote a[href^="/login"]');
+      container.addEventListener('click', event => event.preventDefault(), { once: true });
+      link.click();
+    });
+    mockUser = { id: 17 };
+    await render();
+    expect(mockVote).not.toHaveBeenCalled();
+    mockVote.mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('offline'));
+    await clickQuizButton(quizText.save);
+    expect(container.querySelector('#policy-vote [role="alert"]').textContent).toBe(quizText.save_error);
+    await clickQuizButton(quizText.save);
+    expect(mockVote.mock.calls.map(([id, value]) => [id, value])).toEqual([[9, 1], [10, -1], [10, -1]]);
+    expect(container.querySelector('#policy-vote [role="status"]')).toBeTruthy();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  test('caps a round at ten questions and samples more than the first page', async () => {
+    mockPositions.mockResolvedValueOnce({ data: {
+      positions: Array.from({ length: 12 }, (_, index) => policy(index + 1, `Proposal ${index + 1}`)),
+      pagination: { pages: 8 },
+    } }).mockResolvedValueOnce({ data: { positions: [policy(13, 'Different topic', 2, 2)] } })
+      .mockResolvedValueOnce({ data: { positions: [policy(14, 'Another topic', 3, 3)] } });
+    await render();
+    const card = container.querySelector('#policy-vote');
+    expect(card.querySelector('progress').max).toBe(10);
+    expect(mockPositions).toHaveBeenCalledTimes(3);
+    expect(mockPositions.mock.calls.map(([filter]) => filter.seed)).toEqual(Array(3).fill(mockPositions.mock.calls[0][0].seed));
+    await clickQuizButton(quizText.skip);
+    expect(card.textContent).toContain('Different topic');
+    for (let index = 1; index < 10; index += 1) await clickQuizButton(quizText.skip);
+    expect(card.textContent).toContain(quizText.results);
+    expect(card.querySelector('a[href^="/register?"]')).toBeNull();
   });
   test('preserves featured-poll audience settings', async () => {
     mockGet.mockResolvedValue({ success: true, data: { ...payload, featuredPoll: { title: 'Members poll' }, homepageSettings: { featuredPoll: { enabled: true, audience: 'registered' } } } });

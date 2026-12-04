@@ -473,7 +473,11 @@ export default function BaseMap({
     map.invalidateSize?.();
     if (focusTarget.bounds) {
       const targetBounds = boundingBoxToLeaflet(focusTarget.bounds);
-      if (targetBounds) map.fitBounds(targetBounds, { padding: [40, 40], maxZoom: focusTarget.zoom ?? 15 });
+      if (targetBounds) map.fitBounds(targetBounds, {
+        padding: [40, 40],
+        paddingBottomRight: focusTarget.paddingBottomRight,
+        maxZoom: focusTarget.zoom ?? 15,
+      });
     } else if (focusTarget.lat != null && focusTarget.lng != null) {
       map.setView([focusTarget.lat, focusTarget.lng], focusTarget.zoom ?? 15);
     }

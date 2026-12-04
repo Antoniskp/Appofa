@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ArrowLeftIcon, NewspaperIcon, ChatBubbleLeftRightIcon, ChartBarIcon, LinkIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, NewspaperIcon, ChatBubbleLeftRightIcon, ChartBarIcon, LinkIcon, PlusIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import { articleAPI, pollAPI, suggestionAPI, topicAPI } from '@/lib/api';
 import ArticleCard from '@/components/articles/ArticleCard';
 import VideoThumbnailCard from '@/components/articles/VideoThumbnailCard';
@@ -16,12 +16,12 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import TopicFollowButton from '@/components/topics/TopicFollowButton';
 import PositionsPanel from '@/components/positions/PositionsPanel';
 
-function Section({ title, icon: Icon, href, children, count }) {
+function Section({ title, icon: Icon, href, children, count, action }) {
   const t = useTranslations('topics');
   const format = useFormatter();
   return (
     <section className="mb-10">
-      <div className="flex items-center justify-between gap-4 mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
           <Icon className="h-5 w-5 text-gray-500 shrink-0" />
           <h2 className="text-xl font-semibold text-gray-900 truncate">{title}</h2>
@@ -29,10 +29,15 @@ function Section({ title, icon: Icon, href, children, count }) {
             <span className="text-sm text-gray-500">({format.number(count)})</span>
           )}
         </div>
-        {href && (
-          <Link href={href} className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
-            {t('viewAll')}
-          </Link>
+        {(href || action) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {href && (
+              <Link href={href} className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                {t('viewAll')}
+              </Link>
+            )}
+            {action}
+          </div>
         )}
       </div>
       {children}
@@ -222,15 +227,31 @@ export default function TopicDetailPage() {
           </Section>
         )}
 
-        {videos.items.length > 0 && (
-          <Section title={tVideos('title')} icon={VideoCameraIcon} href={`/videos?tag=${topicTagQuery}`} count={videos.total}>
+        <Section
+          title={tVideos('title')}
+          icon={VideoCameraIcon}
+          href={videos.total > 0 ? `/videos?tag=${topicTagQuery}` : undefined}
+          count={videos.total}
+          action={
+            <Link
+              href={`/videos/new?topic=${encodeURIComponent(topic.slug)}`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-purple-200 bg-white px-3 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-50"
+            >
+              <PlusIcon className="h-4 w-4" aria-hidden="true" />
+              {t('addVideo')}
+            </Link>
+          }
+        >
+          {videos.items.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {videos.items.map((video) => (
                 <VideoThumbnailCard key={video.id} article={video} />
               ))}
             </div>
-          </Section>
-        )}
+          ) : (
+            <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">{t('emptyVideos')}</p>
+          )}
+        </Section>
 
         <Section
           title={t('articlesAndNews')}

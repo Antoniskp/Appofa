@@ -112,24 +112,44 @@ test('homepage local map widget opens the shared political layer with its select
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Political map', exact: true });
   await section.scrollIntoViewIfNeeded();
+  const map = section.getByRole('region', { name: politicalWidget.mapLabel, exact: true });
+  const search = section.getByRole('searchbox', { name: politicalWidget.findDistrict });
+  const picker = section.getByRole('combobox', { name: politicalWidget.districtSelect });
+  const close = section.getByRole('button', { name: politicalWidget.closePreview });
   await expect(section.getByRole('group', { name: 'Map content' })).toHaveCount(0);
-  await expect(section.getByText('Find your district', { exact: true })).toBeVisible();
-  await section.getByRole('combobox', { name: 'Choose an electoral district', exact: true }).selectOption('district-athens-a');
-  await expect(section.getByRole('link', { name: 'Meet MP Anna Example', exact: true })).toBeVisible();
-  await expect(section.getByRole('link', { name: 'Meet candidate Maria Example', exact: true })).toBeVisible();
-  await section.locator('summary').filter({ hasText: 'Consultation plan shared' }).click();
-  await expect(section.getByText('Candidate statement', { exact: true })).toBeVisible();
-  await expect(section.getByText('I will consult residents monthly and publish my responses.', { exact: true })).toBeVisible();
+  await expect(map).toBeVisible();
+  await expect(close).toHaveCount(0);
+  await map.locator('path.leaflet-interactive').first().dispatchEvent('click');
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(picker).toHaveValue('');
+  await expect(picker).toBeFocused();
+
+  await search.fill('Αθηνών');
+  await section.getByRole('button', { name: `Α΄ Αθηνών ${politicalWidget.districtResult}`, exact: true }).click();
+  const preview = section.getByRole('region', { name: 'Α΄ Αθηνών', exact: true });
+  await expect(picker).toHaveValue('district-athens-a');
+  await expect(preview.getByRole('link', { name: 'Meet MP Anna Example', exact: true })).toBeVisible();
+  await expect(preview.getByRole('link', { name: 'Meet candidate Maria Example', exact: true })).toBeVisible();
+  const mapBox = await map.boundingBox();
+  const previewBox = await preview.boundingBox();
   if (testInfo.project.name === 'mobile') {
-    const toggle = section.getByRole('button', { name: 'Show district map', exact: true });
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(section.getByRole('region', { name: 'Find your electoral district on the map' })).toHaveCount(0);
-    await toggle.click();
-    await expect(section.getByRole('region', { name: 'Find your electoral district on the map' })).toBeVisible();
-    await section.getByRole('button', { name: 'Hide district map', exact: true }).click();
+    expect(previewBox.y).toBeGreaterThanOrEqual(mapBox.y + mapBox.height - 1);
+  } else {
+    expect(previewBox.y + previewBox.height).toBeLessThan(mapBox.y + mapBox.height);
+    const highlighted = map.locator('path[fill="#bc8868"]');
+    await expect.poll(async () => {
+      const bounds = await highlighted.boundingBox();
+      return bounds && bounds.width > 0 && bounds.x + bounds.width < previewBox.x;
+    }).toBe(true);
   }
-  await section.screenshot({ path: testInfo.outputPath('political-widget-people-first.png') });
-  await section.getByRole('link', { name: 'Explore your district', exact: false }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await section.screenshot({ path: testInfo.outputPath('political-widget-district-preview.png') });
+
+  await preview.locator('summary').filter({ hasText: politicalWidget.planShared }).click();
+  await expect(preview.getByText(politicalWidget.candidateStatement, { exact: true })).toBeVisible();
+  await expect(preview.getByText('I will consult residents monthly and publish my responses.', { exact: true })).toBeVisible();
+  await preview.getByRole('link', { name: politicalWidget.exploreDistrict }).click();
   await expect(page).toHaveURL(/\/map\?layer=political&district=district-athens-a/);
   await expect(page.getByRole('heading', { name: 'Explore the map', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Anna Example Independent', exact: true })).toBeVisible();

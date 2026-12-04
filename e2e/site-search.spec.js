@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const en = require('../messages/en.json');
 const el = require('../messages/el.json');
 const ro = require('../messages/ro.json');
+const { submitPasswordLogin } = require('./helpers/password-auth');
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
@@ -56,6 +57,36 @@ test('translates the Topics directory and detail controls', async ({ page, conte
     await page.getByRole('link', { name: /Public housing/ }).click();
     await expect(page.getByRole('heading', { name: 'Public housing' })).toBeVisible();
     await expect(page.getByRole('link', { name: messages.topics.follow, exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: messages.topics.addVideo, exact: true })).toBeVisible();
     await expect(page.getByText(messages.topics.emptyPolls, { exact: true })).toBeVisible();
   }
+});
+
+test('publishes a video to the originating topic after signing in', async ({ page }) => {
+  const title = 'How public housing works';
+  const url = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+  await page.route('**/api/link-preview', route => route.fulfill({
+    json: { success: true, data: { provider: 'youtube', url, title } },
+  }));
+  await page.goto('/topics/public-housing');
+  await expect(page.getByText(en.topics.emptyVideos, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: en.topics.addVideo, exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await submitPasswordLogin(page, 'contributor@example.test');
+  await expect(page).toHaveURL(/\/videos\/new\?topic=public-housing$/);
+  await expect(page.getByRole('heading', { name: en.topics.addVideoToTopic.replace('{topic}', 'Public housing') })).toBeVisible();
+
+  await page.getByRole('textbox', { name: new RegExp(en.articles.video_url) }).fill(url);
+  await page.getByLabel(en.videos.kind_label).selectOption('educational');
+  const extraTags = page.getByRole('combobox', { name: new RegExp(en.videos.open_tags) });
+  await extraTags.fill('rent');
+  await extraTags.press('Enter');
+  const published = page.waitForResponse(response => response.url().endsWith('/api/articles') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: en.articles.publish_video, exact: true }).click();
+  const response = await published;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().tags).toEqual(['housing policy', 'rent']);
+
+  await expect(page).toHaveURL(/\/topics\/public-housing$/);
+  await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', /^\/videos\/\d+-how-public-housing-works$/);
 });

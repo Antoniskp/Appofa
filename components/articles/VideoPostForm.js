@@ -19,7 +19,7 @@ const videoCategories = categoriesConfig.articleTypes?.video?.categories || [];
  * auto-fills the title and summary from video metadata so users can
  * publish with minimal interaction.
  */
-export default function VideoPostForm() {
+export default function VideoPostForm({ topicTag, topicHref }) {
   const tArticles = useTranslations('articles');
   const tCommon = useTranslations('common');
   const tVideos = useTranslations('videos');
@@ -117,7 +117,7 @@ export default function VideoPostForm() {
         type: 'video',
         status: 'published',
         category: category || undefined,
-        tags,
+        tags: topicTag ? [topicTag, ...tags] : tags,
         sourceUrl: previewData.url,
         sourceProvider: previewData.provider,
         sourceMeta: {
@@ -151,11 +151,7 @@ export default function VideoPostForm() {
 
       addToast(tArticles('video_published'), { type: 'success' });
 
-      if (articleId) {
-        router.push(`/articles/${articleId}`);
-      } else {
-        router.push('/');
-      }
+      router.push(topicHref || (articleId ? `/articles/${articleId}` : '/'));
     } catch (err) {
       setError(`${tArticles('video_publish_failed_prefix')}: ${err.message}`);
     } finally {
@@ -244,7 +240,7 @@ export default function VideoPostForm() {
       {videoCategories.length > 0 && (
         <div>
           <label htmlFor="video-category" className="block text-sm font-medium text-gray-700 mb-1">
-            {tVideos('topic')}{' '}
+            {topicTag ? tArticles('category') : tVideos('topic')}{' '}
             <span className="text-gray-400 font-normal">({tCommon('optional')})</span>
           </label>
           <select
@@ -253,7 +249,7 @@ export default function VideoPostForm() {
             onChange={(e) => setCategory(e.target.value)}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
           >
-            <option value="">{tVideos('choose_topic')}</option>
+            <option value="">{topicTag ? tArticles('form_select_category_placeholder') : tVideos('choose_topic')}</option>
             {videoCategories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}

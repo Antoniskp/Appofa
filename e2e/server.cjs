@@ -13,7 +13,7 @@ process.env.SMTP_PASS = '';
 // Only delivery is stubbed; registration, sessions, permissions and CSRF stay real.
 require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
 const app = require('../src/index');
-const { sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, Organization, OrganizationMember, PolicyCategory, Topic, Suggestion, CivicQuestion } = require('../src/models');
+const { sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, CivicQuestion } = require('../src/models');
 
 async function start() {
   if (sequelize.getDialect() !== 'sqlite' || sequelize.options.storage !== ':memory:') throw new Error('E2E requires an in-memory database');
@@ -24,7 +24,8 @@ async function start() {
   await Organization.create({ name: 'Community Forum', slug: 'community-forum', type: 'party', createdByUserId: author.id });
   await OrganizationMember.create({ organizationId: policyOrg.id, userId: author.id, role: 'owner' });
   await PolicyCategory.create({ name: 'Housing', slug: 'housing' });
-  await Topic.create({ name: 'Public housing', slug: 'public-housing' });
+  const housingTag = await Tag.create({ name: 'housing policy' });
+  await Topic.create({ name: 'Public housing', slug: 'public-housing', tagId: housingTag.id });
   const country = await Location.create({ id: 1, name: 'Greece', slug: 'greece', code: 'GR', type: 'country' });
   const region = await Location.create({ id: 2, name: 'Attica', slug: 'attica', type: 'prefecture', parent_id: country.id });
   const town = await Location.create({ id: 3, name: 'Test Municipality', slug: 'test-municipality', type: 'municipality', parent_id: region.id,

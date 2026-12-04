@@ -157,12 +157,14 @@ async function list(query, user) {
   }
   const page = Math.max(1, Math.min(100000, parseInt(query.page, 10) || 1));
   const limit = 12;
+  const publisherPool = query.pool === 'quiz' ? { type: 'party' }
+    : query.pool === 'home' ? { [Op.or]: [{ type: 'party' }, { slug: 'appofasi' }] } : {};
   const include = [{
     model: OrganizationPosition, as: 'position', required: true, where: positionWhere,
     include: [
       { model: Organization, as: 'organization', required: true, attributes: ['id', 'name', 'slug', 'type', 'logo'],
         where: {
-          ...(organizationId ? {} : { isPublic: true, ...(query.pool === 'home' ? { [Op.or]: [{ type: 'party' }, { slug: 'appofasi' }] } : {}) }),
+          ...(organizationId ? {} : { isPublic: true, ...publisherPool }),
           ...(publisherSlug ? { slug: publisherSlug } : {}),
         } },
       { model: PolicyCategory, as: 'category' },
