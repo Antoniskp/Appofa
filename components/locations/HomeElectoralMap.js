@@ -135,7 +135,7 @@ export default function HomeElectoralMap({ enabled = true, tileMode = 'light', o
       setQuery(value); chooseDistrict('');
     }} onReset={reset} />
     <MapExplorerLayout
-      map={enabled ? <BaseMap center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="isolate h-full w-full" focusTarget={focusTarget} viewResetKey={viewResetKey} tileMode={tileMode} ariaLabel={t('electoral.mapLabel')} showResetControl showFullscreenControl controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
+      map={enabled ? <BaseMap center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="isolate h-full w-full" focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={reset} tileMode={tileMode} ariaLabel={t('electoral.mapLabel')} showResetControl showFullscreenControl controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
       hint={selectedDistrict?.name || t('electoral.hint')} place={selectedDistrict?.name || t('country')} tileMode={tileMode} onTileModeChange={onTileModeChange}
       resultsLabel={t('electoral.results')} resultsRef={results} loading={peopleLoading} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
       footer={<>

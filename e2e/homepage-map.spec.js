@@ -276,6 +276,42 @@ test('homepage local map loads electoral boundaries in Greek without translation
   expect(errors).toEqual([]);
 });
 
+test('homepage local map reset restores the Greece overview and its boundaries', async ({ page, context }) => {
+  const { homeMap: labels } = require('../messages/el.json');
+  await context.addCookies([{ name: 'NEXT_LOCALE', value: 'el', domain: '127.0.0.1', path: '/' }]);
+  await page.route('**/api/locations/map-activity**', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('locationId') || url.searchParams.has('search')) return route.continue();
+    const response = await route.fetch();
+    const activity = await response.json();
+    activity.areas[0].boundary_geojson = {
+      type: 'Polygon',
+      coordinates: [[[23.2, 37.6], [24.1, 37.6], [24.1, 38.3], [23.2, 38.3], [23.2, 37.6]]],
+    };
+    await route.fulfill({ response, json: activity });
+  });
+  const section = page.getByRole('region', { name: labels.pageTitle, exact: true });
+  const reset = section.getByRole('button', { name: labels.reset, exact: true });
+  const drawnBoundaries = section.locator('.leaflet-overlay-pane path:not([d="M0 0"])');
+
+  await page.goto('/map?layer=political&district=district-athens-a');
+  const district = section.getByRole('combobox', { name: labels.electoral.district, exact: true });
+  await expect(district).toHaveValue('district-athens-a');
+  await expect(drawnBoundaries.and(section.locator('path[fill="#bc8868"]'))).toBeVisible();
+  await reset.click();
+  await expect(page).toHaveURL(/\/map\?layer=political$/);
+  await expect(district).toHaveValue('');
+  await expect(drawnBoundaries).toHaveCount(59);
+
+  await page.goto('/map?layer=issues&area=3');
+  await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
+  await expect(drawnBoundaries.first()).toBeVisible();
+  await reset.click();
+  await expect(page).toHaveURL(/\/map\?layer=issues$/);
+  await expect(section.getByRole('heading', { name: 'Greece', exact: true })).toBeVisible();
+  await expect(drawnBoundaries.and(section.locator('path.leaflet-interactive'))).toBeVisible();
+});
+
 test('homepage local map distinguishes unavailable data from no activity and retries', async ({ page }) => {
   let failing = true;
   await page.route('**/api/locations/map-activity**', route => failing

@@ -11,7 +11,7 @@ const escape = value => String(value || '').replace(/[&<>"']/g, character => ({ 
 const colorForCount = count => count > 20 ? '#80462f' : count > 5 ? '#bc8868' : count > 0 ? '#e9cbb9' : '#e5e7eb';
 
 export default function HomeMapCanvas({ areas, items, location, layer, detail, loading, selectedId, hoveredId,
-  onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, tileMode, label, controlLabels }) {
+  onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, onResetView, tileMode, label, controlLabels }) {
   const t = useTranslations('homeMap');
   const markers = useMemo(() => detail ? items.filter(item => hasMapPoint(item)).map(item => ({
     id: item.id, lat: Number(item.lat), lng: Number(item.lng), label: item.title,
@@ -54,6 +54,6 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
   return <BaseMap center={[38.5, 23.8]} zoom={6} bounds={COUNTRY_BOUNDS} markers={markers}
     polygonLayers={polygons} clusterMarkers={detail && markers.length > 8} className="isolate h-full w-full"
     onMarkerClick={onMarkerClick} onMarkerHover={onHover} onViewportChange={onViewportChange}
-    focusTarget={focusTarget} viewResetKey={viewResetKey} tileMode={tileMode}
+    focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={onResetView} tileMode={tileMode}
     ariaLabel={label} showResetControl showFullscreenControl controlLabels={controlLabels} />;
 }

@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, HTMLDialogElement */
 
 const React = require('react');
 const { act } = require('react');
@@ -7,6 +8,11 @@ const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const useAsyncDataMock = jest.fn();
+const getByIdMock = jest.fn();
+
+jest.mock('@/lib/api', () => ({
+  mediaAPI: { getById: (...args) => getByIdMock(...args) },
+}));
 
 jest.mock('next-intl', () => ({
   useTranslations: () => (key, values) => {
@@ -47,7 +53,7 @@ jest.mock('@/components/ui/ConfirmDialog', () => ({
 
 jest.mock('next/image', () => {
   const React = require('react');
-  return ({ alt, ...props }) => React.createElement('img', { ...props, alt });
+  return ({ alt, unoptimized: _unoptimized, ...props }) => React.createElement('img', { ...props, alt });
 });
 
 jest.mock('@/hooks/useAsyncData', () => ({
@@ -65,6 +71,7 @@ describe('Admin media page', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     useAsyncDataMock.mockReset();
+    getByIdMock.mockReset();
 
     let call = 0;
     useAsyncDataMock.mockImplementation(() => {
@@ -101,7 +108,10 @@ describe('Admin media page', () => {
             {
               id: 15,
               url: '/uploads/media/a.webp',
-              variants: { thumbnail: { url: '/uploads/media/a.webp' } },
+              variants: {
+                thumbnail: { url: '/uploads/media/a-thumbnail.webp' },
+                articleCover: { url: '/uploads/media/a-large.webp' },
+              },
               uploadedBy: { username: 'admin' },
               usageType: 'shared',
               size: 1024,
@@ -133,5 +143,38 @@ describe('Admin media page', () => {
     expect(container.textContent).toContain('media_schema_health_title');
     expect(container.textContent).toContain('#15');
     expect(container.textContent).toContain('media_col_references');
+  });
+
+  test('opens the larger image separately from the asset details', async () => {
+    // jsdom does not implement the native dialog methods.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+    getByIdMock.mockResolvedValue({ media: { id: 15, altText: 'Image description' } });
+
+    try {
+      await act(async () => root.render(React.createElement(AdminMediaPage)));
+      const thumbnail = container.querySelector('button[aria-haspopup="dialog"]');
+      expect(thumbnail.querySelector('img').getAttribute('src')).toBe('/uploads/media/a-thumbnail.webp');
+
+      await act(async () => thumbnail.click());
+      const viewer = document.querySelector('dialog[open]');
+      expect(viewer.querySelector('img').getAttribute('src')).toBe('/uploads/media/a-large.webp');
+      expect(getByIdMock).not.toHaveBeenCalled();
+
+      await act(async () => viewer.querySelector('button').click());
+      expect(document.querySelector('dialog')).toBeNull();
+
+      await act(async () => container.querySelector('button[aria-label="media_details_title #15"]').click());
+      expect(getByIdMock).toHaveBeenCalledWith(15);
+      expect(container.querySelector('input[placeholder="media_field_alt"]').value).toBe('Image description');
+    } finally {
+      delete HTMLDialogElement.prototype.showModal;
+      delete HTMLDialogElement.prototype.close;
+    }
   });
 });

@@ -50,6 +50,7 @@
  *   onMarkerHover    {function(id | null)}  – called when a marker is hovered/un-hovered (requires marker.id)
  *   onMarkerClick    {function(id)}        – called when a marker is clicked (requires marker.id)
  *   onMarkersReady   {function(controls)}  – called after markers are built; controls: { highlight(id), unhighlight(id, variant) }
+ *   onResetView      {function()}          – handles the reset button when the parent owns the overview state
  *
  * Designed for:
  *   - Prefecture / electoral-district / municipality boundary layers
@@ -334,6 +335,7 @@ export default function BaseMap({
   controlLabels = {},
   ariaLabel = 'Interactive map',
   showResetControl = false,
+  onResetView,
 }) {
   const initialMapOptionsRef = useRef({ scrollWheelZoom, zoomAnimation, zoomSnap, interactive, tileMode });
   const mapContainerRef = useRef(null);
@@ -757,7 +759,7 @@ export default function BaseMap({
           {isExpanded ? (controlLabels.close || 'Close map') : (controlLabels.expand || 'Expand map')}
         </button>
       )}
-      {showResetControl && <button type="button" onClick={() => setLocalResetKey(value => value + 1)}
+      {showResetControl && <button type="button" onClick={onResetView || (() => setLocalResetKey(value => value + 1))}
         className="absolute right-3 top-14 z-[1000] rounded-md border border-gray-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50">
         {controlLabels.reset || 'Reset view'}
       </button>}

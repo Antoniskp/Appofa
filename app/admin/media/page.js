@@ -9,6 +9,7 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import AlertMessage from '@/components/ui/AlertMessage';
 import Pagination from '@/components/ui/Pagination';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { mediaAPI } from '@/lib/api';
 import { useTranslations } from 'next-intl';
@@ -282,25 +283,32 @@ function AdminMediaPageContent() {
                     <tbody>
                       {mediaItems.map((asset) => {
                         const thumb = asset.variants?.thumbnail?.url || asset.url;
+                        const preview = asset.variants?.articleCover?.url || asset.url || thumb;
                         return (
                           <tr
                             key={asset.id}
                             className="border-t hover:bg-gray-50 cursor-pointer"
                             onClick={() => openAsset(asset.id)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                openAsset(asset.id);
-                              }
-                            }}
-                            role="button"
-                            tabIndex={0}
                           >
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-2">
-                                <Image src={thumb} alt={asset.altText || `asset-${asset.id}`} width={40} height={40} className="h-10 w-10 rounded object-cover" />
+                                {preview && (
+                                  <ExpandablePhoto
+                                    src={preview}
+                                    name={asset.altText || asset.originalName || `#${asset.id}`}
+                                    className="rounded"
+                                  >
+                                    <Image src={thumb || preview} alt="" width={48} height={48} className="h-12 w-12 rounded object-cover" />
+                                  </ExpandablePhoto>
+                                )}
                                 <div>
-                                  <p className="font-medium">#{asset.id}</p>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t('media_details_title')} #${asset.id}`}
+                                    className="rounded font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                                  >
+                                    #{asset.id}
+                                  </button>
                                   <p className="text-xs text-gray-500">{asset.detectedMimeType || asset.mimeType}</p>
                                 </div>
                               </div>
