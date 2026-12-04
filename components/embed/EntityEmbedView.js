@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { getEmbedOpenPath } from '@/lib/utils/embed';
+import { getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
+import PollVoteBreakdown from '@/components/polls/PollVoteBreakdown';
 
 const MAX_EMBED_DESCRIPTION_LENGTH = 260;
 
@@ -80,6 +82,7 @@ function PollEmbedBody({ entity }) {
     || (entity.resultsVisibility === 'after_deadline'
       && (entity.status === 'closed'
         || (entity.deadline && new Date(entity.deadline) <= new Date())));
+  const splitGuestResults = hasGuestPollResults(entity);
 
   return (
     <div className="space-y-4">
@@ -93,7 +96,8 @@ function PollEmbedBody({ entity }) {
         <StatPill label="Σύνολο ψήφων" value={totalVotes} />
       </div>
 
-      {canShowResults ? (
+      {canShowResults && splitGuestResults && <PollVoteBreakdown poll={entity} groups={getPollVoteGroups(options)} />}
+      {canShowResults && !splitGuestResults && (
         <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
           <div className="text-sm font-semibold text-gray-900">Αποτελέσματα</div>
           {options.length > 0 ? options.map((option) => {
@@ -112,7 +116,8 @@ function PollEmbedBody({ entity }) {
             <p className="text-sm text-gray-600">Δεν υπάρχουν διαθέσιμες επιλογές.</p>
           )}
         </div>
-      ) : (
+      )}
+      {!canShowResults && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-600">
           Τα αποτελέσματα εμφανίζονται μόνο όταν το επιτρέπει η δημοσκόπηση. Ανοίξτε την πλήρη σελίδα για ψήφο ή επιπλέον στοιχεία.
         </div>

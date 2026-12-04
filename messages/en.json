@@ -1656,6 +1656,16 @@
     "title": "Polls",
     "vote": "Vote",
     "results": "Results",
+    "vote_breakdown": {
+      "account": "Account votes",
+      "guest": "Guest votes",
+      "count": "{count, plural, one {# vote} other {# votes}}",
+      "account_empty": "No account votes yet.",
+      "guest_empty": "No guest votes yet.",
+      "unavailable": "The vote breakdown is currently unavailable.",
+      "charts": "Charts and export",
+      "chart_group": "Votes to chart"
+    },
     "no_polls": "No active polls.",
     "search_placeholder": "Search polls...",
     "status": "Status",

@@ -96,6 +96,13 @@ const isOrgScopedPrivatePoll = (poll) => Boolean(poll?.organizationId) && poll.v
 const requiresLocation = (visibility, voteRestriction) =>
   visibility === 'locals_only' || voteRestriction === 'locals_only';
 
+const canShowGuestVoteBreakdown = (poll, user, hasVoted) =>
+  poll.visibility === 'public' && poll.voteRestriction === 'anyone' && !poll.organizationId && !isVotingIntention(poll)
+  && (poll.resultsVisibility === 'always'
+    || (poll.resultsVisibility === 'after_vote' && hasVoted)
+    || (poll.resultsVisibility === 'after_deadline' && (poll.status === 'closed' || (poll.deadline && new Date(poll.deadline) <= new Date())))
+    || (user && (poll.creatorId === user.id || user.role === 'admin')));
+
 const validateHexColor = (value, fieldLabel) => {
   if (value === undefined || value === null || value === '') {
     return { value: null };
@@ -798,7 +805,7 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
             {
               model: PollVote,
               as: 'votes',
-              attributes: ['id']
+              attributes: ['id', 'isAuthenticated']
             }
           ]
         },
@@ -824,25 +831,11 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       ]
     });
 
-    // Add vote counts to each option
-    const pollsWithCounts = polls.map(poll => {
-      const pollData = poll.toJSON();
-      if (isVotingIntention(poll)) pollData.description = votingIntentionDescription(pollData.description);
-      pollData.options = pollData.options.map(option => ({
-        ...option,
-        voteCount: option.votes ? option.votes.length : 0,
-        votes: undefined
-      }));
-      pollData.totalVotes = pollData.options.reduce((sum, opt) => sum + opt.voteCount, 0);
-      if (shouldHideCreator(pollData, user)) {
-        pollData.creator = null;
-      }
-      return pollData;
-    });
+    const pollData = polls.map(poll => poll.toJSON());
 
-    // Attach userVote for each poll when the user is authenticated
+    // Attach the viewer's vote before applying the results visibility rules.
     if (user) {
-      const pollIds = pollsWithCounts.map(p => p.id);
+      const pollIds = pollData.map(p => p.id);
       if (pollIds.length > 0) {
         const userVotes = await PollVote.findAll({
           where: { pollId: { [Op.in]: pollIds }, userId: user.id },
@@ -852,14 +845,14 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
         for (const v of userVotes) {
           voteMap[v.pollId] = { optionId: v.optionId, createdAt: v.createdAt, identityVisibility: v.identityVisibility };
         }
-        for (const p of pollsWithCounts) {
+        for (const p of pollData) {
           if (voteMap[p.id]) {
             p.userVote = voteMap[p.id];
           }
         }
       }
     } else if (clientIp && userAgent) {
-      const pollIds = pollsWithCounts.map(p => p.id);
+      const pollIds = pollData.map(p => p.id);
       if (pollIds.length > 0) {
         const anonVotes = await PollVote.findAll({
           where: { pollId: { [Op.in]: pollIds }, userId: null, ipAddress: clientIp, userAgent },
@@ -869,7 +862,7 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
         for (const v of anonVotes) {
           voteMap[v.pollId] = { optionId: v.optionId, createdAt: v.createdAt, identityVisibility: v.identityVisibility };
         }
-        for (const p of pollsWithCounts) {
+        for (const p of pollData) {
           if (voteMap[p.id]) {
             p.userVote = voteMap[p.id];
           }
@@ -877,7 +870,19 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       }
     }
 
-    const pollsWithTags = await attachTags('poll', pollsWithCounts);
+    for (const poll of pollData) {
+      const includeBreakdown = canShowGuestVoteBreakdown(poll, user, Boolean(poll.userVote));
+      poll.options = poll.options.map(({ votes = [], ...option }) => ({
+        ...option,
+        voteCount: votes.length,
+        ...(includeBreakdown && { authenticatedVotes: votes.filter(vote => vote.isAuthenticated).length })
+      }));
+      poll.totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
+      if (isVotingIntention(poll)) poll.description = votingIntentionDescription(poll.description);
+      if (shouldHideCreator(poll, user)) poll.creator = null;
+    }
+
+    const pollsWithTags = await attachTags('poll', pollData);
 
     return {
       success: true,
@@ -1858,16 +1863,22 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
     await transaction.commit();
 
     // Fetch updated vote counts
+    const includeBreakdown = canShowGuestVoteBreakdown(poll, userId ? { id: userId, role: userRole } : null, true);
+    const voteGroupFields = includeBreakdown ? ['optionId', 'isAuthenticated'] : ['optionId'];
     const votes = await PollVote.findAll({
       where: { pollId },
-      attributes: ['optionId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
-      group: ['optionId']
+      attributes: [...voteGroupFields, [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      group: voteGroupFields
     });
 
     const voteCounts = {};
-    votes.forEach(v => {
-      voteCounts[v.optionId] = parseInt(v.dataValues.count, 10);
-    });
+    const authenticatedVoteCounts = {};
+    for (const voteCount of votes) {
+      const { optionId, isAuthenticated, count } = voteCount.dataValues;
+      const numericCount = Number(count);
+      voteCounts[optionId] = (voteCounts[optionId] || 0) + numericCount;
+      if (isAuthenticated) authenticatedVoteCounts[optionId] = numericCount;
+    }
 
     return {
       success: true,
@@ -1875,7 +1886,8 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
         voteId: vote.id,
         optionId: vote.optionId,
         identityVisibility: vote.identityVisibility,
-        voteCounts
+        voteCounts,
+        ...(includeBreakdown && { authenticatedVoteCounts })
       }
     };
   } catch (error) {

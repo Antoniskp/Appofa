@@ -9,6 +9,8 @@ import { useAsyncData } from '@/hooks/useAsyncData';
 import VotingIntentionNotice from '@/components/polls/VotingIntentionNotice';
 import PollOptionLogo from '@/components/polls/PollOptionLogo';
 import VotingIntentionSummary from '@/components/polls/VotingIntentionSummary';
+import { PollVoteGroupTotals } from '@/components/polls/PollVoteBreakdown';
+import { applyPollVoteCounts, getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
 import { 
   ArrowRightIcon,
   MapPinIcon,
@@ -20,6 +22,7 @@ const DEFAULT_SUBTITLE = 'Όρισε την περιοχή σου στο προ�
 
 export function FeaturedLivePoll({ poll, loading, user }) {
   const journey = useTranslations('signupJourney');
+  const tPolls = useTranslations('polls');
   const [currentPoll, setCurrentPoll] = useState(poll);
   const [selectedOptionId, setSelectedOptionId] = useState(poll?.userVote?.optionId || null);
   const [submittingOptionId, setSubmittingOptionId] = useState(null);
@@ -53,6 +56,12 @@ export function FeaturedLivePoll({ poll, loading, user }) {
   const isPollActive = currentPoll.status === 'active' && (!currentPoll.deadline || new Date(currentPoll.deadline) > new Date());
   const canVote = isPollActive && (user || currentPoll.voteRestriction === 'anyone');
   const totalVotes = options.reduce((sum, option) => sum + (option.voteCount || 0), 0);
+  const splitGuestResults = hasGuestPollResults(currentPoll);
+  const canViewResults = currentPoll.resultsVisibility === 'always'
+    || (currentPoll.resultsVisibility === 'after_vote' && selectedOptionId !== null)
+    || (currentPoll.resultsVisibility === 'after_deadline' && (currentPoll.status === 'closed' || (currentPoll.deadline && new Date(currentPoll.deadline) <= new Date())))
+    || (user && (currentPoll.creatorId === user.id || user.role === 'admin'));
+  const voteGroups = splitGuestResults && canViewResults ? getPollVoteGroups(options) : null;
 
   const handleVote = async (optionId) => {
     if (!canVote || submittingOptionId) return;
@@ -62,15 +71,12 @@ export function FeaturedLivePoll({ poll, loading, user }) {
 
     try {
       const response = await pollAPI.vote(currentPoll.id, optionId);
-      const voteCounts = response?.data?.voteCounts || {};
+      const voteResult = response?.data;
       setSelectedOptionId(optionId);
       setCurrentPoll((prev) => ({
         ...prev,
         userVote: { optionId, createdAt: new Date().toISOString() },
-        options: (prev.options || []).map((option) => ({
-          ...option,
-          voteCount: voteCounts[String(option.id)] ?? voteCounts[option.id] ?? 0,
-        })),
+        options: voteResult?.voteCounts ? applyPollVoteCounts(prev.options || [], voteResult) : prev.options,
       }));
     } catch (error) {
       setVoteError(error?.message || 'Η ψήφος δεν καταχωρίστηκε.');
@@ -101,7 +107,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
           const isSelected = selectedOptionId === option.id;
           const isSubmitting = submittingOptionId === option.id;
 
-          if (selectedOptionId) {
+          if (selectedOptionId && !splitGuestResults) {
             return (
               <button
                 key={option.id}
@@ -142,12 +148,13 @@ export function FeaturedLivePoll({ poll, loading, user }) {
             >
               <span className="flex min-w-0 items-center gap-3"><PollOptionLogo poll={currentPoll} option={option} />{option.text || option.displayText}</span>
               <span className="text-xs text-white/65">
-                {isSubmitting ? '...' : 'Ψήφος'}
+                {isSubmitting ? '...' : isSelected ? tPolls('hub_answered_badge') : 'Ψήφος'}
               </span>
             </button>
           );
         })}
       </div>
+      <PollVoteGroupTotals groups={voteGroups} className="mt-4 border-t border-white/20 pt-3 text-xs text-white/85" />
 
       {voteError && (
         <p className="mt-3 rounded-lg border border-red-200/25 bg-red-500/15 px-3 py-2 text-xs font-medium text-red-50">

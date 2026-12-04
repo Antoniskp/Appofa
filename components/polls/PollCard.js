@@ -17,6 +17,8 @@ import UserAvatar from '@/components/user/UserAvatar';
 import OrgAvatar from '@/components/organization/OrgAvatar';
 import AuthModal from '@/components/auth/AuthModal';
 import { savePendingVote, takePendingVote, clearPendingVote } from '@/lib/pending-vote';
+import { applyPollVoteCounts, getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
+import { PollVoteGroupTotals } from './PollVoteBreakdown';
 
 /**
  * Reusable poll card component
@@ -48,7 +50,7 @@ export default function PollCard({ poll, onVoted, variant }) {
   // ── Inline voting state ───────────────────────────────────────────────────
   const initialVotedId = poll.userVote?.optionId ?? null;
   const [inlineVotedId, setInlineVotedId]       = useState(initialVotedId);
-  const [inlineVoteCounts, setInlineVoteCounts] = useState(null); // populated after first inline vote
+  const [inlineVoteResult, setInlineVoteResult] = useState(null);
   const [isInlineSubmitting, setIsInlineSubmitting] = useState(false);
   const [inlineVoteError, setInlineVoteError] = useState(false);
   const [inlineJustVoted, setInlineJustVoted]   = useState(null); // optionId that triggered pop animation
@@ -114,8 +116,8 @@ export default function PollCard({ poll, onVoted, variant }) {
     try {
       const res = await pollAPI.vote(poll.id, optionId);
       if (!res.success) throw new Error(res.message || 'Vote failed');
-      if (res.success && res.data?.voteCounts) {
-        setInlineVoteCounts(res.data.voteCounts);
+      if (res.data?.voteCounts) {
+        setInlineVoteResult({ baseline: poll, data: res.data });
       }
       onVoted?.();
     } catch {
@@ -347,6 +349,12 @@ export default function PollCard({ poll, onVoted, variant }) {
   
   // Show results if user can view them
   const showResults = canViewResults();
+  const splitGuestResults = hasGuestPollResults(poll);
+  const currentOptions = inlineVoteResult?.baseline === poll
+    ? applyPollVoteCounts(options, inlineVoteResult.data)
+    : options;
+  const voteGroups = splitGuestResults && showResults ? getPollVoteGroups(currentOptions) : null;
+  const currentTotalVotes = currentOptions === options ? totalVotes : currentOptions.reduce((sum, option) => sum + option.voteCount, 0);
 
   // Format remaining milliseconds as a human-readable Greek string
   const formatTimeLeft = (ms) => {
@@ -451,9 +459,7 @@ export default function PollCard({ poll, onVoted, variant }) {
   // Inline voting section for binary / simple polls with ≤3 options.
   // Only used when results are NOT already shown (avoids nested <Link> issues).
   const renderInlineResults = () => {
-    const counts = inlineVoteCounts
-      ? options.map((o) => ({ ...o, voteCount: inlineVoteCounts[String(o.id)] ?? 0 }))
-      : options;
+    const counts = currentOptions;
     const total = counts.reduce((s, o) => s + (o.voteCount || 0), 0);
     return (
       <div className="mt-3 space-y-1.5">
@@ -546,7 +552,6 @@ export default function PollCard({ poll, onVoted, variant }) {
     const confirmedVote = hasVoted && !isInlineSubmitting;
     const canSeeSummary = confirmedVote && showResults && options.length > 0 && options.length <= 3;
     const openToGuests = poll.voteRestriction === 'anyone' && !poll.organizationId && poll.purpose !== 'voting_intention';
-    const count = inlineVoteCounts ? Object.values(inlineVoteCounts).reduce((sum, votes) => sum + votes, 0) : totalVotes;
     const actionLabel = isPollActive
       ? (confirmedVote ? tHome('poll_change_vote') : tHome('poll_vote'))
       : tHome('poll_open');
@@ -560,7 +565,7 @@ export default function PollCard({ poll, onVoted, variant }) {
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
           <span className="inline-flex items-center gap-1.5">
             <ChartBarIcon aria-hidden="true" className="h-4 w-4 text-copper" />
-            {tHome('poll_vote_count', { count })}
+            {tHome('poll_vote_count', { count: currentTotalVotes })}
           </span>
           {poll.homepagePlacement === 'recent' && <span className="font-semibold text-copper">{tHome('poll_recent')}</span>}
           {!user && openToGuests && <span>{tHome('poll_guest_access')}</span>}
@@ -569,7 +574,9 @@ export default function PollCard({ poll, onVoted, variant }) {
           {isInlineVotable && !confirmedVote && <div role="group" aria-label={tHome('poll_vote')} aria-busy={isInlineSubmitting}>{renderVoteOptions()}</div>}
           <div aria-live="polite">
             {confirmedVote && <p className="flex items-center gap-1.5 text-sm font-medium text-green-800"><CheckCircleIcon aria-hidden="true" className="h-4 w-4" />{tPolls('hub_answered_badge')}</p>}
-            {canSeeSummary && renderInlineResults()}
+            {canSeeSummary && (splitGuestResults
+              ? <PollVoteGroupTotals groups={voteGroups} className="mt-3 text-xs text-gray-700" />
+              : renderInlineResults())}
           </div>
           {inlineVoteError && <p role="alert" className="mt-2 text-sm text-red-700">{tHome('poll_vote_error')}</p>}
           {(!isInlineVotable || confirmedVote) && (
@@ -604,7 +611,7 @@ export default function PollCard({ poll, onVoted, variant }) {
         <div className="flex justify-between items-center text-sm text-gray-500">
           <span>
             <ChartBarIcon className="h-4 w-4 inline mr-1" />
-            {totalVotes} {totalVotes === 1 ? 'ψήφος' : 'ψήφοι'}
+            {currentTotalVotes} {currentTotalVotes === 1 ? 'ψήφος' : 'ψήφοι'}
           </span>
           <span>
             {isOfficialOrgPoll ? (
@@ -628,7 +635,7 @@ export default function PollCard({ poll, onVoted, variant }) {
         </div>
         
         {isInlineVotable && !showResults ? (
-          (hasVoted ? renderInlineResults() : renderVoteOptions())
+          (hasVoted && !splitGuestResults ? renderInlineResults() : renderVoteOptions())
         ) : (
           <div className="mt-4">
             {isPollActive ? (
@@ -667,7 +674,9 @@ export default function PollCard({ poll, onVoted, variant }) {
     return (
       <Link href={pollHref} className="block h-full">
         <Card hoverable padding="none" className="overflow-hidden h-full flex flex-col">
-          {renderDonutChart()}
+          {splitGuestResults
+            ? <PollVoteGroupTotals groups={voteGroups} className="border-b border-gray-200 bg-gray-50 px-6 py-3 text-sm text-gray-700" />
+            : renderDonutChart()}
           <div className="p-6 flex flex-col flex-1">
             {badgesContent}
             {pollInfoContent}

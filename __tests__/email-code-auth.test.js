@@ -185,6 +185,8 @@ describe('guest votes move to the account at sign-in', () => {
     const { poll, options } = await createPoll('anyone');
     const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest').send({ optionId: options[0].id });
     expect(vote.status).toBe(200);
+    expect(vote.body.data.voteCounts).toEqual({ [options[0].id]: 1 });
+    expect(vote.body.data.authenticatedVoteCounts).toEqual({});
     const guestCookie = cookieValue(vote, 'guest_voter');
     expect(guestCookie).toBeTruthy();
 
@@ -197,6 +199,31 @@ describe('guest votes move to the account at sign-in', () => {
     const votes = await PollVote.findAll({ where: { pollId: poll.id } });
     expect(votes).toHaveLength(1);
     expect(votes[0]).toMatchObject({ userId: user.id, isAuthenticated: true, optionId: options[0].id, sessionId: null });
+
+    const detail = await request(app).get(`/api/polls/${poll.id}`);
+    const listing = await request(app).get('/api/polls');
+    const listedPoll = listing.body.data.find(item => item.id === poll.id);
+    for (const result of [detail.body.data, listedPoll]) {
+      expect(result.options[0]).toMatchObject({ voteCount: 1, authenticatedVotes: 1 });
+    }
+  });
+
+  test('the preview breakdown unlocks for the guest who voted', async () => {
+    const { poll, options } = await createPoll('anyone');
+    await poll.update({ resultsVisibility: 'after_vote' });
+    const voterAgent = 'jest-guest-unlocks-results';
+    const voter = await User.create({ username: 'other-voter', email: 'other-voter@example.com', password: 'Password123!' });
+    await PollVote.create({ pollId: poll.id, optionId: options[0].id, userId: voter.id, isAuthenticated: true });
+
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', voterAgent).send({ optionId: options[0].id });
+    expect(vote.status).toBe(200);
+    expect(vote.body.data.voteCounts).toEqual({ [options[0].id]: 2 });
+    expect(vote.body.data.authenticatedVoteCounts).toEqual({ [options[0].id]: 1 });
+
+    const guest = await request(app).get('/api/polls').set('User-Agent', voterAgent);
+    expect(guest.body.data.find(item => item.id === poll.id).options[0]).toMatchObject({ voteCount: 2, authenticatedVotes: 1 });
+    const observer = await request(app).get('/api/polls').set('User-Agent', 'jest-guest-observer');
+    expect(observer.body.data.find(item => item.id === poll.id).options[0]).not.toHaveProperty('authenticatedVotes');
   });
 
   test('an earlier account vote wins over the guest vote so nobody is counted twice', async () => {

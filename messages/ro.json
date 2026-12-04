@@ -1656,6 +1656,16 @@
     "title": "Sondaje",
     "vote": "Votează",
     "results": "Rezultate",
+    "vote_breakdown": {
+      "account": "Voturi cu cont",
+      "guest": "Voturi fără cont",
+      "count": "{count, plural, one {# vot} few {# voturi} other {# de voturi}}",
+      "account_empty": "Încă nu există voturi cu cont.",
+      "guest_empty": "Încă nu există voturi fără cont.",
+      "unavailable": "Defalcarea voturilor este momentan indisponibilă.",
+      "charts": "Grafice și export",
+      "chart_group": "Voturi afișate în grafic"
+    },
     "no_polls": "Nu există sondaje active.",
     "search_placeholder": "Caută sondaje...",
     "status": "Stare",

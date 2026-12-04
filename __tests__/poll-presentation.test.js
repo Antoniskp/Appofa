@@ -44,4 +44,41 @@ describe('Poll presentation', () => {
     await act(async () => mockChartProps.options.onHover(null, [{ index: 1 }]));
     expect(container.querySelector('button[aria-label^="ΠΑΣΟΚ:"]').getAttribute('aria-pressed')).toBe('true');
   });
+
+  test('shows independent account and guest percentages and the empty account state', async () => {
+    const messages = require('../messages/el.json').polls.vote_breakdown;
+    const formatter = jest.spyOn(require('next-intl'), 'useFormatter').mockReturnValue({
+      number: (value, options) => new Intl.NumberFormat('en', options).format(value),
+    });
+    const openPoll = {
+      id: 45,
+      type: 'binary',
+      visibility: 'public',
+      voteRestriction: 'anyone',
+      options: [
+        { id: 1, text: 'Ναι', voteCount: 4, authenticatedVotes: 3 },
+        { id: 2, text: 'Όχι', voteCount: 5, authenticatedVotes: 1 },
+      ],
+    };
+
+    try {
+      await act(async () => root.render(<Results poll={openPoll} />));
+      const [account, guest] = container.querySelectorAll('section');
+      expect(account.getAttribute('aria-label')).toBe(messages.account);
+      expect(guest.getAttribute('aria-label')).toBe(messages.guest);
+      expect(account.querySelector('li strong').textContent).toBe('75%');
+      expect(guest.querySelector('li strong').textContent).toBe('20%');
+
+      const guestOnlyPoll = { ...openPoll, options: openPoll.options.map(option => ({ ...option, authenticatedVotes: 0 })) };
+      await act(async () => root.render(<Results poll={guestOnlyPoll} />));
+      expect(account.textContent).toContain(messages.account_empty);
+      expect(account.querySelector('li')).toBeNull();
+      expect(guest.querySelectorAll('li')).toHaveLength(2);
+
+      await act(async () => root.render(<Results poll={openPoll} canView={false} />));
+      expect(container.querySelector('section')).toBeNull();
+    } finally {
+      formatter.mockRestore();
+    }
+  });
 });

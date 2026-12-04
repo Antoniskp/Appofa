@@ -1,9 +1,12 @@
 'use client';
 
 import PollOptionLogo from './PollOptionLogo';
+import PollVoteBreakdown, { PublicVoters } from './PollVoteBreakdown';
 import { getPollOptionColor } from '@/lib/poll-chart-colors';
+import { getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
 
 import { useState, useRef, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Bar, Pie, Doughnut } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -17,7 +20,6 @@ import {
 } from 'chart.js';
 import { ArrowDownTrayIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import { pollAPI } from '@/lib/api';
-import UserAvatar from '@/components/user/UserAvatar';
 
 // Register ChartJS components
 ChartJS.register(
@@ -40,25 +42,6 @@ function hexToRgba(hex, alpha = 1) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function PublicVoters({ voters = [] }) {
-  if (!voters.length) return null;
-
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-xs font-semibold text-gray-500">Public voters</span>
-      {voters.slice(0, 10).map((voter) => (
-        <span key={voter.id} className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2 py-1 text-xs text-gray-700">
-          <UserAvatar user={voter} size="h-5 w-5" textSize="text-[10px]" showBadges={false} />
-          {voter.username}
-        </span>
-      ))}
-      {voters.length > 10 && (
-        <span className="text-xs text-gray-500">+{voters.length - 10}</span>
-      )}
-    </div>
-  );
-}
-
 /**
  * Poll results visualization component with Chart.js
  * @param {Object} poll - Poll object with options and vote counts
@@ -66,6 +49,55 @@ function PublicVoters({ voters = [] }) {
  * @param {boolean} canEdit - Whether user has edit rights (can access auditable export)
  */
 export default function PollResults({ poll, canView = true, canEdit = false }) {
+  if (!canView) {
+    return (
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
+        <p className="text-gray-600">
+          Τα αποτελέσματα δεν είναι διαθέσιμα αυτή τη στιγμή.
+        </p>
+      </div>
+    );
+  }
+
+  if (hasGuestPollResults(poll)) return <SplitPollResults poll={poll} canEdit={canEdit} />;
+
+  return <PollChartResults poll={poll} canEdit={canEdit} />;
+}
+
+function SplitPollResults({ poll, canEdit }) {
+  const t = useTranslations('polls');
+  const [chartGroup, setChartGroup] = useState('account');
+  const groups = getPollVoteGroups(poll.options || []);
+  const chartGroups = groups?.filter(group => group.totalVotes > 0) || [];
+  const selectedGroup = chartGroups.find(group => group.key === chartGroup) || chartGroups[0];
+
+  return (
+    <div className="space-y-4">
+      <PollVoteBreakdown poll={poll} groups={groups} showPublicVoters />
+      {selectedGroup && !(poll.type === 'binary' && poll.options.length === 2) && (
+        <details className="rounded-lg border border-gray-200 p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-700">{t('vote_breakdown.charts')}</summary>
+          <div className="mt-4 space-y-4">
+            <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-700">
+              {t('vote_breakdown.chart_group')}
+              <select value={selectedGroup.key} onChange={event => setChartGroup(event.target.value)} className="rounded-md border border-gray-300 bg-white px-2 py-1">
+                {chartGroups.map(({ key }) => <option key={key} value={key}>{t(`vote_breakdown.${key}`)}</option>)}
+              </select>
+            </label>
+            <PollChartResults
+              poll={{ ...poll, options: selectedGroup.options }}
+              canEdit={canEdit}
+              group={selectedGroup.key}
+              groupLabel={t(`vote_breakdown.${selectedGroup.key}`)}
+            />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function PollChartResults({ poll, canEdit, group, groupLabel }) {
   const [chartType, setChartType] = useState('doughnut'); // 'bar', 'pie', 'doughnut'
   const [highlightedId, setHighlightedId] = useState(null);
   const [sortByVotes, setSortByVotes] = useState(false);
@@ -86,16 +118,6 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [exportMenuOpen]);
-  
-  if (!canView) {
-    return (
-      <div className="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
-        <p className="text-gray-600">
-          Τα αποτελέσματα δεν είναι διαθέσιμα αυτή τη στιγμή.
-        </p>
-      </div>
-    );
-  }
   
   // Calculate vote counts and percentages
   const options = poll.options || [];
@@ -126,7 +148,7 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
     labels: optionsWithStats.map(opt => opt.text.length > 30 ? opt.text.slice(0, 30) + '…' : opt.text),
     datasets: [
       {
-        label: 'Ψήφοι',
+        label: groupLabel || 'Ψήφοι',
         data: optionsWithStats.map(opt => opt.voteCount),
         backgroundColor: chartBackgroundColors,
         borderColor: chartBorderColors,
@@ -154,8 +176,8 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
         display: false,
       },
       title: {
-        display: false,
-        text: 'Αποτελέσματα Ψηφοφορίας',
+        display: Boolean(groupLabel),
+        text: groupLabel || 'Αποτελέσματα Ψηφοφορίας',
         font: {
           size: 16,
           weight: 'bold',
@@ -204,8 +226,8 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
         display: false,
       },
       title: {
-        display: false,
-        text: 'Αποτελέσματα Ψηφοφορίας',
+        display: Boolean(groupLabel),
+        text: groupLabel || 'Αποτελέσματα Ψηφοφορίας',
         font: {
           size: 16,
           weight: 'bold',
@@ -230,7 +252,7 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
     if (canvas) {
       const url = canvas.toDataURL('image/png');
       const link = document.createElement('a');
-      link.download = `poll-${poll.id}-results.png`;
+      link.download = `poll-${poll.id}-results${group ? `-${group}` : ''}.png`;
       link.href = url;
       link.click();
     }
@@ -419,7 +441,7 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
                   </div>
                 </div>
                 </button>
-                <PublicVoters voters={option.publicVoters || []} />
+                {!group && <PublicVoters voters={option.publicVoters || []} />}
               </div>
             );
           })}
@@ -445,7 +467,7 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
             </div>
           )}
 
-          {(() => {
+          {!group && (() => {
             const effectivePopulation = poll.location?.population_override ?? poll.location?.population;
             if (!effectivePopulation || effectivePopulation <= 0 || totalVotes === 0) return null;
             const pct = Math.round(totalVotes / effectivePopulation * 100);

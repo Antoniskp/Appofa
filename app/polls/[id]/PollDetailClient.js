@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDate, formatDateTime } from '@/lib/utils/formatDate';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -42,6 +42,7 @@ export default function PollDetailPage({ initialPoll = null }) {
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
+  const viewerId = user?.id;
   const { isAdmin } = usePermissions();
   const { addToast } = useToast();
   
@@ -54,31 +55,32 @@ export default function PollDetailPage({ initialPoll = null }) {
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
   const [bookmarkCount, setBookmarkCount] = useState(0);
   const [showShareModal, setShowShareModal] = useState(false);
+  const pollRequest = useRef(0);
 
   // Support both numeric IDs and slug-prefixed IDs like "42-my-poll-title"
   const pollId = parseInt(params.id, 10);
 
   const fetchPoll = useCallback(async () => {
+    const requestId = ++pollRequest.current;
     setLoading(true);
     setError('');
     
     try {
       const response = await pollAPI.getById(pollId);
-      if (response.success) {
+      if (requestId === pollRequest.current && response.success) {
         setPoll(response.data);
       }
     } catch (err) {
-      setError(err.message || 'Σφάλμα κατά τη φόρτωση της δημοσκόπησης');
+      if (requestId === pollRequest.current) setError(err.message || 'Σφάλμα κατά τη φόρτωση της δημοσκόπησης');
     } finally {
-      setLoading(false);
+      if (requestId === pollRequest.current) setLoading(false);
     }
   }, [pollId]);
 
   useEffect(() => {
-    if (pollId) {
-      fetchPoll();
-    }
-  }, [pollId, fetchPoll]);
+    if (pollId) fetchPoll();
+    return () => { pollRequest.current += 1; };
+  }, [pollId, fetchPoll, viewerId]);
 
   // Redirect old numeric-only URLs to canonical slug URLs
   useEffect(() => {
