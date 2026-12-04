@@ -89,7 +89,8 @@ test('place a venue pin, find the event on the map, then remove the pin', async 
   await page.getByRole('link', { name: t.eventsMap, exact: true }).click();
   await expect(page).toHaveURL(/\/map\?layer=events$/);
   const explorer = page.getByRole('region', { name: map.pageTitle, exact: true });
-  await expect(explorer.getByRole('button', { name: map.events, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const layerControls = explorer.getByRole('group', { name: map.layers, exact: true });
+  await expect(layerControls.getByRole('button', { name: map.events, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await explorer.getByRole('searchbox', { name: map.search }).fill('Test Municipality');
   await explorer.getByRole('button', { name: /Test Municipality/ }).first().click();
   await explorer.locator(`.leaflet-marker-icon[title="${title}"]`).click();

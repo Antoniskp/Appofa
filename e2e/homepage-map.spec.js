@@ -1,6 +1,6 @@
 /* global document, window */
 const { test, expect } = require('@playwright/test');
-const { homeMap, politicalWidget, profile } = require('../messages/en.json');
+const { homeMap, nav, politicalWidget, profile } = require('../messages/en.json');
 const { submitPasswordLogin } = require('./helpers/password-auth');
 
 async function selectMapLayer(section, layer, labels = homeMap) {
@@ -22,6 +22,39 @@ test.beforeEach(async ({ context }) => {
     localStorage.setItem('appofa_country_entry_decision_v1', 'stay');
     localStorage.setItem('gdpr_consent', JSON.stringify({ necessary: true, analytics: false, functional: false, timestamp: Date.now() }));
   });
+});
+
+test('homepage local map keeps navigation menus above the map search', async ({ page }, testInfo) => {
+  await page.goto('/map?layer=issues');
+  const search = page.getByRole('searchbox', { name: homeMap.search, exact: true });
+  await expect(search).toBeVisible();
+  if (testInfo.project.name === 'mobile') {
+    await page.getByRole('button', { name: nav.bottom_participate, exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: nav.bottom_participate_sheet_title, exact: true });
+    await expect(sheet).toBeVisible();
+    await expect.poll(() => search.evaluate(input => {
+      const { x, y, width, height } = input.getBoundingClientRect();
+      return !input.closest('.home-map').contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
+    await sheet.getByRole('button', { name: nav.bottom_participate_close, exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: nav.more, exact: true }).click();
+    const menu = page.locator('#desktop-nav-more-menu');
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menu.evaluate(panel => {
+      const menu = panel.getBoundingClientRect();
+      const search = document.querySelector('.home-map input[type="search"]').getBoundingClientRect();
+      const left = Math.max(menu.left, search.left);
+      const right = Math.min(menu.right, search.right);
+      const top = Math.max(menu.top, search.top);
+      const bottom = Math.min(menu.bottom, search.bottom);
+      return left < right && top < bottom && panel.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    })).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+  }
+  await search.click();
+  await expect(search).toBeFocused();
 });
 
 test('homepage local map uses the saved profile district and falls back to the home municipality', async ({ page }, testInfo) => {

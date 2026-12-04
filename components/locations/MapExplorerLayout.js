@@ -9,7 +9,7 @@ export function MapExplorerToolbar({ label, placeholder = label, clearLabel, que
   const t = useTranslations('homeMap');
   const input = useRef(null);
 
-  return <div className="relative z-[600] grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-brand-border p-3 sm:px-4">
+  return <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-brand-border p-3 sm:px-4">
     <div className="relative min-w-0" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) onDismiss?.();
     }} onKeyDown={event => {
@@ -52,13 +52,13 @@ export function MapExplorerLayout({ map, hint, place, tileMode, onTileModeChange
     <div className="md:grid md:h-[560px] md:grid-cols-[minmax(0,1fr)_340px]">
       <div className="relative h-[320px] min-w-0 bg-ivory md:h-full">
         {map}
-        <div className="pointer-events-none absolute left-14 right-28 top-3 z-[450] flex justify-center">
+        <div className="pointer-events-none absolute left-14 right-28 top-3 z-10 flex justify-center">
           <span className="max-w-full rounded-xl border border-brand-border bg-white/95 px-3 py-2 text-center text-[11px] font-medium text-charcoal shadow-sm">
             <span className="hidden md:inline">{hint}</span>
             <span className="block truncate md:hidden">{place || hint}</span>
           </span>
         </div>
-        <div className="absolute bottom-7 left-3 z-[450] flex gap-1 rounded-lg border border-brand-border bg-white/95 p-1 shadow-sm" role="group" aria-label={t('background')}>
+        <div className="absolute bottom-7 left-3 z-10 flex gap-1 rounded-lg border border-brand-border bg-white/95 p-1 shadow-sm" role="group" aria-label={t('background')}>
           {['light', 'satellite'].map(mode => <button key={mode} type="button" aria-pressed={tileMode === mode} onClick={() => onTileModeChange(mode)}
             className={`min-h-9 rounded-md px-3 text-xs font-semibold ${tileMode === mode ? 'bg-charcoal text-white' : 'text-gray-600 hover:bg-ivory'}`}>{t(mode)}</button>)}
         </div>
