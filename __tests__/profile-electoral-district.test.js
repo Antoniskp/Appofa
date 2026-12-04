@@ -48,6 +48,17 @@ test('shows the sole municipality match while leaving the profile in automatic m
   expect(electoralDistrictAPI.getMunicipalityDistricts).toHaveBeenCalledWith(10);
 });
 
+test('recognizes the existing Κεφαλληνίας record linked to Ithaki', async () => {
+  electoralDistrictAPI.getMunicipalityDistricts.mockResolvedValue(response(
+    { slug: 'kefalonia', code: 'ED-32', name_local: 'Κεφαλληνίας' },
+    { slug: 'gr-electoral-cephalonia' },
+  ));
+  await render({ homeLocationId: 77, homeLocation: { slug: 'ithaca' } });
+
+  expect(container.querySelector('select').value).toBe('');
+  expect(container.querySelector('[role="status"]').textContent).toBe(text.resolved.replace('{district}', 'Κεφαλληνίας'));
+});
+
 test('allows a manual choice for multiple matches and ignores a stale lookup after a move', async () => {
   let finishFirstLookup;
   electoralDistrictAPI.getMunicipalityDistricts

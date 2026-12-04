@@ -16,6 +16,7 @@ import Pagination from '@/components/ui/Pagination';
 import AdminLayout from '@/components/admin/AdminLayout';
 import LocationSelector from '@/components/ui/LocationSelector';
 import LocationBoundaryGeoJsonField from '@/components/locations/LocationBoundaryGeoJsonField';
+import LocationElectoralDistrictManager from '@/components/locations/LocationElectoralDistrictManager';
 
 const LocationPickerMap = dynamic(() => import('@/components/map/LocationPickerMap'), { ssr: false });
 const MapViewportPickerMap = dynamic(() => import('@/components/map/MapViewportPickerMap'), { ssr: false });
@@ -532,6 +533,9 @@ function LocationManagementContent() {
           </>
         }
       >
+        {editingLocation?.type === 'municipality' && formData.type === 'municipality' && (
+          <LocationElectoralDistrictManager key={editingLocation.id} locationId={editingLocation.id} />
+        )}
         <form id="location-form" onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>

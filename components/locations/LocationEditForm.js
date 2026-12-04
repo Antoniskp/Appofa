@@ -8,6 +8,7 @@ import LocationSectionManager from '@/components/LocationSectionManager';
 import LocationRoleManager from '@/components/LocationRoleManager';
 import LocationModeratorManager from '@/components/locations/LocationModeratorManager';
 import LocationBoundaryGeoJsonField from '@/components/locations/LocationBoundaryGeoJsonField';
+import LocationElectoralDistrictManager from '@/components/locations/LocationElectoralDistrictManager';
 import { locationAPI, geoAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { isAcceptedAvatarFile } from '@/lib/utils/avatarFileValidation';
@@ -192,6 +193,10 @@ export default function LocationEditForm({
           </button>
         </div>
       </div>
+
+      {location.type === 'municipality' && (
+        <LocationElectoralDistrictManager key={location.id} locationId={location.id} />
+      )}
 
       {/* Location image upload */}
       <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
