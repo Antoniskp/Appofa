@@ -23,7 +23,7 @@ function hasEnded(event, cutoff) {
   return event.end.toISOString().slice(0, 10) <= today;
 }
 
-async function list({ start, end, locationId, descendants, view, categories, selection, limit, offset, period }, user) {
+async function list({ start, end, locationId, descendants, view, categories, selection, localEventLocationIds, limit, offset, period }, user) {
   const where = { start: { [Op.lt]: end }, end: { [Op.gt]: start } };
   // Expand around the cutoff for floating all-day dates, then compare those
   // against today's date in the event's own zone before counting/pagination.
@@ -33,6 +33,9 @@ async function list({ start, end, locationId, descendants, view, categories, sel
     if (!await Location.findByPk(locationId)) fail(404, 'Location not found.');
     allowed = await canManage(user, locationId);
     where.locationId = descendants ? { [Op.in]: await getDescendantLocationIds(locationId, true) } : locationId;
+  } else if (localEventLocationIds) {
+    if (!localEventLocationIds.length) return { data: [], total: 0, canManage: false };
+    where.locationId = { [Op.in]: localEventLocationIds };
   }
   if (categories) where.category = { [Op.in]: categories };
   if (selection) {

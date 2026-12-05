@@ -7,6 +7,7 @@ const sources = {
   benefit: require('./calendarSources/benefits'),
   'poll-deadline': require('./calendarSources/pollDeadlines'),
   election: require('./calendarSources/elections'),
+  'greek-observance': require('./calendarSources/greekObservances'),
 };
 const PAGE_SIZE = 100;
 const DAY = 86400000;

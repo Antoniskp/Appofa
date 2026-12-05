@@ -27,6 +27,8 @@ const CATEGORY_STYLES = {
   benefits: { dot: 'bg-amber-700', label: 'bg-amber-50 text-amber-900' },
   elections: { dot: 'bg-violet-700', label: 'bg-violet-50 text-violet-900' },
   polls: { dot: 'bg-cyan-700', label: 'bg-cyan-50 text-cyan-900' },
+  'name-days': { dot: 'bg-indigo-700', label: 'bg-indigo-50 text-indigo-900' },
+  celebrations: { dot: 'bg-teal-700', label: 'bg-teal-50 text-teal-900' },
 };
 const VIEW_OPTIONS = [
   { value: 'month', Icon: CalendarDaysIcon },
@@ -173,6 +175,7 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
     view: effectiveView,
     ...(browseCategoryParam ? { categories: browseCategoryParam } : {}),
     ...(selectedLocation ? { locationId: selectedLocation, descendants } : {}),
+    ...(effectiveView === 'public' && !selectedLocation ? { localEvents: 'account' } : {}),
   }, [personal, categories, locationIds, effectiveView, browseCategoryParam, selectedLocation, descendants]);
   const eventFormHref = selectedLocation ? `/events/new?locationId=${encodeURIComponent(selectedLocation)}` : '/events/new';
   const addHref = user ? eventFormHref : buildAuthPath('/login', eventFormHref);
@@ -377,7 +380,7 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
             <MapPinIcon aria-hidden="true" className="hidden h-5 w-5 shrink-0 text-copper sm:block" />
             <LocationSelector key={locationId} className="min-w-0 flex-1 sm:max-w-sm" value={locationId}
               onChange={id => update({ location: id, descendants: '', view: '', page: '' })} allowClear={false} searchOnServer
-              placeholder={t('allLocations')} labels={t.raw('locationPicker')} />
+              placeholder={t('locationPicker.search')} labels={t.raw('locationPicker')} />
             <button type="button" aria-expanded={topicsOpen} aria-controls="calendar-categories"
               onClick={() => setTopicsOpen(value => !value)}
               className={`${SECONDARY_BUTTON} shrink-0 md:hidden`}>
@@ -393,11 +396,11 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
           </button>}
           {locationId && <button type="button" onClick={() => update({ location: '', descendants: '', page: '' })}
             className={`min-h-10 rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-ivory ${FOCUS_RING}`}>
-            {t('allLocations')}
+            {t('clearLocation')}
           </button>}
         </div> : <Link href="/calendar?calendar=browse" className={`inline-flex items-center gap-2 rounded text-sm font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
           <MapPinIcon aria-hidden="true" className="h-4 w-4" />
-          {t('allLocations')} <span aria-hidden="true">→</span>
+          {t('browseEvents')} <span aria-hidden="true">→</span>
         </Link>}
         {selectedLocation && <label className="flex min-h-9 w-fit items-center gap-2 text-sm">
           <input type="checkbox" checked={descendants} onChange={e => update({ descendants: e.target.checked, page: '' })}

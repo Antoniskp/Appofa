@@ -124,14 +124,16 @@
     "other": "Altele",
     "benefits": "Indemnizații",
     "elections": "Alegeri",
-    "polls": "Termene pentru sondaje"
+    "polls": "Termene pentru sondaje",
+    "name-days": "Onomastici",
+    "celebrations": "Sărbători"
   },
   "notifications": {
     "published": "Evenimentul tău a fost aprobat",
     "rejected": "Evenimentul tău necesită modificări",
     "cancelled": "Evenimentul tău a fost anulat"
   },
-  "intro": "Evenimente comunitare, alegeri, termene pentru sondaje și date pentru indemnizații.",
+  "intro": "Evenimente comunitare, onomastici și sărbători din Grecia, alegeri, termene pentru sondaje și date pentru indemnizații.",
   "benefitEntry": "Dată oficială a unei prestații · Vezi eligibilitatea și cererea",
   "filters": "Filtre",
   "removeFilter": "Elimină filtrul: {filter}",

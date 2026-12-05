@@ -124,14 +124,16 @@
     "other": "Other",
     "benefits": "Benefits",
     "elections": "Elections",
-    "polls": "Poll deadlines"
+    "polls": "Poll deadlines",
+    "name-days": "Name days",
+    "celebrations": "Celebrations"
   },
   "notifications": {
     "published": "Your event was approved",
     "rejected": "Your event needs changes",
     "cancelled": "Your event was cancelled"
   },
-  "intro": "Community events, elections, poll deadlines and benefit dates.",
+  "intro": "Community events, Greek name days and celebrations, elections, poll deadlines, and benefit dates.",
   "benefitEntry": "Official benefit date · View eligibility and applications",
   "filters": "Filters",
   "removeFilter": "Remove filter: {filter}",

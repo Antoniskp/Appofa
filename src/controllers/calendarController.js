@@ -1,4 +1,6 @@
-const { sequelize, CalendarSubscription, LocationEvent, Location } = require('../models');
+const { Op } = require('sequelize');
+const { sequelize, CalendarSubscription, LocationEvent, Location, User } = require('../models');
+const { getAncestorLocationIds } = require('../utils/locationUtils');
 const { canManage } = require('../services/locationEventPermissions');
 const { listEntries, findNextEventDay } = require('../services/calendarService');
 const notificationService = require('../services/notificationService');
@@ -49,7 +51,7 @@ const handle = fn => async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   try { await fn(req, res); } catch (e) { if (!e.status) console.error('Calendar error:', e.message); res.status(e.status || 500).json({ success: false, message: e.status ? e.message : 'Unable to process event.' }); }
 };
-function filtersOf(query) {
+async function filtersOf(query, user) {
   const view = query.view || 'public';
   if (!['public', 'mine', 'review'].includes(view)) fail(400, 'Invalid view.');
   if (query.category != null && (query.categories != null || query.locationIds != null)) fail(400, 'Invalid calendar filter combination.');
@@ -65,8 +67,24 @@ function filtersOf(query) {
     if (view !== 'public' || query.locationId || query.descendants === 'true') fail(400, 'Invalid calendar filter combination.');
     selection = { categories, locationIds: split(query.locationIds).map(idOf) };
   }
-  return { view, categories: !selection && categories.length ? categories : undefined,
-    locationId: query.locationId ? idOf(query.locationId) : null, descendants: query.descendants === 'true', selection };
+  const locationId = query.locationId ? idOf(query.locationId) : null;
+  const descendants = query.descendants === 'true';
+  const filters = { view, categories: !selection && categories.length ? categories : undefined, locationId, descendants, selection };
+  if (query.localEvents == null) return filters;
+  if (query.localEvents !== 'account' || view !== 'public' || locationId || descendants || selection) {
+    fail(400, 'Invalid calendar filter combination.');
+  }
+  if (!user) return { ...filters, localEventLocationIds: [] };
+
+  const [account, subscriptions] = await Promise.all([
+    User.findByPk(user.id, { attributes: ['homeLocationId'] }),
+    CalendarSubscription.findAll({
+      where: { userId: user.id, locationId: { [Op.ne]: null } }, attributes: ['locationId'], raw: true,
+    }),
+  ]);
+  const homeLocationIds = await getAncestorLocationIds(account?.homeLocationId, true);
+  const localEventLocationIds = [...new Set([...homeLocationIds, ...subscriptions.map(row => row.locationId)])];
+  return { ...filters, localEventLocationIds };
 }
 async function subscriptionsFor(userId) {
   const rows = await CalendarSubscription.findAll({
@@ -104,13 +122,15 @@ exports.list = handle(async (req, res) => {
   if (complete && end - start > 34 * 86400000) fail(400, 'Complete calendar queries are limited to 34 days.');
   if (req.query.period && !['upcoming', 'past'].includes(req.query.period)) fail(400, 'Invalid period.');
   const page = Math.max(1, Math.min(100, parseInt(req.query.page, 10) || 1));
-  const result = await listEntries({ ...filtersOf(req.query), start, end, page, complete, period: req.query.period, source: req.query.source }, req.user);
+  const filters = await filtersOf(req.query, req.user);
+  const result = await listEntries({ ...filters, start, end, page, complete, period: req.query.period, source: req.query.source }, req.user);
   res.json({ success: true, ...result });
 });
 exports.nextDay = handle(async (req, res) => {
   const { from } = req.query;
   if (typeof from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from)) fail(400, 'Use a calendar date.');
-  const day = await findNextEventDay(date(`${from}T00:00:00Z`), filtersOf(req.query), req.user);
+  const start = date(`${from}T00:00:00Z`);
+  const day = await findNextEventDay(start, await filtersOf(req.query, req.user), req.user);
   res.json({ success: true, day });
 });
 exports.create = handle(async (req, res) => {

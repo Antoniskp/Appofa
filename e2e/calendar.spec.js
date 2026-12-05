@@ -16,6 +16,28 @@ test.beforeEach(async ({ context }) => {
   await prepareCalendarContext(context);
 });
 
+test('Greek name days and celebrations appear in both calendar views', async ({ page }) => {
+  await page.goto('/calendar?mode=list&period=month&month=2027-05');
+  const george = page.getByRole('link', { name: /Saint George/ });
+  const mothersDay = page.getByRole('link', { name: /Mother’s Day/ });
+  await expect(george).toBeVisible();
+  await expect(mothersDay).toBeVisible();
+
+  await page.getByRole('button', { name: t.categories['name-days'], exact: true }).click();
+  await expect(george).toBeVisible();
+  await expect(mothersDay).toHaveCount(0);
+
+  await page.getByRole('button', { name: t.month, exact: true }).click();
+  await page.getByRole('button', { name: /^May 3, 2027:.*Name days/ }).click();
+  await expect(page.getByRole('heading', { name: 'Events on May 3, 2027' })).toBeVisible();
+  await expect(george.last()).toHaveAttribute('href', 'https://greeknamedays.online/en/articles/st-george-after-easter');
+
+  await page.goto('/locations/greece?tab=events');
+  const locationCalendar = page.locator('#tabpanel-events');
+  await locationCalendar.getByLabel(t.month, { exact: true }).fill('2026-12');
+  await expect(locationCalendar.getByRole('link', { name: /Saint Nicholas/ }).first()).toBeVisible();
+});
+
 test('create a location event, display in both calendar views, export and cancel', async ({ page }, testInfo) => {
   await page.goto('/login');
   await submitPasswordLogin(page, 'author@example.test');
@@ -54,7 +76,10 @@ test('create a location event, display in both calendar views, export and cancel
   await page.goto('/calendar');
   await expect(page.getByRole('button', { name: t.list, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: t.browseEvents, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('/calendar?date=2026-10-20');
+  await page.goto('/calendar?date=2026-10-20&category=community');
+  await expect(page.getByRole('heading', { name: t.emptyFiltered, exact: true })).toBeVisible();
+  await expect(page.getByRole('link').filter({ hasText: title })).toHaveCount(0);
+  await page.goto('/calendar?date=2026-10-20&location=3');
   await expect(page.getByRole('link').filter({ hasText: title })).toContainText('Town square');
   await page.getByRole('button', { name: t.month, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Events on October 20, 2026' })).toBeVisible();

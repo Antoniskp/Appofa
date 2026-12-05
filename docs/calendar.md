@@ -45,7 +45,10 @@ The mobile grid shows day counts and category markers, with a key underneath.
 Desktop entries in the grid show category labels. Both open a full agenda for
 the selected day. On an empty day, the next-event shortcut looks up to a year
 ahead with the current filters and skips cancelled events.
-The shared calendar opens on the public list of upcoming and ongoing events.
+The shared calendar opens on the list of upcoming and ongoing events. It uses
+`localEvents=account` to include published and cancelled location events in the
+member's home location, its ancestors, and explicitly followed locations. Visitors
+can see a location's public events by selecting it or opening its Events tab.
 Location calendars open in Month view. The shared list has quick dates for
 Today, Tomorrow and This weekend based on the date in Greece. It requests a
 complete, buffered result and compares each entry's displayed dates against

@@ -82,12 +82,42 @@ test('calendar selections combine categories and locations before counting and p
   expect(scoped.body.data.map(entry => entry.title)).toEqual(['Matches both', 'Location only']);
   expect(scoped.body.pagination.total).toBe(2);
 });
+test('shared calendar includes home and followed events while other events stay discoverable by location', async () => {
+  const rhodes = await Location.create({ name: 'Rhodes', slug: 'calendar-rhodes', type: 'municipality', parent_id: parent.id });
+  await LocationEvent.bulkCreate([
+    { title: 'Rhodes meeting', locationId: rhodes.id, start: '2026-10-19T15:00:00Z', end: '2026-10-19T16:00:00Z' },
+    { title: 'Home meeting', locationId: town.id },
+    { title: 'Regional meeting', locationId: parent.id },
+  ].map(event => ({ ...payload, authorId: author.id, status: 'published', ...event })));
+  const url = `/api/calendar?${range}&category=meeting`;
+  const shared = `${url}&localEvents=account`;
+  const next = '/api/calendar/next?from=2026-10-18&localEvents=account&category=meeting';
+  const auth = headers(outsider);
+
+  expect((await request(app).get(shared)).body.data).toEqual([]);
+  expect((await request(app).get(shared).set(headers(author))).body.data).toEqual([]);
+  const home = await request(app).get(shared).set(auth);
+  expect(home.status).toBe(200);
+  expect(home.body.data.map(entry => entry.title)).toEqual(['Home meeting', 'Regional meeting']);
+  expect(home.body.pagination.total).toBe(2);
+  expect((await request(app).get(next).set(auth)).body.day).toBe('2026-10-20');
+  expect((await request(app).get(`${url}&locationId=${rhodes.id}`)).body.data.map(entry => entry.title)).toEqual(['Rhodes meeting']);
+
+  const follow = subscribed => request(app).put('/api/calendar/subscriptions').set(auth).send({ locationId: rhodes.id, subscribed });
+  expect((await follow(true)).status).toBe(200);
+  const followed = await request(app).get(`${shared}&complete=true`).set(auth);
+  expect(followed.body.data.map(entry => entry.title)).toEqual(['Rhodes meeting', 'Home meeting', 'Regional meeting']);
+  expect((await request(app).get(next).set(auth)).body.day).toBe('2026-10-19');
+  expect((await follow(false)).status).toBe(200);
+  expect((await request(app).get(shared).set(auth)).body.pagination.total).toBe(2);
+});
+
 test('pending records are private and cannot forge publishing or ownership', async () => {
   const created = await create(author, { status: 'published', authorId: outsider.id });
   expect(created.status).toBe(201);
   expect(created.body.data).toMatchObject({ status: 'pending', authorId: author.id });
   const id = created.body.data.id;
-  expect((await request(app).get(`/api/calendar?${range}`)).body.data).toEqual([]);
+  expect((await request(app).get(`/api/calendar?${range}&source=location-event`)).body.data).toEqual([]);
   expect((await request(app).get(`/api/calendar/events/${id}`)).status).toBe(404);
   expect((await request(app).get(`/api/calendar/events/${id}`).set(headers(outsider))).status).toBe(404);
   expect((await request(app).get(`/api/calendar?${range}&view=mine`).set(headers(author))).body.data).toHaveLength(1);
@@ -150,8 +180,8 @@ test('complete month returns more than 100 events, without exposing pending entr
   expect(page.body.data).toHaveLength(100);
   const month = await request(app).get(`/api/calendar?${range}&complete=true`);
   expect(month.status).toBe(200);
-  expect(month.body.data).toHaveLength(125);
-  expect(month.body.pagination).toEqual({ page: 1, totalPages: 1, total: 125 });
+  expect(month.body.data.filter(entry => entry.source === 'location-event')).toHaveLength(125);
+  expect(month.body.pagination).toEqual({ page: 1, totalPages: 1, total: month.body.data.length });
   expect((await request(app).get('/api/calendar?start=2026-01-01T00:00:00Z&end=2026-04-01T00:00:00Z&complete=true')).status).toBe(400);
 });
 
@@ -160,9 +190,9 @@ test('upcoming includes ongoing events and respects the local end of all-day eve
   await create(moderator, { title: 'Ongoing', start: '2026-10-20T00:00:00Z', end: '2026-10-21T04:00:00Z' });
   await create(moderator, { title: 'Still today in LA', allDay: true, timezone: 'America/Los_Angeles', start: '2026-10-20T00:00:00Z', end: '2026-10-21T00:00:00Z' });
   await create(moderator, { title: 'Ended in Athens', allDay: true, timezone: 'Europe/Athens', start: '2026-10-20T00:00:00Z', end: '2026-10-21T00:00:00Z' });
-  const upcoming = await request(app).get('/api/calendar?start=2026-10-21T02:00:00Z&end=2026-11-01T00:00:00Z&period=upcoming');
+  const upcoming = await request(app).get('/api/calendar?start=2026-10-21T02:00:00Z&end=2026-11-01T00:00:00Z&period=upcoming&source=location-event');
   expect(upcoming.body.data.map(e => e.title).sort()).toEqual(['Ongoing', 'Still today in LA']);
-  const past = await request(app).get('/api/calendar?start=2026-10-01T00:00:00Z&end=2026-10-21T02:00:00Z&period=past');
+  const past = await request(app).get('/api/calendar?start=2026-10-01T00:00:00Z&end=2026-10-21T02:00:00Z&period=past&source=location-event');
   expect(past.body.data.map(e => e.title).sort()).toEqual(['Ended', 'Ended in Athens']);
 });
 
@@ -214,10 +244,11 @@ test('merged source pagination preserves official deadlines alongside community 
   const first = await request(app).get(`/api/calendar?${period}`);
   const second = await request(app).get(`/api/calendar?${period}&page=2`);
   const entries = [...first.body.data, ...second.body.data];
-  expect(first.body.pagination.total).toBe(107);
-  expect(entries).toHaveLength(107);
-  expect(new Set(entries.map(entry => entry.id)).size).toBe(107);
+  expect(first.body.pagination.total).toBe(entries.length);
+  expect(new Set(entries.map(entry => entry.id)).size).toBe(entries.length);
+  expect(entries.filter(entry => entry.source === 'location-event')).toHaveLength(102);
   expect(entries.filter(entry => entry.source === 'benefit')).toHaveLength(5);
+  expect(entries).toContainEqual(expect.objectContaining({ sourceId: 'gr-saint-nicholas-2026' }));
   expect(entries.map(entry => entry.start)).toEqual(entries.map(entry => entry.start).sort());
 });
 
@@ -260,6 +291,53 @@ test('confirmed election dates are all-day entries with official source links', 
     href: 'https://results.elections.europa.eu/en/greece/',
   })]);
   expect((await request(app).get(`${url}&locationId=${town.id}`)).body.data).toEqual([]);
+});
+
+test('Greek observances appear in the shared calendar and the Greece calendar', async () => {
+  const greece = await Location.create({ name: 'Greece', slug: 'greece', code: 'GR', type: 'country' });
+  const url = '/api/calendar?start=2027-05-01T00:00:00Z&end=2027-06-01T00:00:00Z&complete=true';
+  const expected = [
+    expect.objectContaining({ source: 'greek-observance', sourceId: 'gr-saint-george-2027', category: 'name-days',
+      start: '2027-05-03T00:00:00.000Z', end: '2027-05-04T00:00:00.000Z', allDay: true, timezone: 'Europe/Athens',
+      titles: { el: 'Άγιος Γεώργιος (Γιώργος, Γεωργία)', en: 'Saint George (Giorgos, Georgia)', ro: 'Sfântul Gheorghe (Giorgos, Georgia)' },
+      href: expect.stringMatching(/^https:/) }),
+    expect.objectContaining({ sourceId: 'gr-mothers-day-2027', category: 'celebrations', start: '2027-05-09T00:00:00.000Z' }),
+    expect.objectContaining({ sourceId: 'gr-easter-2027', category: 'celebrations', start: '2027-05-02T00:00:00.000Z' }),
+  ];
+  for (const filters of ['', `&locationId=${greece.id}`, `&locationIds=${greece.id}`, `&locationIds=${town.id}&categories=name-days,celebrations`]) {
+    const response = await request(app).get(url + filters);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual(expect.arrayContaining(expected));
+  }
+  const nameDays = await request(app).get(`${url}&category=name-days`);
+  expect(nameDays.body.data).toContainEqual(expected[0]);
+  expect(nameDays.body.data.every(entry => entry.category === 'name-days')).toBe(true);
+  const celebrations = await request(app).get(`${url}&category=celebrations`);
+  expect(celebrations.body.data).toEqual(expect.arrayContaining(expected.slice(1)));
+  expect(celebrations.body.data.every(entry => entry.category === 'celebrations')).toBe(true);
+  expect((await request(app).get(`${url}&locationId=${town.id}`)).body.data).toEqual([]);
+  expect((await request(app).get(`${url}&view=mine`).set(headers(author))).body.data).toEqual([]);
+});
+
+test('Greek name days follow fixed and Easter-dependent dates and Athens day boundaries', async () => {
+  for (const [year, day] of [[2026, '04-23'], [2006, '04-24']]) {
+    const response = await request(app).get(`/api/calendar?start=${year}-04-01T00:00:00Z&end=${year}-05-01T00:00:00Z&category=name-days`);
+    const george = response.body.data.filter(entry => entry.sourceId === `gr-saint-george-${year}`);
+    expect(george).toEqual([expect.objectContaining({ start: `${year}-${day}T00:00:00.000Z` })]);
+  }
+  const crossedYear = await request(app).get('/api/calendar?start=2026-12-29T00:00:00Z&end=2027-01-03T00:00:00Z&category=name-days');
+  expect(crossedYear.body.data).toContainEqual(expect.objectContaining({ sourceId: 'gr-saint-basil-2027' }));
+  const todayInAthens = await request(app).get('/api/calendar?start=2026-12-06T21:59:00Z&end=2026-12-07T01:00:00Z&period=upcoming&category=name-days');
+  expect(todayInAthens.body.data).toEqual([expect.objectContaining({ sourceId: 'gr-saint-nicholas-2026' })]);
+  const tomorrowInAthens = await request(app).get('/api/calendar?start=2026-12-06T22:00:00Z&end=2026-12-07T01:00:00Z&period=upcoming&category=name-days');
+  expect(tomorrowInAthens.body.data).toEqual([]);
+});
+
+test('family celebrations use the correct Sunday when a month starts on Sunday', async () => {
+  for (const [month, id, day] of [['2022-05', 'gr-mothers-day-2022', 8], ['2025-06', 'gr-fathers-day-2025', 15]]) {
+    const response = await request(app).get(`/api/calendar?start=${month}-01T00:00:00Z&end=${month}-28T00:00:00Z&category=celebrations`);
+    expect(response.body.data).toContainEqual(expect.objectContaining({ sourceId: id, start: `${month}-${String(day).padStart(2, '0')}T00:00:00.000Z` }));
+  }
 });
 
 test('next event searches by displayed date across months, skipping cancellations', async () => {
