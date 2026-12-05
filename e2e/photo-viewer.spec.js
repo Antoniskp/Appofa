@@ -155,13 +155,18 @@ test('viewing a poll option photo does not select the option', async ({ page }) 
   });
   await page.goto('/polls/1-improve-our-local-park');
 
+  const option = page.getByRole('radio', { name: 'More trees' });
   const submitVote = page.getByRole('button', { name: 'Υποβολή Ψήφου' });
+  const viewer = page.getByRole('dialog');
   await expect(submitVote).toBeDisabled();
   await page.getByRole('button', { name: 'View larger photo of More trees' }).click();
-  await expect(page.getByRole('dialog').getByRole('img')).toHaveJSProperty('naturalWidth', 512);
+  await expect(viewer.getByRole('img')).toHaveJSProperty('naturalWidth', 512);
   await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(option).not.toBeChecked();
   await expect(submitVote).toBeDisabled();
-  await page.getByRole('heading', { name: 'More trees' }).click();
+  await option.check();
+  await expect(option).toBeChecked();
   await expect(submitVote).toBeEnabled();
 });
 
