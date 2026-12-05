@@ -25,6 +25,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { formatDate } from '@/lib/utils/formatDate';
 import ArticleTaxonomyPills from '@/components/articles/ArticleTaxonomyPills';
 import RelatedArticles from '@/components/articles/RelatedArticles';
+import NewsProfileLinks from '@/components/articles/NewsProfileLinks';
 import RelatedPolls from '@/components/polls/RelatedPolls';
 import { useRegisterAnalysisArticlePath } from '@/components/layout/AnalysisArticleNavigation';
 import { getArticleListPath } from '@/lib/utils/taxonomyLinks';
@@ -234,6 +235,8 @@ export default function ArticleDetailPage({ initialArticle = null }) {
                 )}
               </div>
               <h1 className="text-4xl font-bold mb-4">{article.title}</h1>
+
+              <NewsProfileLinks article={article} />
 
               <div className="flex flex-wrap items-center gap-4 text-gray-600 text-sm border-b border-gray-200 pb-4">
                 <div className="flex items-center">

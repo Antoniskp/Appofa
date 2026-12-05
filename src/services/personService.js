@@ -798,7 +798,7 @@ async function searchPersons(search, limit = 8) {
 
   const where = {
     claimStatus: { [Op.ne]: null },
-    ...buildNameSearchWhere(search)
+    [Op.and]: search.trim().split(/\s+/).map(buildNameSearchWhere)
   };
 
   const users = await User.findAll({

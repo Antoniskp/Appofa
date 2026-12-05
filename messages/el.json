@@ -884,6 +884,18 @@
     "single_title": "Άρθρο",
     "related_stories": "Συνεχίστε την ανάγνωση",
     "related_stories_description": "Σχετικά άρθρα και πρόσφατες ειδήσεις που αξίζει να διαβάσετε.",
+    "newsLinks": {
+      "mentioned": "Αναφέρονται στην είδηση",
+      "people": "Πρόσωπα",
+      "organizations": "Οργανισμοί",
+      "searchPeople": "Αναζήτηση δημόσιων προσώπων με βάση το όνομα",
+      "searchOrganizations": "Αναζήτηση οργανισμών και εταιρειών",
+      "searching": "Αναζήτηση…",
+      "noMatches": "Δεν βρέθηκαν προφίλ.",
+      "searchError": "Η αναζήτηση απέτυχε. Δοκιμάστε ξανά.",
+      "remove": "Αφαίρεση: {name}",
+      "relatedNews": "Σχετικές ειδήσεις"
+    },
     "contents": "Περιεχόμενα",
     "view_article": "Προβολή άρθρου",
     "edit_article": "Επεξεργασία άρθρου",

@@ -13,6 +13,7 @@ import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector
 import TagInput from '@/components/ui/TagInput';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
+import NewsProfilePicker from '@/components/articles/NewsProfilePicker';
 import { locationAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
 import { isCategoryRequired } from '@/lib/utils/articleTypes';
@@ -53,6 +54,8 @@ export default function ArticleForm({
     type: fixedType || 'personal',
     category: '',
     tags: [],
+    linkedPeople: [],
+    linkedOrganizations: [],
     status: 'draft',
     hideAuthor: false,
     commentsEnabled: true,
@@ -90,6 +93,8 @@ export default function ArticleForm({
         type: article.type || 'personal',
         category: article.category || '',
         tags: Array.isArray(article.tags) ? article.tags : [],
+        linkedPeople: article.linkedPeople || [],
+        linkedOrganizations: article.linkedOrganizations || [],
         status: article.status || 'draft',
         hideAuthor: Boolean(article.hideAuthor),
         commentsEnabled: article.commentsEnabled !== false,
@@ -268,11 +273,15 @@ export default function ArticleForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting || isEmbedUnresolved) return;
-    const { approved, coverImageId, ...rest } = formData;
+    const { approved, coverImageId, linkedPeople, linkedOrganizations, ...rest } = formData;
     onSubmit({
       ...rest,
       coverImageId: coverImageId ? Number(coverImageId) : null,
       newsApproved: approved,
+      ...(rest.type === 'news' && {
+        personIds: linkedPeople.map(({ id }) => id),
+        organizationIds: linkedOrganizations.map(({ id }) => id),
+      }),
     });
   };
 
@@ -749,6 +758,24 @@ export default function ArticleForm({
             helpText={articleCategories.articleTypes[formData.type]?.description}
           />
         </div>
+
+        {isNewsType && (
+          <fieldset className="space-y-3 rounded-lg border border-gray-200 px-4 pb-4">
+            <legend className="px-1 text-sm font-medium text-gray-800">{tArticles('newsLinks.mentioned')}</legend>
+            <NewsProfilePicker
+              kind="people"
+              selected={formData.linkedPeople}
+              onChange={(linkedPeople) => setFormData((previous) => ({ ...previous, linkedPeople }))}
+              disabled={isSubmitting}
+            />
+            <NewsProfilePicker
+              kind="organizations"
+              selected={formData.linkedOrganizations}
+              onChange={(linkedOrganizations) => setFormData((previous) => ({ ...previous, linkedOrganizations }))}
+              disabled={isSubmitting}
+            />
+          </fieldset>
+        )}
 
         {formData.type === 'video' && (
           <FormSelect

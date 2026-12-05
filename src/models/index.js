@@ -483,6 +483,23 @@ Location.hasOne(CountryFunding, { foreignKey: 'locationId', as: 'funding' });
 CountryFunding.belongsTo(User, { foreignKey: 'unlockedByUserId', as: 'unlockedBy' });
 
 // Organization associations
+Article.belongsToMany(User, {
+  as: 'linkedPeople',
+  through: 'ArticlePeople',
+  timestamps: false,
+  foreignKey: 'articleId',
+  otherKey: 'personId',
+  onDelete: 'CASCADE',
+});
+Article.belongsToMany(Organization, {
+  as: 'linkedOrganizations',
+  through: 'ArticleOrganizations',
+  timestamps: false,
+  foreignKey: 'articleId',
+  otherKey: 'organizationId',
+  onDelete: 'CASCADE',
+});
+
 Organization.belongsTo(User, { foreignKey: 'createdByUserId', as: 'createdBy' });
 User.hasMany(Organization, { foreignKey: 'createdByUserId', as: 'createdOrganizations' });
 Organization.belongsTo(Location, { foreignKey: 'locationId', as: 'location' });

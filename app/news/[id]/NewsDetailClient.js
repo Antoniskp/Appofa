@@ -22,6 +22,7 @@ import ReportButton from '@/components/ReportButton';
 import ShareModal from '@/components/ui/ShareModal';
 import ArticleTaxonomyPills from '@/components/articles/ArticleTaxonomyPills';
 import RelatedArticles from '@/components/articles/RelatedArticles';
+import NewsProfileLinks from '@/components/articles/NewsProfileLinks';
 import RelatedPolls from '@/components/polls/RelatedPolls';
 import { useTranslations, useLocale } from 'next-intl';
 import { formatDate } from '@/lib/utils/formatDate';
@@ -264,6 +265,8 @@ export default function NewsDetailPage({ initialArticle = null }) {
                 </div>
               </div>
             </div>
+
+            <NewsProfileLinks article={article} />
 
             {/* Article Summary */}
             {article.summary && (

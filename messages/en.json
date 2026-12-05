@@ -884,6 +884,18 @@
     "single_title": "Article",
     "related_stories": "Keep reading",
     "related_stories_description": "Related stories and recent updates to explore next.",
+    "newsLinks": {
+      "mentioned": "Mentioned in this story",
+      "people": "People",
+      "organizations": "Organizations",
+      "searchPeople": "Search public people by name",
+      "searchOrganizations": "Search organizations and companies",
+      "searching": "Searching…",
+      "noMatches": "No matching profiles.",
+      "searchError": "Search failed. Try again.",
+      "remove": "Remove {name}",
+      "relatedNews": "Related news"
+    },
     "contents": "Contents",
     "view_article": "View article",
     "edit_article": "Edit article",

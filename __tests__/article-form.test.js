@@ -59,6 +59,11 @@ jest.mock('@/lib/api', () => ({
   },
 }));
 
+const mockPersonSearch = jest.fn();
+jest.mock('@/lib/api/persons', () => ({
+  personAPI: { search: (...args) => mockPersonSearch(...args) },
+}));
+
 // Mock auth-context - default to unauthenticated viewer
 const mockUseAuth = jest.fn(() => ({ user: null }));
 
@@ -140,6 +145,42 @@ describe('ArticleForm Component', () => {
       container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft' }));
+    await act(async () => root.unmount());
+  });
+
+  test('editors can search for a person and remove an existing company link', async () => {
+    const ArticleForm = require('../components/articles/ArticleForm').default;
+    const onSubmit = jest.fn();
+    mockPersonSearch.mockResolvedValue({
+      data: { users: [{ id: 21, slug: 'maria-riga', firstNameNative: 'Maria', lastNameNative: 'Riga' }] },
+    });
+    const { container, root } = await renderComponent(ArticleForm, {
+      article: {
+        id: 1,
+        type: 'news',
+        title: 'Changes to the island ferry routes',
+        linkedOrganizations: [{ id: 17, name: 'Island Ferries', slug: 'island-ferries' }],
+      },
+      onSubmit,
+    });
+
+    const input = container.querySelector('input[name="linked-news-people"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Maria Riga');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(flushPromises);
+    expect(mockPersonSearch).toHaveBeenCalledWith({ search: 'Maria Riga', limit: 12 });
+
+    const buttons = [...container.querySelectorAll('fieldset button')];
+    await act(async () => {
+      buttons.find((button) => button.textContent.includes('Maria Riga')).click();
+      buttons.find((button) => button.textContent.includes('Island Ferries')).click();
+    });
+    await act(async () => {
+      container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ personIds: [21], organizationIds: [] }));
     await act(async () => root.unmount());
   });
 

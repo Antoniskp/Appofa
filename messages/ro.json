@@ -884,6 +884,18 @@
     "single_title": "Articol",
     "related_stories": "Continuă lectura",
     "related_stories_description": "Articole relevante și noutăți de explorat în continuare.",
+    "newsLinks": {
+      "mentioned": "Menționate în această știre",
+      "people": "Persoane",
+      "organizations": "Organizații",
+      "searchPeople": "Caută persoane publice după nume",
+      "searchOrganizations": "Caută organizații și companii",
+      "searching": "Se caută…",
+      "noMatches": "Nu s-au găsit profiluri.",
+      "searchError": "Căutarea a eșuat. Încearcă din nou.",
+      "remove": "Elimină {name}",
+      "relatedNews": "Știri asociate"
+    },
     "contents": "Cuprins",
     "view_article": "Vezi articolul",
     "edit_article": "Editează articolul",

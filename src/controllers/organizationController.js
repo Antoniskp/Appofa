@@ -240,6 +240,7 @@ const organizationController = {
         where.type = type;
       }
       if (req.query.excludeParties === 'true') andConditions.push({ type: { [Op.ne]: 'party' } });
+      if (req.query.publicOnly === 'true') where.isPublic = true;
 
       const verifiedFilter = parseOptionalBoolean(req.query.isVerified ?? req.query.verified);
       if (verifiedFilter === null) {

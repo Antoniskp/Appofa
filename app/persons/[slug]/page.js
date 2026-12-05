@@ -15,6 +15,7 @@ import { getExpertiseTagLabel, resolveProfessionLabel } from '@/lib/utils/profes
 import ReportButton from '@/components/ReportButton';
 import EndorsementPanel from '@/components/EndorsementPanel';
 import UserAvatar from '@/components/user/UserAvatar';
+import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
 const SOCIAL_LINK_LABELS = {
   website: 'Ιστοσελίδα',
@@ -236,6 +237,8 @@ export default function PersonProfilePage({ params }) {
             )}
           </div>
         </div>
+
+        <ProfileRelatedNews key={profile.id} personId={profile.id} />
 
         {/* Endorsements — only when a linked user exists (placeholder or claimed) */}
         {profile.claimedByUserId && (

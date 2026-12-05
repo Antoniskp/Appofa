@@ -27,6 +27,7 @@ import SuggestionCard from '@/components/SuggestionCard';
 import SearchInput from '@/components/ui/SearchInput';
 import { positionAPI } from '@/lib/api/positions';
 import PositionsPanel from '@/components/positions/PositionsPanel';
+import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
 const BASE_TABS = ['tab_roles', 'tab_positions', 'tab_info', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
 const OFFICIAL_POST_TABS = ['tab_official_posts'];
@@ -759,6 +760,10 @@ export default function OrganizationProfilePage({ params }) {
               </div>
             </div>
           </div>
+
+          {organization.isPublic && (
+            <ProfileRelatedNews key={organization.id} organizationId={organization.id} className="mx-4 mb-4 sm:mx-6" />
+          )}
 
           <div id="organization-sections" className="border-t border-gray-200 px-4 sm:px-6">
             <div className="flex gap-2 overflow-x-auto py-3">

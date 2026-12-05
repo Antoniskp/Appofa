@@ -9,16 +9,18 @@ const { Location } = require('../models');
  * Collect all descendant location IDs for a given root location.
  * @param {number|string} rootId - The ID of the root location
  * @param {boolean} includeSelf - Whether to include the root ID in the result
+ * @param {object} [transaction] - Sequelize transaction
  * @returns {Promise<number[]>} Array of descendant location IDs
  */
-const getDescendantLocationIds = async (rootId, includeSelf = false) => {
+const getDescendantLocationIds = async (rootId, includeSelf = false, transaction) => {
   const descendantIds = includeSelf ? [rootId] : [];
   let queue = [rootId];
 
   while (queue.length > 0) {
     const children = await Location.findAll({
       where: { parent_id: { [Op.in]: queue } },
-      attributes: ['id']
+      attributes: ['id'],
+      transaction,
     });
 
     const childIds = children.map((child) => child.id);
@@ -68,13 +70,14 @@ const getAncestorLocationIds = async (locationId, includeSelf = false) => {
  * Queries are executed in parallel for performance.
  *
  * @param {Array<{locationId: number}>} assignments
+ * @param {object} [transaction] - Sequelize transaction
  * @returns {Promise<number[]>}
  */
-const getManageableLocationIdsFromAssignments = async (assignments) => {
+const getManageableLocationIdsFromAssignments = async (assignments, transaction) => {
   if (!assignments || assignments.length === 0) return [];
 
   const nestedArrays = await Promise.all(
-    assignments.map((a) => getDescendantLocationIds(a.locationId, true))
+    assignments.map((a) => getDescendantLocationIds(a.locationId, true, transaction))
   );
 
   const allIds = new Set();
