@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { articleAPI } from '@/lib/api';
@@ -10,13 +10,18 @@ import { useToast } from '@/components/ToastProvider';
 import ArticleForm from '@/components/articles/ArticleForm';
 import { useFetchArticle } from '@/hooks/useFetchArticle';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useRegisterAnalysisArticlePath } from '@/components/layout/AnalysisArticleNavigation';
+import { getArticleListPath } from '@/lib/utils/taxonomyLinks';
 
 function EditArticlePageContent() {
   const tArticles = useTranslations('articles');
   const params = useParams();
+  const pathname = usePathname();
   const router = useRouter();
   const { success, error } = useToast();
   const { article, loading, error: loadError } = useFetchArticle(params.id);
+  const isAnalysis = article?.type === 'analysis';
+  useRegisterAnalysisArticlePath(isAnalysis && Number(article.id) === parseInt(params.id, 10) ? pathname : null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const { canEditArticle, canDeleteArticle } = usePermissions();
@@ -42,8 +47,9 @@ function EditArticlePageContent() {
     try {
       const response = await articleAPI.update(params.id, formData);
       if (response.success) {
-        success(tArticles('updated_successfully'));
-        const redirectPath = article.type === 'news' ? `/news/${params.id}` : `/articles/${params.id}`;
+        const updatedType = response.data?.article?.type || formData.type || article.type;
+        success(tArticles(updatedType === 'analysis' ? 'analysis.updated_successfully' : 'updated_successfully'));
+        const redirectPath = updatedType === 'news' ? `/news/${params.id}` : `/articles/${params.id}`;
         router.push(redirectPath);
       } else {
         setSubmitError(response.message || tArticles('update_failed'));
@@ -58,9 +64,8 @@ function EditArticlePageContent() {
   const handleDelete = async () => {
     try {
       await articleAPI.delete(params.id);
-      success(tArticles('deleted_successfully'));
-      const redirectPath = article.type === 'news' ? '/news' : '/articles';
-      router.push(redirectPath);
+      success(tArticles(isAnalysis ? 'analysis.deleted_successfully' : 'deleted_successfully'));
+      router.push(getArticleListPath(article.type));
     } catch (err) {
       error(`${tArticles('delete_failed_prefix')}: ${err.message}`);
     }
@@ -87,13 +92,14 @@ function EditArticlePageContent() {
 
   const isNews = article.type === 'news';
   const articleDetailPath = isNews ? `/news/${article.id}` : `/articles/${article.id}`;
+  const backLabel = tArticles(isAnalysis ? 'analysis.back' : 'back_to_article');
 
   if (!canEditArticle(article)) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <p className="text-red-600 mb-4">{tArticles('no_edit_permission')}</p>
         <Link href={articleDetailPath} className="inline-block mt-4 text-blue-600 hover:text-blue-800">
-          ← {tArticles('back_to_article')}
+          ← {backLabel}
         </Link>
       </div>
     );
@@ -103,11 +109,11 @@ function EditArticlePageContent() {
     <div className="bg-gray-50 min-h-screen py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <Link href={articleDetailPath} className="inline-block mb-6 text-blue-600 hover:text-blue-800">
-          ← {tArticles('back_to_article')}
+          ← {backLabel}
         </Link>
 
         <div className="bg-white rounded-lg shadow-md p-8">
-          <h1 className="text-3xl font-bold mb-6">{tArticles('edit_article_title')}</h1>
+          <h1 className="text-3xl font-bold mb-6">{tArticles(isAnalysis ? 'analysis.edit' : 'edit_article_title')}</h1>
 
           <ArticleForm
             article={article}

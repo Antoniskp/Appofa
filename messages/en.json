@@ -823,6 +823,23 @@
     "close": "Close"
   },
   "articles": {
+    "analysis": {
+      "search_placeholder": "Search analyses…",
+      "error_loading": "Couldn’t load analyses",
+      "no_results": "No analyses found",
+      "no_results_description": "No analyses match your filters. Try changing your search or filters.",
+      "back": "Back to analysis",
+      "view": "View analysis",
+      "edit": "Edit analysis",
+      "delete": "Delete analysis",
+      "delete_confirmation": "Delete this analysis permanently?",
+      "updated_successfully": "Analysis updated.",
+      "deleted_successfully": "Analysis deleted.",
+      "share": "Share analysis",
+      "share_text": "Read this analysis on Appofasi!",
+      "login_to_bookmark": "Sign in to bookmark this analysis.",
+      "bookmarked": "Analysis bookmarked."
+    },
     "analyses_title": "Analyses",
     "analyses_description": "Evidence-based analysis of the economy and public issues, with sources and possible solutions.",
     "title": "Articles",

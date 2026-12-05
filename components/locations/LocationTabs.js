@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import LocationActionSummary from '@/components/locations/LocationActionSummary';
 import ProposalUpdate from './ProposalUpdate';
-import { activityScopeLabel } from '@/lib/utils/locationActivity';
+import { activityScopeLabel, locationArticleLabel } from '@/lib/utils/locationActivity';
 import CalendarView from '@/components/calendar/CalendarView';
 import Link from 'next/link';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
@@ -327,8 +327,8 @@ export default function LocationTabs({
             <p className="text-center text-gray-400 py-8 animate-pulse">Φόρτωση…</p>
           ) : regularArticles.length === 0 ? (
             <TabEmptyState
-              title="Δεν υπάρχουν ακόμη αναλύσεις"
-              description="Δεν έχουν συνδεθεί ακόμη άρθρα ανάλυσης ή γνώμης για αυτή την τοποθεσία."
+              title="Δεν υπάρχουν ακόμη άρθρα ή αναλύσεις"
+              description="Δεν έχουν συνδεθεί ακόμη άρθρα ή αναλύσεις με αυτή την τοποθεσία."
               actions={[
                 { href: '#location-overview', label: 'Επιστροφή στη σύνοψη', variant: 'secondary' },
               ]}
@@ -343,7 +343,7 @@ export default function LocationTabs({
                   title={article.title}
                   excerpt={article.summary}
                   badges={[
-                    { label: 'Ανάλυση', className: 'bg-green-50 text-green-700 border-green-200' },
+                    { label: locationArticleLabel(article.type), className: 'bg-green-50 text-green-700 border-green-200' },
                   ]}
                   metadata={[
                     article.hideAuthor || article.author?.username

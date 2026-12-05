@@ -31,6 +31,8 @@ export default function ArticleForm({
   const tArticles = useTranslations('articles');
   const tCommon = useTranslations('common');
   const tVideos = useTranslations('videos');
+  const isAnalysis = article?.type === 'analysis';
+  const deleteLabel = tArticles(isAnalysis ? 'analysis.delete' : 'delete_confirm_title');
   const { user } = useAuth();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const isAdminOrModerator = user?.role === 'admin' || user?.role === 'moderator';
@@ -947,7 +949,7 @@ export default function ArticleForm({
             className="ml-auto flex items-center gap-2 bg-red-600 text-white px-6 py-2 rounded hover:bg-red-700 transition"
           >
             <TrashIcon className="h-4 w-4" />
-            {tArticles('delete_confirm_title')}
+            {deleteLabel}
           </button>
         )}
       </div>
@@ -957,9 +959,9 @@ export default function ArticleForm({
           isOpen={deleteConfirmOpen}
           onClose={() => setDeleteConfirmOpen(false)}
           onConfirm={onDelete}
-          title={tArticles('delete_confirm_title')}
-          message={tArticles('delete_confirm_message')}
-          confirmText={tArticles('delete_confirm_title')}
+          title={deleteLabel}
+          message={tArticles(isAnalysis ? 'analysis.delete_confirmation' : 'delete_confirm_message')}
+          confirmText={deleteLabel}
           cancelText={tCommon('cancel')}
           variant="danger"
         />

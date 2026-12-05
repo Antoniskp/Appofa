@@ -612,7 +612,7 @@ export default function LocationDetailPage() {
     events: tCalendar('events'),
     polls: `Ψηφοφορίες${activePolls.length ? ` (${activePolls.length})` : ''}`,
     news: `Ειδήσεις${newsArticles.length ? ` (${newsArticles.length})` : ''}`,
-    articles: `Αναλύσεις${regularArticles.length ? ` (${regularArticles.length})` : ''}`,
+    articles: `Άρθρα και αναλύσεις${regularArticles.length ? ` (${regularArticles.length})` : ''}`,
     users: `Χρήστες${entities.usersCount ? ` (${entities.usersCount})` : ''}`,
     unclaimed: `Αδιεκδίκητα${entities.unclaimedCount ? ` (${entities.unclaimedCount})` : ''}`,
     candidates: `Υποψήφιοι${candidates.length ? ` (${candidates.length})` : ''}`,

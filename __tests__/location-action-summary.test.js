@@ -28,6 +28,17 @@ describe('Location activity preview', () => {
     expect(container.querySelectorAll('img')).toHaveLength(2);
     expect(container.querySelector('a[href="/register"]')).toBeNull();
   });
+  test('labels analyses and ordinary articles by their own types', async () => {
+    await act(async () => root.render(React.createElement(Summary, {
+      articles: [
+        { id: 6, title: 'Ordinary article', type: 'articles' },
+        { id: 7, title: 'Policy analysis', type: 'analysis' },
+      ],
+    })));
+    const label = (id) => container.querySelector(`a[href^="/articles/${id}-"]`).closest('article').querySelector('p').textContent;
+    expect(label(6)).toBe('Άρθρο');
+    expect(label(7)).toBe('Ανάλυση');
+  });
   test('shows one quiet-state message without zero counters or repeated actions', async () => {
     await act(async () => root.render(React.createElement(Summary)));
     expect(container.textContent).toContain('πρώτη πρόταση');

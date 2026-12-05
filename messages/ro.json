@@ -823,6 +823,23 @@
     "close": "Închide"
   },
   "articles": {
+    "analysis": {
+      "search_placeholder": "Caută analize…",
+      "error_loading": "Analizele nu au putut fi încărcate",
+      "no_results": "Nu s-au găsit analize",
+      "no_results_description": "Nicio analiză nu corespunde filtrelor tale. Încearcă să schimbi căutarea sau filtrele.",
+      "back": "Înapoi la analiză",
+      "view": "Vezi analiza",
+      "edit": "Editează analiza",
+      "delete": "Șterge analiza",
+      "delete_confirmation": "Ștergi definitiv această analiză?",
+      "updated_successfully": "Analiza a fost actualizată.",
+      "deleted_successfully": "Analiza a fost ștearsă.",
+      "share": "Distribuie analiza",
+      "share_text": "Citește această analiză pe Appofasi!",
+      "login_to_bookmark": "Autentifică-te pentru a salva această analiză la favorite.",
+      "bookmarked": "Analiza a fost salvată la favorite."
+    },
     "analyses_title": "Analize",
     "analyses_description": "Analize despre economie și probleme publice, cu surse și posibile soluții.",
     "title": "Articole",

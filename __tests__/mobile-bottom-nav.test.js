@@ -96,8 +96,8 @@ describe('MobileBottomNav', () => {
     expect(exploreLink.className).toContain('text-blue-700');
   });
 
-  test('Explore tab is active on nested /articles route', async () => {
-    mockPathname = '/articles/some-article';
+  test.each(['/articles/some-article', '/analyses'])('Explore tab is active on %s', async (pathname) => {
+    mockPathname = pathname;
     await render();
     const exploreLink = container.querySelector('a[href="/news"]');
     expect(exploreLink.className).toContain('text-blue-700');

@@ -1,20 +1,20 @@
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import Link from 'next/link';
 import ProposalUpdate from './ProposalUpdate';
-import { activityScopeLabel } from '@/lib/utils/locationActivity';
+import { activityScopeLabel, locationArticleLabel } from '@/lib/utils/locationActivity';
 import { idSlug } from '@/lib/utils/slugify';
 
 export default function LocationActionSummary({ location, polls = [], suggestions = [], news = [], articles = [], loading, embedded = false }) {
   const recent = (a, b) => (Date.parse(b.activityAt || b.createdAt) || 0) - (Date.parse(a.activityAt || a.createdAt) || 0);
   const votes = polls.filter(p => ['active', 'open'].includes(p.status)).sort(recent).slice(0, 2).map(p => ({ ...p, kind: 'Ανοιχτή ψηφοφορία', href: '/polls/' + idSlug(p.id, p.title), excerpt: p.description }));
+  const editorial = articles.map(p => ({ ...p, kind: locationArticleLabel(p.type), href: '/articles/' + idSlug(p.id, p.title), excerpt: p.summary })).sort(recent);
   const updates = [
     ...suggestions.map(p => ({ ...p, kind: 'Πρόταση', href: '/suggestions/' + p.id, excerpt: p.body, activityAt: p.progress?.history?.at(-1)?.at || p.createdAt })),
     ...news.map(p => ({ ...p, kind: 'Είδηση', href: '/news/' + idSlug(p.id, p.title), excerpt: p.summary })),
-    ...articles.map(p => ({ ...p, kind: 'Ανάλυση', href: '/articles/' + idSlug(p.id, p.title), excerpt: p.summary })),
+    ...editorial,
   ].sort(recent);
   // Reserve a place for each category so busy proposal feeds do not hide editorial content.
-  const featured = ['Είδηση', 'Ανάλυση', 'Πρόταση']
-    .map(kind => updates.find(item => item.kind === kind)).filter(Boolean);
+  const featured = [updates.find(item => item.kind === 'Είδηση'), editorial[0], updates.find(item => item.kind === 'Πρόταση')].filter(Boolean);
   const selected = [...votes.slice(0, 1), ...featured];
   const selectedLinks = new Set(selected.map(item => item.href));
   const items = [...selected, ...[...votes, ...updates].filter(item => !selectedLinks.has(item.href))].slice(0, 4);

@@ -100,7 +100,7 @@ function AdminArticlesContent() {
     try {
       await articleAPI.delete(selectedArticle.id);
       refetch();
-      addToast(tArticles('deleted_successfully'), { type: 'success' });
+      addToast(tArticles(selectedArticle.type === 'analysis' ? 'analysis.deleted_successfully' : 'deleted_successfully'), { type: 'success' });
     } catch (error) {
       addToast(`${tArticles('delete_failed_prefix')}: ${error.message}`, { type: 'error' });
     }
@@ -300,7 +300,7 @@ function AdminArticlesContent() {
                   <div className="flex gap-2 items-center justify-end">
                     <TooltipIconButton
                       icon={EyeIcon}
-                      tooltip={tArticles('view_article')}
+                      tooltip={tArticles(article.type === 'analysis' ? 'analysis.view' : 'view_article')}
                       onClick={() => router.push(article.type === 'news' ? `/news/${article.id}` : `/articles/${article.id}`)}
                     />
                     {article.type === 'news' && !article.newsApprovedAt && (
@@ -316,7 +316,7 @@ function AdminArticlesContent() {
                     )}
                     <TooltipIconButton
                       icon={TrashIcon}
-                      tooltip={tArticles('delete_article')}
+                      tooltip={tArticles(article.type === 'analysis' ? 'analysis.delete' : 'delete_article')}
                       onClick={() => {
                         setSelectedArticle(article);
                         setDeleteDialogOpen(true);
@@ -347,8 +347,8 @@ function AdminArticlesContent() {
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title={tArticles('delete_confirm_title')}
-        message={tArticles('delete_confirm_message')}
+        title={tArticles(selectedArticle?.type === 'analysis' ? 'analysis.delete' : 'delete_confirm_title')}
+        message={tArticles(selectedArticle?.type === 'analysis' ? 'analysis.delete_confirmation' : 'delete_confirm_message')}
         confirmText={tCommon('delete')}
         cancelText={tCommon('cancel')}
         variant="danger"

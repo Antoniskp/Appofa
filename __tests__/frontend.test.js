@@ -226,6 +226,8 @@ jest.mock('next/headers', () => ({
   }))
 }));
 
+jest.mock('next-intl/server', () => ({ getTranslations: jest.fn() }));
+
 const { useAuth } = require('@/lib/auth-context');
 const { articleAPI, geoAPI, homepageAPI, locationAPI, pollAPI, tagAPI } = require('@/lib/api');
 
@@ -451,6 +453,21 @@ describe('Frontend smoke tests', () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  test('shows analysis search and empty-state copy for the filtered Analyses page', async () => {
+    useAuth.mockReturnValue(buildAuthState());
+    mockSearchParams.get.mockImplementation((key) => ({ tag: 'housing policy', type: 'articles' })[key] ?? null);
+    const AnalysesPage = require('../app/analyses/page').default;
+    const { container, root } = await renderPage(AnalysesPage);
+
+    expect(container.querySelector('h1').textContent).toBe('Αναλύσεις');
+    expect(container.querySelector('input[name="search"]').placeholder).toBe('Αναζήτηση αναλύσεων…');
+    expect(container.textContent).toContain('Δεν βρέθηκαν αναλύσεις');
+    expect(tagAPI.getSuggestions).toHaveBeenLastCalledWith({ articleType: 'analysis' });
+    expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'analysis', tag: 'housing policy' }));
+
+    await act(async () => root.unmount());
   });
 
   test('renders news page filters', async () => {

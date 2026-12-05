@@ -27,6 +27,7 @@ import ArticleTaxonomyPills from '@/components/articles/ArticleTaxonomyPills';
 import RelatedArticles from '@/components/articles/RelatedArticles';
 import RelatedPolls from '@/components/polls/RelatedPolls';
 import { useRegisterAnalysisArticlePath } from '@/components/layout/AnalysisArticleNavigation';
+import { getArticleListPath } from '@/lib/utils/taxonomyLinks';
 
 export default function ArticleDetailPage({ initialArticle = null }) {
   const tArticles = useTranslations('articles');
@@ -39,7 +40,8 @@ export default function ArticleDetailPage({ initialArticle = null }) {
   const { addToast } = useToast();
   const { error: toastError } = useToast();
   const { article, loading, error } = useFetchArticle(params.id, initialArticle);
-  const isAnalysisDetail = article?.type === 'analysis' &&
+  const isAnalysis = article?.type === 'analysis';
+  const isAnalysisDetail = isAnalysis &&
     Number(article.id) === parseInt(params.id, 10) && pathname?.startsWith('/articles/');
   useRegisterAnalysisArticlePath(isAnalysisDetail ? pathname : null);
   const { canEditArticle } = usePermissions();
@@ -52,10 +54,9 @@ export default function ArticleDetailPage({ initialArticle = null }) {
     commentsLocked: false,
   });
 
-  const isNews = article?.type === 'news';
   const isVideo = article?.type === 'video';
-  const breadcrumbLabel = isVideo ? tArticles('videos') : (isNews ? tArticles('news') : tArticles('title'));
-  const breadcrumbHref = isVideo ? '/videos' : (isNews ? '/news' : '/articles');
+  const breadcrumbLabel = tArticles({ analysis: 'analyses_title', video: 'videos', news: 'news' }[article?.type] || 'title');
+  const breadcrumbHref = getArticleListPath(article?.type);
 
   const handleShare = () => {
     setShowShareModal(true);
@@ -63,7 +64,7 @@ export default function ArticleDetailPage({ initialArticle = null }) {
 
   const handleBookmark = () => {
     if (!user) {
-      addToast(tArticles('login_to_bookmark'), { type: 'info' });
+      addToast(tArticles(isAnalysis ? 'analysis.login_to_bookmark' : 'login_to_bookmark'), { type: 'info' });
       return;
     }
 
@@ -77,7 +78,7 @@ export default function ArticleDetailPage({ initialArticle = null }) {
           response.data?.bookmarked ? prev + 1 : Math.max(prev - 1, 0)
         ));
         addToast(
-          response.data?.bookmarked ? tArticles('bookmarked') : tArticles('bookmark_removed'),
+          response.data?.bookmarked ? tArticles(isAnalysis ? 'analysis.bookmarked' : 'bookmarked') : tArticles('bookmark_removed'),
           { type: 'success' }
         );
       })
@@ -253,7 +254,7 @@ export default function ArticleDetailPage({ initialArticle = null }) {
                 <div className="ml-auto flex gap-2">
                   <TooltipIconButton
                     icon={ShareIcon}
-                    tooltip={tArticles('share_article')}
+                    tooltip={tArticles(isAnalysis ? 'analysis.share' : 'share_article')}
                     onClick={handleShare}
                   />
                   <div className="flex items-center gap-1">
@@ -323,7 +324,7 @@ export default function ArticleDetailPage({ initialArticle = null }) {
         <ShareModal
           url={typeof window !== 'undefined' ? window.location.href : ''}
           title={article.title}
-          shareText={tArticles('share_text')}
+          shareText={tArticles(isAnalysis ? 'analysis.share_text' : 'share_text')}
           onClose={() => setShowShareModal(false)}
         />
       )}

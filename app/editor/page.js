@@ -111,11 +111,11 @@ function EditorDashboardContent() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (article) => {
     try {
-      await articleAPI.delete(id);
+      await articleAPI.delete(article.id);
       refetch();
-      addToast(tArticles('deleted_successfully'), { type: 'success' });
+      addToast(tArticles(article.type === 'analysis' ? 'analysis.deleted_successfully' : 'deleted_successfully'), { type: 'success' });
     } catch (error) {
       addToast(`${tArticles('delete_failed_prefix')}: ${error.message}`, { type: 'error' });
     }
@@ -219,13 +219,13 @@ function EditorDashboardContent() {
                     <div className="flex gap-2 ml-4">
                       <TooltipIconButton
                         icon={EyeIcon}
-                         tooltip={tArticles('view_article')}
+                        tooltip={tArticles(article.type === 'analysis' ? 'analysis.view' : 'view_article')}
                         onClick={() => router.push(article.type === 'news' ? `/news/${article.id}` : `/articles/${article.id}`)}
                       />
                       {canEditArticle(article) && (
                         <TooltipIconButton
                           icon={PencilIcon}
-                           tooltip={tArticles('edit_article')}
+                          tooltip={tArticles(article.type === 'analysis' ? 'analysis.edit' : 'edit_article')}
                           onClick={() => router.push(`/articles/${article.id}/edit`)}
                           variant="primary"
                         />
@@ -233,9 +233,9 @@ function EditorDashboardContent() {
                       {canDeleteArticle(article) && (
                         <TooltipIconButton
                           icon={TrashIcon}
-                           tooltip={tArticles('delete_article')}
+                          tooltip={tArticles(article.type === 'analysis' ? 'analysis.delete' : 'delete_article')}
                           onClick={() => {
-                            setArticleToDelete(article.id);
+                            setArticleToDelete(article);
                             setDeleteDialogOpen(true);
                           }}
                           variant="danger"
@@ -263,8 +263,8 @@ function EditorDashboardContent() {
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={() => handleDelete(articleToDelete)}
-         title={tArticles('delete_confirm_title')}
-         message={tArticles('delete_confirm_message')}
+        title={tArticles(articleToDelete?.type === 'analysis' ? 'analysis.delete' : 'delete_confirm_title')}
+        message={tArticles(articleToDelete?.type === 'analysis' ? 'analysis.delete_confirmation' : 'delete_confirm_message')}
          confirmText={tCommon('delete')}
          cancelText={tCommon('cancel')}
         variant="danger"
