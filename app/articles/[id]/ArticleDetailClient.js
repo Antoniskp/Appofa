@@ -26,6 +26,7 @@ import { formatDate } from '@/lib/utils/formatDate';
 import ArticleTaxonomyPills from '@/components/articles/ArticleTaxonomyPills';
 import RelatedArticles from '@/components/articles/RelatedArticles';
 import RelatedPolls from '@/components/polls/RelatedPolls';
+import { useRegisterAnalysisArticlePath } from '@/components/layout/AnalysisArticleNavigation';
 
 export default function ArticleDetailPage({ initialArticle = null }) {
   const tArticles = useTranslations('articles');
@@ -38,6 +39,9 @@ export default function ArticleDetailPage({ initialArticle = null }) {
   const { addToast } = useToast();
   const { error: toastError } = useToast();
   const { article, loading, error } = useFetchArticle(params.id, initialArticle);
+  const isAnalysisDetail = article?.type === 'analysis' &&
+    Number(article.id) === parseInt(params.id, 10) && pathname?.startsWith('/articles/');
+  useRegisterAnalysisArticlePath(isAnalysisDetail ? pathname : null);
   const { canEditArticle } = usePermissions();
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);

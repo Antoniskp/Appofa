@@ -58,7 +58,7 @@ jest.mock('@/components/ui/DropdownMenu', () => {
             React.createElement(
               'li',
               { key: item.id || item.href },
-              React.createElement('a', { href: item.href }, item.label)
+              React.createElement('a', { href: item.href, className: item.className }, item.label)
             )
           )
       )
@@ -95,6 +95,15 @@ jest.mock('@/components/notifications/NotificationBell', () => {
 });
 
 const TopNav = require('../components/layout/TopNav').default;
+const {
+  AnalysisArticleNavigationProvider,
+  useRegisterAnalysisArticlePath,
+} = require('../components/layout/AnalysisArticleNavigation');
+
+function AnalysisArticle({ pathname }) {
+  useRegisterAnalysisArticlePath(pathname);
+  return null;
+}
 
 describe('TopNav simplified navigation', () => {
   let container;
@@ -124,6 +133,38 @@ describe('TopNav simplified navigation', () => {
   });
 
   const more = () => container.querySelector('[data-testid="dropdown-desktop-nav-more-menu"]');
+
+  test('highlights Analyses on an analysis detail and Articles on an ordinary detail', async () => {
+    const renderDetail = async (analysisPath) => {
+      await act(async () => {
+        root.render(React.createElement(
+          AnalysisArticleNavigationProvider,
+          null,
+          React.createElement(TopNav),
+          analysisPath && React.createElement(AnalysisArticle, { pathname: analysisPath }),
+        ));
+      });
+    };
+
+    const expectActiveItem = (activeHref, inactiveHref) => {
+      for (const menu of [more(), container.querySelector('#mobile-menu')]) {
+        expect(menu.querySelector(`a[href="${activeHref}"]`).classList.contains('bg-blue-50')).toBe(true);
+        expect(menu.querySelector(`a[href="${inactiveHref}"]`).classList.contains('bg-blue-50')).toBe(false);
+      }
+    };
+
+    mockPathname = '/articles/12-policy-analysis';
+    await renderDetail(mockPathname);
+    expectActiveItem('/analyses', '/articles');
+
+    mockPathname = '/articles/13-an-ordinary-article';
+    await renderDetail();
+    expectActiveItem('/articles', '/analyses');
+
+    mockPathname = '/analyses';
+    await renderDetail();
+    expectActiveItem('/analyses', '/articles');
+  });
 
   test('desktop shows a few primary links plus one grouped "more" menu', () => {
     const desktop = container.querySelector('.xl\\:ml-8');

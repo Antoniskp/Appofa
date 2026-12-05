@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -35,6 +35,7 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import DropdownMenu from '@/components/ui/DropdownMenu';
 import LoginLink from '@/components/ui/LoginLink';
 import NotificationBell from '@/components/notifications/NotificationBell';
+import { AnalysisArticleNavigationContext } from '@/components/layout/AnalysisArticleNavigation';
 
 export default function TopNav() {
   const tNav = useTranslations('nav');
@@ -46,10 +47,12 @@ export default function TopNav() {
   const { user, loading, logout } = useAuth();
   const { canAccessAdmin } = usePermissions();
   const pathname = usePathname();
+  const { analysisArticlePath } = useContext(AnalysisArticleNavigationContext);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDesktopUserMenuOpen, setIsDesktopUserMenuOpen] = useState(false);
 
-  const isPathActive = (path) => pathname === path || pathname.startsWith(path + '/');
+  const activePathname = analysisArticlePath && pathname === analysisArticlePath ? '/analyses' : pathname;
+  const isPathActive = (path) => activePathname === path || activePathname?.startsWith(path + '/');
   const isActive = (path) => (isPathActive(path) ? 'text-blue-600 border-b-2 border-blue-600' : '');
   const isMobileActive = (path) => (isPathActive(path) ? 'text-blue-700 bg-blue-50 font-semibold' : '');
 

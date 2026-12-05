@@ -35,13 +35,14 @@ describe('Poll presentation', () => {
   });
   test('chart interactions highlight the correct legend entry, retaining colors when sorted', async () => {
     await act(async () => root.render(<Results poll={poll} />));
-    const originalColors = [...mockChartProps.data.datasets[0].backgroundColor];
-    await act(async () => mockChartProps.options.onClick(null, [{ index: 1 }]));
+    expect(mockChartProps.data.labels[0]).toBe('Νέα Δημοκρατία');
+    const leadingColor = mockChartProps.data.datasets[0].backgroundColor[0];
+    await act(async () => mockChartProps.options.onClick(null, [{ index: 0 }]));
     expect(container.querySelector('button[aria-label^="Νέα Δημοκρατία:"]').getAttribute('aria-pressed')).toBe('true');
     await act(async () => container.querySelector('button[aria-label="Εναλλαγή σειράς ταξινόμησης"]').click());
-    expect(mockChartProps.data.labels[0]).toBe('Νέα Δημοκρατία');
-    expect(mockChartProps.data.datasets[0].backgroundColor[0]).toBe(originalColors[1]);
-    await act(async () => mockChartProps.options.onHover(null, [{ index: 1 }]));
+    expect(mockChartProps.data.labels[0]).toBe('ΠΑΣΟΚ');
+    expect(mockChartProps.data.datasets[0].backgroundColor[1]).toBe(leadingColor);
+    await act(async () => mockChartProps.options.onHover(null, [{ index: 0 }]));
     expect(container.querySelector('button[aria-label^="ΠΑΣΟΚ:"]').getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -80,5 +81,26 @@ describe('Poll presentation', () => {
     } finally {
       formatter.mockRestore();
     }
+  });
+
+  test('ranks the account and guest results independently and keeps option colors tied to ballot order', async () => {
+    const rankedPoll = {
+      id: 46,
+      type: 'complex',
+      visibility: 'public',
+      voteRestriction: 'anyone',
+      options: [
+        { id: 1, text: 'First option', voteCount: 6, authenticatedVotes: 1 },
+        { id: 2, text: 'Second option', voteCount: 4, authenticatedVotes: 4 },
+      ],
+    };
+    await act(async () => root.render(<Results poll={rankedPoll} />));
+    const [account, guest] = container.querySelectorAll('section');
+    const accountFirst = account.querySelector('li');
+    const guestFirst = guest.querySelector('li');
+    expect(accountFirst.textContent).toContain('Second option');
+    expect(guestFirst.textContent).toContain('First option');
+    expect(accountFirst.querySelector('[aria-hidden="true"] > div').style.backgroundColor)
+      .toBe(guest.querySelector('li:last-child [aria-hidden="true"] > div').style.backgroundColor);
   });
 });

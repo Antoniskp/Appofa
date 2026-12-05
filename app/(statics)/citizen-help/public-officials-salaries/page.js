@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import StaticPageLayout from '@/components/StaticPageLayout';
+import { civicToolsPath } from '../../education/digital-tools/tools';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -354,8 +355,8 @@ export default function PublicOfficialsSalariesPage() {
         </div>
         <p className="text-sm text-gray-600 mt-4">
           Θέλετε να ψάξετε αποφάσεις και αναθέσεις πιο εύκολα; Δείτε τα{' '}
-          <Link href="/citizen-help/civic-tools" className="text-blue-600 hover:underline">
-            Εργαλεία Πολιτών
+          <Link href={civicToolsPath} className="text-blue-600 hover:underline">
+            Εργαλεία διαφάνειας
           </Link>{' '}
           (MizAI, OpenCouncil κ.ά.).
         </p>

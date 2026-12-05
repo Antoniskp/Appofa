@@ -1656,6 +1656,9 @@
     "title": "Ψηφοφορίες",
     "vote": "Ψηφίστε",
     "results": "Αποτελέσματα",
+    "choose_option": "Διάλεξε μία επιλογή",
+    "numbered_option": "Επιλογή {number}",
+    "option_info": "Περισσότερες πληροφορίες",
     "vote_breakdown": {
       "account": "Ψήφοι με λογαριασμό",
       "guest": "Ψήφοι χωρίς λογαριασμό",

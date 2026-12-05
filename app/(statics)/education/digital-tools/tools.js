@@ -1,4 +1,5 @@
 export const directoryPath = '/education/digital-tools';
+export const civicToolsPath = `${directoryPath}?category=civic&country=GR#directory`;
 export const reviewedOn = '2026-11-23';
 
 export const tools = [
@@ -129,5 +130,37 @@ export const tools = [
     id: 'perplexity', name: 'Perplexity', category: 'ai', model: 'freemium',
     domain: 'perplexity.ai', url: 'https://www.perplexity.ai/', logo: 'perplexity.png', tint: '#e9f4f2',
     sources: [['pricing', 'https://www.perplexity.ai/hub'], ['planDetails', 'https://www.perplexity.ai/help-center/en/articles/11187416-which-perplexity-subscription-plan-is-right-for-you']],
+  },
+  {
+    id: 'mizai', name: 'MizAI', category: 'civic', countries: ['GR'], model: 'independent',
+    domain: 'mizai.gr', url: 'https://mizai.gr/', tint: '#e9f1fb',
+  },
+  {
+    id: 'opencouncil', name: 'OpenCouncil', category: 'civic', countries: ['GR'], model: 'independent',
+    domain: 'opencouncil.gr', url: 'https://opencouncil.gr/', tint: '#edf4eb',
+  },
+  {
+    id: 'vouliwatch', name: 'Vouliwatch', category: 'civic', countries: ['GR'], model: 'independent',
+    domain: 'vouliwatch.gr', url: 'https://vouliwatch.gr/', tint: '#f0ebf9',
+  },
+  {
+    id: 'imedd', name: 'iMEdD Lab', category: 'civic', countries: ['GR'], model: 'nonprofit',
+    domain: 'lab.imedd.org', url: 'https://lab.imedd.org/', tint: '#f8ece3',
+  },
+  {
+    id: 'diavgeia', name: 'Διαύγεια', category: 'civic', countries: ['GR'], model: 'publicService',
+    domain: 'diavgeia.gov.gr', url: 'https://diavgeia.gov.gr/', tint: '#e9f1fb',
+  },
+  {
+    id: 'kimdis', name: 'ΚΗΜΔΗΣ', category: 'civic', countries: ['GR'], model: 'publicService',
+    domain: 'portal.eprocurement.gov.gr', url: 'https://portal.eprocurement.gov.gr/', tint: '#edf4eb',
+  },
+  {
+    id: 'opengov', name: 'OpenGov.gr', category: 'civic', countries: ['GR'], model: 'publicService',
+    domain: 'opengov.gr', url: 'https://www.opengov.gr/', tint: '#f0ebf9',
+  },
+  {
+    id: 'parliament', name: 'Βουλή των Ελλήνων', category: 'civic', countries: ['GR'], model: 'publicService',
+    domain: 'hellenicparliament.gr', url: 'https://www.hellenicparliament.gr/', tint: '#f8ece3',
   },
 ];

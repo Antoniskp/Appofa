@@ -1656,6 +1656,9 @@
     "title": "Sondaje",
     "vote": "Votează",
     "results": "Rezultate",
+    "choose_option": "Alege o opțiune",
+    "numbered_option": "Opțiunea {number}",
+    "option_info": "Mai multe informații",
     "vote_breakdown": {
       "account": "Voturi cu cont",
       "guest": "Voturi fără cont",

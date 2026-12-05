@@ -4,17 +4,9 @@ import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import styles from './services.module.css';
 
 export function ServiceLogo({ service }) {
-  const [file, width, height] = service.logo;
-
   return (
     <span className={styles.logo} data-inverse={service.inverseLogo || undefined}>
-      <Image
-        src={`/images/digital-services/${file}`}
-        alt=""
-        width={width}
-        height={height}
-        unoptimized
-      />
+      <Image src={service.logo} alt="" unoptimized />
     </span>
   );
 }

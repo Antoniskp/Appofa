@@ -6,7 +6,7 @@ import { getPollOptionColor } from '@/lib/poll-chart-colors';
 import { getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
 
 import { useState, useRef, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Bar, Pie, Doughnut } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -73,7 +73,7 @@ function SplitPollResults({ poll, canEdit }) {
 
   return (
     <div className="space-y-4">
-      <PollVoteBreakdown poll={poll} groups={groups} showPublicVoters />
+      <PollVoteBreakdown poll={poll} groups={groups} showPublicVoters rankOptions />
       {selectedGroup && !(poll.type === 'binary' && poll.options.length === 2) && (
         <details className="rounded-lg border border-gray-200 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-gray-700">{t('vote_breakdown.charts')}</summary>
@@ -98,9 +98,12 @@ function SplitPollResults({ poll, canEdit }) {
 }
 
 function PollChartResults({ poll, canEdit, group, groupLabel }) {
+  const t = useTranslations('polls');
+  const format = useFormatter();
+  const showRankingFirst = !group;
   const [chartType, setChartType] = useState('doughnut'); // 'bar', 'pie', 'doughnut'
   const [highlightedId, setHighlightedId] = useState(null);
-  const [sortByVotes, setSortByVotes] = useState(false);
+  const [sortByVotes, setSortByVotes] = useState(showRankingFirst);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isExportingJson, setIsExportingJson] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -125,10 +128,10 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
   
   if (totalVotes === 0) return <p className="text-sm text-gray-600">Δεν έχουν καταχωριστεί ακόμη ψήφοι. Τα αποτελέσματα θα εμφανιστούν μετά την πρώτη συμμετοχή.</p>;
 
-  const optionsWithStats = options.map(option => ({
+  const optionsWithStats = options.map((option, index) => ({
     ...option,
+    label: option.text || option.displayText || t('numbered_option', { number: index + 1 }),
     voteCount: option.voteCount || 0,
-    percentage: totalVotes > 0 ? ((option.voteCount || 0) / totalVotes * 100).toFixed(1) : 0,
   }));
   
   // Sort by vote count descending only when sortByVotes is enabled
@@ -145,7 +148,7 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
     : chartBorderColors;
 
   const chartData = {
-    labels: optionsWithStats.map(opt => opt.text.length > 30 ? opt.text.slice(0, 30) + '…' : opt.text),
+    labels: optionsWithStats.map(opt => opt.label.length > 30 ? opt.label.slice(0, 30) + '…' : opt.label),
     datasets: [
       {
         label: groupLabel || 'Ψήφοι',
@@ -187,7 +190,7 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
         callbacks: {
           title: function(contexts) {
             const index = contexts[0]?.dataIndex;
-            return optionsWithStats[index]?.text ?? contexts[0]?.label ?? '';
+            return optionsWithStats[index]?.label ?? contexts[0]?.label ?? '';
           },
           label: function(context) {
             const value = context.parsed.y;
@@ -284,178 +287,17 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
   };
   
   const isBinaryPoll = poll.type === 'binary' && options.length === 2;
+  const hasAudienceTotals = poll.authenticatedVoteCount !== undefined && poll.unauthenticatedVoteCount !== undefined;
+  const population = poll.location?.population_override ?? poll.location?.population;
+  const populationShare = !group && population > 0 ? Math.round(totalVotes / population * 100) : null;
 
-  return (
-    <div className="space-y-6">
-      {/* Binary poll — special split-bar view */}
-      {isBinaryPoll && (
-        <>
-          <BinarySplitBar options={optionsWithStats} totalVotes={totalVotes} useCustomColors={poll.useCustomColors} />
-          {poll.authenticatedVoteCount !== undefined && poll.unauthenticatedVoteCount !== undefined && (
-            <div className="bg-white border border-gray-200 rounded-lg px-6 py-4">
-              <div className="text-sm text-gray-600">
-                <div className="flex justify-between">
-                  <span>Συνδεδεμένοι χρήστες:</span>
-                  <span className="font-medium">{poll.authenticatedVoteCount}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Ανώνυμες ψήφοι:</span>
-                  <span className="font-medium">{poll.unauthenticatedVoteCount}</span>
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* Chart Type Toggle, Chart Display, and Detailed Results — only for non-binary polls */}
-      {!isBinaryPoll && (
-        <>
-      {/* Chart Type Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <button
-            onClick={() => setChartType('bar')}
-            aria-pressed={chartType === 'bar'}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              chartType === 'bar'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
-            Ράβδοι
-          </button>
-          <button
-            onClick={() => setChartType('pie')}
-            aria-pressed={chartType === 'pie'}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              chartType === 'pie'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
-            Πίτα
-          </button>
-          <button
-            onClick={() => setChartType('doughnut')}
-            aria-pressed={chartType === 'doughnut'}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              chartType === 'doughnut'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
-            Ντόνατς
-          </button>
-        </div>
-        
-        {/* Export controls */}
-        <div className="flex flex-col items-end gap-1">
-          {exportError && (
-            <p className="text-xs text-red-600">{exportError}</p>
-          )}
-          {canEdit ? (
-            <div className="relative" ref={exportMenuRef}>
-              <button
-                onClick={() => setExportMenuOpen(prev => !prev)}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition text-sm font-medium"
-              >
-                <ArrowDownTrayIcon className="h-4 w-4" />
-                Εξαγωγή
-                <ChevronDownIcon className="h-3 w-3" />
-              </button>
-              {exportMenuOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
-                  <button
-                    onClick={handleExportChart}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-t-md"
-                  >
-                    Εξαγωγή ως PNG
-                  </button>
-                  <button
-                    onClick={handleExportJson}
-                    disabled={isExportingJson}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-b-md disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isExportingJson ? 'Γίνεται λήψη...' : 'Εξαγωγή δεδομένων (JSON)'}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              onClick={handleExportChart}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition text-sm font-medium"
-            >
-              <ArrowDownTrayIcon className="h-4 w-4" />
-              Εξαγωγή
-            </button>
-          )}
-        </div>
-      </div>
-      
-      <p className="text-sm font-semibold text-gray-600">{totalVotes.toLocaleString('el-GR')} ψήφοι συνολικά</p>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-      {/* Chart Display */}
-      <div className="bg-white border border-gray-200 rounded-lg p-4 lg:sticky lg:top-24">
-        <div style={{ height: chartType === 'bar' ? '440px' : '320px' }}>
-          {totalVotes === 0 && <p className="text-center text-sm text-gray-500">Δεν έχουν καταχωριστεί ακόμη ψήφοι.</p>}
-          {chartType === 'bar' && <Bar ref={chartRef} data={chartData} options={barOptions} />}
-          {chartType === 'pie' && <Pie ref={chartRef} data={chartData} options={pieOptions} />}
-          {chartType === 'doughnut' && <Doughnut ref={chartRef} data={chartData} options={pieOptions} />}
-        </div>
-      </div>
-      
-      {/* Detailed Results Table */}
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-        <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-wrap gap-2 items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900">Ανάλυση αποτελεσμάτων</h3>
-          <button
-            onClick={() => setSortByVotes(prev => !prev)}
-            aria-pressed={sortByVotes}
-            aria-label="Εναλλαγή σειράς ταξινόμησης"
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition ${
-              sortByVotes
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
-            {sortByVotes ? 'Κατά ψήφους' : 'Αρχική σειρά'}
-          </button>
-        </div>
-        
-        <div className="divide-y divide-gray-200">
-          {optionsWithStats.map((option, index) => {
-            return (
-              <div key={option.id} className={`px-3 py-2 transition ${highlightedId === option.id ? 'bg-blue-50 ring-2 ring-inset ring-blue-500' : ''}`}>
-                <button type="button" className="w-full text-left focus-visible:outline-blue-600" onMouseEnter={() => highlightOption(option, index)} onFocus={() => highlightOption(option, index)} onClick={() => highlightOption(option, index)} aria-label={`${option.text}: ${option.percentage}%, ${option.voteCount} ψήφοι`} aria-pressed={highlightedId === option.id}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: chartBackgroundColors[index] }} />
-                    <PollOptionLogo poll={poll} option={option} />
-                    <span className="font-medium text-gray-900">{option.text}</span>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-lg font-bold text-gray-900">{option.voteCount}</div>
-                    <div className="text-sm text-gray-500">{option.percentage}%</div>
-                  </div>
-                </div>
-                </button>
-                {!group && <PublicVoters voters={option.publicVoters || []} />}
-              </div>
-            );
-          })}
-        </div>
-        
-        {/* Total Votes Summary */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-          <div className="flex justify-between items-center">
-            <span className="font-semibold text-gray-700">Σύνολο Ψήφων:</span>
-            <span className="text-xl font-bold text-blue-600">{totalVotes}</span>
-          </div>
-          
-          {poll.authenticatedVoteCount !== undefined && poll.unauthenticatedVoteCount !== undefined && (
-            <div className="mt-2 text-sm text-gray-600">
+  if (isBinaryPoll) {
+    return (
+      <div className="space-y-4">
+        <BinarySplitBar options={optionsWithStats} totalVotes={totalVotes} useCustomColors={poll.useCustomColors} />
+        {hasAudienceTotals && (
+          <div className="bg-white border border-gray-200 rounded-lg px-6 py-4">
+            <div className="text-sm text-gray-600">
               <div className="flex justify-between">
                 <span>Συνδεδεμένοι χρήστες:</span>
                 <span className="font-medium">{poll.authenticatedVoteCount}</span>
@@ -465,22 +307,184 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
                 <span className="font-medium">{poll.unauthenticatedVoteCount}</span>
               </div>
             </div>
-          )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
-          {!group && (() => {
-            const effectivePopulation = poll.location?.population_override ?? poll.location?.population;
-            if (!effectivePopulation || effectivePopulation <= 0 || totalVotes === 0) return null;
-            const pct = Math.round(totalVotes / effectivePopulation * 100);
-            return (
-              <p className="mt-3 text-sm text-gray-600 border-t border-gray-200 pt-2">
-                <span className="font-semibold text-gray-800">{pct}%</span> του πληθυσμού της τοποθεσίας έχει ψηφίσει.
-              </p>
-            );
-          })()}
+  const chartControls = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setChartType('bar')}
+          aria-pressed={chartType === 'bar'}
+          className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+            chartType === 'bar'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+          }`}
+        >
+          Ράβδοι
+        </button>
+        <button
+          onClick={() => setChartType('pie')}
+          aria-pressed={chartType === 'pie'}
+          className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+            chartType === 'pie'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+          }`}
+        >
+          Πίτα
+        </button>
+        <button
+          onClick={() => setChartType('doughnut')}
+          aria-pressed={chartType === 'doughnut'}
+          className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+            chartType === 'doughnut'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+          }`}
+        >
+          Ντόνατς
+        </button>
+      </div>
+
+      {/* Export controls */}
+      <div className="flex flex-col items-end gap-1">
+        {exportError && (
+          <p className="text-xs text-red-600">{exportError}</p>
+        )}
+        {canEdit ? (
+          <div className="relative" ref={exportMenuRef}>
+            <button
+              onClick={() => setExportMenuOpen(prev => !prev)}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition text-sm font-medium"
+            >
+              <ArrowDownTrayIcon className="h-4 w-4" />
+              Εξαγωγή
+              <ChevronDownIcon className="h-3 w-3" />
+            </button>
+            {exportMenuOpen && (
+              <div className="absolute right-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
+                <button
+                  onClick={handleExportChart}
+                  className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-t-md"
+                >
+                  Εξαγωγή ως PNG
+                </button>
+                <button
+                  onClick={handleExportJson}
+                  disabled={isExportingJson}
+                  className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-b-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isExportingJson ? 'Γίνεται λήψη...' : 'Εξαγωγή δεδομένων (JSON)'}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            onClick={handleExportChart}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition text-sm font-medium"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" />
+            Εξαγωγή
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  const chart = (
+    <div className="min-w-0 rounded-xl border border-brand-border bg-white p-3 sm:p-4">
+      <div style={{ height: chartType === 'bar' ? '440px' : '320px' }}>
+        {chartType === 'bar' && <Bar ref={chartRef} data={chartData} options={barOptions} />}
+        {chartType === 'pie' && <Pie ref={chartRef} data={chartData} options={pieOptions} />}
+        {chartType === 'doughnut' && <Doughnut ref={chartRef} data={chartData} options={pieOptions} />}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {!showRankingFirst && chartControls}
+      <div className={showRankingFirst ? undefined : 'grid items-start gap-4 lg:grid-cols-2'}>
+        {!showRankingFirst && chart}
+        <div className="overflow-hidden rounded-xl border border-brand-border bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-ivory px-4 py-2.5">
+            <h3 className="text-sm font-semibold text-charcoal">{t('vote_breakdown.count', { count: totalVotes })}</h3>
+            <button
+              type="button"
+              onClick={() => setSortByVotes(prev => !prev)}
+              aria-pressed={sortByVotes}
+              aria-label="Εναλλαγή σειράς ταξινόμησης"
+              className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-blue-700 hover:bg-blue-100"
+            >
+              {sortByVotes ? 'Κατά ψήφους' : 'Αρχική σειρά'}
+            </button>
+          </div>
+
+          <ul className="divide-y divide-brand-border">
+            {optionsWithStats.map((option, index) => {
+              const share = option.voteCount / totalVotes;
+              const percentage = format.number(share, { style: 'percent', maximumFractionDigits: 1 });
+              const voteCount = t('vote_breakdown.count', { count: option.voteCount });
+              return (
+                <li key={option.id} className={`px-4 py-3 transition ${highlightedId === option.id ? 'bg-blue-50 ring-2 ring-inset ring-blue-500' : ''}`}>
+                  <button
+                    type="button"
+                    className="w-full text-left focus-visible:outline-blue-600"
+                    onMouseEnter={() => highlightOption(option, index)}
+                    onFocus={() => highlightOption(option, index)}
+                    onClick={() => highlightOption(option, index)}
+                    aria-label={`${option.label}: ${percentage}, ${voteCount}`}
+                    aria-pressed={highlightedId === option.id}
+                  >
+                    <span className="flex items-start justify-between gap-3 text-sm">
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-charcoal">
+                        <PollOptionLogo poll={poll} option={option} />
+                        <span className="[overflow-wrap:anywhere]">{option.label}</span>
+                      </span>
+                      <span className="shrink-0 text-right tabular-nums text-gray-600">
+                        <strong className="text-charcoal">{percentage}</strong>
+                        {' · '}{voteCount}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-gray-100">
+                      <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, backgroundColor: chartBorderColors[index] }} />
+                    </span>
+                  </button>
+                  {!group && <PublicVoters voters={option.publicVoters} />}
+                </li>
+              );
+            })}
+          </ul>
+
+          {(hasAudienceTotals || populationShare !== null) && (
+            <div className="space-y-2 border-t border-brand-border bg-ivory px-4 py-3 text-sm text-gray-600">
+              {hasAudienceTotals && (
+                <dl>
+                  <div className="flex justify-between gap-3">
+                    <dt>Συνδεδεμένοι χρήστες</dt><dd className="tabular-nums">{poll.authenticatedVoteCount}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt>Ανώνυμες ψήφοι</dt><dd className="tabular-nums">{poll.unauthenticatedVoteCount}</dd>
+                  </div>
+                </dl>
+              )}
+              {populationShare !== null && (
+                <p><strong className="text-charcoal">{populationShare}%</strong> του πληθυσμού της τοποθεσίας έχει ψηφίσει.</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      </div>
-        </>
+      {showRankingFirst && (
+        <details className="rounded-xl border border-brand-border p-3 sm:p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-blue-800">{t('vote_breakdown.charts')}</summary>
+          <div className="mt-4 space-y-3">{chartControls}{chart}</div>
+        </details>
       )}
     </div>
   );
@@ -491,89 +495,36 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
  * Shows a full-width horizontal bar split proportionally between the two options.
  */
 function BinarySplitBar({ options, totalVotes, useCustomColors }) {
-  // Display in original order (order 0 = yes/agree, order 1 = no/disagree)
-  const sorted = [...options].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const [opt1, opt2] = sorted;
-
-  const pct1 = totalVotes > 0 ? parseFloat(opt1.percentage) : 50;
-  const pct2 = totalVotes > 0 ? parseFloat(opt2.percentage) : 50;
-
-  const color1 = (useCustomColors && opt1.color) ? opt1.color : null;
-  const color2 = (useCustomColors && opt2.color) ? opt2.color : null;
+  const t = useTranslations('polls');
+  const format = useFormatter();
+  const sides = [...options].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 lg:sticky lg:top-24">
-      <h3 className="text-base font-semibold text-gray-700 mb-4 text-center">Αποτέλεσμα</h3>
-
-      {/* Labels */}
-      <div className="flex justify-between text-sm font-medium mb-2">
-        <span
-          className={color1 ? undefined : 'text-green-600'}
-          style={color1 ? { color: color1 } : undefined}
-        >
-          {opt1.text}
-        </span>
-        <span
-          className={color2 ? undefined : 'text-red-600'}
-          style={color2 ? { color: color2 } : undefined}
-        >
-          {opt2.text}
-        </span>
+    <div className="space-y-3 rounded-xl border border-brand-border p-4">
+      <h3 className="text-sm font-semibold text-charcoal">{t('vote_breakdown.count', { count: totalVotes })}</h3>
+      <div aria-hidden="true" className="flex h-3 overflow-hidden rounded-full bg-gray-100">
+        {sides.map((option, index) => (
+          <span
+            key={option.id}
+            style={{
+              width: `${option.voteCount / totalVotes * 100}%`,
+              backgroundColor: (useCustomColors && option.color) || (index === 0 ? '#15803d' : '#dc2626'),
+            }}
+          />
+        ))}
       </div>
-
-      {/* Split bar */}
-      <div className="flex w-full h-8 rounded-full overflow-hidden">
-        <div
-          className={color1
-            ? 'flex items-center justify-center text-white text-xs font-bold transition-all duration-500'
-            : 'bg-green-500 flex items-center justify-center text-white text-xs font-bold transition-all duration-500'}
-          style={{ width: `${pct1}%`, ...(color1 ? { backgroundColor: color1 } : {}) }}
-        >
-          {pct1 > 8 && `${pct1}%`}
-        </div>
-        <div
-          className={color2
-            ? 'flex items-center justify-center text-white text-xs font-bold transition-all duration-500'
-            : 'bg-red-500 flex items-center justify-center text-white text-xs font-bold transition-all duration-500'}
-          style={{ width: `${pct2}%`, ...(color2 ? { backgroundColor: color2 } : {}) }}
-        >
-          {pct2 > 8 && `${pct2}%`}
-        </div>
-      </div>
-
-      {/* Percentages below */}
-      <div className="flex justify-between text-sm mt-2">
-        <span
-          className={color1 ? 'font-bold' : 'font-bold text-green-600'}
-          style={color1 ? { color: color1 } : undefined}
-        >
-          {pct1}%
-        </span>
-        <span
-          className={color2 ? 'font-bold' : 'font-bold text-red-600'}
-          style={color2 ? { color: color2 } : undefined}
-        >
-          {pct2}%
-        </span>
-      </div>
-
-      {(opt1.publicVoters?.length > 0 || opt2.publicVoters?.length > 0) && (
-        <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
-          <div>
-            <div className="text-xs font-semibold text-gray-500 mb-1">{opt1.text}</div>
-            <PublicVoters voters={opt1.publicVoters || []} />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-gray-500 mb-1">{opt2.text}</div>
-            <PublicVoters voters={opt2.publicVoters || []} />
-          </div>
-        </div>
-      )}
-
-      {/* Total votes */}
-      <div className="text-center text-sm text-gray-500 mt-3">
-        {totalVotes} {totalVotes === 1 ? 'ψήφος' : 'ψήφοι'} συνολικά
-      </div>
+      <ul className="grid grid-cols-2 gap-3 text-sm">
+        {sides.map(option => (
+          <li key={option.id} className="min-w-0 last:text-right">
+            <div className="font-semibold text-charcoal [overflow-wrap:anywhere]">{option.label}</div>
+            <div className="tabular-nums text-gray-600">
+              <strong className="text-charcoal">{format.number(option.voteCount / totalVotes, { style: 'percent', maximumFractionDigits: 1 })}</strong>
+              {' · '}{t('vote_breakdown.count', { count: option.voteCount })}
+            </div>
+            <PublicVoters voters={option.publicVoters} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

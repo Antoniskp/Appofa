@@ -37,52 +37,60 @@ export function PollVoteGroupTotals({ groups, className = '' }) {
   );
 }
 
-export default function PollVoteBreakdown({ poll, groups, showPublicVoters = false }) {
+export default function PollVoteBreakdown({ poll, groups, showPublicVoters = false, rankOptions = false }) {
   const t = useTranslations('polls');
   const format = useFormatter();
 
   if (!groups) return <p className="text-sm text-gray-600">{t('vote_breakdown.unavailable')}</p>;
 
+  const rankByVotes = rankOptions && poll.type !== 'binary';
+  const showSideBySide = !rankByVotes || groups.every(group => group.totalVotes > 0);
+
   return (
-    <div className="grid items-start gap-4 sm:grid-cols-2">
-      {groups.map(({ key, options, totalVotes }) => (
-        <section key={key} aria-label={t(`vote_breakdown.${key}`)} className="min-w-0 overflow-hidden rounded-xl border border-gray-200">
-          <div className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3 ${key === 'account' ? 'bg-blue-50 text-blue-950' : 'bg-gray-50 text-gray-900'}`}>
-            <h3 className="text-base font-semibold">{t(`vote_breakdown.${key}`)}</h3>
-            <span className="text-sm tabular-nums">{t('vote_breakdown.count', { count: totalVotes })}</span>
-          </div>
-          {totalVotes === 0 ? (
-            <p className="border-t border-gray-200 px-4 py-4 text-sm text-gray-600">{t(`vote_breakdown.${key}_empty`)}</p>
-          ) : (
-            <ul className="divide-y divide-gray-200 border-t border-gray-200">
-              {options.map((option, index) => {
-                const share = option.voteCount / totalVotes;
-                const color = poll.type === 'binary' && !poll.useCustomColors
-                  ? (index === 0 ? '#15803d' : '#dc2626')
-                  : getPollOptionColor(poll, option, index);
-                return (
-                  <li key={option.id} className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-3 text-sm">
-                      <div className="flex min-w-0 items-center gap-2 font-medium text-gray-900">
-                        <PollOptionLogo poll={poll} option={option} />
-                        <span className="break-words [overflow-wrap:anywhere]">{option.text || option.displayText}</span>
+    <div className={`grid items-start gap-4 ${showSideBySide ? 'sm:grid-cols-2' : ''}`}>
+      {groups.map(({ key, options, totalVotes }) => {
+        const rows = options.map((option, index) => ({ option, index }));
+        if (rankByVotes) rows.sort((a, b) => b.option.voteCount - a.option.voteCount);
+
+        return (
+          <section key={key} aria-label={t(`vote_breakdown.${key}`)} className="min-w-0 overflow-hidden rounded-xl border border-brand-border">
+            <div className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3 ${key === 'account' ? 'bg-blue-50 text-blue-950' : 'bg-gray-50 text-gray-900'}`}>
+              <h3 className="text-base font-semibold">{t(`vote_breakdown.${key}`)}</h3>
+              <span className="text-sm tabular-nums">{t('vote_breakdown.count', { count: totalVotes })}</span>
+            </div>
+            {totalVotes === 0 ? (
+              <p className="border-t border-gray-200 px-4 py-4 text-sm text-gray-600">{t(`vote_breakdown.${key}_empty`)}</p>
+            ) : (
+              <ul className="divide-y divide-gray-200 border-t border-gray-200">
+                {rows.map(({ option, index }) => {
+                  const share = option.voteCount / totalVotes;
+                  const color = poll.type === 'binary' && !poll.useCustomColors
+                    ? (index === 0 ? '#15803d' : '#dc2626')
+                    : getPollOptionColor(poll, option, index);
+                  return (
+                    <li key={option.id} className="px-4 py-3">
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <div className="flex min-w-0 items-center gap-2 font-medium text-gray-900">
+                          <PollOptionLogo poll={poll} option={option} />
+                          <span className="break-words [overflow-wrap:anywhere]">{option.text || option.displayText || t('numbered_option', { number: index + 1 })}</span>
+                        </div>
+                        <span className="shrink-0 text-right tabular-nums text-gray-600">
+                          <strong className="text-gray-900">{format.number(share, { style: 'percent', maximumFractionDigits: 1 })}</strong>
+                          {' · '}{t('vote_breakdown.count', { count: option.voteCount })}
+                        </span>
                       </div>
-                      <span className="shrink-0 text-right tabular-nums text-gray-600">
-                        <strong className="text-gray-900">{format.number(share, { style: 'percent', maximumFractionDigits: 1 })}</strong>
-                        {' · '}{t('vote_breakdown.count', { count: option.voteCount })}
-                      </span>
-                    </div>
-                    <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
-                      <div className="h-full rounded-full" style={{ width: `${share * 100}%`, backgroundColor: color }} />
-                    </div>
-                    {showPublicVoters && <PublicVoters voters={option.publicVoters} />}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      ))}
+                      <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-full rounded-full" style={{ width: `${share * 100}%`, backgroundColor: color }} />
+                      </div>
+                      {showPublicVoters && <PublicVoters voters={option.publicVoters} />}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

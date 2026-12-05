@@ -14,6 +14,7 @@ import {
   BookmarkIcon,
   ShareIcon,
   PrinterIcon,
+  ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import { BookmarkIcon as BookmarkIconSolid } from '@heroicons/react/24/solid';
 import { pollAPI, bookmarkAPI } from '@/lib/api';
@@ -198,7 +199,7 @@ export default function PollDetailPage({ initialPoll = null }) {
 
   if (loading && !poll) {
     return (
-      <div className="bg-gray-50 min-h-screen py-8">
+      <div className="bg-ivory min-h-screen py-8">
         <div className="app-container max-w-4xl">
           <SkeletonLoader type="card" count={1} />
           <div className="mt-6">
@@ -211,7 +212,7 @@ export default function PollDetailPage({ initialPoll = null }) {
 
   if (!poll) {
     return (
-      <div className="bg-gray-50 min-h-screen py-8">
+      <div className="bg-ivory min-h-screen py-8">
         <div className="app-container max-w-4xl">
           <EmptyState
             type="error"
@@ -227,77 +228,111 @@ export default function PollDetailPage({ initialPoll = null }) {
     );
   }
 
+  const isVotingIntention = poll.purpose === 'voting_intention';
+  const isPoliticalPoll = isVotingIntention || ['πολιτική', 'politics', 'politică'].includes(poll.category?.trim().toLowerCase());
+  const description = isVotingIntention ? '' : (poll.description || '').trim();
+  const [intro, ...context] = description.split(/\n\s*\n/);
+  const trimmedIntro = intro.length > 280 ? `${intro.slice(0, 280).trimEnd()}…` : intro;
+  const extraContext = intro.length > 280 ? description : context.join('\n\n');
+
   return (
     <>
-    <div className="bg-gray-50 min-h-screen py-8">
-      <div className="app-container max-w-4xl">
-        {/* Header */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-          <div className="mb-8">
-            <div className="flex flex-wrap gap-2 mb-4">
-              <Badge variant={poll.type === 'simple' ? 'primary' : 'purple'}>
-                {poll.type === 'simple' ? 'Απλή' : 'Σύνθετη'}
-              </Badge>
-              <Badge variant={isPollActive ? 'success' : 'gray'}>
-                {isPollActive ? 'Ενεργή' : 'Κλειστή'}
-              </Badge>
-              {poll.category && (
-                <Link href={buildTaxonomyHref('/polls', 'category', poll.category)} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                  <Badge variant="primary" className="cursor-pointer hover:opacity-90 transition-opacity">{poll.category}</Badge>
-                </Link>
-              )}
-              {Array.isArray(poll.tags) && poll.tags.length > 0 && (
-                poll.tags.filter(Boolean).map((tag) => (
-                  <Link key={tag} href={buildTaxonomyHref('/polls', 'tag', tag)} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <Badge variant="purple" size="md" className="cursor-pointer hover:opacity-90 transition-opacity">
-                      {tag}
-                    </Badge>
-                  </Link>
-                ))
-              )}
-              {poll.visibility === 'locals_only' && (
-                <Badge variant="orange">Τοπική</Badge>
+    <div className="min-h-screen bg-ivory py-5 sm:py-8">
+      <div className="app-container max-w-4xl space-y-5">
+        <header className="rounded-2xl border border-brand-border bg-[var(--surface-muted)] px-4 py-5 sm:px-7 sm:py-7">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {poll.category && (
+              <Link href={buildTaxonomyHref('/polls', 'category', poll.category)} className="text-sm font-semibold text-blue-800 hover:underline">
+                {poll.category}
+              </Link>
+            )}
+            <Badge variant={isPollActive ? 'success' : 'default'}>{isPollActive ? 'Ενεργή' : 'Κλειστή'}</Badge>
+            {poll.visibility === 'locals_only' && <Badge variant="orange">Τοπική</Badge>}
+          </div>
+          <h1 className="max-w-[32ch] break-words text-2xl font-bold leading-tight tracking-tight text-charcoal sm:text-4xl">{poll.title}</h1>
+          {description && (
+            <div className="mt-3 max-w-prose break-words text-sm leading-6 text-gray-700 sm:text-base sm:leading-7">
+              <p className="whitespace-pre-line">{trimmedIntro}</p>
+              {extraContext && (
+                <details className="mt-1">
+                  <summary className="w-fit cursor-pointer py-2 font-semibold text-blue-700">Διάβασε όλο το πλαίσιο πριν ψηφίσεις</summary>
+                  <p className="mt-1 whitespace-pre-wrap">{extraContext}</p>
+                </details>
               )}
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">{poll.title}</h1>
-            
-            {poll.description && poll.purpose !== 'voting_intention' && (
-              <div className="mb-4 text-gray-700">
-                <p className="text-base leading-7">{poll.description.split(/\n\s*\n/)[0].slice(0, 280)}{poll.description.split(/\n\s*\n/)[0].length > 280 ? '…' : ''}</p>
-                <details className="mt-3"><summary className="cursor-pointer min-h-11 py-2 font-semibold text-blue-700">Διάβασε όλο το πλαίσιο πριν ψηφίσεις</summary><p className="mt-3 whitespace-pre-wrap leading-7">{poll.description}</p></details>
-              </div>
-            )}
-            
-            <PollAttachments attachments={poll.attachments} />
+          )}
+          {isPollActive && poll.deadline && (
+            <div className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+              <ClockIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>Λήγει: {formatDateTime(poll.deadline)}</span>
+            </div>
+          )}
+          <PollAttachments attachments={poll.attachments} />
+        </header>
 
-            {/* Meta Information with Share/Bookmark/Print */}
-            <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 border-t border-gray-200 pt-4">
+        {isPollActive && (
+          <details id="poll-ballot" tabIndex={-1} open={ballotOpen || !poll.userVote} onToggle={event => setBallotOpen(event.currentTarget.open)} className="group/ballot scroll-mt-24 rounded-2xl border border-brand-border bg-white px-4 sm:px-6">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-xl font-semibold text-charcoal [&::-webkit-details-marker]:hidden">
+              {poll.userVote ? 'Άλλαξε ψήφο' : 'Ψήφισε'}
+              <ChevronDownIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-copper transition-transform group-open/ballot:rotate-180" />
+            </summary>
+            <div className="pb-4 sm:pb-6"><PollVoting poll={poll} onVoteSuccess={handleVoteSuccess} /></div>
+          </details>
+        )}
+        {showResults && (
+          <section aria-labelledby="poll-results-heading" className="rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
+            <h2 id="poll-results-heading" className="text-xl font-semibold text-charcoal">Αποτελέσματα</h2>
+            <p className="mb-4 mt-2 text-sm leading-6 text-gray-600">
+              {isPollActive && isPoliticalPoll && <span>{t('diversityPollInvitation')} </span>}
+              {t('pollResultsScope')}
+            </p>
+            <PollResults poll={poll} canView={showResults} canEdit={canEdit} />
+          </section>
+        )}
+        {!showResults && !isPollActive && (
+          <div className="rounded-2xl border border-brand-border bg-white p-6 text-center">
+            <p className="text-gray-600">
+              Τα αποτελέσματα θα είναι διαθέσιμα {
+                poll.resultsVisibility === 'after_deadline' ? 'μετά την προθεσμία της δημοσκόπησης' :
+                poll.resultsVisibility === 'after_vote' ? 'αφού ψηφίσετε' :
+                'σύντομα'
+              }.
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-3 rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
               <div className="flex items-center gap-2">
                 <UserIcon className="h-4 w-4" />
                 <span>Δημιουργός: <strong>{creatorLabel}</strong></span>
               </div>
-              <span>•</span>
               <div className="flex items-center gap-2">
                 <CalendarIcon className="h-4 w-4" />
                 <span>Δημιουργήθηκε: {formatDate(poll.createdAt)}</span>
               </div>
-              {poll.deadline && (
-                <>
-                  <span>•</span>
-                  <div className="flex items-center gap-2">
-                    <ClockIcon className="h-4 w-4" />
-                    <span>Λήγει: {formatDateTime(poll.deadline)}</span>
-                  </div>
-                </>
+              {!isPollActive && poll.deadline && (
+                <div className="flex items-center gap-2">
+                  <ClockIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>Λήγει: {formatDateTime(poll.deadline)}</span>
+                </div>
               )}
-              <span>•</span>
               <div className="flex items-center gap-2">
                 <EyeIcon className="h-4 w-4" />
                 <span>Ορατότητα: <strong>{poll.visibility === 'public' ? 'Δημόσια' : poll.visibility === 'locals_only' ? 'Τοπική' : 'Μόνο Συνδεδεμένοι'}</strong></span>
               </div>
-              
-              {/* Share, Bookmark, Print buttons on the right */}
-              <div className="ml-auto flex gap-2">
+              <Badge>{poll.type === 'simple' ? 'Απλή' : poll.type === 'binary' ? 'Δυαδική' : 'Σύνθετη'}</Badge>
+            </div>
+            {Array.isArray(poll.tags) && poll.tags.some(Boolean) && (
+              <div className="flex flex-wrap gap-2">
+                {poll.tags.filter(Boolean).map(tag => (
+                  <Link key={tag} href={buildTaxonomyHref('/polls', 'tag', tag)} className="rounded-full hover:underline">
+                    <Badge variant="tag">{tag}</Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-3">
                 <TooltipIconButton
                   icon={ShareIcon}
                   tooltip="Κοινοποίηση δημοσκόπησης"
@@ -330,44 +365,12 @@ export default function PollDetailPage({ initialPoll = null }) {
                     onClick={() => router.push(`/polls/${poll.id}/edit`)}
                   />
                 )}
-              </div>
             </div>
-          </div>
+            {poll.visibility === 'public' && !poll.organizationId && <IssueFollowButton entityType="poll" entityId={poll.id} />}
         </div>
 
-        {poll.visibility === 'public' && !poll.organizationId && (<div className="mb-5"><IssueFollowButton entityType="poll" entityId={poll.id} /></div>)}
-        {isPollActive && (
-          <details id="poll-ballot" tabIndex={-1} open={ballotOpen || !poll.userVote} onToggle={event => setBallotOpen(event.currentTarget.open)} className="mb-6 scroll-mt-24 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
-            <summary className="cursor-pointer text-xl font-semibold text-gray-900">{poll.userVote ? 'Άλλαξε ψήφο' : 'Ψήφισε'}</summary>
-            <div className="mt-5"><PollVoting poll={poll} onVoteSuccess={handleVoteSuccess} /></div>
-          </details>
-        )}
-        {showResults && (
-          <section className="mb-6 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900">Αποτελέσματα</h2>
-            <p className="mb-4 text-sm leading-6 text-gray-600">
-              {isPollActive && <span>{t('diversityPollInvitation')} </span>}
-              {t('pollResultsScope')}
-            </p>
-            <PollResults poll={poll} canView={showResults} canEdit={canEdit} />
-          </section>
-        )}
-
-        {/* Results Not Available Message */}
-        {!showResults && !isPollActive && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
-            <p className="text-gray-600">
-              Τα αποτελέσματα θα είναι διαθέσιμα {
-                poll.resultsVisibility === 'after_deadline' ? 'μετά την προθεσμία της δημοσκόπησης' :
-                poll.resultsVisibility === 'after_vote' ? 'αφού ψηφίσετε' :
-                'σύντομα'
-              }.
-            </p>
-          </div>
-        )}
-
         {/* Comments */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
+        <div className="rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
           <CommentsThread
             entityType="poll"
             entityId={poll.id}

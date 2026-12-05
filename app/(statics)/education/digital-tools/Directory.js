@@ -25,20 +25,31 @@ function ToolCard({ tool, copy }) {
       <p className={styles.description}>{tool.description}</p>
       <div className={styles.model} data-model={tool.model}>{copy.models[tool.model]}</div>
       <dl className={styles.facts}>
-        <div>
-          <dt>{copy.price}</dt>
-          <dd>{tool.price}</dd>
-        </div>
-        <div>
-          <dt>{copy.analysis}</dt>
-          <dd>{tool.analysis}</dd>
-        </div>
+        {tool.useFor ? (
+          <div>
+            <dt>{copy.useFor}</dt>
+            <dd>{tool.useFor}</dd>
+          </div>
+        ) : (
+          <>
+            <div>
+              <dt>{copy.price}</dt>
+              <dd>{tool.price}</dd>
+            </div>
+            <div>
+              <dt>{copy.analysis}</dt>
+              <dd>{tool.analysis}</dd>
+            </div>
+          </>
+        )}
       </dl>
       <div className={styles.cardFoot}>
         <a className={styles.visit} href={tool.url} aria-label={`${tool.domain} · ${copy.visit} ${tool.name}`}>{tool.domain}</a>
-        <ul className={styles.sources}>
-          {tool.sources.map(([label, url]) => <li key={url}><a href={url}>{copy.sources[label]}</a></li>)}
-        </ul>
+        {tool.sources?.length > 0 && (
+          <ul className={styles.sources}>
+            {tool.sources.map(([label, url]) => <li key={url}><a href={url}>{copy.sources[label]}</a></li>)}
+          </ul>
+        )}
       </div>
     </article>
   );
@@ -57,7 +68,6 @@ function applyMarketPricing(tool, country, locale, copy) {
 }
 
 export default function Directory({ tools, copy, locale }) {
-  const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [preferredCountry, setPreferredCountry] = useState(null);
   const searchInput = useRef(null);
@@ -71,14 +81,17 @@ export default function Directory({ tools, copy, locale }) {
   const countryNames = new Intl.DisplayNames([locale], { type: 'region' });
   const supportedCountries = [...new Set(tools.flatMap(tool => tool.countries ?? []))];
   const countryLabels = Object.fromEntries(supportedCountries.map(code => [code, countryNames.of(code)]));
+  const categories = { all: copy.all, ...copy.categories };
+  const requestedCategory = searchParams.get('category');
+  const category = Object.hasOwn(categories, requestedCategory) ? requestedCategory : 'all';
   const requestedCountry = searchParams.get('country')?.trim().toUpperCase();
-  const market = isValidCountryCode(requestedCountry) ? requestedCountry : preferredCountry;
+  const defaultCountry = category === 'civic' ? 'GR' : preferredCountry;
+  const market = isValidCountryCode(requestedCountry) ? requestedCountry : defaultCountry;
   let country = 'international';
   if (requestedCountry === 'ALL') country = 'all';
   else if (requestedCountry !== 'INTERNATIONAL' && supportedCountries.includes(market)) country = market;
 
   const countryOptions = { ...countryLabels, international: copy.international, all: copy.allCountries };
-  const categories = { all: copy.all, ...copy.categories };
   const terms = normalize(query, locale).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const localTools = [];
   const internationalTools = [];
@@ -90,7 +103,7 @@ export default function Directory({ tools, copy, locale }) {
     const entry = applyMarketPricing(tool, country, locale, copy);
     const coverageLabel = tool.countries?.map(code => countryLabels[code]).join(', ') ?? copy.international;
     const searchable = normalize([
-      entry.name, entry.domain, entry.aliases, entry.description, entry.price,
+      entry.name, entry.domain, entry.aliases, entry.description, entry.price, entry.useFor,
       copy.categories[entry.category], copy.models[entry.model], coverageLabel,
     ].join(' '), locale);
     if (!terms.every(term => searchable.includes(term))) continue;
@@ -112,8 +125,17 @@ export default function Directory({ tools, copy, locale }) {
     window.history.pushState(null, '', url);
   }
 
+  function changeCategory(value) {
+    if (value === category) return;
+    const url = new URL(window.location.href);
+    if (value === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', value);
+    if (value === 'civic' && country !== 'all') url.searchParams.set('country', 'GR');
+    window.history.pushState(null, '', url);
+  }
+
   function clearFilters() {
-    setCategory('all');
+    changeCategory('all');
     setQuery('');
     searchInput.current.focus();
   }
@@ -139,7 +161,7 @@ export default function Directory({ tools, copy, locale }) {
         </div>
         <div className={styles.filters} role="group" aria-label={copy.filter}>
           {Object.entries(categories).map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={value === category} onClick={() => setCategory(value)}>{label}</button>
+            <button key={value} type="button" aria-pressed={value === category} onClick={() => changeCategory(value)}>{label}</button>
           ))}
         </div>
       </div>

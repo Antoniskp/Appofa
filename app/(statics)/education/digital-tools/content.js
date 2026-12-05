@@ -1,8 +1,10 @@
+import { civicContent } from './civic-content';
+
 const content = {
   en: {
     education: 'Education',
     title: 'Useful websites and apps',
-    intro: 'Explore local and international websites and apps. See what they do, what they cost and who pays for them.',
+    intro: 'Find websites and apps for everyday tasks and for following public decisions. See what they do, with pricing and funding details where available.',
     browse: 'Explore the directory',
     heading: 'Browse the directory',
     search: 'Search the directory',
@@ -21,10 +23,12 @@ const content = {
     visit: 'Visit',
     price: 'Pricing',
     analysis: 'How it’s funded',
+    useFor: 'When to use it',
+    suggest: 'Suggest a tool',
     checked: 'Sources checked',
     priceNote: 'Dollar amounts show US list prices. Taxes, local pricing and billing periods can affect the price you pay.',
-    categories: { travel: 'Travel', vehicles: 'Vehicles', property: 'Real estate', creative: 'Creative tools', weather: 'Weather', knowledge: 'Knowledge', ai: 'AI' },
-    models: { commission: 'Commission', listingFees: 'Listings and promotion', openSource: 'Open source', freemium: 'Free + paid plans', nonprofit: 'Nonprofit', research: 'Research service', publicService: 'Public service', advertising: 'Ads and referrals' },
+    categories: { travel: 'Travel', vehicles: 'Vehicles', property: 'Real estate', creative: 'Creative tools', weather: 'Weather', knowledge: 'Knowledge', ai: 'AI', civic: 'Civic transparency' },
+    models: { commission: 'Commission', listingFees: 'Listings and promotion', openSource: 'Open source', freemium: 'Free + paid plans', nonprofit: 'Nonprofit', research: 'Research service', publicService: 'Public service', advertising: 'Ads and referrals', independent: 'Independent' },
     sources: {
       fees: 'Airbnb service fees', partnerTerms: 'Accommodation agreement', earnings: 'Booking Holdings earnings',
       project: 'Software Freedom Conservancy', downloads: 'Official downloads', funding: 'Funding and donations',
@@ -141,7 +145,7 @@ const content = {
   el: {
     education: 'Εκπαίδευση',
     title: 'Χρήσιμοι ιστότοποι και εφαρμογές',
-    intro: 'Ανακάλυψε χρήσιμους ιστότοπους και εφαρμογές ανά χώρα ή διεθνώς. Δες τι προσφέρουν, πόσο κοστίζουν και ποιος πληρώνει.',
+    intro: 'Βρες ιστότοπους και εφαρμογές για καθημερινές ανάγκες και για να παρακολουθείς δημόσιες αποφάσεις. Δες τι προσφέρουν και, όπου υπάρχουν στοιχεία, πόσο κοστίζουν και πώς χρηματοδοτούνται.',
     browse: 'Εξερεύνησε τον κατάλογο',
     heading: 'Κατάλογος εργαλείων',
     search: 'Αναζήτηση στον κατάλογο',
@@ -160,10 +164,12 @@ const content = {
     visit: 'Επίσκεψη στο',
     price: 'Τιμές',
     analysis: 'Πώς χρηματοδοτείται',
+    useFor: 'Πότε είναι χρήσιμο',
+    suggest: 'Πρότεινε ένα εργαλείο',
     checked: 'Έλεγχος πηγών',
     priceNote: 'Οι τιμές σε δολάρια αφορούν τις ΗΠΑ. Οι φόροι, η χώρα και η περίοδος χρέωσης μπορούν να επηρεάσουν το τελικό κόστος.',
-    categories: { travel: 'Ταξίδια', vehicles: 'Οχήματα', property: 'Ακίνητα', creative: 'Δημιουργία', weather: 'Καιρός', knowledge: 'Γνώση', ai: 'Τεχνητή νοημοσύνη' },
-    models: { commission: 'Προμήθεια', listingFees: 'Αγγελίες και προώθηση', openSource: 'Ανοιχτός κώδικας', freemium: 'Δωρεάν + συνδρομές', nonprofit: 'Μη κερδοσκοπικό', research: 'Ερευνητική υπηρεσία', publicService: 'Δημόσια υπηρεσία', advertising: 'Διαφημίσεις και παραπομπές' },
+    categories: { travel: 'Ταξίδια', vehicles: 'Οχήματα', property: 'Ακίνητα', creative: 'Δημιουργία', weather: 'Καιρός', knowledge: 'Γνώση', ai: 'Τεχνητή νοημοσύνη', civic: 'Διαφάνεια & λογοδοσία' },
+    models: { commission: 'Προμήθεια', listingFees: 'Αγγελίες και προώθηση', openSource: 'Ανοιχτός κώδικας', freemium: 'Δωρεάν + συνδρομές', nonprofit: 'Μη κερδοσκοπικό', research: 'Ερευνητική υπηρεσία', publicService: 'Δημόσια υπηρεσία', advertising: 'Διαφημίσεις και παραπομπές', independent: 'Ανεξάρτητο' },
     sources: {
       fees: 'Χρεώσεις Airbnb', partnerTerms: 'Σύμβαση καταλυμάτων', earnings: 'Αποτελέσματα Booking Holdings',
       project: 'Software Freedom Conservancy', downloads: 'Επίσημες λήψεις', funding: 'Χρηματοδότηση και δωρεές',
@@ -280,7 +286,7 @@ const content = {
   ro: {
     education: 'Educație',
     title: 'Site-uri și aplicații utile',
-    intro: 'Descoperă site-uri și aplicații locale și internaționale. Vezi ce oferă, cât costă și cine le finanțează.',
+    intro: 'Găsește site-uri și aplicații pentru activități de zi cu zi și pentru urmărirea deciziilor publice. Vezi ce oferă și, unde există informații, cât costă și cum sunt finanțate.',
     browse: 'Explorează catalogul',
     heading: 'Catalog de instrumente',
     search: 'Caută în catalog',
@@ -299,10 +305,12 @@ const content = {
     visit: 'Vizitează',
     price: 'Prețuri',
     analysis: 'Cum se finanțează',
+    useFor: 'Când este util',
+    suggest: 'Sugerează un instrument',
     checked: 'Surse verificate',
     priceNote: 'Sumele în dolari sunt prețuri de listă din SUA. Taxele, țara și perioada de facturare pot schimba prețul final.',
-    categories: { travel: 'Călătorii', vehicles: 'Vehicule', property: 'Imobiliare', creative: 'Creație', weather: 'Vreme', knowledge: 'Cunoaștere', ai: 'AI' },
-    models: { commission: 'Comision', listingFees: 'Anunțuri și promovare', openSource: 'Sursă deschisă', freemium: 'Gratuit + abonamente', nonprofit: 'Nonprofit', research: 'Serviciu de cercetare', publicService: 'Serviciu public', advertising: 'Publicitate și redirecționări' },
+    categories: { travel: 'Călătorii', vehicles: 'Vehicule', property: 'Imobiliare', creative: 'Creație', weather: 'Vreme', knowledge: 'Cunoaștere', ai: 'AI', civic: 'Transparență civică' },
+    models: { commission: 'Comision', listingFees: 'Anunțuri și promovare', openSource: 'Sursă deschisă', freemium: 'Gratuit + abonamente', nonprofit: 'Nonprofit', research: 'Serviciu de cercetare', publicService: 'Serviciu public', advertising: 'Publicitate și redirecționări', independent: 'Independent' },
     sources: {
       fees: 'Comisioane Airbnb', partnerTerms: 'Contractul unităților de cazare', earnings: 'Rezultatele Booking Holdings',
       project: 'Software Freedom Conservancy', downloads: 'Descărcări oficiale', funding: 'Finanțare și donații',
@@ -419,5 +427,6 @@ const content = {
 };
 
 export function getDirectoryContent(locale) {
-  return content[locale] ?? content.el;
+  const copy = content[locale] ?? content.el;
+  return { ...copy, entries: { ...copy.entries, ...(civicContent[locale] ?? civicContent.el) } };
 }

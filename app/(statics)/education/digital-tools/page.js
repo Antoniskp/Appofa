@@ -48,6 +48,7 @@ export default async function DigitalToolsPage() {
         <Directory tools={catalog} copy={copy} locale={locale} />
         <div className={styles.note}>
           <p>{copy.checked} <time dateTime={reviewedOn}>{reviewDate}</time>. {copy.priceNote}</p>
+          <Link href="/contact">{copy.suggest}</Link>
           <Link href="/education#appofasistis">Appofasistis</Link>
         </div>
       </div>

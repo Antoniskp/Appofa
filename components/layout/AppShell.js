@@ -10,6 +10,7 @@ import MobileBottomNav from '@/components/layout/MobileBottomNav';
 import PushSubscriptionSync from '@/components/notifications/PushSubscriptionSync';
 import BrowsingLimitNotice from '@/components/ui/BrowsingLimitNotice';
 import EmailVerificationNotice from '@/components/onboarding/EmailVerificationNotice';
+import { AnalysisArticleNavigationProvider } from '@/components/layout/AnalysisArticleNavigation';
 
 export default function AppShell({ children }) {
   const pathname = usePathname();
@@ -41,7 +42,7 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <>
+    <AnalysisArticleNavigationProvider>
       <PushSubscriptionSync />
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4">{r('skip')}</a>
       <TopNav />
@@ -55,6 +56,6 @@ export default function AppShell({ children }) {
       <Footer />
       <CookieBanner />
       <MobileBottomNav />
-    </>
+    </AnalysisArticleNavigationProvider>
   );
 }

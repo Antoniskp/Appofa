@@ -1,9 +1,8 @@
 'use client';
 
-import PollOptionLogo from './PollOptionLogo';
 import PartyBallot from './PartyBallot';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
@@ -63,6 +62,9 @@ export default function PollVoting({ poll, onVoteSuccess }) {
   // Organization polls need membership, and voting intention has its own entry flow.
   const guestMustSignInToVote = !user && poll.voteRestriction !== 'anyone' && !isVotingIntention && !poll.organizationId;
   const canVote = isPollActive && !isRateLimited && (user || poll.voteRestriction === 'anyone' || guestMustSignInToVote) && (!isVotingIntention || poll.votingIntentionEligible);
+  const identitySelector = user && !isVotingIntention && (
+    <VoteIdentitySelector value={identityVisibility} onChange={setIdentityVisibility} disabled={isSubmitting} />
+  );
   
   const resetAddOptionForm = () => {
     setNewOptionText('');
@@ -214,7 +216,6 @@ export default function PollVoting({ poll, onVoteSuccess }) {
     <div className="space-y-4">
       {authModal}
       <VotingIntentionNotice poll={poll} user={user} />
-      {!isVotingIntention && <ParticipationNotice restriction={poll.voteRestriction} />}
       {guestMustSignInToVote && (
         <p className="text-sm text-gray-700">{tAuth('vote_guest_hint')}</p>
       )}
@@ -265,13 +266,7 @@ export default function PollVoting({ poll, onVoteSuccess }) {
       {/* Show options and voting button only if there are options */}
       {poll.options.length > 0 && (
         <>
-          {user && !isVotingIntention && (
-            <VoteIdentitySelector
-              value={identityVisibility}
-              onChange={setIdentityVisibility}
-              disabled={isSubmitting}
-            />
-          )}
+          {poll.type === 'binary' && identitySelector}
 
           {poll.type === 'binary' ? (
             // Binary poll — two prominent buttons, submit on click
@@ -287,89 +282,41 @@ export default function PollVoting({ poll, onVoteSuccess }) {
             />
           ) : isVotingIntention ? (
             <PartyBallot poll={poll} selectedOptionId={selectedOptionId} onSelect={setSelectedOptionId} disabled={isSubmitting} />
-          ) : poll.type === 'simple' ? (
-            // Simple poll - radio buttons
-            <div className="space-y-3">
-              {poll.options.map((option) => {
-                const color = (poll.useCustomColors && option.color) ? option.color : null;
-                const isSelected = selectedOptionId === option.id;
-                const labelClassName = `flex items-center p-4 border rounded-lg cursor-pointer transition ${
-                  !color
-                    ? isSelected
-                      ? 'border-blue-600 bg-blue-50'
-                      : 'border-gray-300 hover:border-blue-400 hover:bg-gray-50'
-                    : 'border-gray-300 hover:bg-gray-50'
-                }`;
-                const labelStyle = (color && isSelected)
-                  ? { borderColor: color, backgroundColor: hexWithLowOpacity(color) }
-                  : undefined;
-                const checkIconClassName = color
-                  ? 'h-5 w-5 ml-auto'
-                  : 'h-5 w-5 text-blue-600 ml-auto';
-                return (
-                  <label
-                    key={option.id}
-                    className={labelClassName}
-                    style={labelStyle}
-                  >
-                    <input
-                      type="radio"
-                      name="poll-option"
-                      value={option.id}
-                      checked={isSelected}
-                      onChange={() => setSelectedOptionId(option.id)}
-                      className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                      style={color ? { accentColor: color } : undefined}
-                    />
-                    <span className="ml-3 flex min-w-0 items-center gap-3 text-gray-900 font-medium"><PollOptionLogo poll={poll} option={option} />{option.text}</span>
-                    {isSelected && (
-                      <CheckCircleIcon
-                        className={checkIconClassName}
-                        style={color ? { color } : undefined}
-                      />
-                    )}
-                  </label>
-                );
-              })}
-            </div>
           ) : (
-            // Complex poll - cards with images/links
-            <ComplexPollOptions 
+            <PollOptionCards
               options={poll.options}
               selectedOptionId={selectedOptionId}
-              setSelectedOptionId={setSelectedOptionId}
+              onSelect={setSelectedOptionId}
+              disabled={isSubmitting}
               useCustomColors={poll.useCustomColors}
             />
           )}
           
           {poll.type !== 'binary' && (
-          <div className={`flex flex-wrap items-center gap-3 ${isVotingIntention && selectedOptionId ? 'sticky bottom-20 z-20 rounded-xl border border-gray-200 bg-white p-3 shadow-lg md:bottom-4' : 'pt-4'}`}>
-            {isVotingIntention && selectedOptionId && <p className="min-w-0 flex-1 text-sm font-semibold text-gray-900" aria-live="polite">{poll.options.find(option => option.id === selectedOptionId)?.text}</p>}
-            <button
-              onClick={handleSubmitVote}
-              disabled={isSubmitting || !selectedOptionId}
-              className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-            >
-              {isSubmitting ? 'Υποβολή...' : hasVoted ? 'Ενημέρωση Ψήφου' : 'Υποβολή Ψήφου'}
-            </button>
-            
-            {hasVoted && !isVotingIntention && (
-              <p className="text-sm text-gray-600">
-                Έχετε ήδη ψηφίσει. Μπορείτε να αλλάξετε την ψήφο σας.
-              </p>
-            )}
-          </div>
+            <div className={`flex flex-wrap items-end justify-between gap-3 ${isVotingIntention && selectedOptionId ? 'sticky bottom-20 z-20 rounded-xl border border-gray-200 bg-white p-3 shadow-lg md:bottom-4' : 'border-t border-brand-border pt-4'}`}>
+              {identitySelector}
+              {isVotingIntention && selectedOptionId && <p className="min-w-0 flex-1 text-sm font-semibold text-gray-900" aria-live="polite">{poll.options.find(option => option.id === selectedOptionId)?.text}</p>}
+              <button
+                type="button"
+                onClick={handleSubmitVote}
+                disabled={isSubmitting || !selectedOptionId}
+                className="ml-auto min-h-11 rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting ? 'Υποβολή...' : hasVoted ? 'Ενημέρωση Ψήφου' : 'Υποβολή Ψήφου'}
+              </button>
+            </div>
           )}
         </>
       )}
       
       {/* Add Option Form — hidden for binary polls */}
       {poll.allowUserContributions && user && poll.type !== 'binary' && (
-        <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+        <div className={showAddOption ? 'rounded-xl border border-brand-border bg-ivory p-4' : undefined}>
           {!showAddOption ? (
             <button
               onClick={() => setShowAddOption(true)}
-              className="text-blue-600 hover:text-blue-800 font-medium text-sm"
+              type="button"
+              className="min-h-11 text-sm font-semibold text-blue-700 hover:underline"
             >
               + Προσθήκη Νέας Επιλογής
             </button>
@@ -484,6 +431,7 @@ export default function PollVoting({ poll, onVoteSuccess }) {
           )}
         </div>
       )}
+      {!isVotingIntention && <ParticipationNotice restriction={poll.voteRestriction} />}
     </div>
   );
 }
@@ -522,12 +470,13 @@ function BinaryPollOptions({ options, selectedOptionId, isSubmitting, onSelect, 
       <button
         type="button"
         disabled={isSubmitting}
+        aria-pressed={selectedOptionId === yesOpt.id}
         onClick={() => handleSelect(yesOpt.id)}
         className={`${btnBase} ${
           !yesColor
             ? selectedOptionId === yesOpt.id
-              ? 'bg-green-500 border-green-500 text-white shadow-lg focus:ring-green-300'
-              : 'bg-white border-green-500 text-green-600 hover:bg-green-50 focus:ring-green-300'
+              ? 'bg-green-700 border-green-700 text-white focus:ring-green-300'
+              : 'bg-white border-green-600 text-green-700 hover:bg-green-50 focus:ring-green-300'
             : ''
         }${justVoted === yesOpt.id ? ' animate-vote-pop' : ''}`}
         style={yesColor ? (
@@ -542,12 +491,13 @@ function BinaryPollOptions({ options, selectedOptionId, isSubmitting, onSelect, 
       <button
         type="button"
         disabled={isSubmitting}
+        aria-pressed={selectedOptionId === noOpt.id}
         onClick={() => handleSelect(noOpt.id)}
         className={`${btnBase} ${
           !noColor
             ? selectedOptionId === noOpt.id
-              ? 'bg-red-500 border-red-500 text-white shadow-lg focus:ring-red-300'
-              : 'bg-white border-red-500 text-red-600 hover:bg-red-50 focus:ring-red-300'
+              ? 'bg-red-700 border-red-700 text-white focus:ring-red-300'
+              : 'bg-white border-red-600 text-red-700 hover:bg-red-50 focus:ring-red-300'
             : ''
         }${justVoted === noOpt.id ? ' animate-vote-pop' : ''}`}
         style={noColor ? (
@@ -563,95 +513,84 @@ function BinaryPollOptions({ options, selectedOptionId, isSubmitting, onSelect, 
   );
 }
 
-/**
- * Complex poll option component with image handling.
- * Renders options as a vertical list with a small thumbnail and text in a row.
- */
-function ComplexPollOptions({ options, selectedOptionId, setSelectedOptionId, useCustomColors }) {
+function PollOptionCards({ options, selectedOptionId, onSelect, disabled, useCustomColors }) {
+  const t = useTranslations('polls');
+  const groupName = useId();
   const [imageErrors, setImageErrors] = useState({});
-  
-  const handleImageError = (optionId) => {
-    setImageErrors(prev => ({ ...prev, [optionId]: true }));
-  };
-  
+  const hasPhotos = options.some(option => option.photoUrl);
+
   return (
-    <div className="flex flex-col gap-3">
-      {options.map((option) => {
-        const color = (useCustomColors && option.color) ? option.color : null;
-        const isSelected = selectedOptionId === option.id;
-        const cardClassName = `flex items-center gap-3 border rounded-lg p-3 cursor-pointer transition ${
-          !color
-            ? isSelected
-              ? 'border-blue-600 ring-2 ring-blue-600 bg-blue-50'
-              : 'border-gray-300 hover:border-blue-400 hover:bg-gray-50'
-            : 'border-gray-300 hover:bg-gray-50'
-        }`;
-        const cardStyle = (color && isSelected)
-          ? { borderColor: color, backgroundColor: hexWithLowOpacity(color), boxShadow: `0 0 0 2px ${color}` }
-          : undefined;
-        const checkIconClassName = color
-          ? 'h-6 w-6 flex-shrink-0'
-          : 'h-6 w-6 text-blue-600 flex-shrink-0';
-        return (
-          <div
-            key={option.id}
-            onClick={() => setSelectedOptionId(option.id)}
-            className={cardClassName}
-            style={cardStyle}
-          >
-            {/* Thumbnail */}
-            {option.photoUrl ? (
-              !imageErrors[option.id] ? (
-                <ExpandablePhoto src={option.photoUrl} name={option.text} className="h-16 w-16 rounded-md bg-gray-100">
-                  <Image
-                    src={option.photoUrl}
-                    alt=""
-                    width={128}
-                    height={128}
-                    unoptimized={option.photoUrl.startsWith('/uploads/')}
-                    className="h-full w-full rounded-md object-cover"
-                    onError={() => handleImageError(option.id)}
-                  />
-                </ExpandablePhoto>
-              ) : (
-                <div className="flex-shrink-0 w-16 h-16 bg-gray-100 rounded-md flex items-center justify-center">
-                  <PhotoIcon className="h-7 w-7 text-gray-400" />
-                </div>
-              )
-            ) : null}
+    <fieldset className="min-w-0" disabled={disabled}>
+      <legend className="mb-3 text-sm font-semibold text-charcoal">{t('choose_option')}</legend>
+      <div className={`grid gap-3 ${hasPhotos ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
+        {options.map((option, index) => {
+          const color = useCustomColors ? option.color : undefined;
+          const isSelected = selectedOptionId === option.id;
+          const name = option.text || option.displayText || t('numbered_option', { number: index + 1 });
+          const photoFailed = imageErrors[option.id] === option.photoUrl;
+          const customSelection = color && isSelected;
+          const cardStyle = customSelection ? {
+            borderColor: color,
+            backgroundColor: hexWithLowOpacity(color),
+            boxShadow: `inset 0 0 0 1px ${color}`,
+          } : undefined;
+          const cardTone = isSelected && !customSelection
+            ? 'border-blue-600 bg-blue-50 ring-1 ring-inset ring-blue-600'
+            : 'border-brand-border bg-white hover:border-blue-400';
 
-            {/* Text content */}
-            <div className="flex-1 min-w-0">
-              <h4 className="font-semibold text-gray-900 truncate">{option.text}</h4>
-
-              {option.displayText && (
-                <p className="text-sm text-gray-600 mt-0.5 line-clamp-2">{option.displayText}</p>
+          return (
+            <div key={option.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border transition-colors ${cardTone}`} style={cardStyle}>
+              {hasPhotos && (
+                option.photoUrl && !photoFailed ? (
+                  <ExpandablePhoto src={option.photoUrl} name={name} caption={option.text ? option.displayText : undefined} className="aspect-[16/10] w-full bg-ivory focus-visible:-outline-offset-2">
+                    <Image
+                      src={option.photoUrl}
+                      alt=""
+                      fill
+                      sizes="(min-width: 896px) 260px, (min-width: 640px) 30vw, 45vw"
+                      unoptimized={option.photoUrl.startsWith('/uploads/')}
+                      className="object-contain p-2 sm:p-3"
+                      onError={() => setImageErrors(prev => ({ ...prev, [option.id]: option.photoUrl }))}
+                    />
+                  </ExpandablePhoto>
+                ) : (
+                  <div className="grid aspect-[16/10] w-full place-items-center bg-ivory" aria-hidden="true">
+                    <PhotoIcon className="h-7 w-7 text-gray-400" />
+                  </div>
+                )
               )}
-
+              <label className={`flex min-h-11 flex-1 cursor-pointer items-start gap-2.5 px-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-copper has-[:disabled]:cursor-not-allowed ${hasPhotos ? 'py-2.5' : 'py-3'}`}>
+                <input
+                  type="radio"
+                  name={groupName}
+                  value={option.id}
+                  checked={isSelected}
+                  onChange={() => onSelect(option.id)}
+                  className={`shrink-0 accent-blue-600 ${hasPhotos ? 'absolute right-2 top-2 z-10 h-5 w-5' : 'mt-0.5 h-4 w-4'}`}
+                  style={color ? { accentColor: color } : undefined}
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="block text-sm font-semibold leading-5 text-charcoal">{name}</span>
+                  {option.text && option.displayText && (
+                    <span className="mt-1 block whitespace-pre-line text-sm leading-5 text-gray-600">{option.displayText}</span>
+                  )}
+                </span>
+              </label>
               {option.linkUrl && (
                 <a
                   href={option.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1 mt-1"
-                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex min-h-11 items-center gap-1.5 self-start px-3 pb-1 text-xs font-medium leading-4 text-blue-700 hover:underline focus-visible:-outline-offset-2"
                 >
-                  <LinkIcon className="h-4 w-4 flex-shrink-0" />
-                  Περισσότερες πληροφορίες
+                  <LinkIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  {t('option_info')}
                 </a>
               )}
             </div>
-
-            {/* Selection indicator */}
-            {isSelected && (
-              <CheckCircleIcon
-                className={checkIconClassName}
-                style={color ? { color } : undefined}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

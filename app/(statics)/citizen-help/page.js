@@ -19,6 +19,7 @@ import {
   MapIcon,
 } from '@heroicons/react/24/outline';
 import { StaticPageLayout } from '@/components/layout';
+import { civicToolsPath } from '../education/digital-tools/tools';
 
 export const metadata = {
   title: 'Βοήθεια Πολίτη',
@@ -36,7 +37,7 @@ const categories = [
   {
     title: '🔍 Διαφάνεια & Λογοδοσία',
     pages: [
-      { href: '/citizen-help/civic-tools', label: 'Εργαλεία Πολιτών', description: 'MizAI, OpenCouncil, Vouliwatch, Διαύγεια — δείτε πώς αποφασίζει και ξοδεύει το Δημόσιο', Icon: MagnifyingGlassIcon },
+      { href: civicToolsPath, label: 'Εργαλεία διαφάνειας', description: 'MizAI, OpenCouncil, Vouliwatch, Διαύγεια — δείτε πώς αποφασίζει και ξοδεύει το Δημόσιο', Icon: MagnifyingGlassIcon },
       { href: '/citizen-help/public-officials-salaries', label: 'Αμοιβές Αξιωματούχων', description: 'Μισθοί και αντιμισθίες αιρετών και αξιωματούχων', Icon: CurrencyEuroIcon },
     ],
   },

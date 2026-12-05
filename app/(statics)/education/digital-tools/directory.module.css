@@ -220,6 +220,7 @@
 }
 
 .logo img { width: 2.125rem; height: 2.125rem; object-fit: contain; }
+.toolIcon { width: 1.65rem; height: 1.65rem; color: var(--accent); }
 .cardCategory { color: var(--muted); font-size: .875rem; font-weight: 600; }
 .card h4 { font-size: 1.35rem; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
 .description { margin-top: 1rem; color: var(--muted); }

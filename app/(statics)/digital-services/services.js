@@ -1,3 +1,12 @@
+import aadeLogo from '@/public/images/digital-services/aade.png';
+import dypaLogo from '@/public/images/digital-services/dypa.png';
+import eauctionLogo from '@/public/images/digital-services/eauction.png';
+import efkaLogo from '@/public/images/digital-services/efka.png';
+import erganiLogo from '@/public/images/digital-services/ergani.png';
+import govLogo from '@/public/images/digital-services/govgr.png';
+import ktimatologioLogo from '@/public/images/digital-services/ktimatologio.png';
+import myHealthLogo from '@/public/images/digital-services/myhealth.png';
+
 export const propertyServices = {
   ktimatologio: {
     title: 'Ελληνικό Κτηματολόγιο',
@@ -5,7 +14,7 @@ export const propertyServices = {
     path: '/digital-services/ktimatologio',
     url: 'https://www.ktimatologio.gr/e-services/citizen',
     domain: 'ktimatologio.gr',
-    logo: ['ktimatologio.png', 288, 41],
+    logo: ktimatologioLogo,
     inverseLogo: true,
     tone: 'registry',
   },
@@ -15,7 +24,7 @@ export const propertyServices = {
     path: '/digital-services/pleistiriasmoi',
     url: 'https://www.eauction.gr/',
     domain: 'eauction.gr',
-    logo: ['eauction.png', 214, 54],
+    logo: eauctionLogo,
     inverseLogo: true,
     tone: 'auction',
   },
@@ -28,7 +37,7 @@ export const platforms = [
     description: 'Πιστοποιητικά, υπεύθυνες δηλώσεις, εξουσιοδοτήσεις και Gov.gr Wallet.',
     url: 'https://www.gov.gr/',
     domain: 'gov.gr',
-    logo: ['govgr.png', 288, 86],
+    logo: govLogo,
     inverseLogo: true,
   },
   {
@@ -37,7 +46,7 @@ export const platforms = [
     description: 'Φορολογικές δηλώσεις, ΕΝΦΙΑ, φορολογική ενημερότητα και μισθωτήρια.',
     url: 'https://myaade.gov.gr/',
     domain: 'myaade.gov.gr',
-    logo: ['aade.png', 154, 59],
+    logo: aadeLogo,
   },
   {
     title: 'e-ΕΦΚΑ',
@@ -45,7 +54,7 @@ export const platforms = [
     description: 'Ιστορικό ασφάλισης, ασφαλιστική ενημερότητα, αιτήσεις σύνταξης και παροχές.',
     url: 'https://www.e-efka.gov.gr/el',
     domain: 'e-efka.gov.gr',
-    logo: ['efka.png', 288, 86],
+    logo: efkaLogo,
     inverseLogo: true,
   },
   {
@@ -54,7 +63,7 @@ export const platforms = [
     description: 'Δηλώσεις εργοδότη, ωράριο, υπερωρίες και στοιχεία της Ψηφιακής Κάρτας Εργασίας.',
     url: 'https://myergani.gov.gr/',
     domain: 'myergani.gov.gr',
-    logo: ['ergani.png', 64, 64],
+    logo: erganiLogo,
   },
   {
     title: 'MyHealth',
@@ -62,7 +71,7 @@ export const platforms = [
     description: 'Συνταγές, παραπεμπτικά, αποτελέσματα εξετάσεων και ιατρικές βεβαιώσεις.',
     url: 'https://myhealth.gov.gr/',
     domain: 'myhealth.gov.gr',
-    logo: ['myhealth.png', 96, 96],
+    logo: myHealthLogo,
   },
   {
     title: 'ΔΥΠΑ',
@@ -70,6 +79,6 @@ export const platforms = [
     description: 'Εγγραφή στο μητρώο ανέργων, επιδόματα ανεργίας, θέσεις εργασίας και κατάρτιση.',
     url: 'https://www.dypa.gov.gr/',
     domain: 'dypa.gov.gr',
-    logo: ['dypa.png', 223, 96],
+    logo: dypaLogo,
   },
 ];
