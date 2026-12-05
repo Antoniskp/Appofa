@@ -98,11 +98,11 @@ The shared calendar keeps its browsing context in the URL (`mode`, `period`,
 `month`, `location`, `category`, `view`, `descendants`, `day`, and `page`). Quick
 date links use fixed dates in `date` and an optional inclusive `through` so they
 can be revisited or shared. Signed-in members can open My calendar to show
-selected subscriptions. Native
-history updates preserve refresh, sharing, and Back/Forward navigation. Embedded
-location calendars keep their controls local so they do not overwrite location
-page query parameters. The My area shortcut uses the signed-in member's saved
-home location and includes sublocations explicitly. The agenda groups entries
+selected subscriptions. Calendar controls preserve refresh, sharing, and
+Back/Forward navigation. Embedded location calendars keep their filters in the
+component so the location page can keep its own query parameters. The My area
+shortcut uses the signed-in member's saved home location and includes
+sublocations explicitly. The agenda groups entries
 by their start date in the event timezone, or by the first displayed day for
 ongoing entries that started before the list's date range.
 

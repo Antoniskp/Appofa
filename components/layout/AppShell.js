@@ -12,7 +12,7 @@ import BrowsingLimitNotice from '@/components/ui/BrowsingLimitNotice';
 import EmailVerificationNotice from '@/components/onboarding/EmailVerificationNotice';
 import { AnalysisArticleNavigationProvider } from '@/components/layout/AnalysisArticleNavigation';
 
-export default function AppShell({ children }) {
+export default function AppShell({ children, copyrightYear }) {
   const pathname = usePathname();
   const r = useTranslations('redesign');
   const t = useTranslations('signupJourney');
@@ -53,7 +53,7 @@ export default function AppShell({ children }) {
       <main id="main-content" tabIndex={-1} className="flex-grow mobile-safe-bottom">
         {children}
       </main>
-      <Footer />
+      <Footer copyrightYear={copyrightYear} />
       <CookieBanner />
       <MobileBottomNav />
     </AnalysisArticleNavigationProvider>

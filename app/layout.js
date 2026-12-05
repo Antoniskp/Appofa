@@ -70,7 +70,7 @@ export default async function RootLayout({ children }) {
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AuthProvider>
             <ToastProvider>
-              <AppShell>{children}</AppShell>
+              <AppShell copyrightYear={new Date().getUTCFullYear()}>{children}</AppShell>
             </ToastProvider>
           </AuthProvider>
         </NextIntlClientProvider>

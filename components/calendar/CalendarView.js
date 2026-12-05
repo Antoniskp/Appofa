@@ -1,9 +1,9 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { buildAuthPath } from '@/lib/auth-redirect';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowRightIcon, Bars3Icon, CalendarDaysIcon, ClockIcon, FunnelIcon, MapPinIcon,
@@ -36,6 +36,7 @@ const VIEW_OPTIONS = [
 ];
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper';
 const SECONDARY_BUTTON = `inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-border bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-ivory ${FOCUS_RING}`;
+const subscribeToCalendarDate = () => () => {};
 
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '') || value < '1000-01-02' || value > '9999-12-29') return '';
@@ -86,14 +87,16 @@ function CalendarSession(props) {
   return <CalendarContent key={user?.id ?? 'guest'} {...props} user={user} authLoading={loading} />;
 }
 
-function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
+function CalendarContent({ locationId: fixedLocationId, initialToday, user, authLoading }) {
   const t = useTranslations('calendar');
   const locale = useLocale();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [localParams, setLocalParams] = useState('');
   const [topicsOpen, setTopicsOpen] = useState(false);
   const params = new URLSearchParams(fixedLocationId ? localParams : searchParams.toString());
-  const today = fixedLocationId ? new Date().toLocaleDateString('en-CA') : localDateTime(Date.now(), 'Europe/Athens').slice(0, 10);
+  const getToday = () => fixedLocationId ? new Date().toLocaleDateString('en-CA') : localDateTime(Date.now(), 'Europe/Athens').slice(0, 10);
+  const today = useSyncExternalStore(subscribeToCalendarDate, getToday, () => initialToday ?? getToday());
   const currentMonth = today.slice(0, 7);
   const rawMonth = params.get('month');
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawMonth || '') && Number(rawMonth.slice(0, 4)) >= 1000 ? rawMonth : currentMonth;
@@ -125,14 +128,19 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   const page = Math.max(1, Math.min(100000, Math.floor(Number(params.get('page'))) || 1));
   const agendaHeading = useRef(null);
   const pendingJump = useRef('');
-  function update(changes) {
+  function update(changes, { navigate = false } = {}) {
     const next = new URLSearchParams(fixedLocationId ? localParams : window.location.search);
     Object.entries(changes).forEach(([key, value]) => {
       if (value === '' || value === false || value == null) next.delete(key);
       else next.set(key, String(value));
     });
-    if (fixedLocationId) setLocalParams(next.toString());
-    else window.history.pushState(null, '', window.location.pathname + (next.size ? '?' + next : '') + window.location.hash);
+    if (fixedLocationId) {
+      setLocalParams(next.toString());
+      return;
+    }
+    const href = window.location.pathname + (next.size ? '?' + next : '') + window.location.hash;
+    if (navigate) router.push(href, { scroll: false });
+    else window.history.pushState(null, '', href);
   }
   const setPage = value => update({ page: value });
   const setSelectedDay = value => update({ day: value });
@@ -243,6 +251,10 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
     { key: 'tomorrow', start: tomorrow, end: tomorrow },
     { key: 'weekend', start: saturday, end: sunday },
   ];
+  function selectDateRange(start, end) {
+    // Let the router commit the new date even if it is still restoring a history entry.
+    update({ date: start, through: end === start ? '' : end, period: '', mode: 'list', page: '' }, { navigate: true });
+  }
   const changePeriod = value => update({ period: value, date: '', through: '', page: '' });
   function changeMode(value) {
     update({
@@ -299,9 +311,10 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   const listDayFloor = firstVisibleDay || (!fixedLocationId && period === 'upcoming' ? today : '');
   const groups = Object.groupBy(entries, entry => entry.firstDay < listDayFloor ? listDayFloor : entry.firstDay);
   const groupDays = Object.keys(groups).sort((a, b) => period === 'past' ? b.localeCompare(a) : a.localeCompare(b));
-  const dateHeading = dateRange && new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).formatRange(
-    new Date(`${dateRange}T12:00:00Z`), new Date(`${finalDate}T12:00:00Z`),
-  );
+  // Node and browsers can use different whitespace around the range separator.
+  const dateHeading = dateRange && new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' })
+    .formatRange(new Date(`${dateRange}T12:00:00Z`), new Date(`${finalDate}T12:00:00Z`))
+    .replace(/\s+/g, ' ');
   const Heading = fixedLocationId ? 'h2' : 'h1';
   const emptyState = <div className="rounded-2xl border border-brand-border bg-white px-5 py-7 sm:px-7">
     <h3 className="text-lg font-semibold">{t(filtered ? 'emptyFiltered' : period === 'upcoming' ? 'emptyUpcoming' : 'empty')}</h3>
@@ -368,7 +381,7 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
         {!fixedLocationId && !monthView && <div role="group" aria-label={t('dateShortcuts')} className="flex flex-wrap gap-1">
           {dateShortcuts.map(({ key, start, end }) => <button key={key} type="button"
             aria-pressed={dateRange === start && finalDate === end}
-            onClick={() => update({ date: start, through: end === start ? '' : end, period: '', mode: 'list', page: '' })}
+            onClick={() => selectDateRange(start, end)}
             className={`min-h-11 rounded-lg px-2.5 text-sm font-semibold text-blue-700 hover:bg-ivory aria-pressed:bg-sand ${FOCUS_RING}`}>
             {t(key)}
           </button>)}

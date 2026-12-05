@@ -282,12 +282,17 @@ test.describe('quick dates in a browser outside Greece', () => {
   test.use({ timezoneId: 'UTC', viewport: { width: 390, height: 844 } });
 
   test('use Greece’s date and preserve fixed dates in history', async ({ page }) => {
+    const hydrationErrors = [];
+    page.on('pageerror', error => {
+      if (/Hydration failed|Minified React error #418/.test(error.message)) hydrationErrors.push(error.message);
+    });
     // The test browser is on Friday and it is already Saturday in Greece.
     await page.clock.setFixedTime(new Date('2024-06-07T22:30:00Z'));
     await page.goto('/calendar?category=elections');
     const election = page.getByRole('link', { name: /European Parliament election in Greece/ });
     const today = page.getByRole('button', { name: t.today, exact: true });
     const weekend = page.getByRole('button', { name: t.weekend, exact: true });
+    await expect(election).toBeVisible();
     await today.click();
     await expect(page).toHaveURL(/date=2024-06-08/);
     await expect(page.getByRole('button', { name: t.seeUpcoming })).toBeVisible();
@@ -299,11 +304,14 @@ test.describe('quick dates in a browser outside Greece', () => {
     await expect(weekend).toHaveAttribute('aria-pressed', 'true');
     await expect(election).toBeVisible();
     await page.goBack();
+    await expect(page).toHaveURL(url => url.searchParams.get('date') === '2024-06-08' && !url.searchParams.has('through'));
     await expect(today).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: t.emptyFiltered, exact: true })).toBeVisible();
     await expect(election).toHaveCount(0);
     await page.getByRole('button', { name: t.tomorrow, exact: true }).click();
     await expect(page).toHaveURL(/date=2024-06-09/);
     await expect(election).toBeVisible();
+    expect(hydrationErrors).toEqual([]);
   });
 });
 

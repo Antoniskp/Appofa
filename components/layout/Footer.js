@@ -7,12 +7,11 @@ import NewsletterSignupForm from '@/components/newsletter/NewsletterSignupForm';
 import { useAuth } from '@/lib/auth-context';
 import LegalLibraryLink from './LegalLibraryLink';
 
-export default function Footer() {
+export default function Footer({ copyrightYear }) {
   const t = useTranslations('footer');
   const d = useTranslations('democracy');
   const feedback = useTranslations('feedback');
   const { user, loading } = useAuth();
-  const currentYear = new Date().getFullYear();
   const footerColumns = [
     {
       title: t('content_title'),
@@ -121,7 +120,7 @@ export default function Footer() {
         <div className="border-t border-gray-700 mt-6 pt-4 flex flex-col items-center justify-between gap-3 sm:flex-row sm:text-left">
           <LanguageSwitcher />
           <p className="text-brand-border text-sm">
-            © {currentYear} {t('copyright')}{' '}
+            © {copyrightYear} {t('copyright')}{' '}
             <a
               href="https://github.com/Antoniskp/Appofa"
               target="_blank"
