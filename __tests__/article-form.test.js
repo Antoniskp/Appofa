@@ -116,8 +116,7 @@ describe('ArticleForm Component', () => {
     expect(container.querySelector('select[name="type"]')).toBeTruthy();
     expect(container.querySelector('select[name="status"]')).toBeTruthy();
 
-    // Check that create button is shown
-    expect(container.textContent).toContain('Νέο Άρθρο');
+    expect(container.querySelector('button[type="submit"]').textContent).toBe('Αποθήκευση προσχεδίου');
 
     // Check that location info message is shown (create mode)
     expect(container.textContent).toContain('Οι τοποθεσίες μπορούν να προστεθούν μετά τη δημιουργία του άρθρου');
@@ -125,6 +124,23 @@ describe('ArticleForm Component', () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  test('the news creation form fixes the type and submits unapproved news for review', async () => {
+    const ArticleForm = require('../components/articles/ArticleForm').default;
+    const onSubmit = jest.fn();
+    const { container, root } = await renderComponent(ArticleForm, { fixedType: 'news', onSubmit });
+
+    const type = container.querySelector('select[name="type"]');
+    expect(type.value).toBe('news');
+    expect(type.disabled).toBe(true);
+    expect([...container.querySelector('select[name="status"]').options].map(option => option.value)).toEqual(['draft']);
+    expect(container.querySelector('button[type="submit"]').textContent).toBe('Υποβολή για έγκριση');
+    await act(async () => {
+      container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft' }));
+    await act(async () => root.unmount());
   });
 
   test('renders form in edit mode (article provided)', async () => {

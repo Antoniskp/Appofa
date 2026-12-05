@@ -9,6 +9,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import ArticleForm from '@/components/articles/ArticleForm';
 import { articleAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
+import { getArticleCreatedMessageKey } from '@/lib/utils/articleTypes';
 
 function NewArticleContent() {
   const tArticles = useTranslations('articles');
@@ -24,9 +25,9 @@ function NewArticleContent() {
     try {
       const response = await articleAPI.create(formData);
       if (response.success) {
-        addToast(tArticles('created_successfully'), { type: 'success' });
-        const articleId = response.data.article.id;
-        router.push(`/articles/${articleId}/edit`);
+        const { article } = response.data;
+        addToast(tArticles(getArticleCreatedMessageKey(article)), { type: 'success' });
+        router.push(`/articles/${article.id}/edit`);
       } else {
         setSubmitError(response.message || tArticles('create_failed'));
       }

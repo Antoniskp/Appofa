@@ -2,10 +2,11 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { buildAuthPath } from '@/lib/auth-redirect';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
-  ArrowRightIcon, Bars3Icon, CalendarDaysIcon, MapPinIcon,
+  ArrowRightIcon, Bars3Icon, CalendarDaysIcon, ClockIcon, FunnelIcon, MapPinIcon,
 } from '@heroicons/react/24/outline';
 import { calendarAPI } from '@/lib/api/calendar';
 import { useAuth } from '@/lib/auth-context';
@@ -32,6 +33,13 @@ const VIEW_OPTIONS = [
   { value: 'list', Icon: Bars3Icon },
 ];
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper';
+const SECONDARY_BUTTON = `inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-border bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-ivory ${FOCUS_RING}`;
+
+function validDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '') || value < '1000-01-02' || value > '9999-12-29') return '';
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : '';
+}
 
 function NextEventButton({ knownDay, from, filters, onJump }) {
   const t = useTranslations('calendar');
@@ -81,8 +89,10 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   const locale = useLocale();
   const searchParams = useSearchParams();
   const [localParams, setLocalParams] = useState('');
+  const [topicsOpen, setTopicsOpen] = useState(false);
   const params = new URLSearchParams(fixedLocationId ? localParams : searchParams.toString());
-  const currentMonth = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const today = fixedLocationId ? new Date().toLocaleDateString('en-CA') : localDateTime(Date.now(), 'Europe/Athens').slice(0, 10);
+  const currentMonth = today.slice(0, 7);
   const rawMonth = params.get('month');
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawMonth || '') && Number(rawMonth.slice(0, 4)) >= 1000 ? rawMonth : currentMonth;
   const locationId = /^\d+$/.test(params.get('location') || '') ? params.get('location') : '';
@@ -90,24 +100,31 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   const requestedMode = params.get('mode');
   const requestedPeriod = params.get('period');
   const hasListPeriod = ['upcoming', 'past', 'month'].includes(requestedPeriod);
-  const mode = requestedMode === 'list' || (!requestedMode && hasListPeriod) ? 'list' : 'month';
-  const period = hasListPeriod ? requestedPeriod : 'upcoming';
+  const selectedDay = params.get('day') || '';
+  const defaultList = !fixedLocationId && !rawMonth && !selectedDay;
+  const mode = requestedMode === 'month' || (requestedMode !== 'list' && !hasListPeriod && !defaultList) ? 'month' : 'list';
+  const firstDate = fixedLocationId ? '' : validDate(params.get('date'));
+  const through = firstDate && validDate(params.get('through'));
+  const finalDate = through && through >= firstDate && Date.parse(through) - Date.parse(firstDate) <= 30 * 86400000
+    ? through : firstDate;
+  const dateRange = mode === 'list' && firstDate;
+  const period = dateRange ? 'dates' : hasListPeriod ? requestedPeriod : 'upcoming';
   const view = ['mine', 'review'].includes(params.get('view')) ? params.get('view') : 'public';
   const requestedBrowseCategories = (params.get('categories') || params.get('category') || '').split(',');
   const browseCategories = CALENDAR_CATEGORIES.filter(category => requestedBrowseCategories.includes(category));
   const browseCategoryParam = browseCategories.join(',');
-  const browsing = params.get('calendar') === 'browse' || Boolean(browseCategoryParam || locationId || view !== 'public');
+  const scope = params.get('calendar');
+  const personalRequested = !fixedLocationId && !browseCategoryParam && !locationId && view === 'public' &&
+    (scope === 'personal' || (!scope && (params.has('showCategories') || params.has('showLocations'))));
   const hasPersonalCalendar = Boolean(user && !fixedLocationId);
-  const personal = hasPersonalCalendar && !browsing;
-  const waitingForAuth = !fixedLocationId && authLoading && !browsing;
+  const personal = hasPersonalCalendar && personalRequested;
+  const waitingForAuth = !fixedLocationId && authLoading && (personalRequested || view !== 'public');
   const showBrowseFilters = !personal && !waitingForAuth;
   const page = Math.max(1, Math.min(100000, Math.floor(Number(params.get('page'))) || 1));
-  const selectedDay = params.get('day') || '';
   const agendaHeading = useRef(null);
   const pendingJump = useRef('');
   function update(changes) {
     const next = new URLSearchParams(fixedLocationId ? localParams : window.location.search);
-    if (!fixedLocationId && user && browsing) next.set('calendar', 'browse');
     Object.entries(changes).forEach(([key, value]) => {
       if (value === '' || value === false || value == null) next.delete(key);
       else next.set(key, String(value));
@@ -147,6 +164,7 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
     else toggleSource('showLocations', String(locationId), false);
   }
   const [response, setResponse] = useState(null);
+  const [retry, setRetry] = useState(0);
   const effectiveView = user ? view : 'public';
   const calendarFilters = useMemo(() => personal ? {
     ...(categories ? { categories } : {}),
@@ -156,13 +174,14 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
     ...(browseCategoryParam ? { categories: browseCategoryParam } : {}),
     ...(selectedLocation ? { locationId: selectedLocation, descendants } : {}),
   }, [personal, categories, locationIds, effectiveView, browseCategoryParam, selectedLocation, descendants]);
-  const addHref = user ? '/events/new' + (selectedLocation ? '?locationId=' + selectedLocation : '') : '/login';
+  const eventFormHref = selectedLocation ? `/events/new?locationId=${encodeURIComponent(selectedLocation)}` : '/events/new';
+  const addHref = user ? eventFormHref : buildAuthPath('/login', eventFormHref);
   const monthView = mode === 'month' || period === 'month';
   const [year, number] = month.split('-').map(Number);
   const start = new Date(Date.UTC(year, number - 1, 1));
   const end = new Date(Date.UTC(year, number, 1));
   const requestEnabled = !waitingForAuth && !noSources;
-  const requestKey = JSON.stringify([month, monthView, period, calendarFilters, page]);
+  const requestKey = JSON.stringify([month, monthView, dateRange, finalDate, period, calendarFilters, page, retry]);
   const currentResponse = requestEnabled && response?.key === requestKey ? response : null;
   const result = currentResponse?.result;
   const error = currentResponse?.error;
@@ -176,22 +195,28 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
     const range = monthView ? {
       start: new Date(Date.UTC(y, m - 1, 1) - 86400000).toISOString(),
       end: new Date(Date.UTC(y, m, 2)).toISOString(), complete: true,
+    } : dateRange ? {
+      start: `${shiftDate(dateRange, -1)}T00:00:00Z`,
+      end: `${shiftDate(finalDate, 2)}T00:00:00Z`, complete: true,
     } : {
       start: new Date(period === 'past' ? now - 365 * 86400000 : now).toISOString(),
       end: new Date(period === 'past' ? now : now + 365 * 86400000).toISOString(), period,
     };
-    calendarAPI.list({ ...range, ...calendarFilters, page: monthView ? 1 : page }, controller.signal)
+    calendarAPI.list({ ...range, ...calendarFilters, page: range.complete ? 1 : page }, controller.signal)
       .then(data => { if (!controller.signal.aborted) setResponse({ key: requestKey, result: { ...data, month } }); })
       .catch(e => { if (!controller.signal.aborted) setResponse({ key: requestKey, error: e.message }); });
     return () => controller.abort();
-  }, [requestEnabled, requestKey, month, monthView, period, calendarFilters, page]);
+  }, [requestEnabled, requestKey, month, monthView, dateRange, finalDate, period, calendarFilters, page]);
 
   const days = Array.from({ length: Math.round((end - start) / 86400000) },
     (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const datedEntries = useMemo(() => (result?.data || []).map(entry => ({ ...entry, ...calendarEntryDays(entry) })), [result]);
-  const entries = datedEntries.filter(entry => !monthView || (entry.firstDay <= days.at(-1) && entry.lastDay >= days[0]));
+  const firstVisibleDay = monthView ? days[0] : dateRange;
+  const lastVisibleDay = monthView ? days.at(-1) : finalDate;
+  const entries = firstVisibleDay
+    ? datedEntries.filter(entry => entry.firstDay <= lastVisibleDay && entry.lastDay >= firstVisibleDay)
+    : datedEntries;
   const forDay = day => entries.filter(entry => entry.firstDay <= day && entry.lastDay >= day);
-  const today = new Date().toLocaleDateString('en-CA');
   const activeDay = days.includes(selectedDay) ? selectedDay : today.startsWith(`${month}-`) ? today : days[0];
   const agenda = mode === 'month' ? forDay(activeDay) : [];
   const nextDayInMonth = mode === 'month' && !agenda.length
@@ -206,13 +231,29 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
   }, [activeDay, loadedMonth, loading, month]);
 
   const formatDay = day => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const tomorrow = shiftDate(today, 1);
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const saturday = shiftDate(today, weekday === 0 ? -1 : 6 - weekday);
+  const sunday = shiftDate(saturday, 1);
+  const dateShortcuts = [
+    { key: 'today', start: today, end: today },
+    { key: 'tomorrow', start: tomorrow, end: tomorrow },
+    { key: 'weekend', start: saturday, end: sunday },
+  ];
+  const changePeriod = value => update({ period: value, date: '', through: '', page: '' });
+  function changeMode(value) {
+    update({
+      mode: value, page: '',
+      ...(value === 'month' && dateRange ? { month: dateRange.slice(0, 7), day: dateRange } : {}),
+    });
+  }
   function jumpToDay(day) {
     pendingJump.current = day;
     update({ month: day.slice(0, 7), day, page: '' });
   }
   function changeMonth(value) {
     if (!/^\d{4}-\d{2}$/.test(value)) return;
-    update({ month: value, page: '', day: '' });
+    update({ month: value, page: '', day: '', date: '', through: '' });
   }
   function entryLink(entry, compact = false) {
     const { firstDay: day, lastDay: finalDay } = entry;
@@ -223,15 +264,28 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
       ? day <= eventToday && finalDay >= eventToday
       : new Date(entry.start) <= now && new Date(entry.end) > now);
     const categoryStyle = CATEGORY_STYLES[entry.category];
-    return <Link key={entry.id} href={entry.href} className={`block min-w-0 break-words rounded-xl border transition hover:border-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-copper ${cancelled ? 'border-red-200 bg-red-50' : 'border-brand-border bg-white'} ${compact ? 'p-2 text-xs' : 'p-4 text-sm'}`}>
-      <span className={`font-semibold ${compact ? 'line-clamp-2' : 'text-base'}`}>{entry.titles?.[locale] || entry.title}</span>
-      <span className="mt-1 block text-xs text-gray-600">
-        {entry.allDay ? t('allDay') : new Date(entry.start).toLocaleTimeString(locale, { timeZone: entry.timezone, hour: '2-digit', minute: '2-digit' })}
-        {!entry.allDay && (!compact || entry.source === 'poll-deadline') && ` · ${entry.timezone}`}
-        {!compact && finalDay !== day && ` · ${formatDay(day)} – ${formatDay(finalDay)}`}
+    const locationName = entry.location?.name_local || entry.location?.name;
+    const place = [entry.venue, locationName && locationName !== entry.venue ? locationName : ''].filter(Boolean).join(' · ');
+    const timeLabel = entry.allDay ? t('allDay') : new Date(entry.start).toLocaleTimeString(locale, {
+      timeZone: entry.timezone, hour: '2-digit', minute: '2-digit',
+    });
+    const timing = [
+      timeLabel,
+      !entry.allDay && (entry.timezone !== 'Europe/Athens' || entry.source === 'poll-deadline') && entry.timezone,
+      !compact && finalDay !== day && `${formatDay(day)} – ${formatDay(finalDay)}`,
+    ].filter(Boolean).join(' · ');
+    return <Link key={entry.id} href={entry.href} className={`group relative block min-w-0 rounded-xl border transition hover:border-copper ${FOCUS_RING} ${cancelled ? 'border-red-200 bg-red-50' : 'border-brand-border bg-white'} ${compact ? 'p-2 text-xs' : 'py-3.5 pl-4 pr-11 text-sm sm:py-4 sm:pl-5 sm:pr-14'}`}>
+      {!compact && <ArrowRightIcon aria-hidden="true" className="absolute right-4 top-4 h-4 w-4 text-copper sm:right-5" />}
+      <span className={`block font-semibold [overflow-wrap:anywhere] group-hover:text-blue-700 ${compact ? 'line-clamp-2' : 'text-base leading-snug sm:text-lg'}`}>{entry.titles?.[locale] || entry.title}</span>
+      <span className="mt-1 flex items-start gap-1.5 text-xs text-gray-700">
+        {!compact && <ClockIcon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-copper" />}
+        <span className="[overflow-wrap:anywhere]">{timing}</span>
       </span>
-      {!compact && entry.location && <span className="mt-1 block text-gray-600">{entry.location.name_local || entry.location.name}</span>}
-      {!compact && entry.source === 'benefit' && <span className="mt-1 block text-gray-600">{t('benefitEntry')}</span>}
+      {!compact && place && <span className="mt-1 flex items-start gap-1.5 text-xs text-gray-700">
+        <MapPinIcon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-copper" />
+        <span className="[overflow-wrap:anywhere]">{place}</span>
+      </span>}
+      {!compact && entry.source === 'benefit' && <span className="mt-1 block text-xs text-gray-700">{t('benefitEntry')}</span>}
       <span className="mt-2 flex flex-wrap gap-2">
         {categoryStyle && <span className={`max-w-full rounded-md font-medium ${compact ? 'px-1.5 py-0.5 text-[10px] leading-tight' : 'px-2 py-1 text-xs'} ${categoryStyle.label}`}>{t(`categories.${entry.category}`)}</span>}
         {ongoing && <span className="rounded-full bg-green-100 px-2 py-1 text-xs text-green-800">{t('ongoing')}</span>}
@@ -239,35 +293,44 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
       </span>
     </Link>;
   }
-  const groups = Object.groupBy(entries, entry => entry.firstDay);
-  const emptyState = <div className="rounded-2xl border border-brand-border bg-white px-6 py-10 text-center">
-    <h3 className="text-lg font-semibold">{t(filtered ? 'emptyFiltered' : period === 'upcoming' && !monthView ? 'emptyUpcoming' : 'empty')}</h3>
-    <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">{t(personal ? 'emptySourcesHint' : filtered ? 'emptyFilteredHint' : 'emptyHint')}</p>
-    {((!personal && !filtered) || period !== 'past') && <div className="mt-5 flex flex-wrap justify-center gap-3">
-      {!personal && !filtered && <Link href={addHref} className="rounded-lg bg-blue-600 px-4 py-2 text-white">{t('suggestEvent')}</Link>}
-      {period !== 'past' && <button onClick={() => update({ mode: 'list', period: 'past', page: '' })} className="rounded-lg border border-brand-border px-4 py-2">{t('browsePast')}</button>}
+  const listDayFloor = firstVisibleDay || (!fixedLocationId && period === 'upcoming' ? today : '');
+  const groups = Object.groupBy(entries, entry => entry.firstDay < listDayFloor ? listDayFloor : entry.firstDay);
+  const groupDays = Object.keys(groups).sort((a, b) => period === 'past' ? b.localeCompare(a) : a.localeCompare(b));
+  const dateHeading = dateRange && new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).formatRange(
+    new Date(`${dateRange}T12:00:00Z`), new Date(`${finalDate}T12:00:00Z`),
+  );
+  const Heading = fixedLocationId ? 'h2' : 'h1';
+  const emptyState = <div className="rounded-2xl border border-brand-border bg-white px-5 py-7 sm:px-7">
+    <h3 className="text-lg font-semibold">{t(filtered ? 'emptyFiltered' : period === 'upcoming' ? 'emptyUpcoming' : 'empty')}</h3>
+    {!dateRange && <p className="mt-1 max-w-md text-sm text-gray-600">{t(personal ? 'emptySourcesHint' : filtered ? 'emptyFilteredHint' : 'emptyHint')}</p>}
+    {(dateRange || period !== 'past') && <div className="mt-4 flex flex-wrap gap-2">
+      {dateRange && <button type="button" onClick={() => changePeriod('upcoming')} className={SECONDARY_BUTTON}>{t('seeUpcoming')}</button>}
+      {!dateRange && period !== 'past' && <button type="button" onClick={() => changePeriod('past')} className={SECONDARY_BUTTON}>{t('browsePast')}</button>}
     </div>}
   </div>;
 
-  return <section className="min-w-0 space-y-5">
+  return <section aria-labelledby={fixedLocationId ? undefined : 'calendar-title'} className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><h2 className="text-2xl font-bold sm:text-3xl">{t('title')}</h2><p className="mt-2 max-w-xl text-sm text-gray-600">{t('intro')}</p></div>
+      <div>
+        <Heading id={fixedLocationId ? undefined : 'calendar-title'} className={fixedLocationId ? 'text-2xl font-bold sm:text-3xl' : 'text-4xl font-bold tracking-tight sm:text-5xl'}>{t('title')}</Heading>
+        <p className="mt-2 max-w-xl text-sm text-gray-700 sm:text-base">{t('intro')}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
-        {!fixedLocationId && <Link href={mapLayerHref('events')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-border px-3 text-sm font-semibold text-blue-700 hover:bg-ivory ${FOCUS_RING}`}>
+        {!fixedLocationId && <Link href={mapLayerHref('events')} className={SECONDARY_BUTTON}>
           <MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('eventsMap')}
         </Link>}
-        <Link href={addHref} className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white">{t('suggestEvent')}</Link>
+        <Link href={addHref} className={SECONDARY_BUTTON}>{t('suggestEvent')}</Link>
       </div>
     </header>
     {hasPersonalCalendar && <div role="group" aria-label={t('calendarScope')} className="flex flex-wrap gap-2">
-      <button type="button" aria-pressed={personal}
-        onClick={() => update({ calendar: '', category: '', categories: '', location: '', descendants: '', view: '', page: '' })}
-        className={`min-h-11 rounded-lg border border-brand-border px-4 text-sm font-semibold text-blue-800 hover:bg-ivory aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:hover:bg-blue-800 ${FOCUS_RING}`}>
-        {t('myCalendar')}
-      </button>
       <button type="button" aria-pressed={!personal} onClick={() => update({ calendar: 'browse', page: '' })}
         className={`min-h-11 rounded-lg border border-brand-border px-4 text-sm font-semibold text-blue-800 hover:bg-ivory aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:hover:bg-blue-800 ${FOCUS_RING}`}>
         {t('browseEvents')}
+      </button>
+      <button type="button" aria-pressed={personal}
+        onClick={() => update({ calendar: 'personal', category: '', categories: '', location: '', descendants: '', view: '', page: '' })}
+        className={`min-h-11 rounded-lg border border-brand-border px-4 text-sm font-semibold text-blue-800 hover:bg-ivory aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:hover:bg-blue-800 ${FOCUS_RING}`}>
+        {t('myCalendar')}
       </button>
     </div>}
     <div className="space-y-3 rounded-2xl border border-brand-border bg-white p-3 shadow-sm sm:p-4">
@@ -280,40 +343,47 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
             onToggle={toggleSource} onSetCategories={values => update({ showCategories: values.join(','), page: '' })}
             onChange={setSubscriptions} onUnsubscribe={unsubscribeSource} />}
       </div>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={t('view')} className="inline-flex max-w-full rounded-xl bg-ivory p-1">
-          {VIEW_OPTIONS.map(({ value, Icon }) => (
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => update({ mode: value, page: '' })}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition sm:px-4 ${FOCUS_RING} ${mode === value ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 hover:bg-blue-100 hover:text-charcoal'}`}>
-              <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              {t(value)}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <div role="group" aria-label={t('view')} className="inline-flex shrink-0 rounded-xl bg-ivory p-1">
+            {VIEW_OPTIONS.map(({ value, Icon }) => (
+              <button key={value} type="button" aria-pressed={mode === value} onClick={() => changeMode(value)}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition sm:px-4 ${FOCUS_RING} ${mode === value ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 hover:bg-blue-100 hover:text-charcoal'}`}>
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {t(value)}
+              </button>
+            ))}
+          </div>
+          {mode === 'list' && <select aria-label={t('period')} value={period} onChange={e => changePeriod(e.target.value)}
+            className={`min-h-11 min-w-0 flex-1 truncate rounded-lg border border-brand-border bg-white px-2 text-sm sm:flex-none sm:px-2.5 ${FOCUS_RING}`}>
+            {dateRange && <option value="dates" disabled>{t('selectedDates')}</option>}
+            <option value="upcoming">{t('upcoming')}</option>
+            <option value="past">{t('past')}</option>
+            <option value="month">{t('thisMonth')}</option>
+          </select>}
         </div>
-        {showBrowseFilters && filtered && <button type="button" onClick={clearFilters}
-          className={`min-h-11 rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-ivory hover:underline ${FOCUS_RING}`}>
-          {t('clearFilters')}
-        </button>}
+        {!fixedLocationId && !monthView && <div role="group" aria-label={t('dateShortcuts')} className="flex flex-wrap gap-1">
+          {dateShortcuts.map(({ key, start, end }) => <button key={key} type="button"
+            aria-pressed={dateRange === start && finalDate === end}
+            onClick={() => update({ date: start, through: end === start ? '' : end, period: '', mode: 'list', page: '' })}
+            className={`min-h-11 rounded-lg px-2.5 text-sm font-semibold text-blue-700 hover:bg-ivory aria-pressed:bg-sand ${FOCUS_RING}`}>
+            {t(key)}
+          </button>)}
+        </div>}
       </div>
-      {showBrowseFilters && <div role="group" aria-label={t('category')} className="flex flex-wrap gap-2 border-t border-brand-border pt-3">
-        <CalendarPill pressed={!browseCategories.length} onClick={() => browseCategories.length > 0 && setBrowseCategories([])}>
-          {t('allCategories')}
-        </CalendarPill>
-        {CALENDAR_CATEGORIES.map(category => {
-          const pressed = browseCategories.includes(category);
-          return <CalendarPill key={category} pressed={pressed}
-            onClick={() => setBrowseCategories(pressed ? browseCategories.filter(value => value !== category) : [...browseCategories, category])}>
-            {t(`categories.${category}`)}
-          </CalendarPill>;
-        })}
-      </div>}
       {showBrowseFilters && <div className="space-y-2 border-t border-brand-border pt-3">
         {!fixedLocationId ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-            <MapPinIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-copper" />
-            <LocationSelector key={locationId} className="min-w-0 flex-1" value={locationId}
-              onChange={id => update({ location: id, view: '', page: '' })} allowClear={false}
+          <div className="flex min-w-0 flex-[1_1_100%] items-center gap-2 sm:flex-1">
+            <MapPinIcon aria-hidden="true" className="hidden h-5 w-5 shrink-0 text-copper sm:block" />
+            <LocationSelector key={locationId} className="min-w-0 flex-1 sm:max-w-sm" value={locationId}
+              onChange={id => update({ location: id, descendants: '', view: '', page: '' })} allowClear={false} searchOnServer
               placeholder={t('allLocations')} labels={t.raw('locationPicker')} />
+            <button type="button" aria-expanded={topicsOpen} aria-controls="calendar-categories"
+              onClick={() => setTopicsOpen(value => !value)}
+              className={`${SECONDARY_BUTTON} shrink-0 md:hidden`}>
+              <FunnelIcon aria-hidden="true" className="h-4 w-4" />
+              {t('category')}{browseCategories.length > 0 && ` (${browseCategories.length})`}
+            </button>
           </div>
           {user?.homeLocationId && <button type="button"
             aria-pressed={descendants && locationId === String(user.homeLocationId)}
@@ -334,24 +404,50 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
             className={`h-4 w-4 shrink-0 accent-copper ${FOCUS_RING}`} />
           {t('descendants')}
         </label>}
+        {filtered && <button type="button" onClick={clearFilters}
+          className={`min-h-11 rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-ivory hover:underline ${FOCUS_RING}`}>
+          {t('clearFilters')}
+        </button>}
+      </div>}
+      {showBrowseFilters && <div id={fixedLocationId ? undefined : 'calendar-categories'} role="group" aria-label={t('category')}
+        className={`flex-wrap gap-2 ${fixedLocationId || topicsOpen ? 'flex' : 'hidden md:flex'}`}>
+        <CalendarPill pressed={!browseCategories.length} onClick={() => browseCategories.length > 0 && setBrowseCategories([])}>
+          {t('allCategories')}
+        </CalendarPill>
+        {CALENDAR_CATEGORIES.map(category => {
+          const pressed = browseCategories.includes(category);
+          return <CalendarPill key={category} pressed={pressed}
+            onClick={() => setBrowseCategories(pressed ? browseCategories.filter(value => value !== category) : [...browseCategories, category])}>
+            {t(`categories.${category}`)}
+          </CalendarPill>;
+        })}
       </div>}
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {mode === 'list' && <select aria-label={t('period')} value={period} onChange={e => update({ period: e.target.value, page: '' })} className="max-w-full rounded-lg border border-brand-border bg-white p-2.5 text-sm"><option value="upcoming">{t('upcoming')}</option><option value="past">{t('past')}</option><option value="month">{t('thisMonth')}</option></select>}
-      {monthView && <div className="flex w-full flex-wrap items-center gap-2">
+    {monthView && <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-auto text-lg font-semibold">{start.toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3>
         <button aria-label={t('previousMonth')} onClick={() => changeMonth(new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7))} className="min-h-11 rounded-lg border px-4">←</button>
-        <button onClick={() => update({ month: currentMonth, day: today, page: '' })} className="min-h-11 rounded-lg border px-3 text-sm">{t('today')}</button>
+        <button onClick={() => update({ month: currentMonth, day: today, date: '', through: '', page: '' })} className="min-h-11 rounded-lg border px-3 text-sm">{t('today')}</button>
         <button aria-label={t('nextMonth')} onClick={() => changeMonth(new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7))} className="min-h-11 rounded-lg border px-4">→</button>
         <input aria-label={t('month')} type="month" value={month} onChange={e => changeMonth(e.target.value)} className="min-w-0 max-w-full rounded-lg border p-2 text-sm" />
-      </div>}
-    </div>
-    {error && <p role="alert" className="text-red-700">{error}</p>}
-    {loading ? <p role="status">{t('loading')}</p> : mode === 'list' ? <div className="space-y-3">
-      {entries.length ? Object.entries(groups).map(([day, group]) => <section key={day} className="flex gap-3 sm:gap-5">
-        <div aria-hidden="true" className="w-12 shrink-0 pt-1 text-center text-blue-700"><span className="block text-2xl font-bold">{Number(day.slice(-2))}</span><span className="text-xs uppercase">{new Date(day + 'T12:00:00Z').toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' })}</span></div>
-        <div className="min-w-0 flex-1 space-y-3"><h3 className="pt-1 text-sm font-semibold">{formatDay(day)}</h3>{group.map(entry => entryLink(entry))}</div>
-      </section>) : noSources ? <p className="text-sm text-gray-600">{t('selectSources')}</p> : !error && emptyState}
+    </div>}
+    {!fixedLocationId && mode === 'list' && !monthView && <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 className="text-xl font-bold sm:text-2xl">{dateHeading || t(period === 'past' ? 'past' : 'upcomingHeading')}</h2>
+      {entries.length > 0 && <span role="status" className="text-sm text-gray-600">
+        {t('dayCount', { count: dateRange ? entries.length : result.pagination.total })}
+      </span>}
+    </div>}
+    {error ? <div className="space-y-2 rounded-xl border border-red-200 bg-white p-4">
+      <p role="alert" className="text-sm text-red-800">{t('eventsLoadError')}</p>
+      <button type="button" onClick={() => setRetry(value => value + 1)} className={SECONDARY_BUTTON}>{t('retry')}</button>
+    </div> : loading ? <p role="status" className="text-sm text-gray-700">{t('loading')}</p> : mode === 'list' ? <div className="space-y-5">
+      {groupDays.length ? groupDays.map(day => <section key={day} className="min-w-0 space-y-2">
+        <h3 className="border-b border-brand-border pb-1.5 text-sm font-semibold">
+          <time dateTime={day}>{new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
+            weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+          })}</time>
+        </h3>
+        {groups[day].map(entry => entryLink(entry))}
+      </section>) : noSources ? <p className="text-sm text-gray-600">{t('selectSources')}</p> : emptyState}
     </div> : <>
       <div className="grid grid-cols-7 gap-1">
         {Array.from({ length: 7 }, (_, i) => <div key={i} className="min-w-0 truncate py-2 text-center text-xs font-semibold">
@@ -363,7 +459,7 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
           const categories = [...new Set(events.map(entry => entry.category))].filter(value => CATEGORY_STYLES[value]);
           const label = [formatDay(day) + ': ' + t('dayCount', { count: events.length }), ...categories.map(value => t(`categories.${value}`))].join(', ');
           return <div key={day} className={`min-w-0 rounded border p-1 ${activeDay === day ? 'border-blue-500 bg-blue-50' : ''}`}>
-            <button onClick={() => setSelectedDay(day)} aria-pressed={activeDay === day}
+            <button onClick={() => setSelectedDay(day)} aria-pressed={activeDay === day} aria-current={day === today ? 'date' : undefined}
               aria-label={label}
               className="flex min-h-12 w-full flex-col items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
               <span className="text-sm">{Number(day.slice(-2))}</span>
@@ -394,11 +490,11 @@ function CalendarContent({ locationId: fixedLocationId, user, authLoading }) {
         </>}
       </section>
     </>}
-    <p className="text-xs leading-relaxed text-gray-500">{t('timezoneHint')} {!monthView && t(period === 'past' ? 'pastHint' : 'yearHint')}</p>
-    {!loading && !monthView && result?.pagination.totalPages > 1 && <div className="flex flex-wrap items-center gap-4">
-      <button disabled={page === 1} onClick={() => setPage(page - 1)}>{t('previous')}</button>
+    <p className="text-xs leading-relaxed text-gray-600">{t('timezoneHint')} {!monthView && !dateRange && t(period === 'past' ? 'pastHint' : 'yearHint')}</p>
+    {!loading && !monthView && !dateRange && result?.pagination.totalPages > 1 && <div className="flex flex-wrap items-center gap-4 text-sm">
+      <button disabled={page === 1} onClick={() => setPage(page - 1)} className={`${SECONDARY_BUTTON} disabled:opacity-50`}>{t('previous')}</button>
       <span>{t('page', { page, total: result.pagination.totalPages })}</span>
-      <button disabled={page >= result.pagination.totalPages} onClick={() => setPage(page + 1)}>{t('next')}</button>
+      <button disabled={page >= result.pagination.totalPages} onClick={() => setPage(page + 1)} className={`${SECONDARY_BUTTON} disabled:opacity-50`}>{t('next')}</button>
     </div>}
   </section>;
 }

@@ -1,4 +1,4 @@
-const { sequelize, Article, Location, LocationLink, User } = require('../src/models');
+const { sequelize, Article, Location, LocationLink, Tag, User } = require('../src/models');
 const { createArticle, getAllArticles, getCategoryCounts } = require('../src/services/articleService');
 const { getTopicBySlug } = require('../src/services/topicService');
 
@@ -40,10 +40,10 @@ describe('Video kind and topic filtering', () => {
     const matching = await createArticle(user.id, user.role, {
       title: 'Local employment video', type: 'video', status: 'published', category: 'Οικονομία',
       sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', sourceProvider: 'youtube', tags: ['Local jobs'],
+      locationId: location.id,
     });
     expect(matching.success).toBe(true);
     const { article } = matching.data;
-    await LocationLink.create({ location_id: location.id, entity_type: 'article', entity_id: article.id });
 
     const outsideLocation = await createArticle(user.id, user.role, {
       title: 'Other employment video', type: 'video', status: 'published', category: 'Οικονομία',
@@ -55,5 +55,30 @@ describe('Video kind and topic filtering', () => {
     const result = await getAllArticles({ type: 'video', category: 'Οικονομία', tag: 'local jobs', locationId: location.id }, null);
     expect(result.data.articles.map((item) => item.id)).toEqual([article.id]);
     expect(result.data.articles[0].tags).toEqual(['local jobs']);
+  });
+
+  test('rolls back the video and its location link when saving tags fails', async () => {
+    const user = await User.findOne({ where: { username: 'videoeditor' } });
+    const location = await Location.create({ name: 'Rollback town', slug: 'rollback-town', type: 'municipality' });
+    const video = {
+      title: 'Video to retry', type: 'video', status: 'published',
+      sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', sourceProvider: 'youtube',
+      tags: ['Rollback tag'], locationId: location.id,
+    };
+    const failingTag = jest.spyOn(Tag, 'findOrCreate').mockRejectedValueOnce(new Error('Tag save failed'));
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(await createArticle(user.id, user.role, video)).toMatchObject({ success: false, status: 500 });
+      expect(failingTag).toHaveBeenCalled();
+      expect(await Article.count({ where: { title: video.title } })).toBe(0);
+      expect(await LocationLink.count({ where: { location_id: location.id } })).toBe(0);
+    } finally {
+      failingTag.mockRestore();
+      log.mockRestore();
+    }
+
+    expect(await createArticle(user.id, user.role, video)).toMatchObject({ success: true });
+    expect(await Article.count({ where: { title: video.title } })).toBe(1);
+    expect(await LocationLink.count({ where: { location_id: location.id } })).toBe(1);
   });
 });

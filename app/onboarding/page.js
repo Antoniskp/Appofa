@@ -22,11 +22,11 @@ import StartParticipation from '@/components/onboarding/StartParticipation';
 
 // Creator contribution templates — route to existing creation flows
 const CREATOR_TEMPLATES = [
-  { key: 'article', Icon: NewspaperIcon, href: '/articles/create', labelKey: 'template_article_label', descKey: 'template_article_desc' },
-  { key: 'news', Icon: NewspaperIcon, href: '/news/create', labelKey: 'template_news_label', descKey: 'template_news_desc' },
+  { key: 'article', Icon: NewspaperIcon, href: '/articles/new', labelKey: 'template_article_label', descKey: 'template_article_desc' },
+  { key: 'news', Icon: NewspaperIcon, href: '/my-news?create=1', labelKey: 'template_news_label', descKey: 'template_news_desc' },
   { key: 'poll', Icon: ChartBarIcon, href: '/polls/create', labelKey: 'template_poll_label', descKey: 'template_poll_desc' },
-  { key: 'suggestion', Icon: LightBulbIcon, href: '/civic-questions/create', labelKey: 'template_suggestion_label', descKey: 'template_suggestion_desc' },
-  { key: 'video', Icon: VideoCameraIcon, href: '/videos/create', labelKey: 'template_video_label', descKey: 'template_video_desc' },
+  { key: 'suggestion', Icon: LightBulbIcon, href: '/suggestions/new', labelKey: 'template_suggestion_label', descKey: 'template_suggestion_desc' },
+  { key: 'video', Icon: VideoCameraIcon, href: '/videos/new', labelKey: 'template_video_label', descKey: 'template_video_desc' },
 ];
 
 /** Derive per-goal checklist items from actual user data */

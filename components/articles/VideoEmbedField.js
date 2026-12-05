@@ -15,6 +15,7 @@ const DEBOUNCE_MS = 700;
 export default function VideoEmbedField({
   value = '',
   onChange,
+  onStatusChange,
   onTitleSuggest,
   isTitleDirty = false,
 }) {
@@ -57,22 +58,20 @@ export default function VideoEmbedField({
     }
   };
 
+  const updateStatus = useCallback((nextStatus) => {
+    setStatus(nextStatus);
+    onStatusChange?.(nextStatus);
+  }, [onStatusChange]);
+
   const fetchPreview = useCallback(async (url) => {
     const trimmedUrl = url.trim();
-
-    if (!trimmedUrl) {
-      setStatus('idle');
-      setPreview(null);
-      setErrorMessage('');
-      onChangeRef.current?.(null);
-      return;
-    }
+    if (!trimmedUrl) return;
 
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setStatus('loading');
+    updateStatus('loading');
     setErrorMessage('');
 
     try {
@@ -82,47 +81,43 @@ export default function VideoEmbedField({
       if (result?.success && result.data) {
         const data = result.data;
         setPreview(data);
-        setStatus('success');
         onChangeRef.current?.(data);
 
         if (!isTitleDirtyRef.current && data.title && onTitleSuggestRef.current) {
           const truncatedTitle = data.title.length > 200 ? data.title.slice(0, 200) : data.title;
           onTitleSuggestRef.current(truncatedTitle);
         }
+        updateStatus('success');
       } else {
-        setStatus('error');
+        updateStatus('error');
         setErrorMessage(result?.message || tArticles('preview_load_error'));
-        setPreview(null);
-        onChangeRef.current?.(null);
       }
     } catch (err) {
       if (controller.signal.aborted || err?.name === 'AbortError') return;
 
-      setStatus('error');
+      updateStatus('error');
       setErrorMessage(err?.message || tArticles('preview_network_error'));
-      setPreview(null);
-      onChangeRef.current?.(null);
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
       }
     }
-  }, [tArticles]);
+  }, [tArticles, updateStatus]);
 
   const handleInputChange = (event) => {
     const newValue = event.target.value;
     setInputValue(newValue);
     clearInFlightRequest();
+    setPreview(null);
+    setErrorMessage('');
 
     if (!newValue.trim()) {
-      setStatus('idle');
-      setPreview(null);
-      setErrorMessage('');
       onChange?.(null);
+      updateStatus('idle');
       return;
     }
 
-    setStatus('loading');
+    updateStatus('loading');
     debounceRef.current = setTimeout(() => {
       fetchPreview(newValue);
     }, DEBOUNCE_MS);
@@ -131,10 +126,10 @@ export default function VideoEmbedField({
   const handleClear = () => {
     clearInFlightRequest();
     setInputValue('');
-    setStatus('idle');
     setPreview(null);
     setErrorMessage('');
     onChange?.(null);
+    updateStatus('idle');
   };
 
   const renderEmbedPlayer = () => {

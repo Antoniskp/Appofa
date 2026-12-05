@@ -52,10 +52,14 @@ test('create a location event, display in both calendar views, export and cancel
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator('#tabpanel-events').screenshot({ path: testInfo.outputPath('location-calendar.png') });
   await page.goto('/calendar');
-  await expect(page.getByRole('button', { name: t.month, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: t.browseEvents, exact: true }).click();
+  await expect(page.getByRole('button', { name: t.list, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: t.browseEvents, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/calendar?date=2026-10-20');
+  await expect(page.getByRole('link').filter({ hasText: title })).toContainText('Town square');
+  await page.getByRole('button', { name: t.month, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Events on October 20, 2026' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: t.status, exact: true })).toHaveCount(0);
-  await page.getByLabel(t.month, { exact: true }).fill('2026-10');
+  await page.getByRole('button', { name: /^October 19, 2026:/ }).click();
   await page.getByRole('button', { name: t.jumpToNextEvent, exact: true }).click();
   await expect(page).toHaveURL(/day=2026-10-20/);
   await expect(page.getByRole('link', { name: new RegExp(title) }).last()).toBeVisible();
@@ -114,6 +118,8 @@ test('personal calendar opens empty and shows events from enabled subscriptions'
   await submitPasswordLogin(page, 'contributor@example.test');
   await expect(page).not.toHaveURL(/\/login/);
   await page.goto('/calendar?mode=list&period=month&month=2024-06');
+  await expect(page.getByRole('button', { name: t.browseEvents })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: t.myCalendar }).click();
   await expect(page.getByRole('button', { name: t.myCalendar })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(t.selectSources)).toBeVisible();
   await expect(page.getByText(t.noSubscriptions)).toBeVisible();
@@ -141,7 +147,7 @@ test('personal calendar opens empty and shows events from enabled subscriptions'
   await expect(election).toHaveCount(1);
   await electionPill.click();
   await expect(election).toHaveCount(0);
-  await page.goto('/calendar');
+  await page.goto('/calendar?calendar=personal');
   await expect(locationPill).toHaveAttribute('aria-pressed', 'false');
   await expect(electionPill).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText(t.selectSources)).toBeVisible();
@@ -157,10 +163,11 @@ test('calendar follows the selected language', async ({ page, context }) => {
     await context.addCookies([{ name: 'NEXT_LOCALE', value: locale, domain: '127.0.0.1', path: '/' }]);
     await page.goto('/calendar');
     await expect(page.getByRole('heading', { name: messages.title, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: messages.month, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: messages.nextMonth, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: messages.list, exact: true }).click();
+    await expect(page.getByRole('button', { name: messages.list, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('combobox', { name: messages.period, exact: true })).toHaveValue('upcoming');
+    await expect(page.getByRole('button', { name: messages.weekend, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: messages.month, exact: true }).click();
+    await expect(page.getByRole('button', { name: messages.nextMonth, exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
@@ -208,6 +215,9 @@ test('calendar category pills combine and reset on mobile and survive browser hi
   const elections = page.getByRole('button', { name: t.categories.elections, exact: true });
   const all = page.getByRole('button', { name: t.allCategories, exact: true });
   const election = page.getByRole('link', { name: /European Parliament election in Greece/ });
+  const categories = page.getByRole('button', { name: new RegExp(`^${t.category} `) });
+  await expect(categories).toHaveAttribute('aria-expanded', 'false');
+  await categories.click();
   await expect(culture).toHaveAttribute('aria-pressed', 'true');
   await expect(all).toHaveAttribute('aria-pressed', 'false');
   await elections.click();
@@ -215,6 +225,8 @@ test('calendar category pills combine and reset on mobile and survive browser hi
   await expect(elections).toHaveAttribute('aria-pressed', 'true');
   await expect(election).toBeVisible();
   await page.reload();
+  await expect(categories).toHaveText(`${t.category} (2)`);
+  await categories.click();
   await expect(culture).toHaveAttribute('aria-pressed', 'true');
   await expect(elections).toHaveAttribute('aria-pressed', 'true');
   await page.goBack();
@@ -224,10 +236,12 @@ test('calendar category pills combine and reset on mobile and survive browser hi
   await page.goForward();
   await expect(elections).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.locator('#main-content').getByRole('main').screenshot({
+  await categories.click();
+  await page.getByRole('region', { name: t.title, exact: true }).screenshot({
     path: testInfo.outputPath('calendar-category-pills-mobile.png'),
     animations: 'disabled',
   });
+  await categories.click();
   await elections.click();
   await expect(culture).toHaveAttribute('aria-pressed', 'true');
   await expect(elections).toHaveAttribute('aria-pressed', 'false');
@@ -237,6 +251,35 @@ test('calendar category pills combine and reset on mobile and survive browser hi
   await expect(culture).toHaveAttribute('aria-pressed', 'false');
   await expect(election).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test.describe('quick dates in a browser outside Greece', () => {
+  test.use({ timezoneId: 'UTC', viewport: { width: 390, height: 844 } });
+
+  test('use Greece’s date and preserve fixed dates in history', async ({ page }) => {
+    // The test browser is on Friday and it is already Saturday in Greece.
+    await page.clock.setFixedTime(new Date('2024-06-07T22:30:00Z'));
+    await page.goto('/calendar?category=elections');
+    const election = page.getByRole('link', { name: /European Parliament election in Greece/ });
+    const today = page.getByRole('button', { name: t.today, exact: true });
+    const weekend = page.getByRole('button', { name: t.weekend, exact: true });
+    await today.click();
+    await expect(page).toHaveURL(/date=2024-06-08/);
+    await expect(page.getByRole('button', { name: t.seeUpcoming })).toBeVisible();
+    await expect(election).toHaveCount(0);
+    await weekend.click();
+    await expect(page).toHaveURL(/date=2024-06-08.*through=2024-06-09/);
+    await expect(election).toBeVisible();
+    await page.reload();
+    await expect(weekend).toHaveAttribute('aria-pressed', 'true');
+    await expect(election).toBeVisible();
+    await page.goBack();
+    await expect(today).toHaveAttribute('aria-pressed', 'true');
+    await expect(election).toHaveCount(0);
+    await page.getByRole('button', { name: t.tomorrow, exact: true }).click();
+    await expect(page).toHaveURL(/date=2024-06-09/);
+    await expect(election).toBeVisible();
+  });
 });
 
 test('older calendar period links still open the list', async ({ page }) => {

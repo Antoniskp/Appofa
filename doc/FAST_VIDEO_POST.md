@@ -108,6 +108,7 @@ X-CSRF-Token: <csrf-token>
   "type": "video",
   "status": "published",
   "category": "Ψυχαγωγία",
+  "locationId": 3,
   "sourceUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   "sourceProvider": "youtube",
   "sourceMeta": {
@@ -120,19 +121,7 @@ X-CSRF-Token: <csrf-token>
 }
 ```
 
-**Link a location (optional):**
-```http
-POST /api/locations/link
-Content-Type: application/json
-Authorization: Bearer <token>
-X-CSRF-Token: <csrf-token>
-
-{
-  "location_id": 3,
-  "entity_type": "article",
-  "entity_id": 42
-}
-```
+Omit `locationId` to publish without a location. If provided, the location link is saved in the same transaction as the video.
 
 ### Frontend Components
 

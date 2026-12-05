@@ -45,9 +45,11 @@ The mobile grid shows day counts and category markers, with a key underneath.
 Desktop entries in the grid show category labels. Both open a full agenda for
 the selected day. On an empty day, the next-event shortcut looks up to a year
 ahead with the current filters and skips cancelled events.
-The calendar opens in Month view. List view starts with upcoming/ongoing events
-in the next 12 months, with past (newest first) and selected-month options.
-Lists retain pagination.
+The shared calendar opens on the public list of upcoming and ongoing events.
+Location calendars open in Month view. The shared list has quick dates for
+Today, Tomorrow and This weekend based on the date in Greece. It requests a
+complete, buffered result and compares each entry's displayed dates against
+the selected range. Upcoming and past lists retain 12-month pagination.
 All-day events are checked against the cutoff date in their own timezone before
 counting and paginating upcoming/past results. Those bounded queries currently
 filter lightweight candidate records in memory; consider a database projection
@@ -90,12 +92,16 @@ The timezone picker searches the runtime's supported IANA zones and preserves
 the event's existing zone. Upcoming/past lists use pages of 100 entries.
 
 The shared calendar keeps its browsing context in the URL (`mode`, `period`,
-`month`, `location`, `category`, `view`, `descendants`, `day`, and `page`). Native
+`month`, `location`, `category`, `view`, `descendants`, `day`, and `page`). Quick
+date links use fixed dates in `date` and an optional inclusive `through` so they
+can be revisited or shared. Signed-in members can open My calendar to show
+selected subscriptions. Native
 history updates preserve refresh, sharing, and Back/Forward navigation. Embedded
 location calendars keep their controls local so they do not overwrite location
 page query parameters. The My area shortcut uses the signed-in member's saved
-home location, and includes sublocations explicitly. Advanced filters are
-collapsible; the agenda groups entries by their start date in the event timezone.
+home location and includes sublocations explicitly. The agenda groups entries
+by their start date in the event timezone, or by the first displayed day for
+ongoing entries that started before the list's date range.
 
 ## Benefit dates
 

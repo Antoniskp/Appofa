@@ -1,6 +1,6 @@
 'use strict';
 
-const { Article, User, LocationLink, TaggableItem, Tag, UserLocationRole, MediaAsset, sequelize } = require('../models');
+const { Article, User, Location, LocationLink, TaggableItem, Tag, UserLocationRole, MediaAsset, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { recordAdminActivity } = require('./adminActivityService');
 const { ARTICLE_TYPES } = require('../constants/articleTypes');
@@ -10,6 +10,7 @@ const {
   normalizeRequiredText,
   normalizeOptionalText,
   normalizeBoolean,
+  normalizeInteger,
   normalizeStringArray,
   normalizeEnum,
   normalizeUrl,
@@ -61,6 +62,15 @@ const normalizeType = (type) => normalizeEnum(type, ARTICLE_TYPES, 'Article type
 const normalizeTags = (tags) => normalizeStringArray(tags, 'Tags');
 const normalizeBannerImageUrl = (value) => normalizePublicHttpUrl(value, 'Banner image URL', true);
 
+const normalizeCommentSettings = (data) => {
+  const value = {};
+  for (const field of ['commentsEnabled', 'commentsLocked']) {
+    const result = normalizeBoolean(data[field], field);
+    if (result.error) return result;
+    if (result.value !== undefined) value[field] = result.value;
+  }
+  return { value };
+};
 
 const ARTICLE_MEDIA_INCLUDE = {
   model: MediaAsset,
@@ -105,7 +115,7 @@ const normalizeCoverMetaField = (value, fieldLabel, maxLength) => {
   return { value: trimmed };
 };
 
-const updateCoverMetadata = async (coverImage, metadata = {}) => {
+const updateCoverMetadata = async (coverImage, metadata, transaction) => {
   if (!coverImage) return { success: true };
   const { bannerImageAltText, bannerImageCaption, bannerImageCredit } = metadata;
   let didChange = false;
@@ -132,7 +142,7 @@ const updateCoverMetadata = async (coverImage, metadata = {}) => {
   }
 
   if (didChange) {
-    await coverImage.save();
+    await coverImage.save({ transaction });
   }
 
   return { success: true };
@@ -180,7 +190,7 @@ const canModeratorManageArticle = async (articleId, moderatorUserId) => {
 const createArticle = async (userId, userRole, articleData) => {
   try {
     const { title, content, summary, category, status, type, tags, bannerImageUrl, coverImageId, bannerImageAltText, bannerImageCaption, bannerImageCredit, hideAuthor, newsApproved,
-      sourceUrl, sourceProvider, sourceMeta, embedUrl, embedHtml } = articleData;
+      sourceUrl, sourceProvider, sourceMeta, embedUrl, embedHtml, locationId } = articleData;
 
     if (sourceMeta?.videoKind !== undefined && !['educational', 'news'].includes(sourceMeta.videoKind)) {
       return { success: false, status: 400, message: 'Invalid video kind.' };
@@ -267,22 +277,22 @@ const createArticle = async (userId, userRole, articleData) => {
       return { success: false, status: 400, message: hideAuthorResult.error };
     }
 
-    const articleType = typeResult.value || 'personal';
+    const commentSettings = normalizeCommentSettings(articleData);
+    if (commentSettings.error) {
+      return { success: false, status: 400, message: commentSettings.error };
+    }
 
-    let resolvedBannerImageUrl = bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL;
-    let resolvedCoverImageId = null;
+    const linkedLocation = locationId == null ? {} : normalizeInteger(locationId, 'Location ID', 1, 2147483647);
+    if (linkedLocation.error) {
+      return { success: false, status: 400, message: linkedLocation.error };
+    }
+
+    const articleType = typeResult.value || 'personal';
     const coverImageResult = await resolveArticleCoverImage(coverImageId, userId, userRole);
     if (coverImageResult.error) {
       return { success: false, status: 400, message: coverImageResult.error };
     }
-    if (coverImageResult.value?.asset) {
-      resolvedCoverImageId = coverImageResult.value.asset.id;
-      resolvedBannerImageUrl = coverImageResult.value.bannerUrl || resolvedBannerImageUrl;
-      const coverMetaUpdate = await updateCoverMetadata(coverImageResult.value.asset, { bannerImageAltText, bannerImageCaption, bannerImageCredit });
-      if (!coverMetaUpdate.success) {
-        return { success: false, status: 400, message: coverMetaUpdate.error };
-      }
-    }
+    const coverImage = coverImageResult.value?.asset;
 
     const canApprove = ['admin', 'moderator'].includes(userRole);
     const newsApprovedResult = normalizeBoolean(newsApproved, 'newsApproved');
@@ -290,40 +300,59 @@ const createArticle = async (userId, userRole, articleData) => {
     const requestedStatus = statusResult.value || 'draft';
     const resolvedStatus = articleType === 'news' && !isPreApproved ? 'draft' : requestedStatus;
 
-    const article = await Article.create({
-      title: titleResult.value,
-      content: contentResult.value ?? null,
-      summary: summaryResult.value,
-      category: categoryResult.value,
-      status: resolvedStatus,
-      authorId: userId,
-      publishedAt: resolvedStatus === 'published' ? new Date() : null,
-      type: articleType,
-      bannerImageUrl: resolvedBannerImageUrl,
-      coverImageId: resolvedCoverImageId,
-      hideAuthor: hideAuthorResult.value !== undefined ? hideAuthorResult.value : false,
-      newsApprovedAt: isPreApproved ? new Date() : null,
-      newsApprovedBy: isPreApproved ? userId : null,
-      sourceUrl: resolvedSourceUrl,
-      sourceProvider: resolvedSourceProvider,
-      sourceMeta: resolvedSourceMeta,
-      embedUrl: resolvedEmbedUrl,
-      embedHtml: resolvedEmbedHtml
+    return await sequelize.transaction(async (transaction) => {
+      if (linkedLocation.value && !await Location.findByPk(linkedLocation.value, { transaction })) {
+        return { success: false, status: 400, message: 'Selected location was not found.' };
+      }
+
+      const coverMetaUpdate = await updateCoverMetadata(coverImage, { bannerImageAltText, bannerImageCaption, bannerImageCredit }, transaction);
+      if (!coverMetaUpdate.success) {
+        return { success: false, status: 400, message: coverMetaUpdate.error };
+      }
+
+      const article = await Article.create({
+        title: titleResult.value,
+        content: contentResult.value ?? null,
+        summary: summaryResult.value,
+        category: categoryResult.value,
+        status: resolvedStatus,
+        authorId: userId,
+        publishedAt: resolvedStatus === 'published' ? new Date() : null,
+        type: articleType,
+        bannerImageUrl: coverImageResult.value?.bannerUrl || (bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL),
+        coverImageId: coverImage?.id ?? null,
+        hideAuthor: hideAuthorResult.value ?? false,
+        ...commentSettings.value,
+        newsApprovedAt: isPreApproved ? new Date() : null,
+        newsApprovedBy: isPreApproved ? userId : null,
+        sourceUrl: resolvedSourceUrl,
+        sourceProvider: resolvedSourceProvider,
+        sourceMeta: resolvedSourceMeta,
+        embedUrl: resolvedEmbedUrl,
+        embedHtml: resolvedEmbedHtml
+      }, { transaction });
+
+      if (linkedLocation.value) {
+        await LocationLink.create({
+          location_id: linkedLocation.value,
+          entity_type: 'article',
+          entity_id: article.id
+        }, { transaction });
+      }
+      await syncTags('article', article.id, tagsResult.value ?? [], transaction);
+
+      const articleWithAuthor = await Article.findByPk(article.id, {
+        transaction,
+        include: [{
+          model: User,
+          as: 'author',
+          attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor', 'isVerified']
+        }, ARTICLE_MEDIA_INCLUDE]
+      });
+
+      const articleWithTags = await attachTags('article', articleWithAuthor.toJSON(), transaction);
+      return { success: true, data: { article: articleWithTags } };
     });
-
-    // Sync tags via unified tag system
-    await syncTags('article', article.id, tagsResult.value ?? []);
-
-    const articleWithAuthor = await Article.findByPk(article.id, {
-      include: [{
-        model: User,
-        as: 'author',
-        attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor', 'isVerified']
-      }, ARTICLE_MEDIA_INCLUDE]
-    });
-
-    const articleWithTags = await attachTags('article', articleWithAuthor.toJSON());
-    return { success: true, data: { article: articleWithTags } };
   } catch (error) {
     console.error('Create article error:', error);
     return { success: false, status: 500, message: 'Error creating article.' };
@@ -616,6 +645,12 @@ const updateArticle = async (articleId, user, updateData) => {
     if (article.authorId !== user.id && !['admin', 'editor'].includes(user.role) && !moderatorAllowed) {
       return { success: false, status: 403, message: 'You do not have permission to update this article.' };
     }
+
+    const commentSettings = normalizeCommentSettings(updateData);
+    if (commentSettings.error) {
+      return { success: false, status: 400, message: commentSettings.error };
+    }
+    article.set(commentSettings.value);
 
     const titleResult = normalizeOptionalText(title, 'Title', TITLE_MIN_LENGTH, TITLE_MAX_LENGTH);
     if (titleResult.error) {

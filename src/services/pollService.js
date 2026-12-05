@@ -495,13 +495,11 @@ const createPoll = async (userId, pollData) => {
     }
 
     await pollAttachments.syncAttachments(poll.id, pollData.attachments, userId, transaction);
-    await transaction.commit();
-
-    // Sync tags via unified tag system (outside transaction)
-    await syncTags('poll', poll.id, tagsResult.value ?? []);
+    await syncTags('poll', poll.id, tagsResult.value ?? [], transaction);
 
     // Fetch the created poll with associations
     const createdPoll = await Poll.findByPk(poll.id, {
+      transaction,
       include: [
         {
           model: User,
@@ -522,8 +520,9 @@ const createPoll = async (userId, pollData) => {
       ]
     });
 
-    const createdPollWithTags = await attachTags('poll', createdPoll.toJSON());
-    createdPollWithTags.attachments = await pollAttachments.listAttachments(poll.id);
+    const createdPollWithTags = await attachTags('poll', createdPoll.toJSON(), transaction);
+    createdPollWithTags.attachments = await pollAttachments.listAttachments(poll.id, transaction);
+    await transaction.commit();
     // user object not available here; caller passes it in for sanitization
     // Return raw poll — controller will sanitize with the req.user object
     return { success: true, data: createdPollWithTags };

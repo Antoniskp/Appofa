@@ -75,9 +75,10 @@ async function syncTags(entityType, entityId, tagNames, transaction) {
  *
  * @param {string} entityType - 'article' | 'poll' | 'suggestion'
  * @param {object|object[]} entities - a single plain object or array of plain objects with an `id` field
+ * @param {object} [transaction] - optional Sequelize transaction
  * @returns {Promise<object|object[]>} same shape as input, each entity has `tags: string[]` added
  */
-async function attachTags(entityType, entities) {
+async function attachTags(entityType, entities, transaction) {
   const isArray = Array.isArray(entities);
   const arr = isArray ? entities : [entities];
 
@@ -88,7 +89,8 @@ async function attachTags(entityType, entities) {
   const items = await TaggableItem.findAll({
     where: { entityType, entityId: { [Op.in]: ids } },
     include: [{ model: Tag, as: 'tag', attributes: ['name'] }],
-    raw: false
+    raw: false,
+    transaction
   });
 
   // Build map: entityId → [tagName, ...]

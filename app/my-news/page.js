@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { EyeIcon, PencilIcon, PlusCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { articleAPI } from '@/lib/api';
@@ -18,6 +19,7 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { TooltipIconButton } from '@/components/ui/Tooltip';
+import { getArticleCreatedMessageKey } from '@/lib/utils/articleTypes';
 
 function NewsApprovalBadge({ article }) {
   if (article.type !== 'news') return null;
@@ -28,16 +30,22 @@ function NewsApprovalBadge({ article }) {
 }
 
 function MyNewsContent() {
+  const tArticles = useTranslations('articles');
   const { user } = useAuth();
   const router = useRouter();
   const { addToast } = useToast();
-  const [showForm, setShowForm] = useState(false);
+  const showForm = useSearchParams().get('create') === '1';
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const { canEditArticle, canDeleteArticle } = usePermissions();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [articleToDelete, setArticleToDelete] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
+
+  const setShowForm = (open) => {
+    setSubmitError('');
+    router.replace(open ? '/my-news?create=1' : '/my-news', { scroll: false });
+  };
 
   const { data: newsItems, loading, refetch } = useAsyncData(
     async () => {
@@ -60,9 +68,9 @@ function MyNewsContent() {
     try {
       const response = await articleAPI.create({ ...formData, type: 'news' });
       if (response.success) {
-        addToast('Η είδηση δημιουργήθηκε! Αναμένει έγκριση για να εμφανιστεί δημόσια.', { type: 'success' });
-        setShowForm(false);
-        refetch();
+        const { article } = response.data;
+        addToast(tArticles(getArticleCreatedMessageKey(article)), { type: 'success' });
+        router.push(`/articles/${article.id}/edit`);
       } else {
         setSubmitError(response.message || 'Αποτυχία δημιουργίας είδησης.');
       }
@@ -97,7 +105,7 @@ function MyNewsContent() {
           <Card className="mb-8">
             <h2 className="text-xl font-semibold mb-4">Νέα Είδηση</h2>
             <ArticleForm
-              article={null}
+              fixedType="news"
               onSubmit={handleSubmit}
               onCancel={() => setShowForm(false)}
               isSubmitting={submitting}
@@ -204,7 +212,9 @@ function MyNewsContent() {
 export default function MyNewsPage() {
   return (
     <ProtectedRoute>
-      <MyNewsContent />
+      <Suspense fallback={<SkeletonLoader type="card" count={3} />}>
+        <MyNewsContent />
+      </Suspense>
     </ProtectedRoute>
   );
 }

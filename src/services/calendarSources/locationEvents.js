@@ -9,7 +9,7 @@ function toEntry(event) {
   return {
     id: `location-event:${event.id}`, source: 'location-event', sourceId: event.id,
     title: event.title, start: event.start, end: event.end, allDay: event.allDay,
-    timezone: event.timezone, locationId: event.locationId, location: event.location,
+    timezone: event.timezone, locationId: event.locationId, location: event.location, venue: event.venue,
     status: event.status, category: event.category, href: `/events/${event.id}`,
   };
 }
@@ -52,7 +52,7 @@ async function list({ start, end, locationId, descendants, view, categories, sel
   }
   const options = {
     where,
-    attributes: { exclude: ['description', 'reviewNote', 'venue', 'organizer', 'sourceUrl', 'mapLat', 'mapLng'] },
+    attributes: { exclude: ['description', 'reviewNote', 'organizer', 'sourceUrl', 'mapLat', 'mapLng'] },
     include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'slug'] }],
     order: [['start', period === 'past' ? 'DESC' : 'ASC'], ['id', period === 'past' ? 'DESC' : 'ASC']],
   };

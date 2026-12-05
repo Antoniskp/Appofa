@@ -1,19 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { saveReturnTo } from '@/lib/auth-redirect';
 
 /**
- * A drop-in replacement for `<Link href="/login">` that saves the current
- * page path to localStorage before navigating, so the user is returned to
- * their original page after a successful login.
+ * Returns the user to the current URL or an explicit destination after login.
  */
 export default function LoginLink({ children, className, redirectTo, onClick, ...props }) {
-  const pathname = usePathname();
-
   const handleClick = (event) => {
-    saveReturnTo(redirectTo || pathname);
+    saveReturnTo(redirectTo);
     if (typeof onClick === 'function') {
       onClick(event);
     }

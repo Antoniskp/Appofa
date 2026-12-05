@@ -18,6 +18,7 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { TooltipIconButton } from '@/components/ui/Tooltip';
+import { getArticleCreatedMessageKey } from '@/lib/utils/articleTypes';
 
 const PAGE_LIMIT = 10;
 
@@ -97,10 +98,10 @@ function EditorDashboardContent() {
     try {
       const response = await articleAPI.create(formData);
       if (response.success) {
-        addToast(tArticles('created_successfully'), { type: 'success' });
-        const articleId = response.data.article.id;
+        const { article } = response.data;
+        addToast(tArticles(getArticleCreatedMessageKey(article)), { type: 'success' });
         // Redirect to edit page where users can add locations
-        router.push(`/articles/${articleId}/edit`);
+        router.push(`/articles/${article.id}/edit`);
       } else {
         setSubmitError(response.message || tArticles('create_failed'));
       }

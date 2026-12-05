@@ -22,6 +22,7 @@ import { useTranslations } from 'next-intl';
 
 export default function ArticleForm({
   article = null,
+  fixedType,
   onSubmit,
   onCancel,
   onDelete,
@@ -49,7 +50,7 @@ export default function ArticleForm({
     bannerImageAltText: '',
     bannerImageCaption: '',
     bannerImageCredit: '',
-    type: 'personal',
+    type: fixedType || 'personal',
     category: '',
     tags: [],
     status: 'draft',
@@ -71,8 +72,8 @@ export default function ArticleForm({
   // Track whether the title/summary fields have been manually edited by the user
   const [isTitleDirty, setIsTitleDirty] = useState(false);
   const [isSummaryDirty, setIsSummaryDirty] = useState(false);
-  // Embed preview data from VideoEmbedField
-  const [, setEmbedPreview] = useState(null);
+  const [embedStatus, setEmbedStatus] = useState('idle');
+  const isEmbedUnresolved = embedStatus === 'loading' || embedStatus === 'error';
 
   // Initialize form data from article prop (edit mode)
   useEffect(() => {
@@ -181,20 +182,14 @@ export default function ArticleForm({
       setIsSummaryDirty(true);
     }
 
-    // If changing article type, reset category
-    if (name === 'type') {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: value,
-        category: '', // Reset category when type changes
-        status: value === 'news' && !isAdminOrModerator ? 'draft' : prev.status,
-      }));
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: type === 'checkbox' ? checked : value,
-      }));
-    }
+    setFormData((prev) => {
+      const next = { ...prev, [name]: type === 'checkbox' ? checked : value };
+      if (name === 'type') next.category = '';
+      if ((name === 'type' || name === 'approved') && next.type === 'news' && !next.approved) {
+        next.status = 'draft';
+      }
+      return next;
+    });
   };
 
   /**
@@ -202,7 +197,6 @@ export default function ArticleForm({
    * Stores embed data into formData.
    */
   const handleEmbedChange = (previewData) => {
-    setEmbedPreview(previewData);
     if (!previewData) {
       setFormData((prev) => ({
         ...prev,
@@ -273,6 +267,7 @@ export default function ArticleForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isEmbedUnresolved) return;
     const { approved, coverImageId, ...rest } = formData;
     onSubmit({
       ...rest,
@@ -453,17 +448,21 @@ export default function ArticleForm({
 
   const mediaPreviews = extractMediaUrls();
   const isNewsType = formData.type === 'news';
-  const canKeepPublishedNews = isNewsType && article?.status === 'published' && article?.newsApprovedAt;
-  const statusOptions = isNewsType && !isAdminOrModerator && !canKeepPublishedNews
-    ? [
-        { value: 'draft', label: tArticles('status_draft') },
-        { value: 'archived', label: tArticles('status_archived') }
-      ]
-    : [
-        { value: 'draft', label: tArticles('status_draft') },
-        { value: 'published', label: tArticles('status_published') },
-        { value: 'archived', label: tArticles('status_archived') }
-      ];
+  const isNewsAwaitingApproval = isNewsType && !formData.approved;
+  const statusOptions = [{ value: 'draft', label: tArticles('status_draft') }];
+  if (!isNewsAwaitingApproval) {
+    statusOptions.push({ value: 'published', label: tArticles('status_published') });
+  }
+  if (article || !isNewsAwaitingApproval) {
+    statusOptions.push({ value: 'archived', label: tArticles('status_archived') });
+  }
+
+  let submitLabel = tArticles('create_new');
+  if (isSubmitting) submitLabel = tArticles(article ? 'saving' : 'creating');
+  else if (article) submitLabel = tCommon('save');
+  else if (isNewsAwaitingApproval) submitLabel = tArticles('submit_for_review');
+  else if (formData.status === 'draft') submitLabel = tArticles('save_draft');
+  else if (formData.status === 'published') submitLabel = tArticles('publish_article');
 
   const handleInsertLink = () => {
     const textarea = contentInputRef.current;
@@ -502,6 +501,7 @@ export default function ArticleForm({
       <VideoEmbedField
         value={formData.sourceUrl}
         onChange={handleEmbedChange}
+        onStatusChange={setEmbedStatus}
         onTitleSuggest={handleTitleSuggest}
         isTitleDirty={isTitleDirty}
       />
@@ -740,6 +740,7 @@ export default function ArticleForm({
             name="type"
             value={formData.type}
             onChange={handleInputChange}
+            disabled={Boolean(fixedType)}
             showPlaceholder={false}
             options={Object.values(articleCategories.articleTypes).map((articleType) => ({
               value: articleType.value,
@@ -801,7 +802,7 @@ export default function ArticleForm({
           onChange={handleInputChange}
           showPlaceholder={false}
           options={statusOptions}
-          helpText={isNewsType && !isAdminOrModerator && !canKeepPublishedNews ? tArticles('news_requires_approval_help') : undefined}
+          helpText={isNewsAwaitingApproval ? tArticles('news_requires_approval_help') : undefined}
         />
       </div>
 
@@ -930,10 +931,10 @@ export default function ArticleForm({
       <div className="flex gap-4 items-center">
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isEmbedUnresolved}
           className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition disabled:opacity-50"
         >
-          {isSubmitting ? (article ? tArticles('saving') : tArticles('creating')) : (article ? tCommon('save') : tArticles('create_new'))}
+          {submitLabel}
         </button>
         <button
           type="button"

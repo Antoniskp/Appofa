@@ -127,8 +127,8 @@ async function uploadAttachment(file, user) {
   }
 }
 
-async function listAttachments(pollId) {
-  const rows = await PollAttachment.findAll({ where: { pollId }, order: [['order', 'ASC'], ['createdAt', 'ASC']] });
+async function listAttachments(pollId, transaction) {
+  const rows = await PollAttachment.findAll({ where: { pollId }, order: [['order', 'ASC'], ['createdAt', 'ASC']], transaction });
   return rows.map(serializeAttachment);
 }
 

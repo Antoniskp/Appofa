@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
 import TagInput from '@/components/ui/TagInput';
-import { articleAPI, locationAPI, tagAPI } from '@/lib/api';
+import { articleAPI, tagAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import categoriesConfig from '@/config/articleCategories.json';
 import { useTranslations } from 'next-intl';
@@ -27,7 +27,6 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   const { addToast } = useToast();
 
   // ── Core form state ────────────────────────────────────────────────
-  const [videoUrl, setVideoUrl] = useState('');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [category, setCategory] = useState('');
@@ -37,6 +36,7 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   const [videoKind, setVideoKind] = useState('');
   const [linkedLocationId, setLinkedLocationId] = useState(null);
   const [previewData, setPreviewData] = useState(null);
+  const [embedStatus, setEmbedStatus] = useState('idle');
 
   // ── Dirty-tracking (prevent auto-fill overwrite) ───────────────────
   const [isTitleDirty, setIsTitleDirty] = useState(false);
@@ -54,31 +54,21 @@ export default function VideoPostForm({ topicTag, topicHref }) {
       if (!data) {
         // URL was cleared
         setPreviewData(null);
-        setVideoUrl('');
         if (!isTitleDirty) setTitle('');
         if (!isSummaryDirty) setSummary('');
         return;
       }
 
       setPreviewData(data);
-      setVideoUrl(data.url || '');
 
-      // Auto-fill summary from author name (unless user edited it)
-      if (!isSummaryDirty && data.authorName) {
-        setSummary(data.authorName);
+      if (!isTitleDirty) {
+        setTitle(data.title?.slice(0, 200) || '');
+      }
+      if (!isSummaryDirty) {
+        setSummary(data.authorName || '');
       }
     },
     [isTitleDirty, isSummaryDirty],
-  );
-
-  /** Called by VideoEmbedField to suggest a title from metadata. */
-  const handleTitleSuggest = useCallback(
-    (suggestedTitle) => {
-      if (!isTitleDirty && suggestedTitle) {
-        setTitle(suggestedTitle);
-      }
-    },
-    [isTitleDirty],
   );
 
   const handleTagSearch = useCallback(async (query) => {
@@ -96,16 +86,8 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   /** Submit the video post. */
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canSubmit) return;
     setError('');
-
-    if (!previewData) {
-      setError(tArticles('video_url_required'));
-      return;
-    }
-    if (!title.trim()) {
-      setError(tArticles('title_required'));
-      return;
-    }
 
     setSubmitting(true);
 
@@ -117,6 +99,7 @@ export default function VideoPostForm({ topicTag, topicHref }) {
         type: 'video',
         status: 'published',
         category: category || undefined,
+        locationId: linkedLocationId,
         tags: topicTag ? [topicTag, ...tags] : tags,
         sourceUrl: previewData.url,
         sourceProvider: previewData.provider,
@@ -139,16 +122,6 @@ export default function VideoPostForm({ topicTag, topicHref }) {
 
       const articleId = response.data?.article?.id;
 
-      // Link location if one was selected
-      if (articleId && linkedLocationId) {
-        try {
-          await locationAPI.link('article', articleId, linkedLocationId);
-        } catch (locErr) {
-          // Non-blocking – the video was created, location linking can be retried later
-          console.error('Failed to link location:', locErr);
-        }
-      }
-
       addToast(tArticles('video_published'), { type: 'success' });
 
       router.push(topicHref || (articleId ? `/articles/${articleId}` : '/'));
@@ -160,14 +133,14 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   };
 
   // ── Derived state ──────────────────────────────────────────────────
-  const canSubmit = !!previewData && !!title.trim() && !submitting;
+  const canSubmit = embedStatus === 'success' && !!previewData && !!title.trim() && !!videoKind && !submitting;
 
   // ── Render ─────────────────────────────────────────────────────────
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* ── Error banner ─────────────────────────────────────────── */}
       {error && (
-        <div className="rounded-md bg-red-50 border border-red-200 p-4">
+        <div role="alert" className="rounded-md bg-red-50 border border-red-200 p-4">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}
@@ -175,10 +148,9 @@ export default function VideoPostForm({ topicTag, topicHref }) {
       {/* 1 ── Video URL (primary input) ──────────────────────────── */}
       <div>
         <VideoEmbedField
-          value={videoUrl}
+          value={previewData?.url}
           onChange={handleEmbedChange}
-          onTitleSuggest={handleTitleSuggest}
-          isTitleDirty={isTitleDirty}
+          onStatusChange={setEmbedStatus}
         />
       </div>
 

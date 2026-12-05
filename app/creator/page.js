@@ -22,7 +22,7 @@ const TYPE_CONFIG = {
   articles: {
     key: 'articles',
     icon: NewspaperIcon,
-    createHref: '/articles/create',
+    createHref: '/articles/new',
     viewHref: '/articles',
     userHref: (id) => `/articles/${id}`,
     colorClass: 'text-blue-600 bg-blue-50',
@@ -38,7 +38,7 @@ const TYPE_CONFIG = {
   suggestions: {
     key: 'suggestions',
     icon: LightBulbIcon,
-    createHref: '/civic-questions/create',
+    createHref: '/suggestions/new',
     viewHref: '/suggestions',
     userHref: (id) => `/suggestions/${id}`,
     colorClass: 'text-amber-600 bg-amber-50',
@@ -206,7 +206,7 @@ function CreatorWorkspaceContent() {
           <p className="text-gray-600 font-medium">{t('no_contributions_title')}</p>
           <p className="text-sm text-gray-500 mt-1">{t('no_contributions_body')}</p>
           <Link
-            href="/articles/create"
+            href={TYPE_CONFIG.articles.createHref}
             className="mt-4 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
             {t('create_first_cta')}

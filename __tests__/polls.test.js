@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { sequelize, User, Poll, PollOption, PollVote, Location, LocationLink, Organization, Comment, MediaAsset } = require('../src/models');
+const { sequelize, User, Poll, PollOption, PollVote, Location, LocationLink, Organization, Comment, MediaAsset, Tag } = require('../src/models');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -1980,6 +1980,30 @@ describe('Poll API Tests', () => {
   });
 
   describe('Poll Tags Support', () => {
+    test('a tag save failure rolls back poll creation and allows a clean retry', async () => {
+      const { createPoll } = require('../src/services/pollService');
+      const poll = {
+        title: 'Poll to retry',
+        type: 'simple',
+        visibility: 'public',
+        tags: ['retry'],
+        options: [{ text: 'First option' }, { text: 'Second option' }],
+      };
+      const failingTag = jest.spyOn(Tag, 'findOrCreate').mockRejectedValueOnce(new Error('Tag save failed'));
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(await createPoll(adminUserId, poll)).toMatchObject({ success: false, status: 500 });
+        expect(failingTag).toHaveBeenCalled();
+        expect(await Poll.count({ where: { title: poll.title } })).toBe(0);
+      } finally {
+        failingTag.mockRestore();
+        log.mockRestore();
+      }
+
+      expect(await createPoll(adminUserId, poll)).toMatchObject({ success: true, data: { tags: ['retry'] } });
+      expect(await Poll.count({ where: { title: poll.title } })).toBe(1);
+    });
+
     test('should create a poll with tags', async () => {
       const csrfToken = 'test-csrf-token-tags';
       const headers = csrfHeaderFor(csrfToken, adminUserId);
