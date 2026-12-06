@@ -480,10 +480,17 @@ describe('Frontend smoke tests', () => {
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
     expect(tagAPI.getSuggestions).toHaveBeenLastCalledWith({ articleType: 'news' });
 
-    const tagPill = [...container.querySelectorAll('button')].find((button) => button.textContent === '#δημόσια υγεία');
-    expect(tagPill).toBeDefined();
+    const filterToggle = container.querySelector('button[aria-controls="news-filters"]');
+    expect(filterToggle.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => filterToggle.click());
+
+    const filters = container.querySelector('#news-filters');
+    expect(filters.hidden).toBe(false);
+    const tagSelect = filters.querySelector('select[name="tag"]');
+    expect(tagSelect.querySelector('option[value="δημόσια υγεία"]').textContent).toBe('#δημόσια υγεία');
     await act(async () => {
-      tagPill.click();
+      tagSelect.value = 'δημόσια υγεία';
+      tagSelect.dispatchEvent(new Event('change', { bubbles: true }));
       await flushPromises();
     });
     expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({
