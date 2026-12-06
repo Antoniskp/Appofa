@@ -7,7 +7,7 @@ import { AdjustmentsHorizontalIcon, PlusCircleIcon } from '@heroicons/react/24/o
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { articleAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
-import { EditorialHeadline, EditorialLead } from '@/components/articles/EditorialStories';
+import { EditorialHeadline, EditorialLead, NewsStoryCard } from '@/components/articles/EditorialStories';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -21,6 +21,15 @@ const primaryCategories = ['Ελλάδα', 'Κόσμος', 'Οικονομία',
 const newsCategories = (articleCategories.articleTypes?.news?.categories ?? []).map(category =>
   typeof category === 'string' ? { value: category, label: category } : category
 );
+const cardGrid = 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6';
+
+function NewsCardGrid({ articles, heading, label }) {
+  return (
+    <ul className={cardGrid} aria-label={label}>
+      {articles.map(article => <li key={article.id} className="min-w-0"><NewsStoryCard article={article} heading={heading} /></li>)}
+    </ul>
+  );
+}
 
 function NewsFrontPage({ articles }) {
   const t = useTranslations('news');
@@ -31,12 +40,12 @@ function NewsFrontPage({ articles }) {
   return (
     <>
       <div className={latest.length ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:gap-8' : 'max-w-3xl'}>
-        <EditorialLead article={lead} />
+        <EditorialLead article={lead} zoomCover />
         {latest.length > 0 && (
           <section aria-labelledby="latest-news" className="min-w-0 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
             <h2 id="latest-news" className="mb-3 font-serif text-2xl font-bold leading-tight text-charcoal">{t('latest_headlines')}</h2>
             <ul className="divide-y divide-brand-border border-t border-brand-border">
-              {latest.map(article => <li key={article.id}><EditorialHeadline article={article} /></li>)}
+              {latest.map(article => <li key={article.id}><EditorialHeadline article={article} mobilePhoto /></li>)}
             </ul>
           </section>
         )}
@@ -44,9 +53,7 @@ function NewsFrontPage({ articles }) {
       {more.length > 0 && (
         <section aria-labelledby="more-news" className="mt-8 border-t-2 border-charcoal pt-4">
           <h2 id="more-news" className="mb-3 font-serif text-2xl font-bold leading-tight text-charcoal">{t('more_headlines')}</h2>
-          <ul className="grid gap-x-6 md:grid-cols-2 lg:grid-cols-3">
-            {more.map(article => <li key={article.id} className="border-t border-brand-border"><EditorialHeadline article={article} /></li>)}
-          </ul>
+          <NewsCardGrid articles={more} />
         </section>
       )}
     </>
@@ -182,8 +189,8 @@ function NewsContent({ initialCategory, initialTag }) {
 
       <div ref={resultsTop} aria-busy={loading} className="scroll-mt-24 pt-6 sm:pt-8">
         {loading && (
-          <div className="mx-auto max-w-3xl space-y-4" role="status" aria-label={tCommon('loading')}>
-            <SkeletonLoader type="text" count={3} />
+          <div className={frontPage ? 'mx-auto max-w-3xl space-y-4' : cardGrid} role="status" aria-label={tCommon('loading')}>
+            <SkeletonLoader type={frontPage ? 'text' : 'card'} count={3} />
           </div>
         )}
         {error && (
@@ -194,11 +201,8 @@ function NewsContent({ initialCategory, initialTag }) {
             description={t(hasFilters ? 'no_results_description' : 'no_news_description')} />
         )}
         {!loading && !error && articles.length > 0 && (
-          frontPage ? <NewsFrontPage articles={articles} /> : (
-            <ul className="mx-auto max-w-3xl divide-y divide-brand-border border-y border-brand-border" aria-label={t('headlines')}>
-              {articles.map(article => <li key={article.id}><EditorialHeadline article={article} heading="h2" thumbnail /></li>)}
-            </ul>
-          )
+          frontPage ? <NewsFrontPage articles={articles} /> :
+            <NewsCardGrid articles={articles} heading="h2" label={t('headlines')} />
         )}
         {!error && <Pagination currentPage={page} totalPages={totalPages} onPageChange={changePage}
           onPrevious={() => changePage(page - 1)} onNext={() => changePage(page + 1)} />}

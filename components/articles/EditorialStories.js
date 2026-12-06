@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import EditorialImage from '@/components/EditorialImage';
+import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import { editorialPreview } from '@/lib/utils/editorialPreview';
 import { idSlug } from '@/lib/utils/slugify';
@@ -28,7 +31,42 @@ function StoryDate({ article, showTime = false }) {
   );
 }
 
-export function EditorialLead({ article, heading: Heading = 'h2' }) {
+function StoryCover({ article, className, sizes, compact = false }) {
+  const [failedSources, setFailedSources] = useState([]);
+  const fallback = defaultArticleImage(article);
+  const banner = articleBannerImage(article);
+  const variants = article.coverImage?.variants;
+  const cover = variants?.articleCover?.url || (banner !== fallback ? banner : article.sourceMeta?.thumbnailUrl);
+  const src = [compact && variants?.thumbnail?.url, cover, variants?.thumbnail?.url, fallback]
+    .find(url => url && !failedSources.includes(url));
+  const alt = article.bannerImageAltText || article.coverImage?.altText || '';
+  const photo = src && <Image
+    src={src}
+    alt={src === fallback ? '' : alt}
+    fill
+    sizes={sizes}
+    unoptimized={src.startsWith('/uploads/') || src.startsWith('http:')}
+    className="object-cover"
+    onError={() => setFailedSources(current => [...current, src])}
+  />;
+
+  return (
+    <div className={`relative bg-blue-100 ${className}`}>
+      {src && src !== fallback ? (
+        <ExpandablePhoto
+          src={cover && !failedSources.includes(cover) ? cover : src}
+          name={alt || article.title}
+          caption={article.bannerImageCaption || article.coverImage?.caption}
+          className="h-full w-full align-top focus-visible:-outline-offset-2"
+        >
+          {photo}
+        </ExpandablePhoto>
+      ) : photo}
+    </div>
+  );
+}
+
+export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false }) {
   const t = useTranslations('home');
   const summary = editorialPreview(article, 220);
   const cover = article.coverImage?.variants?.articleCover?.url || articleBannerImage(article);
@@ -47,33 +85,55 @@ export function EditorialLead({ article, heading: Heading = 'h2' }) {
         <p className="mt-3 text-xs text-gray-600">
           <StoryDate article={article} showTime={article.type === 'news'} />
         </p>
-        <EditorialImage src={cover} alt={article.bannerImageAltText || ''} className="mt-4 aspect-video w-full rounded-sm object-cover sm:aspect-[2/1]" />
+        {!zoomCover && <EditorialImage src={cover} alt={article.bannerImageAltText || ''} className="mt-4 aspect-video w-full rounded-sm object-cover sm:aspect-[2/1]" />}
       </Link>
+      {zoomCover && <StoryCover article={article} className="mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1]"
+        sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1279px) 60vw, 752px" />}
     </article>
   );
 }
 
-export function EditorialHeadline({ article, heading: Heading = 'h3', thumbnail = false, showCategory = true }) {
+function StoryMeta({ article, showCategory = true }) {
   const t = useTranslations('articles');
-  const banner = articleBannerImage(article);
-  const image = article.sourceMeta?.thumbnailUrl || article.coverImage?.variants?.thumbnail?.url ||
-    (banner !== defaultArticleImage(article) && banner);
   const video = ['youtube', 'tiktok'].includes(article.sourceProvider) &&
     (article.embedUrl || article.embedHtml || article.sourceUrl);
 
   return (
-    <Link href={storyHref(article)} className="group flex min-h-11 items-start justify-between gap-4 py-3.5">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
-          <span className="font-semibold tabular-nums text-blue-700"><StoryDate article={article} showTime={article.type === 'news'} /></span>
-          {showCategory && article.category && <span>{article.category}</span>}
-          {video && <span>{t('video')}</span>}
-        </div>
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
+      <span className="font-semibold tabular-nums text-blue-700"><StoryDate article={article} showTime={article.type === 'news'} /></span>
+      {showCategory && article.category && <span>{article.category}</span>}
+      {video && <span>{t('video')}</span>}
+    </div>
+  );
+}
+
+export function EditorialHeadline({ article, heading: Heading = 'h3', mobilePhoto = false, showCategory = true }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Link href={storyHref(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
+        <StoryMeta article={article} showCategory={showCategory} />
         <Heading className="mt-1 break-words text-left font-serif text-lg font-bold leading-snug text-charcoal group-hover:text-blue-700 sm:text-xl">
           {article.title}
         </Heading>
-      </div>
-      {thumbnail && image && <EditorialImage src={image} className="h-14 w-20 shrink-0 rounded-sm object-cover sm:h-16 sm:w-24" />}
-    </Link>
+      </Link>
+      {mobilePhoto && <StoryCover article={article} compact className="my-3.5 aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-sm md:hidden" sizes="96px" />}
+    </div>
+  );
+}
+
+export function NewsStoryCard({ article, heading: Heading = 'h3' }) {
+  const summary = editorialPreview(article, 160);
+
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-brand-border bg-white">
+      <StoryCover article={article} className="aspect-video" sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 390px" />
+      <Link href={storyHref(article)} className="group block flex-1 p-4 focus-visible:-outline-offset-2 sm:p-5">
+        <StoryMeta article={article} />
+        <Heading className="mt-2 break-words text-left font-serif text-xl font-bold leading-tight text-charcoal group-hover:text-blue-700 sm:text-2xl">
+          {article.title}
+        </Heading>
+        {summary && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-700">{summary}</p>}
+      </Link>
+    </article>
   );
 }
