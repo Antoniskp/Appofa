@@ -7,7 +7,7 @@ const { storeCsrfToken } = require('../src/utils/csrf');
 const app = express();
 app.use(express.json());
 app.use('/api/calendar', require('../src/routes/calendarRoutes'));
-let author, moderator, outsider, parent, town;
+let author, moderator, outsider, parent, town, greece;
 const payload = { title: 'Community meeting', description: 'Discuss the park.', start: '2026-10-20T18:00:00+03:00', end: '2026-10-20T19:00:00+03:00', timezone: 'Europe/Athens', allDay: false, category: 'meeting' };
 const range = 'start=2026-10-01T00:00:00Z&end=2026-11-01T00:00:00Z';
 const headers = user => {
@@ -21,10 +21,12 @@ beforeAll(async () => {
   await sequelize.sync({ force: true });
   parent = await Location.create({ name: 'Parent', slug: 'calendar-parent', type: 'country' });
   town = await Location.create({ name: 'Town', slug: 'calendar-town', type: 'municipality', parent_id: parent.id });
+  greece = await Location.create({ name: 'Greece', slug: 'greece', code: 'GR', type: 'country' });
   author = await User.create({ username: 'cal-author', email: 'cal-author@example.test', password: 'Password123!', role: 'viewer', isVerified: true });
   moderator = await User.create({ username: 'cal-mod', email: 'cal-mod@example.test', password: 'Password123!', role: 'moderator', isVerified: true });
   outsider = await User.create({ username: 'cal-other', email: 'cal-other@example.test', password: 'Password123!', role: 'moderator', isVerified: true, homeLocationId: town.id });
   await UserLocationRole.create({ userId: moderator.id, locationId: parent.id, roleKey: 'moderator' });
+  await UserLocationRole.create({ userId: moderator.id, locationId: greece.id, roleKey: 'moderator' });
 });
 beforeEach(async () => {
   await Notification.destroy({ where: {} });
@@ -294,7 +296,6 @@ test('confirmed election dates are all-day entries with official source links', 
 });
 
 test('Greek observances appear in the shared calendar and the Greece calendar', async () => {
-  const greece = await Location.create({ name: 'Greece', slug: 'greece', code: 'GR', type: 'country' });
   const url = '/api/calendar?start=2027-05-01T00:00:00Z&end=2027-06-01T00:00:00Z&complete=true';
   const expected = [
     expect.objectContaining({ source: 'greek-observance', sourceId: 'gr-saint-george-2027', category: 'name-days',
@@ -317,6 +318,54 @@ test('Greek observances appear in the shared calendar and the Greece calendar', 
   expect(celebrations.body.data.every(entry => entry.category === 'celebrations')).toBe(true);
   expect((await request(app).get(`${url}&locationId=${town.id}`)).body.data).toEqual([]);
   expect((await request(app).get(`${url}&view=mine`).set(headers(author))).body.data).toEqual([]);
+});
+
+test('calendar shows the May Day observance and confirmed transferred public holiday separately', async () => {
+  for (const [year, expectedDays] of [[2024, ['05-01', '05-07']], [2027, ['05-01']]]) {
+    const url = `/api/calendar?start=${year}-05-01T00:00:00Z&end=${year}-06-01T00:00:00Z&category=celebrations`;
+    const response = await request(app).get(url);
+    const mayDays = response.body.data.filter(entry => entry.sourceId.startsWith('gr-may-day'));
+    expect(mayDays.map(entry => entry.start.slice(5, 10))).toEqual(expectedDays);
+  }
+});
+
+test('Patras and Tinos observances follow their local calendars and location subscriptions', async () => {
+  const region = await Location.create({ name: 'Western Greece', slug: 'calendar-western-greece', type: 'prefecture', parent_id: greece.id });
+  const patras = await Location.create({ name: 'Patras', slug: 'greece-west-greece-patras', type: 'municipality', parent_id: region.id });
+  const city = await Location.create({ name: 'Municipality of Patras', slug: 'greece-western-greece-official-dimos-patreon', type: 'municipality', parent_id: region.id });
+  const tinos = await Location.create({ name: 'Tinos', slug: 'greece-south-aegean-dimos-tinoy', type: 'municipality', parent_id: greece.id });
+  const march = '/api/calendar?start=2027-03-01T00:00:00Z&end=2027-04-01T00:00:00Z';
+  const parade = expect.objectContaining({ sourceId: 'gr-patras-carnival-parade-2027', start: '2027-03-14T00:00:00.000Z' });
+  for (const location of [city, patras]) {
+    const response = await request(app).get(`${march}&locationId=${location.id}`);
+    expect(response.body.data).toEqual([parade]);
+    expect(response.body.data[0].locationId).toBe(location.id);
+  }
+  const regional = await request(app).get(`${march}&locationId=${region.id}&descendants=true`);
+  expect(regional.body.data).toEqual([parade]);
+  expect((await request(app).get(`${march}&locationIds=${patras.id},${city.id}`)).body.data).toEqual([parade]);
+  expect((await request(app).get(`${march}&locationId=${tinos.id}`)).body.data).toEqual([]);
+  expect((await request(app).get(`${march}&localEvents=account`)).body.data).not.toContainEqual(parade);
+  for (const year of [2027, 2028]) {
+    const response = await request(app).get(`/api/calendar?start=${year}-08-01T00:00:00Z&end=${year}-09-01T00:00:00Z&locationId=${tinos.id}`);
+    expect(response.body.data).toEqual([expect.objectContaining({ sourceId: `gr-tinos-pilgrimage-${year}`, start: `${year}-08-15T00:00:00.000Z`, locationId: tinos.id })]);
+  }
+});
+
+test('manual observances use the regular publishing flow and show nationwide only when assigned to Greece', async () => {
+  const event = await create(author, { title: 'Special observance', locationId: greece.id, category: 'name-days' });
+  expect(event.status).toBe(201);
+  expect(event.body.data.status).toBe('pending');
+  const url = `/api/calendar?${range}&localEvents=account&category=name-days&source=location-event`;
+  expect((await request(app).get(url)).body.data).toEqual([]);
+  expect((await update(event.body.data.id, moderator, { action: 'publish', revision: 0 })).status).toBe(200);
+  expect((await request(app).get(url)).body.data).toEqual([expect.objectContaining({ title: 'Special observance', locationId: greece.id })]);
+
+  const local = await create(moderator, { title: 'Town celebration', category: 'celebrations' });
+  expect(local.status).toBe(201);
+  const celebrations = `/api/calendar?${range}&category=celebrations&source=location-event`;
+  expect((await request(app).get(`${celebrations}&localEvents=account`)).body.data).toEqual([]);
+  expect((await request(app).get(`${celebrations}&locationId=${town.id}`)).body.data).toEqual([expect.objectContaining({ title: 'Town celebration' })]);
 });
 
 test('Greek name days follow fixed and Easter-dependent dates and Athens day boundaries', async () => {

@@ -38,6 +38,28 @@ test('Greek name days and celebrations appear in both calendar views', async ({ 
   await expect(locationCalendar.getByRole('link', { name: /Saint Nicholas/ }).first()).toBeVisible();
 });
 
+test('add a manual name day from the browser and find it in Greece’s calendar', async ({ page }) => {
+  await page.goto('/login');
+  await submitPasswordLogin(page, 'author@example.test');
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto('/events/new');
+  await page.getByRole('button', { name: t.location, exact: true }).click();
+  await page.getByRole('textbox', { name: t.locationPicker.search }).fill('Greece');
+  await page.getByRole('button', { name: /^Greece\b/ }).click();
+  const title = 'Special name-day observance';
+  await page.getByLabel(t.eventTitle, { exact: true }).fill(title);
+  await page.getByLabel(t.description, { exact: true }).fill('A one-off observance in the Greece calendar.');
+  await page.getByLabel(t.allDay, { exact: true }).check();
+  await page.getByLabel(t.start, { exact: true }).fill('2027-01-21');
+  await page.getByLabel(t.end, { exact: true }).fill('2027-01-21');
+  await page.getByRole('combobox', { name: t.category, exact: true }).selectOption('name-days');
+  await page.getByRole('button', { name: t.save, exact: true }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByText(t.statuses.published, { exact: true })).toBeVisible();
+  await page.goto('/calendar?category=name-days&date=2027-01-21');
+  await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
+});
+
 test('create a location event, display in both calendar views, export and cancel', async ({ page }, testInfo) => {
   await page.goto('/login');
   await submitPasswordLogin(page, 'author@example.test');

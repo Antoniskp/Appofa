@@ -2,7 +2,7 @@ const { Op } = require('sequelize');
 const { LocationEvent, Location } = require('../../models');
 const { getDescendantLocationIds } = require('../../utils/locationUtils');
 const { canManage } = require('../locationEventPermissions');
-const { EVENT_CATEGORIES } = require('../../../lib/calendar/categories');
+const { EVENT_CATEGORIES, OBSERVANCE_CATEGORIES } = require('../../../lib/calendar/categories');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
 function toEntry(event) {
@@ -34,8 +34,16 @@ async function list({ start, end, locationId, descendants, view, categories, sel
     allowed = await canManage(user, locationId);
     where.locationId = descendants ? { [Op.in]: await getDescendantLocationIds(locationId, true) } : locationId;
   } else if (localEventLocationIds) {
-    if (!localEventLocationIds.length) return { data: [], total: 0, canManage: false };
-    where.locationId = { [Op.in]: localEventLocationIds };
+    const showObservances = !categories || categories.some(category => OBSERVANCE_CATEGORIES.includes(category));
+    const greece = showObservances && await Location.findOne({ where: { type: 'country', slug: 'greece' }, attributes: ['id'] });
+    if (!greece && !localEventLocationIds.length) return { data: [], total: 0, canManage: false };
+    const localScope = { [Op.in]: localEventLocationIds };
+    if (greece) {
+      where[Op.or] = [
+        { locationId: localScope },
+        { locationId: greece.id, category: { [Op.in]: OBSERVANCE_CATEGORIES } },
+      ];
+    } else where.locationId = localScope;
   }
   if (categories) where.category = { [Op.in]: categories };
   if (selection) {

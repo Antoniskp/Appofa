@@ -3,207 +3,245 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { PlusCircleIcon } from '@heroicons/react/24/outline';
-import { useTranslations } from 'next-intl';
+import { AdjustmentsHorizontalIcon, PlusCircleIcon } from '@heroicons/react/24/outline';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { articleAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
-import ArticleCard from '@/components/articles/ArticleCard';
+import { EditorialHeadline, EditorialLead } from '@/components/articles/EditorialStories';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useFilters } from '@/hooks/useFilters';
 import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
-import CategoryPills from '@/components/ui/CategoryPills';
 import { useAuth } from '@/lib/auth-context';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 
-function NewsContent() {
-  const tNews = useTranslations('news');
+const primaryCategories = ['Ελλάδα', 'Κόσμος', 'Οικονομία', 'Τεχνολογία'];
+const newsCategories = (articleCategories.articleTypes?.news?.categories ?? []).map(category =>
+  typeof category === 'string' ? { value: category, label: category } : category
+);
+
+function NewsFrontPage({ articles }) {
+  const t = useTranslations('news');
+  const [lead, ...headlines] = articles;
+  const latest = headlines.slice(0, 4);
+  const more = headlines.slice(4);
+
+  return (
+    <>
+      <div className={latest.length ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:gap-8' : 'max-w-3xl'}>
+        <EditorialLead article={lead} />
+        {latest.length > 0 && (
+          <section aria-labelledby="latest-news" className="min-w-0 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
+            <h2 id="latest-news" className="mb-3 font-serif text-2xl font-bold leading-tight text-charcoal">{t('latest_headlines')}</h2>
+            <ul className="divide-y divide-brand-border border-t border-brand-border">
+              {latest.map(article => <li key={article.id}><EditorialHeadline article={article} /></li>)}
+            </ul>
+          </section>
+        )}
+      </div>
+      {more.length > 0 && (
+        <section aria-labelledby="more-news" className="mt-8 border-t-2 border-charcoal pt-4">
+          <h2 id="more-news" className="mb-3 font-serif text-2xl font-bold leading-tight text-charcoal">{t('more_headlines')}</h2>
+          <ul className="grid gap-x-6 md:grid-cols-2 lg:grid-cols-3">
+            {more.map(article => <li key={article.id} className="border-t border-brand-border"><EditorialHeadline article={article} /></li>)}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function NewsContent({ initialCategory, initialTag }) {
+  const t = useTranslations('news');
   const tCommon = useTranslations('common');
-  const { user } = useAuth();
-  const searchParams = useSearchParams();
-  const initialTag = searchParams.get('tag') || '';
-  const initialCategory = searchParams.get('category') || '';
-  const {
-    filters,
-    page,
-    totalPages,
-    setTotalPages,
-    goToPage,
-    updateFilter,
-  } = useFilters({
+  const tArticles = useTranslations('articles');
+  const { filters, page, totalPages, hasFilters, setTotalPages, goToPage, updateFilter, handleFilterChange } = useFilters({
     category: initialCategory,
     tag: initialTag,
     search: '',
     locationId: null,
   });
-
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(initialTag || (initialCategory && !primaryCategories.includes(initialCategory))));
   const [categoryCounts, setCategoryCounts] = useState({});
-  const [countsLoaded, setCountsLoaded] = useState(false);
   const [topTags, setTopTags] = useState([]);
+  const resultsTop = useRef(null);
 
   useEffect(() => {
     articleAPI.getCategoryCounts({ type: 'news', status: 'published' })
-      .then((res) => { if (res?.success) setCategoryCounts(res.data.counts); })
-      .catch((err) => console.error('Failed to fetch news category counts:', err))
-      .finally(() => setCountsLoaded(true));
+      .then((response) => { if (response?.success) setCategoryCounts(response.data.counts || {}); })
+      .catch(() => {});
     tagAPI.getSuggestions({ articleType: 'news' })
-      .then((res) => {
-        const tags = Array.isArray(res?.tags) ? res.tags : [];
-        setTopTags(tags.slice(0, 5).map((t) => t?.name || t).filter(Boolean));
+      .then((response) => {
+        const tags = Array.isArray(response?.tags) ? response.tags : [];
+        setTopTags(tags.slice(0, 5).map(tag => tag?.name || tag).filter(Boolean));
       })
       .catch(() => {});
   }, []);
 
-  // For search input
-  const handleSearchChange = (e) => {
-    updateFilter('search', e.target.value);
-  };
-  // For category pills
-  const handleCategorySelect = (cat) => {
-    updateFilter('category', cat);
-  };
-
-  // Convert categories to array of { value, label }
-  const newsCategoryOptions = (articleCategories.articleTypes?.news?.categories ?? []).map(cat =>
-    typeof cat === 'string' ? { value: cat, label: cat } : cat
-  );
-
-  const { data: articles, loading, error } = useAsyncData(
+  const { data: articles, loading, error, refetch } = useAsyncData(
     async () => {
-      const params = {
+      const activeFilters = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+      const response = await articleAPI.getAll({
         page,
         limit: 12,
         status: 'published',
         type: 'news',
-        ...filters,
-      };
-      // Remove empty filters
-      Object.keys(params).forEach(key => {
-        if (!params[key]) delete params[key];
+        orderBy: 'newsApprovedAt',
+        order: 'desc',
+        ...activeFilters,
       });
-      const response = await articleAPI.getAll(params);
-      if (response.success) {
-        return response;
-      }
-      return { data: { articles: [], pagination: { totalPages: 1 } } };
+      if (!response.success) throw new Error(response.message || t('error_loading'));
+      return response.data;
     },
     [page, filters],
     {
       initialData: [],
-      transform: (response) => {
-        setTotalPages(response.data.pagination?.totalPages || 1);
-        return response.data.articles || [];
-      }
+      transform: (data) => {
+        setTotalPages(data.pagination?.totalPages || 1);
+        return data.articles || [];
+      },
     }
   );
 
-  const resultsTop = useRef(null);
   function changePage(nextPage) {
     goToPage(nextPage);
     resultsTop.current?.scrollIntoView({ block: 'start' });
   }
-  const pagination = (
-    <Pagination currentPage={page} totalPages={totalPages} onPageChange={changePage}
-      onPrevious={() => changePage(page - 1)} onNext={() => changePage(page + 1)} />
+
+  const frontPage = page === 1 && !hasFilters;
+  const hasCategoryCounts = Object.values(categoryCounts).some(count => count > 0);
+  const categoryChoices = newsCategories.filter(({ value }) =>
+    !hasCategoryCounts || categoryCounts[value] > 0 || value === filters.category
   );
+  const tagChoices = [...new Set([filters.tag, ...topTags].filter(Boolean))];
+  const advancedActive = filters.search || filters.tag || filters.locationId ||
+    (filters.category && !primaryCategories.includes(filters.category));
 
   return (
-    <div className="bg-gray-50 min-h-screen py-8">
-      <div className="app-container">
-        {/* Location Breadcrumb */}
-        <LocationFilterBreadcrumb
-          value={filters.locationId}
-          onChange={(locationId) => updateFilter('locationId', locationId)}
-        />
-
-        {/* Search and Category Pills */}
-        <div className="flex flex-col gap-4 mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <SearchInput
-              name="search"
-               placeholder={tNews('search_placeholder')}
-              value={filters.search}
-              onChange={handleSearchChange}
-              className="w-full sm:flex-grow sm:max-w-md min-w-0"
-            />
-            {user && (
-              <Link
-                href="/my-news?create=1"
-                className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium sm:justify-start sm:whitespace-nowrap"
-              >
-                <PlusCircleIcon className="h-5 w-5 shrink-0" />
-                 <span className="truncate">{tNews('add_new')}</span>
-              </Link>
-            )}
-          </div>
-          <CategoryPills
-            categories={newsCategoryOptions}
-            selected={filters.category}
-            onSelect={handleCategorySelect}
-            counts={categoryCounts}
-            countsLoaded={countsLoaded}
-            allLabel={tCommon('all_categories')}
-            topTags={topTags}
-            selectedTag={filters.tag}
-            onTagSelect={(tag) => updateFilter('tag', tag)}
-          />
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-brand-border">
+        <div role="group" aria-label={t('sections')} className="flex min-w-0 max-w-full gap-x-4 overflow-x-auto scrollbar-none sm:gap-x-6">
+          {['', ...primaryCategories].map(category => (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={filters.category === category}
+              onClick={() => updateFilter('category', category)}
+              className={`min-h-11 shrink-0 border-b-2 text-sm font-semibold hover:text-blue-700 focus-visible:-outline-offset-2 ${filters.category === category ? 'border-copper text-blue-700' : 'border-transparent text-gray-700'}`}
+            >
+              {category || t('all_sections')}
+            </button>
+          ))}
         </div>
-
-        <div ref={resultsTop} className="scroll-mt-24 empty:hidden pb-4">{pagination}</div>
-
-        {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <SkeletonLoader type="card" count={6} />
-          </div>
-        )}
-
-        {error && (
-          <EmptyState
-            type="error"
-             title={tNews('error_loading')}
-            description={error}
-            action={{
-               text: tCommon('try_again'),
-              onClick: () => window.location.reload()
-            }}
-          />
-        )}
-
-        {/* Empty State */}
-        {!loading && !error && articles.length === 0 && (
-          <EmptyState
-            type="empty"
-             title={tNews('no_news_available')}
-             description={tNews('no_news_description')}
-          />
-        )}
-
-        {/* News Grid */}
-        {!loading && !error && articles.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {articles.map((article) => (
-              <ArticleCard key={article.id} article={article} variant="grid" />
-            ))}
-          </div>
-        )}
-
-        {pagination}
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="news-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          className={`inline-flex min-h-11 items-center gap-2 text-sm hover:text-blue-700 ${advancedActive || filtersOpen ? 'font-semibold text-blue-700' : 'text-gray-700'}`}
+        >
+          <AdjustmentsHorizontalIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+          {t('search_and_filters')}
+        </button>
       </div>
-    </div>
+      <div id="news-filters" hidden={!filtersOpen} className="border-b border-brand-border bg-white px-4 py-4 sm:px-5">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+          <SearchInput
+            id="news-search"
+            name="search"
+            label={t('search_label')}
+            placeholder={t('search_placeholder')}
+            value={filters.search}
+            onChange={handleFilterChange}
+            className="min-w-0 sm:col-span-2 lg:col-span-1"
+          />
+          <label className="min-w-0 text-sm font-medium text-gray-700">
+            {tArticles('category')}
+            <select name="category" value={filters.category} onChange={handleFilterChange} className="mt-1 block min-h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-charcoal">
+              <option value="">{tCommon('all_categories')}</option>
+              {filters.category && !categoryChoices.some(({ value }) => value === filters.category) && (
+                <option value={filters.category}>{filters.category}</option>
+              )}
+              {categoryChoices.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="min-w-0 text-sm font-medium text-gray-700">
+            {tArticles('tag')}
+            <select name="tag" value={filters.tag} onChange={handleFilterChange} className="mt-1 block min-h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-charcoal">
+              <option value="">{t('all_tags')}</option>
+              {tagChoices.map(tag => <option key={tag} value={tag}>#{tag}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="[&:not(:empty)]:mt-4">
+          <LocationFilterBreadcrumb onChange={(locationId) => updateFilter('locationId', locationId)} />
+        </div>
+      </div>
+
+      <div ref={resultsTop} aria-busy={loading} className="scroll-mt-24 pt-6 sm:pt-8">
+        {loading && (
+          <div className="mx-auto max-w-3xl space-y-4" role="status" aria-label={tCommon('loading')}>
+            <SkeletonLoader type="text" count={3} />
+          </div>
+        )}
+        {error && (
+          <EmptyState type="error" title={t('error_loading')} description={error} action={{ text: tCommon('try_again'), onClick: () => refetch() }} />
+        )}
+        {!loading && !error && articles.length === 0 && (
+          <EmptyState type="empty" title={t(hasFilters ? 'no_results' : 'no_news_available')}
+            description={t(hasFilters ? 'no_results_description' : 'no_news_description')} />
+        )}
+        {!loading && !error && articles.length > 0 && (
+          frontPage ? <NewsFrontPage articles={articles} /> : (
+            <ul className="mx-auto max-w-3xl divide-y divide-brand-border border-y border-brand-border" aria-label={t('headlines')}>
+              {articles.map(article => <li key={article.id}><EditorialHeadline article={article} heading="h2" thumbnail /></li>)}
+            </ul>
+          )
+        )}
+        {!error && <Pagination currentPage={page} totalPages={totalPages} onPageChange={changePage}
+          onPrevious={() => changePage(page - 1)} onNext={() => changePage(page + 1)} />}
+      </div>
+    </>
   );
 }
 
+function NewsResults() {
+  const searchParams = useSearchParams();
+  const category = searchParams.get('category') || '';
+  const tag = searchParams.get('tag') || '';
+  return <NewsContent key={JSON.stringify([category, tag])} initialCategory={category} initialTag={tag} />;
+}
+
 export default function NewsPage() {
+  const t = useTranslations('news');
   const tCommon = useTranslations('common');
+  const { user } = useAuth();
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
+
   return (
-    <Suspense fallback={
-      <div className="bg-gray-50 min-h-screen py-8 flex items-center justify-center">
-         <p className="text-gray-600">{tCommon('loading')}</p>
+    <div className="min-h-screen bg-ivory py-6 sm:py-9">
+      <div className="app-container">
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b-[3px] border-copper pb-4">
+          <div>
+            <h1 className="font-serif text-5xl font-bold leading-none tracking-tight text-charcoal sm:text-6xl">{t('title')}</h1>
+            <p className="mt-2 text-sm text-gray-600">
+              {format.dateTime(now, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Europe/Athens' })}
+            </p>
+          </div>
+          {user && (
+            <Link href="/my-news?create=1" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
+              <PlusCircleIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+              {t('add_new')}
+            </Link>
+          )}
+        </header>
+        <Suspense fallback={<p role="status" className="py-8 text-gray-600">{tCommon('loading')}</p>}>
+          <NewsResults />
+        </Suspense>
       </div>
-    }>
-      <NewsContent />
-    </Suspense>
+    </div>
   );
 }
