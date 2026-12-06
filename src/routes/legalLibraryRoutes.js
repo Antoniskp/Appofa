@@ -21,11 +21,18 @@ const READER_ASSETS = new Map([
 ]);
 const READER_ENDPOINTS = new Set(['/guides', '/gazettes', '/documents', '/document', '/connections']);
 const READER_CSP = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const APPOFASI_HOME_LINK = '<a class="appofasi-home" href="/" aria-label="Appofasi αρχική">' +
+  '<img src="/images/branding/appofasi-high-resolution-logo-transparent.png" alt="" width="112" height="26"></a>';
+const LOCAL_AI_LINK = '<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" target="_blank" rel="noopener noreferrer">' +
+  '<span aria-hidden="true">◉</span> Local AI</a>';
 // Keep the elements the Appofasistis script expects while hiding local controls.
 const READER_CSS = `
   [data-view="jobs"], [data-view="settings"], #jobs-view, #settings-view,
   #open-import, [data-open-import], [data-add-text], [data-download],
   [data-tab="notes"], .local-badge, .sidebar-bottom { display: none !important; }
+  .sidebar .local-ai-link { text-decoration: none; }
+  .appofasi-home { display: inline-flex; flex: none; align-items: center; min-height: 44px; margin-inline-start: auto; padding-inline: 5px; }
+  .appofasi-home img { display: block; width: 112px; height: auto; }
 `;
 
 const offline = res => res.status(503).json({ error: 'Η Νομική Βιβλιοθήκη δεν είναι διαθέσιμη αυτή τη στιγμή.' });
@@ -37,6 +44,17 @@ function readerDestination({ law, unit }) {
   const target = new URLSearchParams({ law });
   if (typeof unit === 'string' && unit && unit.length <= 255) target.set('unit', unit);
   return '/laws#' + target.toString();
+}
+
+function hostedReaderHtml(html, showLocalAi) {
+  const hosted = html
+    .replace('<a class="brand" href="/"', '<a class="brand" href="/laws#sources"')
+    .replace(/<a\b[^>]*\bid="local-ai-link"[^>]*>[\s\S]*?<\/a>/, '')
+    .replace(/(<header class="topbar"[^>]*>[\s\S]*?)(<\/header>)/, `$1${APPOFASI_HOME_LINK}$2`);
+  // The link opens the browser's own machine. It never uses the reader relay.
+  return showLocalAi
+    ? hosted.replace(/(<button\b[^>]*\bdata-view="sources"[^>]*>[\s\S]*?<\/button>)/, `$1${LOCAL_AI_LINK}`)
+    : hosted;
 }
 
 router.use((req, res, next) => {
@@ -117,6 +135,7 @@ async function serveReader(req, res, path, mediaType) {
       await response.body?.cancel();
       return res.end();
     }
+    if (mediaType === 'text/html') return res.send(hostedReaderHtml(await response.text(), req.user.role === 'admin'));
     if (mediaType === 'text/css') return res.send(await response.text() + READER_CSS);
     if (path === '/laws/app.js') {
       // Remove the notes tab from the reader's keyboard navigation as well.

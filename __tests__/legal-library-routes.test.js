@@ -100,6 +100,30 @@ test('opens the online reader and limits verified accounts to read-only content'
   expect(global.fetch).toHaveBeenCalledTimes(6);
 });
 
+test('links the two reader logos separately and shows the loopback AI shortcut to admins', async () => {
+  const nav = '<button class="nav-item active" data-view="sources">Αρχική</button>';
+  const workerAiLink = '<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" hidden>Local AI</a>';
+  let html = `<aside class="sidebar"><a class="brand" href="/" aria-label="Appofasistis αρχική">Appofasistis</a>
+    <nav>${nav}${workerAiLink}</nav></aside><main><header class="topbar">Νομοθεσία</header></main>`;
+  global.fetch.mockImplementation(async url => url.pathname === '/laws'
+    ? new Response(html, { headers: { 'Content-Type': 'text/html' } })
+    : statusResponse());
+
+  const reader = await signedIn('/view').expect(200).expect('Cache-Control', 'private, no-store');
+  expect(reader.text).toContain('<a class="brand" href="/laws#sources" aria-label="Appofasistis αρχική">');
+  expect(reader.text).toContain('<a class="appofasi-home" href="/" aria-label="Appofasi αρχική">');
+  expect(reader.text).toContain('<img src="/images/branding/appofasi-high-resolution-logo-transparent.png"');
+  expect(reader.text).not.toContain('local-ai-link');
+
+  User.findByPk.mockResolvedValue({ id: 1, role: 'admin', emailVerified: true, sessionVersion: '0' });
+  for (const workerHtml of [html, html.replace(workerAiLink, '')]) {
+    html = workerHtml;
+    const adminReader = await signedIn('/view').expect(200).expect('Cache-Control', 'private, no-store');
+    expect(adminReader.text).toContain(`${nav}<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" target="_blank" rel="noopener noreferrer">`);
+    expect(adminReader.text.match(/id="local-ai-link"/g)).toHaveLength(1);
+  }
+});
+
 test('checks for an outage again when a verified user opens the reader', async () => {
   await request(app).get('/api/laws/availability').expect(200, { online: true });
   global.fetch.mockRejectedValue(new Error('Worker offline'));
