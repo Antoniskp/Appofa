@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { sequelize, User, Article, Poll, Comment, Location, CivicQuestion } = require('../src/models');
+const { sequelize, User, Article, Poll, Comment, Location, CivicQuestion, Notification } = require('../src/models');
 
 const express = require('express');
 const cors = require('cors');
@@ -613,6 +613,161 @@ describe('Comment System Tests', () => {
       const found = getRes.body.data.comments.find(c => c.id === cmtId);
       expect(found).toBeUndefined();
     });
+  });
+
+  describe('Thread visibility and navigation', () => {
+    it('applies article visibility to reading and posting comments', async () => {
+      const article = await Article.create({ title: 'Unpublished article', authorId: authorUserId });
+      const thread = { entityType: 'article', entityId: article.id };
+      await Comment.create({ ...thread, authorId: authorUserId, body: 'Draft discussion' });
+
+      const hidden = await request(app).get('/api/comments').query(thread);
+      expect(hidden.status).toBe(404);
+      const denied = await request(app).post('/api/comments')
+        .set('Authorization', `Bearer ${viewerToken}`).set(csrfHeaders(viewerUserId))
+        .send({ ...thread, body: 'Cannot access this draft' });
+      expect(denied.status).toBe(404);
+
+      const allowed = await request(app).get('/api/comments').query(thread).set('Authorization', `Bearer ${authorToken}`);
+      expect(allowed.status).toBe(200);
+      expect(allowed.body.data.comments[0].body).toBe('Draft discussion');
+      expect(allowed.headers['cache-control']).toContain('no-store');
+    });
+
+    it('limits restricted poll comments to eligible viewers', async () => {
+      const poll = await Poll.findByPk(testPollId);
+      const previousVisibility = poll.visibility;
+      const thread = { entityType: 'poll', entityId: poll.id };
+      try {
+        await poll.update({ visibility: 'private' });
+        expect((await request(app).get('/api/comments').query(thread)).status).toBe(404);
+        const signedIn = await request(app).get('/api/comments').query(thread).set('Authorization', `Bearer ${viewerToken}`);
+        expect(signedIn.status).toBe(200);
+
+        await poll.update({ visibility: 'locals_only' });
+        const nonlocal = await request(app).get('/api/comments').query(thread).set('Authorization', `Bearer ${viewerToken}`);
+        expect(nonlocal.status).toBe(404);
+        const denied = await request(app).post('/api/comments')
+          .set('Authorization', `Bearer ${viewerToken}`).set(csrfHeaders(viewerUserId))
+          .send({ ...thread, body: 'Not a local member' });
+        expect(denied.status).toBe(404);
+      } finally {
+        await poll.update({ visibility: previousVisibility });
+      }
+    });
+
+    it('respects hidden profiles and sign-in-only civic questions', async () => {
+      const profile = await User.findByPk(authorUserId);
+      const question = await CivicQuestion.findByPk(testCivicQuestionId);
+      const previousProfileVisibility = profile.profileVisibility;
+      const previousQuestionVisibility = question.visibility;
+      const profileThread = { entityType: 'user_profile', entityId: profile.id };
+      const questionThread = { entityType: 'civic_question', entityId: question.id };
+      try {
+        await profile.update({ profileVisibility: 'hidden' });
+        const hidden = await request(app).get('/api/comments').query(profileThread)
+          .set('Authorization', `Bearer ${viewerToken}`);
+        expect(hidden.status).toBe(404);
+        const denied = await request(app).post('/api/comments')
+          .set('Authorization', `Bearer ${viewerToken}`).set(csrfHeaders(viewerUserId))
+          .send({ ...profileThread, body: 'Cannot access this profile' });
+        expect(denied.status).toBe(404);
+        const ownProfile = await request(app).get('/api/comments').query(profileThread)
+          .set('Authorization', `Bearer ${authorToken}`);
+        expect(ownProfile.status).toBe(200);
+
+        await question.update({ visibility: 'private' });
+        expect((await request(app).get('/api/comments').query(questionThread)).status).toBe(404);
+        const signedIn = await request(app).get('/api/comments').query(questionThread)
+          .set('Authorization', `Bearer ${viewerToken}`);
+        expect(signedIn.status).toBe(200);
+      } finally {
+        await profile.update({ profileVisibility: previousProfileVisibility });
+        await question.update({ visibility: previousQuestionVisibility });
+      }
+    });
+
+    it('paginates top-level comments and includes the branch of an older linked reply', async () => {
+      const article = await Article.create({ title: 'Paginated discussion', status: 'published', authorId: authorUserId });
+      const thread = { entityType: 'article', entityId: article.id };
+      const values = { ...thread, authorId: viewerUserId, body: 'Discussion' };
+      const oldest = await Comment.create(values);
+      const reply = await Comment.create({ ...values, parentId: oldest.id });
+      await Comment.bulkCreate(Array.from({ length: 20 }, () => values));
+
+      const first = await request(app).get('/api/comments').query(thread);
+      expect(first.status).toBe(200);
+      expect(first.body.data.comments).toHaveLength(20);
+      expect(first.body.data.totalCount).toBe(22);
+      expect(first.body.data.comments.some(comment => comment.id === oldest.id)).toBe(false);
+      const { nextCursor } = first.body.data;
+      expect(nextCursor).toBeGreaterThan(oldest.id);
+
+      const linked = await request(app).get('/api/comments').query({ ...thread, targetId: reply.id });
+      expect(linked.body.data.nextCursor).toBe(nextCursor);
+      expect(linked.body.data.comments).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: oldest.id, parentId: null }),
+        expect.objectContaining({ id: reply.id, parentId: oldest.id }),
+      ]));
+
+      const next = await request(app).get('/api/comments').query({ ...thread, before: nextCursor });
+      expect(next.body.data.comments.map(comment => comment.id)).toEqual([oldest.id, reply.id]);
+      expect(next.body.data.nextCursor).toBeNull();
+    });
+  });
+
+  it('clears deleted parent content while preserving replies and their links', async () => {
+    const article = await Article.create({ title: 'Delete a thread parent', status: 'published', authorId: authorUserId });
+    const thread = { entityType: 'article', entityId: article.id };
+    const parent = await Comment.create({ ...thread, authorId: viewerUserId, body: 'Removed content' });
+    const reply = await Comment.create({ ...thread, authorId: authorUserId, parentId: parent.id, body: 'Keep this reply' });
+
+    const removed = await request(app).delete(`/api/comments/${parent.id}`)
+      .set('Authorization', `Bearer ${viewerToken}`).set(csrfHeaders(viewerUserId));
+    expect(removed.status).toBe(200);
+    expect(removed.body.data.comment).toMatchObject({ id: parent.id, status: 'deleted', body: null });
+    expect(removed.body.data.comment).not.toHaveProperty('authorId');
+    expect((await parent.reload()).body).toBe('');
+
+    const read = await request(app).get('/api/comments').query({ ...thread, targetId: reply.id });
+    expect(read.body.data.totalCount).toBe(1);
+    expect(read.body.data.comments).toEqual([
+      removed.body.data.comment,
+      expect.objectContaining({ id: reply.id, parentId: parent.id, body: 'Keep this reply' }),
+    ]);
+
+    const restore = await request(app).patch(`/api/comments/${parent.id}/unhide`)
+      .set('Authorization', `Bearer ${adminToken}`).set(csrfHeaders(adminUserId));
+    expect(restore.status).toBe(404);
+    const newReply = await request(app).post('/api/comments')
+      .set('Authorization', `Bearer ${authorToken}`).set(csrfHeaders(authorUserId))
+      .send({ ...thread, parentId: parent.id, body: 'Reply to removed comment' });
+    expect(newReply.status).toBe(404);
+  });
+
+  it('notifies the parent comment author once when they also own the article', async () => {
+    const article = await Article.create({ title: 'Reply notification', status: 'published', authorId: authorUserId });
+    const thread = { entityType: 'article', entityId: article.id };
+    const parent = await Comment.create({ ...thread, authorId: authorUserId, body: 'Article owner comment' });
+    const posted = await request(app).post('/api/comments')
+      .set('Authorization', `Bearer ${viewerToken}`).set(csrfHeaders(viewerUserId))
+      .send({ ...thread, parentId: parent.id, body: 'New reply' });
+    expect(posted.status).toBe(201);
+    const id = posted.body.data.comment.id;
+    const where = { entityType: 'comment', entityId: id };
+    let notifications = [];
+    for (let attempt = 0; attempt < 50 && !notifications.length; attempt++) {
+      notifications = await Notification.findAll({ where, raw: true });
+      if (!notifications.length) await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(notifications).toEqual([
+      expect.objectContaining({
+        userId: authorUserId,
+        actorId: viewerUserId,
+        title: 'Νέα απάντηση στο σχόλιό σου',
+        actionUrl: `/articles/${article.id}#comment-${id}`,
+      }),
+    ]);
   });
 
   // ─── PATCH /api/articles/:id/comment-settings ─────────────────────────────

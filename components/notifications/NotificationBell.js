@@ -123,7 +123,12 @@ export default function NotificationBell() {
       }
     }
     if (notification.actionUrl) {
-      router.push(notification.actionUrl);
+      const commentLink = notification.actionUrl.match(/^([^#]+)(#comment-\d+)$/);
+      if (commentLink?.[1] === window.location.pathname + window.location.search) {
+        window.location.hash = commentLink[2];
+      } else {
+        router.push(notification.actionUrl);
+      }
     }
   };
 

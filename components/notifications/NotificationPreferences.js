@@ -5,7 +5,7 @@ import { notificationAPI } from '@/lib/api';
 
 const NOTIFICATION_TYPES = [
   { key: 'article_approved', label: 'Έγκριση άρθρου', description: 'Όταν ένα άρθρο σου εγκρίνεται' },
-  { key: 'article_commented', label: 'Νέο σχόλιο', description: 'Όταν κάποιος σχολιάζει το περιεχόμενό σου' },
+  { key: 'article_commented', label: 'Σχόλια και απαντήσεις', description: 'Όταν κάποιος σχολιάζει το περιεχόμενό σου ή απαντά σε σχόλιό σου' },
   { key: 'article_liked', label: 'Like σε άρθρο', description: 'Όταν κάποιος κάνει like στο άρθρο σου' },
   { key: 'new_follower', label: 'Νέος follower', description: 'Όταν κάποιος σε ακολουθεί' },
   { key: 'endorsement_received', label: 'Νέα υποστήριξη', description: 'Όταν κάποιος σε υποστηρίζει' },
