@@ -913,6 +913,7 @@ module.exports = {
   CIVIC_QUESTION_VOTE_RESTRICTIONS,
   CIVIC_QUESTION_RESULTS_VISIBILITIES,
   CIVIC_QUESTION_CHOICES,
+  canViewQuestion,
   listCivicQuestions,
   getCivicQuestionCategories,
   getFeaturedCivicQuestion,

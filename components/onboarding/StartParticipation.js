@@ -9,7 +9,7 @@ import { getAccountLandingPath } from '@/lib/auth-redirect';
 import EmailVerificationNotice from './EmailVerificationNotice';
 import LocationStep from './LocationStep';
 
-export default function StartParticipation() {
+export default function StartParticipation({ showSignupStep = false }) {
   const t = useTranslations('signupJourney');
   const router = useRouter();
   const { user } = useAuth();
@@ -25,11 +25,8 @@ export default function StartParticipation() {
 
   return <div className="bg-gray-50 px-4 py-8 sm:py-12">
     <div className="mx-auto max-w-xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">{t('account_ready')}</h1>
-        <p className="mt-3 text-base leading-7 text-gray-600">{t('start_help')}</p>
-      </div>
-      <LocationStep onContinue={finishOnboarding} />
+      <h1 className="text-3xl font-bold text-gray-900">{t('account_ready')}</h1>
+      <LocationStep onContinue={finishOnboarding} showSignupStep={showSignupStep} />
       <EmailVerificationNotice inline />
     </div>
   </div>;

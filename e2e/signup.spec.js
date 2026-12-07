@@ -28,6 +28,9 @@ test('signup validates fields, confirms account creation and skips to the homepa
   const browserErrors = [];
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.goto('/register');
+  await expect(page.getByText(en.signupJourney.setup_step.replace('{step}', '1'), { exact: true })).toBeVisible();
+  await expect(page.getByText(en.auth.register_subtitle_simple, { exact: true })).toBeVisible();
+  await expect(page.getByText(en.signupJourney.register_area_next, { exact: true })).toBeVisible();
   await expect(page.locator('[name="username"], [name="confirmPassword"], [name="gdpr_marketing"]')).toHaveCount(0);
   await expect(page.getByRole('navigation')).toHaveCount(0);
   const form = await openPasswordForm(page, en.auth.register_with_password);
@@ -46,8 +49,10 @@ test('signup validates fields, confirms account creation and skips to the homepa
   await page.screenshot({ path: testInfo.outputPath('signup-form.png'), fullPage: true });
   await createAccount(page, 'skip');
   await expect(page).toHaveURL(/\/onboarding$/);
+  const locationStep = page.getByRole('region', { name: en.locationOnboarding.title, exact: true });
+  await expect(locationStep.getByText(en.signupJourney.setup_step.replace('{step}', '2'), { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: en.signupJourney.account_ready })).toBeVisible();
-  await expect(page.getByRole('heading', { name: en.locationOnboarding.title, exact: true })).toBeVisible();
+  await expect(locationStep.getByText(en.locationOnboarding.description, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: en.signupJourney.verification_title })).toBeVisible();
   await expect(page.getByText(en.signupJourney.verification_later_help, { exact: true })).toBeVisible();
   await expect(page.getByText(en.onboarding.choose_one_primary, { exact: true })).toBeHidden();
@@ -82,8 +87,12 @@ test('password sign-in keeps the form open while correcting credentials', async 
 test('signup can correct an email and save a location in Greek', async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'el', domain: '127.0.0.1', path: '/' }]);
   await page.goto('/register');
+  await expect(page.getByText(el.signupJourney.setup_step.replace('{step}', '1'), { exact: true })).toBeVisible();
   await createAccount(page, 'correct', el);
   await expect(page).toHaveURL(/\/onboarding$/);
+  const locationStep = page.getByRole('region', { name: el.locationOnboarding.title, exact: true });
+  await expect(locationStep.getByText(el.signupJourney.setup_step.replace('{step}', '2'), { exact: true })).toBeVisible();
+  await expect(locationStep.getByText(el.locationOnboarding.description, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: el.signupJourney.account_ready, exact: true })).toBeVisible();
   const correctedEmail = `corrected-${Date.now()}@example.test`;
   await page.getByRole('button', { name: el.signupJourney.correct_email, exact: true }).click();
@@ -117,6 +126,9 @@ test('signup can correct an email and save a location in Greek', async ({ page, 
 
 test('signup returns people to the action that prompted registration', async ({ page }) => {
   await page.goto('/register?next=%2Fpolls%2F1');
+  await expect(page.getByText(en.auth.register_subtitle_simple, { exact: true })).toBeVisible();
+  await expect(page.getByText(en.signupJourney.setup_step.replace('{step}', '1'), { exact: true })).toHaveCount(0);
+  await expect(page.getByText(en.signupJourney.register_area_next, { exact: true })).toHaveCount(0);
   await createAccount(page, 'return');
   await expect(page).toHaveURL(/\/polls\/1-improve-our-local-park$/);
   await expect(page.getByRole('heading', { name: 'Improve our local park', exact: true })).toBeVisible();

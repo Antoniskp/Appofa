@@ -9,7 +9,7 @@ import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
  * Renders the embedded player for an article's video provider.
  *
  * YouTube uses the stored privacy-enhanced embed URL. TikTok uses the shared
- * click-to-play player around the official /embed/v2/<videoId> endpoint.
+ * click-to-play player around the official /player/v1/<videoId> endpoint.
  */
 export default function VideoEmbed({ article, compact = false, autoplay = false }) {
   const tArticles = useTranslations('articles');

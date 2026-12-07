@@ -566,7 +566,9 @@ function OnboardingContent() {
 
 function OnboardingRoute() {
   const params = useSearchParams();
-  return params.get('mode') === 'advanced' ? <OnboardingContent /> : <StartParticipation />;
+  return params.get('mode') === 'advanced'
+    ? <OnboardingContent />
+    : <StartParticipation showSignupStep={params.get('step') !== 'location'} />;
 }
 
 export default function OnboardingPage() {

@@ -12,12 +12,14 @@ import { authAPI, geoAPI } from '@/lib/api';
 import { useOAuthConfig } from '@/hooks/useOAuthConfig';
 import Button from '@/components/ui/Button';
 import QuickSignIn from '@/components/auth/QuickSignIn';
+import SignupStep from '@/components/onboarding/SignupStep';
 import { buildAuthPath, getPendingAuthDestination, resolveAuthDestination, saveReturnTo } from '@/lib/auth-redirect';
 
 const PASSWORD_MIN_LENGTH = 8;
 
 function RegisterForm() {
   const t = useTranslations('auth');
+  const journey = useTranslations('signupJourney');
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -33,6 +35,7 @@ function RegisterForm() {
   const focusField = useRef(null);
   const nextDestination = getPendingAuthDestination(searchParams);
   const loginHref = buildAuthPath('/login', nextDestination);
+  const returnsToActivity = Boolean(nextDestination && nextDestination !== '/');
 
   useEffect(() => {
     if (!loading && focusField.current) {
@@ -82,7 +85,7 @@ function RegisterForm() {
     setLoading(true);
     try {
       await register({ email: formData.email.trim(), password: formData.password, locale, profileVisibility: 'registered' });
-      const destination = nextDestination && nextDestination !== '/' ? nextDestination : '/onboarding';
+      const destination = returnsToActivity ? nextDestination : '/onboarding';
       if (nextDestination) resolveAuthDestination(searchParams);
       router.push(destination);
     } catch (err) {
@@ -101,7 +104,7 @@ function RegisterForm() {
 
   const handleCodeSignIn = ({ isNewUser }) => {
     const fallback = isNewUser ? '/onboarding' : '/';
-    const destination = nextDestination && nextDestination !== '/' ? nextDestination : fallback;
+    const destination = returnsToActivity ? nextDestination : fallback;
     if (nextDestination) resolveAuthDestination(searchParams);
     router.push(destination);
   };
@@ -125,11 +128,12 @@ function RegisterForm() {
     <div className="bg-gray-50 px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-md space-y-6">
         <div className="text-center">
+          {!returnsToActivity && <SignupStep step={1} />}
           <h1 className="text-3xl font-bold text-gray-900">{t('register_title')}</h1>
           <p className="mt-3 text-base leading-6 text-gray-600">{t('register_subtitle_simple')}</p>
+          {!returnsToActivity && <p className="mt-2 text-sm leading-6 text-gray-600">{journey('register_area_next')}</p>}
         </div>
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-          <p className="mb-5 text-sm leading-6 text-gray-600">{t('quick_subtitle')}</p>
           <QuickSignIn
             onSuccess={handleCodeSignIn}
             onPendingChange={(pending) => { registrationOwnsRedirect.current = pending; }}

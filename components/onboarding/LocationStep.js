@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import Button from '@/components/ui/Button';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
+import SignupStep from './SignupStep';
 
-export default function LocationStep({ onContinue }) {
+export default function LocationStep({ onContinue, showSignupStep = false }) {
   const t = useTranslations('locationOnboarding');
   const { user, updateProfile } = useAuth();
   const [locationId, setLocationId] = useState(user?.homeLocationId || null);
@@ -39,6 +40,7 @@ export default function LocationStep({ onContinue }) {
   return (
     <section aria-labelledby="onboarding-location-heading" className="space-y-4 rounded-xl border border-blue-200 bg-white p-5">
       <div>
+        {showSignupStep && <SignupStep step={2} />}
         <h2 id="onboarding-location-heading" className="text-xl font-bold text-gray-900">{t('title')}</h2>
         <p className="mt-2 text-sm leading-6 text-gray-600">{t('description')}</p>
       </div>

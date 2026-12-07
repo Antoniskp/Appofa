@@ -1,118 +1,251 @@
+const { Op } = require('sequelize');
 const { Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision, sequelize } = require('../models');
 const { recordAdminActivity } = require('../services/adminActivityService');
 const badgeService = require('../services/badgeService');
 const notificationService = require('../services/notificationService');
-const { isValidProfileVisibility, VALID_PROFILE_VISIBILITY } = require('../utils/profileVisibility');
+const { canViewArticle } = require('../services/articleService');
+const { getPollAccessError } = require('../services/pollService');
+const { canViewQuestion } = require('../services/civicQuestionService');
+const { canViewProfile, isValidProfileVisibility, VALID_PROFILE_VISIBILITY } = require('../utils/profileVisibility');
 
 const MAX_DEPTH = 5;
+const PAGE_SIZE = 20;
+const ENTITY_TYPES = ['article', 'poll', 'user_profile', 'civic_question', 'location', 'position'];
+const AUTHOR_INCLUDE = { model: User, as: 'author', attributes: ['id', 'username', 'avatar', 'avatarColor'] };
+const COMMENT_INCLUDE = [AUTHOR_INCLUDE, { model: User, as: 'moderator', attributes: ['id', 'username'] }];
 
 /**
  * Fetch entity settings (commentsEnabled, commentsLocked) and owner for a given entity.
  * Returns null if the entity is not found.
  */
-async function getEntitySettings(entityType, entityId, user) {
+async function getEntitySettings(entityType, entityId) {
   if (entityType === 'position') {
-    const entity = await OrganizationPosition.findOne({ where: { id: entityId, status: 'active' },
-      include: [{ model: PositionRevision, as: 'revisions', required: true, attributes: [], where: { status: 'published' } }] });
+    const entity = await OrganizationPosition.findOne({
+      attributes: ['id', 'organizationId'],
+      where: { id: entityId, status: 'active' },
+      include: [{ model: PositionRevision, as: 'revisions', required: true, attributes: [], where: { status: 'published' } }],
+    });
     if (!entity) return null;
-    try { await require('../services/positionService').access(entity.organizationId, user); }
-    catch (error) { if (error.status === 404) return null; throw error; }
     return { entity, ownerId: null, enabled: true, locked: false };
   }
   if (entityType === 'article') {
-    const entity = await Article.findByPk(entityId);
+    const entity = await Article.findByPk(entityId, {
+      attributes: ['id', 'title', 'authorId', 'type', 'status', 'newsApprovedAt', 'commentsEnabled', 'commentsLocked'],
+    });
     if (!entity) return null;
     return { entity, ownerId: entity.authorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };
   } else if (entityType === 'poll') {
-    const entity = await Poll.findByPk(entityId);
+    const entity = await Poll.findByPk(entityId, {
+      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'organizationId', 'commentsEnabled', 'commentsLocked'],
+    });
     if (!entity) return null;
     return { entity, ownerId: entity.creatorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };
   } else if (entityType === 'user_profile') {
-    const entity = await User.findByPk(entityId);
+    const entity = await User.findByPk(entityId, {
+      attributes: ['id', 'username', 'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked']
+    });
     if (!entity) return null;
     return { entity, ownerId: entity.id, enabled: entity.profileCommentsEnabled, locked: entity.profileCommentsLocked };
   } else if (entityType === 'civic_question') {
-    const entity = await CivicQuestion.findByPk(entityId);
+    const entity = await CivicQuestion.findByPk(entityId, {
+      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'commentsEnabled', 'commentsLocked'],
+    });
     if (!entity) return null;
     return { entity, ownerId: entity.creatorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };
   } else if (entityType === 'location') {
-    const entity = await Location.findByPk(entityId);
+    const entity = await Location.findByPk(entityId, { attributes: ['id', 'slug'] });
     if (!entity) return null;
     return { entity, ownerId: null, enabled: true, locked: false };
   }
   return null;
 }
 
-/**
- * Walk up the parent chain to compute the depth of a comment (root = 1).
- * Stops early once MAX_DEPTH + 1 is reached to prevent runaway queries.
- * Since MAX_DEPTH is 5, this executes at most MAX_DEPTH + 2 = 7 queries — a
- * bounded, predictable cost. If deeper nesting is ever introduced, consider
- * replacing this with a single recursive CTE query or storing depth as a
- * denormalized column.
- */
-async function computeDepth(commentId) {
-  let depth = 1;
-  let currentId = commentId;
-  while (depth < MAX_DEPTH + 2) {
-    const c = await Comment.findByPk(currentId, { attributes: ['parentId'] });
-    if (!c || !c.parentId) break;
-    depth++;
-    currentId = c.parentId;
+const isAdminOrModerator = (user) => ['admin', 'moderator'].includes(user?.role);
+
+async function canViewThread(entityType, entity, user) {
+  switch (entityType) {
+    case 'article':
+      return canViewArticle(entity, user);
+    case 'poll':
+      return !await getPollAccessError(entity, user);
+    case 'civic_question':
+      return canViewQuestion(entity, user);
+    case 'user_profile':
+      return canViewProfile({
+        profileVisibility: entity.profileVisibility,
+        isAuthenticated: !!user,
+        isOwner: user?.id === entity.id,
+        isPrivileged: isAdminOrModerator(user),
+      });
+    case 'position':
+      try {
+        await require('../services/positionService').access(entity.organizationId, user);
+        return true;
+      } catch (error) {
+        if (error.status === 404) return false;
+        throw error;
+      }
+    default:
+      return true;
   }
-  return depth;
 }
 
-const isAdminOrModerator = (user) => ['admin', 'moderator'].includes(user.role);
+function parseId(value) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return parsed > 0 && parsed <= 2147483647 ? parsed : null;
+}
+
+function commentError(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+async function traceThread(comment, thread, transaction) {
+  let node = comment;
+  for (let depth = 1; node && depth <= MAX_DEPTH; depth++) {
+    if (node.parentId === null) return { rootId: node.id, depth };
+    node = await Comment.findOne({
+      attributes: ['id', 'parentId'],
+      where: { ...thread, id: node.parentId },
+      transaction,
+    });
+  }
+  return null;
+}
+
+function serializeComment(comment, user) {
+  const data = comment.toJSON();
+  if (data.status === 'deleted') {
+    return {
+      id: data.id, entityType: data.entityType, entityId: data.entityId,
+      parentId: data.parentId, status: data.status, body: null,
+    };
+  }
+  if (data.status === 'hidden' && !isAdminOrModerator(user)) data.body = null;
+  return data;
+}
+
+async function getReplies(roots, thread) {
+  let parents = roots;
+  const replies = [];
+  for (let depth = 1; depth < MAX_DEPTH && parents.length; depth++) {
+    parents = await Comment.findAll({
+      where: { ...thread, parentId: parents.map(comment => comment.id) },
+      include: COMMENT_INCLUDE,
+      order: [['createdAt', 'ASC'], ['id', 'ASC']],
+    });
+    for (const reply of parents) replies.push(reply);
+  }
+  return replies;
+}
+
+async function notifyCommentParticipants(settings, comment, parent) {
+  const { entityType, authorId } = comment;
+  const ownerId = ['article', 'poll'].includes(entityType) ? settings.ownerId : null;
+  const recipientIds = new Set([parent?.authorId, ownerId].filter(id => id && id !== authorId));
+  await Promise.all([...recipientIds].map(async id => {
+    const recipient = await User.findByPk(id, { attributes: ['id', 'role'] });
+    if (recipient && await canViewThread(entityType, settings.entity, recipient)) {
+      await notificationService.notifyNewComment(settings.entity, comment, id, id === parent?.authorId);
+    }
+  }));
+}
+
+async function setCommentVisibility(req, res, status) {
+  const hidden = status === 'hidden';
+  try {
+    const comment = await Comment.findByPk(parseId(req.params.id));
+    if (!comment || comment.status === 'deleted') throw commentError(404, 'Comment not found.');
+
+    const settings = await getEntitySettings(comment.entityType, comment.entityId);
+    const canRead = settings && await canViewThread(comment.entityType, settings.entity, req.user);
+    if (!isAdminOrModerator(req.user) && (!canRead || settings.ownerId !== req.user.id)) {
+      throw commentError(403, 'Insufficient permissions.');
+    }
+
+    const values = hidden
+      ? { status, moderatedByUserId: req.user.id, moderatedAt: new Date() }
+      : { status, moderatedByUserId: null, moderatedAt: null, moderationReason: null };
+    const [updated] = await Comment.update(values, { where: { id: comment.id, status: { [Op.ne]: 'deleted' } } });
+    if (!updated) throw commentError(404, 'Comment not found.');
+    comment.set(values);
+    return res.json({
+      success: true,
+      message: hidden ? 'Comment hidden.' : 'Comment unhidden.',
+      data: { comment: canRead && settings.enabled ? serializeComment(comment, req.user) : null },
+    });
+  } catch (error) {
+    if ([403, 404].includes(error.status)) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    console.error('Comment visibility error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating comment visibility.' });
+  }
+}
 
 const commentController = {
   /**
-   * GET /api/comments?entityType=&entityId=
-   * Returns all comments for an entity (flat list; frontend builds tree).
-   * Hidden comments are returned with their body intact for moderators
-   * and with body replaced with null for regular users.
+   * GET /api/comments?entityType=&entityId=&before=&targetId=
+   * Returns a page of roots with their replies, plus the linked branch if needed.
    */
   getComments: async (req, res) => {
     try {
-      const { entityType, entityId } = req.query;
+      res.set('Cache-Control', 'private, no-store');
+      const { entityType, entityId, before, targetId } = req.query;
 
       if (!entityType || !entityId) {
         return res.status(400).json({ success: false, message: 'entityType and entityId are required.' });
       }
 
-      const validEntityTypes = ['article', 'poll', 'user_profile', 'civic_question', 'location', 'position'];
-      if (!validEntityTypes.includes(entityType)) {
+      if (!ENTITY_TYPES.includes(entityType)) {
         return res.status(400).json({ success: false, message: 'Invalid entityType.' });
       }
 
-      const parsedEntityId = parseInt(entityId, 10);
-      if (isNaN(parsedEntityId)) {
+      const parsedEntityId = parseId(entityId);
+      if (!parsedEntityId) {
         return res.status(400).json({ success: false, message: 'Invalid entityId.' });
       }
 
-      if (entityType === 'position' && !await getEntitySettings(entityType, parsedEntityId, req.user)) {
-        return res.status(404).json({ success: false, message: 'Position not found.' });
+      const cursor = before === undefined ? null : parseId(before);
+      const target = targetId === undefined ? null : parseId(targetId);
+      if ((before !== undefined && !cursor) || (targetId !== undefined && !target)) {
+        return res.status(400).json({ success: false, message: 'Invalid comment cursor or target.' });
       }
-      const comments = await Comment.findAll({
-        where: { entityType, entityId: parsedEntityId },
-        include: [
-          { model: User, as: 'author', attributes: ['id', 'username', 'avatar', 'avatarColor'] },
-          { model: User, as: 'moderator', attributes: ['id', 'username'] }
-        ],
-        order: [['createdAt', 'ASC']]
-      });
 
-      const isPrivileged = req.user && isAdminOrModerator(req.user);
+      const settings = await getEntitySettings(entityType, parsedEntityId);
+      if (!settings || !await canViewThread(entityType, settings.entity, req.user)) {
+        return res.status(404).json({ success: false, message: 'Entity not found.' });
+      }
+      const permissions = { enabled: settings.enabled, locked: settings.locked };
+      if (!settings.enabled) {
+        return res.json({ success: true, data: { comments: [], totalCount: 0, nextCursor: null, permissions } });
+      }
 
-      const sanitized = comments.map(c => {
-        const data = c.toJSON();
-        if (data.status === 'hidden' && !isPrivileged) {
-          data.body = null;
-        }
-        return data;
-      });
+      const thread = { entityType, entityId: parsedEntityId };
+      const [roots, totalCount, targetComment] = await Promise.all([
+        Comment.findAll({
+          where: { ...thread, parentId: null, ...(cursor && { id: { [Op.lt]: cursor } }) },
+          include: COMMENT_INCLUDE,
+          order: [['id', 'DESC']],
+          limit: PAGE_SIZE + 1,
+        }),
+        Comment.count({ where: { ...thread, status: { [Op.ne]: 'deleted' } } }),
+        target && Comment.findOne({ where: { ...thread, id: target }, attributes: ['id', 'parentId'] }),
+      ]);
+      const nextCursor = roots.length > PAGE_SIZE ? roots[PAGE_SIZE - 1].id : null;
+      if (nextCursor) roots.pop();
 
-      return res.json({ success: true, data: { comments: sanitized } });
+      const linkedBranch = await traceThread(targetComment, thread);
+      if (linkedBranch && !roots.some(comment => comment.id === linkedBranch.rootId)) {
+        const linkedRoot = await Comment.findOne({
+          where: { ...thread, id: linkedBranch.rootId },
+          include: COMMENT_INCLUDE,
+        });
+        if (linkedRoot) roots.push(linkedRoot);
+      }
+      const replies = await getReplies(roots, thread);
+      const comments = roots.concat(replies).map(comment => serializeComment(comment, req.user));
+      return res.json({ success: true, data: { comments, totalCount, nextCursor, permissions } });
     } catch (error) {
       console.error('Get comments error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching comments.' });
@@ -128,13 +261,12 @@ const commentController = {
     try {
       const { entityType, entityId, parentId, body } = req.body;
 
-      const validEntityTypes = ['article', 'poll', 'user_profile', 'civic_question', 'location', 'position'];
-      if (!entityType || !validEntityTypes.includes(entityType)) {
+      if (!ENTITY_TYPES.includes(entityType)) {
         return res.status(400).json({ success: false, message: 'Invalid entityType.' });
       }
 
-      const parsedEntityId = parseInt(entityId, 10);
-      if (!entityId || isNaN(parsedEntityId)) {
+      const parsedEntityId = parseId(entityId);
+      if (!parsedEntityId) {
         return res.status(400).json({ success: false, message: 'Invalid entityId.' });
       }
 
@@ -147,8 +279,8 @@ const commentController = {
       }
 
       // Verify entity exists and check comment settings
-      const settings = await getEntitySettings(entityType, parsedEntityId, req.user);
-      if (!settings) {
+      const settings = await getEntitySettings(entityType, parsedEntityId);
+      if (!settings || !await canViewThread(entityType, settings.entity, req.user)) {
         return res.status(404).json({ success: false, message: 'Entity not found.' });
       }
       if (!settings.enabled) {
@@ -158,53 +290,44 @@ const commentController = {
         return res.status(403).json({ success: false, message: 'Comments are locked for this entity.' });
       }
 
-      // Validate parent comment when provided
-      if (parentId !== undefined && parentId !== null) {
-        const parsedParentId = parseInt(parentId, 10);
-        if (isNaN(parsedParentId)) {
-          return res.status(400).json({ success: false, message: 'Invalid parentId.' });
-        }
-
-        const parent = await Comment.findByPk(parsedParentId);
-        if (!parent) {
-          return res.status(404).json({ success: false, message: 'Parent comment not found.' });
-        }
-        if (parent.entityType !== entityType || parent.entityId !== parsedEntityId) {
-          return res.status(400).json({ success: false, message: 'Parent comment belongs to a different entity.' });
-        }
-
-        // Enforce maximum nesting depth
-        const parentDepth = await computeDepth(parsedParentId);
-        if (parentDepth >= MAX_DEPTH) {
-          return res.status(400).json({ success: false, message: `Maximum comment depth of ${MAX_DEPTH} exceeded.` });
-        }
+      const thread = { entityType, entityId: parsedEntityId };
+      const parsedParentId = parentId == null ? null : parseId(parentId);
+      if (parentId != null && !parsedParentId) {
+        return res.status(400).json({ success: false, message: 'Invalid parentId.' });
       }
-
-      const comment = await Comment.create({
-        entityType,
-        entityId: parsedEntityId,
+      const values = {
+        ...thread,
         authorId: req.user.id,
-        parentId: (parentId !== undefined && parentId !== null) ? parseInt(parentId, 10) : null,
+        parentId: parsedParentId,
         body: body.trim()
-      });
+      };
+      let parent = null;
+      const comment = parsedParentId
+        ? await sequelize.transaction(async transaction => {
+          // Deletion locks the same row before checking whether it has replies.
+          parent = await Comment.findByPk(parsedParentId, { transaction, lock: transaction.LOCK.UPDATE });
+          if (!parent || parent.status !== 'visible') throw commentError(404, 'Parent comment not found.');
+          if (parent.entityType !== entityType || parent.entityId !== parsedEntityId) {
+            throw commentError(400, 'Parent comment belongs to a different entity.');
+          }
+          const branch = await traceThread(parent, thread, transaction);
+          if (!branch || branch.depth >= MAX_DEPTH) {
+            throw commentError(400, `Maximum comment depth of ${MAX_DEPTH} exceeded.`);
+          }
+          return Comment.create(values, { transaction });
+        })
+        : await Comment.create(values);
 
-      const created = await Comment.findByPk(comment.id, {
-        include: [{ model: User, as: 'author', attributes: ['id', 'username', 'avatar', 'avatarColor'] }]
-      });
+      const created = await Comment.findByPk(comment.id, { include: [AUTHOR_INCLUDE] });
 
       badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
-
-      // Notify article/poll owner of new comment (skip user_profile entityType)
-      if (entityType === 'article' || entityType === 'poll') {
-        notificationService.notifyNewComment(
-          settings.entity,
-          comment,
-          req.user.id
-        ).catch(err => console.error('Notification error:', err));
-      }
+      notifyCommentParticipants(settings, comment, parent).catch(err => console.error('Notification error:', err));
 
       return res.status(201).json({ success: true, message: 'Comment created successfully.', data: { comment: created } });
     } catch (error) {
+      if ([400, 404].includes(error.status)) {
+        return res.status(error.status).json({ success: false, message: error.message });
+      }
       console.error('Create comment error:', error);
       return res.status(500).json({ success: false, message: 'Error creating comment.' });
     }
@@ -214,85 +337,54 @@ const commentController = {
    * PATCH /api/comments/:id/hide
    * Hide a comment (admin/moderator or entity owner).
    */
-  hideComment: async (req, res) => {
-    try {
-      const { id } = req.params;
-      const comment = await Comment.findByPk(id);
-      if (!comment) return res.status(404).json({ success: false, message: 'Comment not found.' });
-
-      if (!isAdminOrModerator(req.user)) {
-        const settings = await getEntitySettings(comment.entityType, comment.entityId, req.user);
-        if (!settings || settings.ownerId !== req.user.id) {
-          return res.status(403).json({ success: false, message: 'Insufficient permissions.' });
-        }
-      }
-
-      await comment.update({ status: 'hidden', moderatedByUserId: req.user.id, moderatedAt: new Date() });
-      return res.json({ success: true, message: 'Comment hidden.', data: { comment } });
-    } catch (error) {
-      console.error('Hide comment error:', error);
-      return res.status(500).json({ success: false, message: 'Error hiding comment.' });
-    }
-  },
+  hideComment: (req, res) => setCommentVisibility(req, res, 'hidden'),
 
   /**
    * PATCH /api/comments/:id/unhide
    * Restore a hidden comment to visible (admin/moderator or entity owner).
    */
-  unhideComment: async (req, res) => {
-    try {
-      const { id } = req.params;
-      const comment = await Comment.findByPk(id);
-      if (!comment) return res.status(404).json({ success: false, message: 'Comment not found.' });
-
-      if (!isAdminOrModerator(req.user)) {
-        const settings = await getEntitySettings(comment.entityType, comment.entityId, req.user);
-        if (!settings || settings.ownerId !== req.user.id) {
-          return res.status(403).json({ success: false, message: 'Insufficient permissions.' });
-        }
-      }
-
-      await comment.update({ status: 'visible', moderatedByUserId: null, moderatedAt: null, moderationReason: null });
-      return res.json({ success: true, message: 'Comment unhidden.', data: { comment } });
-    } catch (error) {
-      console.error('Unhide comment error:', error);
-      return res.status(500).json({ success: false, message: 'Error unhiding comment.' });
-    }
-  },
+  unhideComment: (req, res) => setCommentVisibility(req, res, 'visible'),
 
   /**
    * DELETE /api/comments/:id
-   * Hard-delete a comment (author, admin/moderator, or entity owner).
-   * Permanently removes the comment record from the database.
+   * Delete a comment (author, admin/moderator, or entity owner).
+   * Clear the body and keep a placeholder if the comment has replies.
    */
   deleteComment: async (req, res) => {
     try {
-      const { id } = req.params;
-      const comment = await Comment.findByPk(id);
-      if (!comment) return res.status(404).json({ success: false, message: 'Comment not found.' });
+      const comment = await Comment.findByPk(parseId(req.params.id));
+      if (!comment || comment.status === 'deleted') return res.status(404).json({ success: false, message: 'Comment not found.' });
 
       const isAuthor = comment.authorId === req.user.id;
       const isMod = isAdminOrModerator(req.user);
 
       if (!isAuthor && !isMod) {
-        const settings = await getEntitySettings(comment.entityType, comment.entityId, req.user);
+        const settings = await getEntitySettings(comment.entityType, comment.entityId);
         if (!settings || settings.ownerId !== req.user.id) {
           return res.status(403).json({ success: false, message: 'Insufficient permissions.' });
         }
       }
 
-      if (isMod) {
-        await sequelize.transaction(async transaction => {
-          const target = await Comment.findByPk(comment.id, { transaction, lock: transaction.LOCK.UPDATE });
-          if (!target) return;
+      const placeholder = await sequelize.transaction(async transaction => {
+        const target = await Comment.findByPk(comment.id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!target || target.status === 'deleted') throw commentError(404, 'Comment not found.');
+
+        const reply = await Comment.findOne({ where: { parentId: target.id }, attributes: ['id'], transaction });
+        if (reply) {
+          await target.update({
+            status: 'deleted', body: '', moderatedByUserId: null, moderatedAt: null, moderationReason: null,
+          }, { transaction });
+        } else {
           await target.destroy({ transaction });
+        }
+        if (isMod) {
           await recordAdminActivity(req.user, 'comment_removed', comment.id, {}, transaction);
-        });
-      } else {
-        await comment.destroy();
-      }
-      return res.json({ success: true, message: 'Comment deleted.' });
+        }
+        return reply ? serializeComment(target, req.user) : null;
+      });
+      return res.json({ success: true, message: 'Comment deleted.', data: { comment: placeholder } });
     } catch (error) {
+      if (error.status === 404) return res.status(404).json({ success: false, message: error.message });
       console.error('Delete comment error:', error);
       return res.status(500).json({ success: false, message: 'Error deleting comment.' });
     }

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { buildTikTokEmbedUrl, extractTikTokVideoId } from '@/lib/utils/tiktokEmbed';
+import { buildTikTokEmbedUrl, extractTikTokVideoId, TIKTOK_ORIGIN } from '@/lib/utils/tiktokEmbed';
 
 function PlayIcon() {
   return (
@@ -74,14 +74,46 @@ export default function TikTokEmbedPlayer({
   iframeHeight = 740,
   placeholderMinHeight,
   showMeta = true,
+  showSourceLink = true,
 }) {
   const tArticles = useTranslations('articles');
   const [playing, setPlaying] = useState(false);
+  const iframeRef = useRef(null);
+  const previewRef = useRef(null);
+  const restoreFocus = useRef(false);
   const videoId = extractTikTokVideoId(embedUrl, sourceUrl);
+  const isPhotoUrl = /\/photo\/[a-zA-Z0-9_-]+/.test(sourceUrl || '');
 
   useEffect(() => {
     setPlaying(false);
   }, [embedUrl, sourceUrl]);
+
+  useEffect(() => {
+    if (!playing || !videoId || isPhotoUrl) return;
+    let isPhotoPost = false;
+
+    function handlePlayerMessage({ origin, source, data }) {
+      const iframe = iframeRef.current;
+      if (!iframe || origin !== TIKTOK_ORIGIN || source !== iframe.contentWindow ||
+          data?.['x-tiktok-player'] !== true) return;
+
+      if (data.type === 'onImageChange') isPhotoPost = true;
+      if (!isPhotoPost && data.type === 'onStateChange' && data.value === 0) {
+        restoreFocus.current = document.activeElement === iframe;
+        setPlaying(false);
+      }
+    }
+
+    window.addEventListener('message', handlePlayerMessage);
+    return () => window.removeEventListener('message', handlePlayerMessage);
+  }, [playing, videoId, isPhotoUrl]);
+
+  useEffect(() => {
+    if (!playing && restoreFocus.current) {
+      restoreFocus.current = false;
+      previewRef.current?.focus();
+    }
+  }, [playing]);
 
   if (!videoId) {
     return (
@@ -112,70 +144,80 @@ export default function TikTokEmbedPlayer({
   };
   const cornerClass = rounded ? 'rounded-lg' : '';
 
-  if (!playing) {
-    return (
-      <div className={`${className} flex justify-center bg-black`}>
-        <div
-          style={frameStyle}
-          className={`relative bg-black overflow-hidden cursor-pointer ${cornerClass}`}
-          role="button"
-          tabIndex={0}
-          aria-label={tArticles('play_tiktok_video')}
-          onClick={() => setPlaying(true)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              setPlaying(true);
-            }
-          }}
-        >
-          {thumbnailUrl ? (
-            <Image
-              src={thumbnailUrl}
-              alt={title || tArticles('tiktok_video_thumbnail')}
-              width={720}
-              height={1280}
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="w-full object-cover"
-              style={previewStyle}
-              loading="lazy"
+  return (
+    <div className={className}>
+      <div className="flex justify-center bg-black">
+        {playing ? (
+          <div style={frameStyle}>
+            <iframe
+              ref={iframeRef}
+              src={buildTikTokEmbedUrl(videoId)}
+              title={title || tArticles('tiktok_video')}
+              style={iframeStyle}
+              sandbox="allow-scripts allow-same-origin"
+              allow="autoplay; encrypted-media; fullscreen"
+              allowFullScreen
             />
-          ) : (
-            <div
-              className="w-full flex items-center justify-center bg-gray-900"
-              style={previewStyle}
-            >
-              <span className="text-white text-sm font-semibold tracking-wide">TikTok</span>
-            </div>
-          )}
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30">
-            <div className="w-16 h-16 rounded-full bg-black/60 flex items-center justify-center text-white">
-              <PlayIcon />
-            </div>
-            {!compact && showMeta && (title || authorName) && (
-              <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/75 to-transparent">
-                {title && <p className="text-white text-sm font-medium line-clamp-2">{title}</p>}
-                {authorName && <p className="text-gray-300 text-xs mt-0.5">{authorName}</p>}
+          </div>
+        ) : (
+          <div
+            ref={previewRef}
+            style={frameStyle}
+            className={`relative bg-black overflow-hidden cursor-pointer ${cornerClass}`}
+            role="button"
+            tabIndex={0}
+            aria-label={tArticles('play_tiktok_video')}
+            onClick={() => setPlaying(true)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setPlaying(true);
+              }
+            }}
+          >
+            {thumbnailUrl ? (
+              <Image
+                src={thumbnailUrl}
+                alt={title || tArticles('tiktok_video_thumbnail')}
+                width={720}
+                height={1280}
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="w-full object-cover"
+                style={previewStyle}
+                loading="lazy"
+              />
+            ) : (
+              <div
+                className="w-full flex items-center justify-center bg-gray-900"
+                style={previewStyle}
+              >
+                <span className="text-white text-sm font-semibold tracking-wide">TikTok</span>
               </div>
             )}
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30">
+              <div className="w-16 h-16 rounded-full bg-black/60 flex items-center justify-center text-white">
+                <PlayIcon />
+              </div>
+              {!compact && showMeta && (title || authorName) && (
+                <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/75 to-transparent">
+                  {title && <p className="text-white text-sm font-medium line-clamp-2">{title}</p>}
+                  {authorName && <p className="text-gray-300 text-xs mt-0.5">{authorName}</p>}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
-    );
-  }
-
-  return (
-    <div className={`${className} flex justify-center bg-black`}>
-      <div style={frameStyle}>
-        <iframe
-          src={buildTikTokEmbedUrl(videoId)}
-          title={title || tArticles('tiktok_video')}
-          style={iframeStyle}
-          allow="autoplay; encrypted-media"
-          allowFullScreen
-          loading="lazy"
-        />
-      </div>
+      {showSourceLink && sourceUrl && (
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-blue-700 hover:underline"
+        >
+          {tArticles('watch_on_tiktok')}
+        </a>
+      )}
     </div>
   );
 }

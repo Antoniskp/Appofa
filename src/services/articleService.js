@@ -676,6 +676,16 @@ const getAllArticles = async (queryParams, user) => {
   }
 };
 
+const canViewArticle = (article, user) => {
+  const isCreator = user?.id === article.authorId;
+  if (article.type === 'news' && !article.newsApprovedAt) {
+    const canReviewNews = user && ['admin', 'moderator'].includes(user.role);
+    if (!isCreator && !canReviewNews) return false;
+  }
+  return article.status === 'published' || isCreator
+    || (article.type !== 'personal' && user?.role === 'admin');
+};
+
 /**
  * Get a single article by ID.
  * @param {string|number} articleId - article primary key
@@ -696,23 +706,8 @@ const getArticleById = async (articleId, user) => {
       return { success: false, status: 404, message: 'Article not found.' };
     }
 
-    if (article.type === 'news' && !article.newsApprovedAt) {
-      const isCreator = user && user.id === article.authorId;
-      const canReviewNews = user && ['admin', 'moderator'].includes(user.role);
-      if (!isCreator && !canReviewNews) {
-        return { success: false, status: 403, message: 'Access denied.' };
-      }
-    }
-
-    if (article.status !== 'published') {
-      const isCreator = user && user.id === article.authorId;
-      if (article.type === 'personal') {
-        if (!isCreator) {
-          return { success: false, status: 403, message: 'Access denied.' };
-        }
-      } else if (!isCreator && (!user || user.role !== 'admin')) {
-        return { success: false, status: 403, message: 'Access denied.' };
-      }
+    if (!canViewArticle(article, user)) {
+      return { success: false, status: 403, message: 'Access denied.' };
     }
 
     const responseArticle = sanitizeArticle(article, user);
@@ -1080,6 +1075,7 @@ const getCategoryCounts = async (queryParams = {}) => {
 
 module.exports = {
   sanitizeArticle,
+  canViewArticle,
   createArticle,
   getAllArticles,
   getArticleById,

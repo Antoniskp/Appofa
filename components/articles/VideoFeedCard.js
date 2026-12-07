@@ -225,6 +225,7 @@ export default function VideoFeedCard({ article, onPlay }) {
             thumbnailUrl={sourceMeta?.thumbnailUrl}
             rounded={false}
             fallbackVariant="dark"
+            showSourceLink={false}
             maxHeight={600}
             placeholderMinHeight={360}
             className=""
