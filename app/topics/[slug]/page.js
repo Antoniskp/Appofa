@@ -47,7 +47,7 @@ function Section({ title, icon: Icon, href, children, count, action }) {
 
 function ExternalLinkCard({ link }) {
   const t = useTranslations('topics');
-  const providerLabel = link.provider === 'x' ? 'X' : link.provider === 'twitter' ? 'Twitter' : link.provider;
+  const providerLabel = { x: 'X', twitter: 'Twitter', facebook: 'Facebook' }[link.provider] || link.provider;
   return (
     <a
       href={link.url}

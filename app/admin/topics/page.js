@@ -9,6 +9,8 @@ import FormSelect from '@/components/ui/FormSelect';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import { useToast } from '@/components/ToastProvider';
 import { linkPreviewAPI, tagAPI, topicAPI } from '@/lib/api';
+import { VIDEO_PROVIDER_NAMES, isVideoProvider } from '@/config/videoProviders';
+import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 
 const EMPTY_TOPIC = {
   name: '',
@@ -76,6 +78,7 @@ function formToPayload(form) {
 }
 
 function detectProvider(url) {
+  if (parseFacebookVideoUrl(url)) return 'facebook';
   try {
     const host = new URL(url).hostname.toLowerCase();
     if (host === 'youtu.be' || host.endsWith('youtube.com')) return 'youtube';
@@ -150,10 +153,10 @@ function AdminTopicsContent() {
     const provider = detectProvider(link.url);
     updateLink(index, {
       provider,
-      sourceType: provider === 'youtube' || provider === 'tiktok' ? 'video' : 'link',
+      sourceType: isVideoProvider(provider) ? 'video' : 'link',
     });
 
-    if (provider !== 'youtube' && provider !== 'tiktok') return;
+    if (!isVideoProvider(provider)) return;
 
     setPreviewingIndex(index);
     try {
@@ -335,7 +338,7 @@ function AdminTopicsContent() {
                         name={`link-provider-${index}`}
                         value={link.provider}
                         onChange={(event) => updateLink(index, { provider: event.target.value })}
-                        options={['website', 'youtube', 'tiktok', 'x', 'twitter']}
+                        options={['website', ...Object.keys(VIDEO_PROVIDER_NAMES), 'x', 'twitter']}
                         showPlaceholder={false}
                       />
                       <FormSelect

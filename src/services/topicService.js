@@ -4,11 +4,13 @@ const { Op } = require('sequelize');
 const { Tag, TaggableItem, Topic, TopicExternalLink, TopicFollow, sequelize } = require('../models');
 const { slugifyTopic } = require('../utils/topicUtils');
 const { escapeLikePattern, normalizePublicHttpUrl } = require('../utils/validators');
+const { VIDEO_PROVIDER_NAMES, isVideoProvider } = require('../../config/videoProviders');
+const { parseFacebookVideoUrl } = require('../../lib/utils/facebookVideo');
 
 const ENTITY_TYPES = ['article', 'poll', 'suggestion'];
 const TOPIC_STATUSES = ['active', 'hidden', 'merged'];
 const LINK_STATUSES = ['approved', 'pending', 'rejected'];
-const LINK_PROVIDERS = ['youtube', 'tiktok', 'x', 'twitter', 'website'];
+const LINK_PROVIDERS = [...Object.keys(VIDEO_PROVIDER_NAMES), 'x', 'twitter', 'website'];
 const LINK_SOURCE_TYPES = ['video', 'post', 'article', 'official', 'dataset', 'link'];
 
 function normalizeAliases(value) {
@@ -31,6 +33,7 @@ function normalizeAliases(value) {
 }
 
 function detectProvider(url) {
+  if (parseFacebookVideoUrl(url)) return 'facebook';
   try {
     const host = new URL(url).hostname.toLowerCase();
     if (host === 'youtu.be' || host.endsWith('youtube.com')) return 'youtube';
@@ -359,7 +362,7 @@ function normalizeExternalLink(raw, index, userId) {
 
   const provider = LINK_PROVIDERS.includes(raw.provider) ? raw.provider : detectProvider(urlResult.value);
   const status = LINK_STATUSES.includes(raw.status) ? raw.status : 'approved';
-  const sourceType = LINK_SOURCE_TYPES.includes(raw.sourceType) ? raw.sourceType : (provider === 'youtube' || provider === 'tiktok' ? 'video' : 'link');
+  const sourceType = LINK_SOURCE_TYPES.includes(raw.sourceType) ? raw.sourceType : (isVideoProvider(provider) ? 'video' : 'link');
 
   return {
     value: {

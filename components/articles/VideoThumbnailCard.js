@@ -29,6 +29,9 @@ function ProviderBadge({ provider }) {
       </span>
     );
   }
+  if (provider === 'facebook') {
+    return <span className="inline-flex bg-blue-700 text-white text-xs font-bold px-1.5 py-0.5 rounded shadow">Facebook</span>;
+  }
   return null;
 }
 
@@ -63,7 +66,8 @@ export default function VideoThumbnailCard({ article, variant }) {
   const videoTitle = title || sourceMeta?.title || tArticles('video');
   const banner = articleBannerImage(article);
   const cover = article.coverImage?.variants?.thumbnail?.url || (banner !== defaultArticleImage(article) && banner);
-  const thumbnail = isHomepage
+  const useCoverFallback = isHomepage || sourceProvider === 'facebook';
+  const thumbnail = useCoverFallback
     ? [sourceMeta?.thumbnailUrl, cover].find(src => src && !failedThumbnails.includes(src))
     : sourceMeta?.thumbnailUrl;
   const authorName = sourceMeta?.authorName || author?.username || null;
@@ -88,7 +92,7 @@ export default function VideoThumbnailCard({ article, variant }) {
             className={isHomepage ? `object-contain ${loadedThumbnail === thumbnail ? '' : 'opacity-0'}` : 'object-cover'}
             loading="lazy"
             onLoad={isHomepage ? () => setLoadedThumbnail(thumbnail) : undefined}
-            onError={isHomepage ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
+            onError={useCoverFallback ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
           />
         ) : (
           !isHomepage && <div className="w-full h-full flex items-center justify-center bg-gray-900">

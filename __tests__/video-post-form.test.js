@@ -85,3 +85,25 @@ test('keeps the typed URL visible and blocks publishing if the replacement previ
   expect(container.querySelector('button[type="submit"]').disabled).toBe(true);
   expect(mockCreate).not.toHaveBeenCalled();
 });
+
+test('previews a Facebook Reel on demand and publishes it as a video post', async () => {
+  const sourceUrl = 'https://www.facebook.com/reel/1234567890/';
+  const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(sourceUrl)}&show_text=false`;
+  mockFetchPreview.mockResolvedValueOnce({
+    success: true,
+    data: { provider: 'facebook', url: sourceUrl, title: 'Public Facebook Reel', embedUrl },
+  });
+  await setUrl(sourceUrl);
+  await act(async () => jest.advanceTimersByTime(700));
+
+  expect(container.querySelector('iframe')).toBeNull();
+  expect(container.querySelector(`a[href="${sourceUrl}"]`)).toBeTruthy();
+  const playLabel = require('../messages/el.json').articles.play_facebook_video;
+  await act(async () => container.querySelector(`button[aria-label="${playLabel}"]`).click());
+  expect(container.querySelector('iframe').src).toBe(`${embedUrl}&autoplay=true`);
+
+  await act(async () => container.querySelector('button[type="submit"]').click());
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
+    title: 'Public Facebook Reel', sourceProvider: 'facebook', sourceUrl, embedUrl, type: 'video',
+  }));
+});

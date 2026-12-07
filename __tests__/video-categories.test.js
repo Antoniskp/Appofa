@@ -1,5 +1,5 @@
 const { sequelize, Article, Location, LocationLink, Tag, User } = require('../src/models');
-const { createArticle, getAllArticles, getCategoryCounts } = require('../src/services/articleService');
+const { createArticle, updateArticle, getAllArticles, getCategoryCounts } = require('../src/services/articleService');
 const { getTopicBySlug } = require('../src/services/topicService');
 
 describe('Video kind and topic filtering', () => {
@@ -80,5 +80,27 @@ describe('Video kind and topic filtering', () => {
     expect(await createArticle(user.id, user.role, video)).toMatchObject({ success: true });
     expect(await Article.count({ where: { title: video.title } })).toBe(1);
     expect(await LocationLink.count({ where: { location_id: location.id } })).toBe(1);
+  });
+
+  test('saves Facebook video posts and rebuilds the player when the video link changes', async () => {
+    const user = await User.findOne({ where: { username: 'videoeditor' } });
+    const reel = 'https://www.facebook.com/reel/1234567890/';
+    const result = await createArticle(user.id, user.role, {
+      title: 'Public Facebook Reel', type: 'video', status: 'published',
+      sourceUrl: `${reel}?mibextid=share`, sourceProvider: 'facebook',
+      embedUrl: 'https://example.com/iframe', embedHtml: '<iframe src="https://example.com/iframe"></iframe>',
+    });
+    expect(result.success).toBe(true);
+
+    const article = await Article.findByPk(result.data.article.id);
+    expect(article).toMatchObject({ sourceUrl: reel, sourceProvider: 'facebook', embedHtml: null });
+    expect(new URL(article.embedUrl).searchParams.get('href')).toBe(reel);
+
+    const nextUrl = 'https://www.facebook.com/example/videos/9876543210/';
+    const update = await updateArticle(article.id, user, { sourceProvider: 'facebook', sourceUrl: nextUrl });
+    expect(update.success).toBe(true);
+    await article.reload();
+    expect(article.sourceUrl).toBe(nextUrl);
+    expect(new URL(article.embedUrl).searchParams.get('href')).toBe(nextUrl);
   });
 });

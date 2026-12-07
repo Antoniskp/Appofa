@@ -26,6 +26,7 @@ import NewsProfileLinks from '@/components/articles/NewsProfileLinks';
 import RelatedPolls from '@/components/polls/RelatedPolls';
 import { useTranslations, useLocale } from 'next-intl';
 import { formatDate } from '@/lib/utils/formatDate';
+import { isVideoProvider } from '@/config/videoProviders';
 
 export default function NewsDetailPage({ initialArticle = null }) {
   const tArticles = useTranslations('articles');
@@ -168,7 +169,7 @@ export default function NewsDetailPage({ initialArticle = null }) {
   // card; the static banner image is hidden so the user lands directly on the
   // playable video.
   const isVideoArticle =
-    (article.sourceProvider === 'youtube' || article.sourceProvider === 'tiktok') &&
+    isVideoProvider(article.sourceProvider) &&
     !!(article.embedUrl || article.embedHtml || article.sourceUrl);
 
   return (
@@ -277,8 +278,6 @@ export default function NewsDetailPage({ initialArticle = null }) {
               </div>
             )}
 
-            {/* Video Embed (YouTube / TikTok) – only shown for non-video articles
-                that happen to have embed data; video articles show it as the hero above */}
             {!isVideoArticle && <VideoEmbed article={article} />}
 
             {/* Article Content */}

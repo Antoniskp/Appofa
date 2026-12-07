@@ -300,7 +300,7 @@ export default function ArticleDetailPage({ initialArticle = null }) {
               </div>
             )}
 
-            {/* Video Embed (YouTube / TikTok) — only for non-video-type articles */}
+            {/* Article body video embed */}
             {!isVideo && <VideoEmbed article={article} />}
 
             {/* Article Content */}

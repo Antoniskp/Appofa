@@ -1,7 +1,7 @@
 /**
  * Link Preview Controller
  *
- * Fetches metadata (title, thumbnail, embed info) for YouTube and TikTok URLs.
+ * Fetches metadata (title, thumbnail, embed info) for supported video URLs.
  * Implements:
  *   - Domain allowlisting to prevent SSRF
  *   - oEmbed metadata fetching with OpenGraph fallback
@@ -14,6 +14,9 @@ const http = require('http');
 const { URL } = require('url');
 const { Op } = require('sequelize');
 const { LinkPreviewCache } = require('../models');
+const {
+  FACEBOOK_ORIGIN, FACEBOOK_VIDEO_HOSTS, parseFacebookVideoUrl, buildFacebookEmbedUrl, resolveFacebookVideo
+} = require('../../lib/utils/facebookVideo');
 
 // Cache TTL: 7 days in milliseconds
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -57,19 +60,17 @@ const TIKTOK_HOSTS = new Set([
   't.tiktok.com'
 ]);
 
-/**
- * Allowed hostnames for oEmbed endpoints (never allow user-supplied URLs to be fetched).
- * We re-use YOUTUBE_HOSTS and TIKTOK_HOSTS for this; keeping it explicit here for clarity.
- */
+const FACEBOOK_OEMBED_URL = 'https://graph.facebook.com/v27.0/oembed_video';
 
 /**
  * Detect provider from a URL object.
- * Returns 'youtube', 'tiktok', or null.
+ * Returns a supported provider or null.
  */
 const detectProvider = (urlObj) => {
   const host = urlObj.hostname.toLowerCase();
   if (YOUTUBE_HOSTS.has(host)) return 'youtube';
   if (TIKTOK_HOSTS.has(host)) return 'tiktok';
+  if (FACEBOOK_VIDEO_HOSTS.has(host)) return 'facebook';
   return null;
 };
 
@@ -77,7 +78,7 @@ const detectProvider = (urlObj) => {
  * Validate that a URL:
  * 1. Is a valid URL string
  * 2. Uses https: or http: protocol
- * 3. Hostname is in the YouTube or TikTok allowlist
+ * 3. Hostname is in a supported provider's allowlist
  * 4. Does not contain credentials (SSRF protection)
  *
  * Returns { urlObj, provider } on success, or throws an Error.
@@ -123,9 +124,12 @@ const validateAndParseUrl = (rawUrl) => {
   const provider = detectProvider(urlObj);
   if (!provider) {
     throw Object.assign(
-      new Error('Only YouTube and TikTok URLs are supported.'),
+      new Error('Only YouTube, TikTok, and Facebook video URLs are supported.'),
       { statusCode: 422 }
     );
+  }
+  if (provider === 'facebook' && !parseFacebookVideoUrl(urlObj)) {
+    throw Object.assign(new Error('Paste a Facebook video or Reel link.'), { statusCode: 422 });
   }
 
   return { urlObj, provider };
@@ -137,6 +141,8 @@ const validateAndParseUrl = (rawUrl) => {
  */
 const normalizeUrl = (urlObj, provider) => {
   const u = new URL(urlObj.toString());
+
+  if (provider === 'facebook') return parseFacebookVideoUrl(u).url;
 
   if (provider === 'youtube') {
     // Keep only the video ID parameter
@@ -213,7 +219,7 @@ const buildTikTokEmbedUrl = (videoId) => {
 
 /**
  * Perform an HTTP GET request with timeout and body size limit.
- * Only resolves URLs on the explicit OEMBED_HOSTS allowlist.
+ * Only resolves URLs on the provider allowlists.
  *
  * @param {string} url - Must be a fully-qualified https:// URL on an allowed host.
  * @returns {Promise<string>} - Response body as string.
@@ -233,8 +239,10 @@ const safeFetch = (url, redirectCount = 0, includeUrl = false) => {
       return reject(new Error('Invalid fetch URL'));
     }
 
-    // Only allow fetching from provider oEmbed hostnames (YouTube and TikTok)
-    const fetchHostAllowed = YOUTUBE_HOSTS.has(urlObj.hostname) || TIKTOK_HOSTS.has(urlObj.hostname);
+    const facebookPage = urlObj.protocol === 'https:' && parseFacebookVideoUrl(urlObj);
+    const facebookOEmbed = `${urlObj.origin}${urlObj.pathname}` === FACEBOOK_OEMBED_URL;
+    const fetchHostAllowed = facebookPage || facebookOEmbed ||
+      YOUTUBE_HOSTS.has(urlObj.hostname) || TIKTOK_HOSTS.has(urlObj.hostname);
     if (!fetchHostAllowed) {
       return reject(new Error(`Fetch blocked: ${urlObj.hostname} not in allowlist`));
     }
@@ -262,9 +270,12 @@ const safeFetch = (url, redirectCount = 0, includeUrl = false) => {
           try {
             const redirectUrl = new URL(location, url);
             const rHost = redirectUrl.hostname.toLowerCase();
-            const hostAllowed =
-              YOUTUBE_HOSTS.has(rHost) || TIKTOK_HOSTS.has(rHost) ||
-              rHost.endsWith('.youtube.com') || rHost.endsWith('.tiktok.com');
+            const hostAllowed = facebookPage
+              ? redirectUrl.protocol === 'https:' && parseFacebookVideoUrl(redirectUrl)
+              : !facebookOEmbed && (
+                YOUTUBE_HOSTS.has(rHost) || TIKTOK_HOSTS.has(rHost) ||
+                rHost.endsWith('.youtube.com') || rHost.endsWith('.tiktok.com')
+              );
             if (
               hostAllowed &&
               (redirectUrl.protocol === 'https:' || redirectUrl.protocol === 'http:')
@@ -276,10 +287,12 @@ const safeFetch = (url, redirectCount = 0, includeUrl = false) => {
             // ignore bad redirect
           }
         }
+        res.resume?.();
         return reject(new Error(`Redirect to disallowed host`));
       }
 
       if (res.statusCode !== 200) {
+        res.resume?.();
         return reject(new Error(`HTTP ${res.statusCode}`));
       }
 
@@ -373,29 +386,92 @@ const parseTikTokPage = (body, videoId) => {
       }
     } catch { /* Ignore non-JSON scripts. */ }
   }
-  const decode = (value) => value.replace(/&(?:amp|quot|apos|lt|gt|#39|#x[0-9a-f]+|#\d+);/gi, (entity) => {
+  const metadata = readOpenGraph(body);
+  // Do not use generic page titles (login, captcha, or TikTok home page).
+  if (!videoId || !metadata['og:description']) return {};
+  return { title: truncate(metadata['og:description']), thumbnailUrl: metadata['og:image'] || null, videoId };
+};
+
+function decodeHtml(value) {
+  return value.replace(/&(?:amp|quot|apos|lt|gt|#39|#x[0-9a-f]+|#\d+);/gi, (entity) => {
     const named = { '&amp;': '&', '&quot;': '"', '&apos;': "'", '&lt;': '<', '&gt;': '>', '&#39;': "'" };
     const key = entity.toLowerCase();
     if (named[key]) return named[key];
     const code = key.startsWith('&#x') ? parseInt(key.slice(3), 16) : parseInt(key.slice(2), 10);
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
   });
+}
+
+function readOpenGraph(body) {
   const metadata = {};
-  for (const tag of body.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const tag of body.matchAll(/<meta\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)) {
     const attrs = {};
-    for (const attr of tag[0].matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)) attrs[attr[1].toLowerCase()] = decode(attr[3]);
-    metadata[attrs.property || attrs.name] = attrs.content;
+    for (const attr of tag[0].matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)) attrs[attr[1].toLowerCase()] = decodeHtml(attr[3]);
+    const property = attrs.property || attrs.name;
+    if (property?.startsWith('og:') && attrs.content) metadata[property] ??= attrs.content;
   }
-  // Do not use generic page titles (login, captcha, or TikTok home page).
-  if (!videoId || !metadata['og:description']) return {};
-  return { title: truncate(metadata['og:description']), thumbnailUrl: metadata['og:image'] || null, videoId };
-};
+  return metadata;
+}
+
+function facebookThumbnail(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+      url.hostname.endsWith('.fbcdn.net') && url.href.length <= 2048 ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function buildFacebookPreview(urlObj, originalUrl) {
+  const source = parseFacebookVideoUrl(urlObj);
+  let video = source;
+  let title = null;
+  let thumbnailUrl = null;
+  try {
+    const page = await safeFetch(source.url, 0, true);
+    const delivered = parseFacebookVideoUrl(page.url);
+    const metadata = readOpenGraph(page.body);
+    const canonical = parseFacebookVideoUrl(metadata['og:url']);
+    if (!source.videoId) video = delivered?.videoId ? delivered : canonical?.videoId ? canonical : source;
+    if (video.videoId && (canonical?.videoId === video.videoId ||
+        (delivered?.videoId === video.videoId && (metadata['og:type']?.startsWith('video') || metadata['og:video'])))) {
+      const pageTitle = metadata['og:title']?.trim();
+      title = truncate(pageTitle && !/^Facebook$/i.test(pageTitle) ? pageTitle : metadata['og:description']?.trim()) || null;
+      thumbnailUrl = facebookThumbnail(metadata['og:image']);
+    }
+  } catch { /* A direct video link can still be embedded without metadata. */ }
+
+  if (!video.videoId) {
+    try {
+      const endpoint = new URL(FACEBOOK_OEMBED_URL);
+      endpoint.search = new URLSearchParams({ url: source.url, useiframe: 'true', omitscript: 'true' });
+      const { html } = JSON.parse(await safeFetch(endpoint.href));
+      const iframeSrc = html?.match(/<iframe\b[^>]*?\ssrc=(["'])(.*?)\1/i)?.[2];
+      if (iframeSrc) video = resolveFacebookVideo(source.url, decodeHtml(iframeSrc));
+    } catch { /* Keep the original share link when Facebook cannot resolve it. */ }
+  }
+
+  return {
+    provider: 'facebook',
+    url: originalUrl,
+    title,
+    authorName: null,
+    thumbnailUrl,
+    providerName: 'Facebook',
+    providerUrl: FACEBOOK_ORIGIN,
+    embedUrl: buildFacebookEmbedUrl(video),
+    embedHtml: null,
+  };
+}
 
 /**
  * Build the normalized preview response for a given URL.
  * Tries oEmbed first; never falls through to arbitrary URL fetching.
  */
 const buildPreview = async (urlObj, provider, originalUrl) => {
+  if (provider === 'facebook') return buildFacebookPreview(urlObj, originalUrl);
+
   const youtubeVideoId = provider === 'youtube' ? extractYouTubeVideoId(urlObj) : null;
   const youtubeEmbedUrl = youtubeVideoId ? buildYouTubeEmbedUrl(youtubeVideoId) : null;
 

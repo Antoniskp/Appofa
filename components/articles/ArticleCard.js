@@ -9,6 +9,7 @@ import { idSlug } from '@/lib/utils/slugify';
 import { FilmIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
 import UserAvatar from '@/components/user/UserAvatar';
+import { isVideoProvider, VIDEO_PROVIDER_NAMES } from '@/config/videoProviders';
 
 /**
  * Helper function to strip markdown syntax from text
@@ -79,10 +80,8 @@ export default function ArticleCard({ article, variant = 'grid', imageSizes }) {
     ? `/news/${idSlug(article.id, article.title)}`
     : `/articles/${idSlug(article.id, article.title)}`;
 
-  // Detect video articles (YouTube / TikTok with usable embed data or at least
-  // a sourceUrl so the VideoEmbed fallback card can still render).
   const isVideoArticle =
-    (article.sourceProvider === 'youtube' || article.sourceProvider === 'tiktok') &&
+    isVideoProvider(article.sourceProvider) &&
     !!(article.embedUrl || article.embedHtml || article.sourceUrl);
   const statusLabelMap = {
     published: tArticles('status_published'),
@@ -98,9 +97,12 @@ export default function ArticleCard({ article, variant = 'grid', imageSizes }) {
       article.sourceMeta?.thumbnailUrl ||
       articleBannerImage(article);
     const isYouTube = article.sourceProvider === 'youtube';
-    const providerLabel = isYouTube ? 'YouTube' : article.sourceProvider === 'tiktok' ? 'TikTok' : null;
-    // Red left accent for YouTube, near-black for TikTok
-    const accentClass = isYouTube ? 'border-l-4 border-red-600' : 'border-l-4 border-gray-900';
+    const providerLabel = VIDEO_PROVIDER_NAMES[article.sourceProvider];
+    const accentClass = {
+      youtube: 'border-l-4 border-red-600',
+      tiktok: 'border-l-4 border-gray-900',
+      facebook: 'border-l-4 border-blue-700',
+    }[article.sourceProvider];
 
     return (
       <ImageTopCard

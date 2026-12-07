@@ -75,7 +75,7 @@
       "value": "video",
       "label": "Video",
       "labelEl": "Βίντεο",
-      "description": "Quick video posts with embedded YouTube/TikTok",
+      "description": "Quick video posts with embeds from YouTube, TikTok, or Facebook",
       "categoryRequired": false,
       "categories": [
         "Ελλάδα",

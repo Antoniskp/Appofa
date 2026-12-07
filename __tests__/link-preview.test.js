@@ -6,11 +6,13 @@
  *   - YouTube video ID extraction and embed URL generation
  *   - API endpoint validation responses
  *
- * HTTP calls to YouTube / TikTok are mocked so no real network traffic is made.
+ * Provider HTTP calls are mocked so no real network traffic is made.
  */
 
 const request = require('supertest');
 const express = require('express');
+const https = require('https');
+const { EventEmitter } = require('events');
 const { sequelize, LinkPreviewCache } = require('../src/models');
 
 const {
@@ -67,10 +69,24 @@ describe('validateAndParseUrl', () => {
     expect(() => validateAndParseUrl('http://169.254.169.254/path')).toThrow('not allowed');
   });
 
-  test('rejects non-YouTube/TikTok domains', () => {
-    expect(() => validateAndParseUrl('https://example.com/video')).toThrow('Only YouTube and TikTok');
-    expect(() => validateAndParseUrl('https://vimeo.com/123456')).toThrow('Only YouTube and TikTok');
-    expect(() => validateAndParseUrl('https://facebook.com/video')).toThrow('Only YouTube and TikTok');
+  test('rejects unsupported domains and Facebook pages without a video', () => {
+    expect(() => validateAndParseUrl('https://example.com/video')).toThrow('Only YouTube, TikTok, and Facebook');
+    expect(() => validateAndParseUrl('https://vimeo.com/123456')).toThrow('Only YouTube, TikTok, and Facebook');
+    expect(() => validateAndParseUrl('https://facebook.com/video')).toThrow('Paste a Facebook video or Reel link');
+    expect(() => validateAndParseUrl('https://facebook.com.example.com/reel/12345')).toThrow('Only YouTube, TikTok, and Facebook');
+    expect(() => validateAndParseUrl('https://facebook.com:444/reel/12345')).toThrow('Paste a Facebook video or Reel link');
+  });
+
+  test.each([
+    ['https://m.facebook.com/watch/?v=12345&ref=share', 'https://www.facebook.com/video.php?v=12345'],
+    ['http://facebook.com/example/videos/98765/?mibextid=share', 'https://www.facebook.com/example/videos/98765/'],
+    ['https://www.facebook.com/reel/12345?fs=e', 'https://www.facebook.com/reel/12345/'],
+    ['https://www.facebook.com/share/r/abc123/?mibextid=share', 'https://www.facebook.com/share/r/abc123/'],
+    ['https://fb.watch/abc123/?ref=share', 'https://fb.watch/abc123/'],
+  ])('normalizes Facebook video URL %s', (url, canonical) => {
+    const { urlObj, provider } = validateAndParseUrl(url);
+    expect(provider).toBe('facebook');
+    expect(normalizeUrl(urlObj, provider)).toBe(canonical);
   });
 
   test('accepts valid YouTube URLs', () => {
@@ -241,7 +257,84 @@ describe('POST /api/link-preview', () => {
       .send({ url: 'https://example.com/video' })
       .expect(422);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/YouTube and TikTok/i);
+    expect(res.body.message).toMatch(/YouTube, TikTok, and Facebook/i);
+  });
+
+  describe('Facebook video previews', () => {
+    function mockFacebookRequests(responses) {
+      return jest.spyOn(https, 'get').mockImplementation((url, _options, callback) => {
+        const request = new EventEmitter();
+        process.nextTick(() => {
+          const response = new EventEmitter();
+          const { status = 200, headers = {}, body = '' } = responses(url);
+          Object.assign(response, { statusCode: status, headers, resume: jest.fn() });
+          callback(response);
+          response.emit('data', body);
+          response.emit('end');
+        });
+        return request;
+      });
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    test('resolves a shared Reel, returns its metadata, and caches the result', async () => {
+      const short = 'https://www.facebook.com/share/r/LocalNews/';
+      const reel = 'https://www.facebook.com/reel/1234567890/';
+      const thumbnail = 'https://scontent.xx.fbcdn.net/example.jpg';
+      const get = mockFacebookRequests(url => url === short
+        ? { status: 302, headers: { location: reel } }
+        : { body: `
+          <meta property="og:url" content="${reel}">
+          <meta content="Local &amp; independent" property="og:title">
+          <meta property="og:image" content="${thumbnail}">
+        ` });
+      const first = await request(app).post('/api/link-preview').send({ url: short }).expect(200);
+      expect(first.body.data).toMatchObject({
+        provider: 'facebook', title: 'Local & independent', thumbnailUrl: thumbnail, cached: false,
+      });
+      const embed = new URL(first.body.data.embedUrl);
+      expect(embed.origin + embed.pathname).toBe('https://www.facebook.com/plugins/video.php');
+      expect(embed.searchParams.get('href')).toBe(reel);
+
+      const second = await request(app).post('/api/link-preview').send({ url: `${short}?mibextid=tracking` }).expect(200);
+      expect(second.body.data).toMatchObject({ cached: true, embedUrl: embed.href });
+      expect(get.mock.calls.map(([url]) => url)).toEqual([short, reel]);
+    });
+
+    test('builds a direct video player when Facebook withholds metadata', async () => {
+      mockFacebookRequests(() => ({ status: 403 }));
+      const url = 'https://www.facebook.com/watch/?v=10153231379946729';
+      const response = await request(app).post('/api/link-preview').send({ url }).expect(200);
+      expect(response.body.data).toMatchObject({ provider: 'facebook', title: null, thumbnailUrl: null });
+      expect(new URL(response.body.data.embedUrl).searchParams.get('href'))
+        .toBe('https://www.facebook.com/video.php?v=10153231379946729');
+    });
+
+    test('uses the Meta oEmbed player URL when a short link has no public page redirect', async () => {
+      const reel = 'https://www.facebook.com/reel/9876543210/';
+      mockFacebookRequests(url => {
+        const endpoint = new URL(url);
+        if (endpoint.hostname === 'fb.watch') return { status: 403 };
+        expect(endpoint.origin + endpoint.pathname).toBe('https://graph.facebook.com/v27.0/oembed_video');
+        return { body: JSON.stringify({
+          html: `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(reel)}&amp;width=500"></iframe>`,
+        }) };
+      });
+      const response = await request(app).post('/api/link-preview').send({ url: 'https://fb.watch/example/' }).expect(200);
+      expect(new URL(response.body.data.embedUrl).searchParams.get('href')).toBe(reel);
+      expect(response.body.data.embedHtml).toBeNull();
+    });
+
+    test('keeps the original share link if the provider redirects outside Facebook', async () => {
+      const url = 'https://fb.watch/unavailable/';
+      const get = mockFacebookRequests(() => ({
+        status: 302, headers: { location: 'https://example.com/other' },
+      }));
+      const response = await request(app).post('/api/link-preview').send({ url }).expect(200);
+      expect(response.body.data).toMatchObject({ provider: 'facebook', url, embedUrl: null, title: null });
+      expect(get.mock.calls.map(([target]) => new URL(target).hostname)).toEqual(['fb.watch', 'graph.facebook.com']);
+    });
   });
 
   test('returns 400 for SSRF attempt (localhost)', async () => {

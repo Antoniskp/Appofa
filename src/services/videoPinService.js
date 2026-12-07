@@ -3,6 +3,7 @@
 const { Op } = require('sequelize');
 const { VideoPin, Location, User } = require('../models');
 const { normalizeTikTokHandle, tikTokProfileUrl } = require('../../config/tiktokCreators');
+const { resolveFacebookVideo } = require('../../lib/utils/facebookVideo');
 const {
   validateAndParseUrl,
   normalizeUrl: normalizePreviewUrl,
@@ -120,14 +121,15 @@ function buildProviderVideoId(provider, urlObj, preview) {
 }
 
 function normalizeProviderPayload(urlObj, provider, cacheKey, preview) {
+  const facebookVideo = provider === 'facebook' ? resolveFacebookVideo(urlObj, preview?.embedUrl) : null;
   const creatorHandle = provider === 'tiktok'
     ? extractTikTokCreatorHandle(urlObj, preview?.embedHtml)
     : null;
   const canonicalFromEmbed = provider === 'tiktok'
     ? extractCanonicalFromEmbedHtml(preview?.embedHtml)
     : null;
-  const providerVideoId = buildProviderVideoId(provider, urlObj, preview);
-  const canonicalUrl = canonicalFromEmbed || cacheKey || preview?.url || urlObj.toString();
+  const providerVideoId = facebookVideo?.videoId || buildProviderVideoId(provider, urlObj, preview);
+  const canonicalUrl = facebookVideo?.url || canonicalFromEmbed || cacheKey || preview?.url || urlObj.toString();
   const creatorName = truncate(preview?.authorName, 255);
   const creatorUrl = buildCreatorUrl(provider, creatorHandle);
 

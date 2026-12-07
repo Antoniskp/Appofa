@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { idSlug } from '@/lib/utils/slugify';
 import TikTokEmbedPlayer from '@/components/articles/TikTokEmbedPlayer';
+import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 
 /**
  * Full-width video card for the /videos feed.
@@ -159,6 +160,9 @@ function ProviderBadge({ provider }) {
       </span>
     );
   }
+  if (provider === 'facebook') {
+    return <span className="inline-flex bg-blue-700 text-white text-xs font-bold px-2 py-0.5 rounded">Facebook</span>;
+  }
 
   return null;
 }
@@ -168,6 +172,7 @@ export default function VideoFeedCard({ article, onPlay }) {
   const pauseRef = useRef(null);
   const isYouTube = article?.sourceProvider === 'youtube';
   const isTikTok = article?.sourceProvider === 'tiktok';
+  const isFacebook = article?.sourceProvider === 'facebook';
 
   const handlePlay = useCallback(() => {
     onPlay?.(() => {
@@ -225,7 +230,16 @@ export default function VideoFeedCard({ article, onPlay }) {
             className=""
           />
         )}
-        {!isYouTube && !isTikTok && (
+        {isFacebook && (
+          <FacebookEmbedPlayer
+            key={sourceUrl}
+            embedUrl={embedUrl}
+            sourceUrl={sourceUrl}
+            title={videoTitle}
+            thumbnailUrl={sourceMeta?.thumbnailUrl}
+          />
+        )}
+        {!isYouTube && !isTikTok && !isFacebook && (
           <div className="aspect-video flex items-center justify-center bg-gray-900">
             <a
               href={sourceUrl}
@@ -297,7 +311,7 @@ export default function VideoFeedCard({ article, onPlay }) {
           </div>
         )}
 
-        {sourceUrl && (
+        {sourceUrl && !isFacebook && (
           <a
             href={sourceUrl}
             target="_blank"

@@ -9,6 +9,7 @@ import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImag
 import { editorialPreview } from '@/lib/utils/editorialPreview';
 import { getNewsMedia } from '@/lib/utils/articleMedia';
 import { idSlug } from '@/lib/utils/slugify';
+import { isVideoProvider } from '@/config/videoProviders';
 
 function storyHref(article) {
   const section = article.type === 'news' ? 'news' : 'articles';
@@ -117,7 +118,7 @@ function NewsMediaIcons({ article }) {
 
 function StoryMeta({ article, showCategory = true, showMedia = false }) {
   const t = useTranslations('articles');
-  const video = ['youtube', 'tiktok'].includes(article.sourceProvider) &&
+  const video = isVideoProvider(article.sourceProvider) &&
     (article.embedUrl || article.embedHtml || article.sourceUrl);
 
   return (

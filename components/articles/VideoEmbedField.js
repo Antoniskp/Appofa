@@ -5,11 +5,13 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { linkPreviewAPI } from '@/lib/api';
 import TikTokEmbedPlayer from '@/components/articles/TikTokEmbedPlayer';
+import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
+import { VIDEO_PROVIDER_NAMES } from '@/config/videoProviders';
 
 const DEBOUNCE_MS = 700;
 
 /**
- * Reusable field for pasting a YouTube or TikTok URL into an article form.
+ * Reusable field for pasting a supported video URL into an article form.
  * It fetches preview metadata, suggests a title, and renders a safe preview.
  */
 export default function VideoEmbedField({
@@ -135,6 +137,19 @@ export default function VideoEmbedField({
   const renderEmbedPlayer = () => {
     if (!preview) return null;
 
+    if (preview.provider === 'facebook') {
+      return (
+        <FacebookEmbedPlayer
+          key={preview.url}
+          embedUrl={preview.embedUrl}
+          sourceUrl={preview.url}
+          title={preview.title}
+          thumbnailUrl={preview.thumbnailUrl}
+          className="mt-3"
+        />
+      );
+    }
+
     if (preview.provider === 'youtube' && preview.embedUrl) {
       return (
         <div className="mt-3 rounded-lg overflow-hidden border border-gray-200 bg-black aspect-video">
@@ -227,12 +242,15 @@ export default function VideoEmbedField({
                 <p className="text-xs text-gray-500 mt-0.5">{preview.authorName}</p>
               )}
               <span className="inline-block mt-1 text-xs bg-gray-100 text-gray-600 rounded px-2 py-0.5 capitalize">
-                {preview.provider}
+                {VIDEO_PROVIDER_NAMES[preview.provider] || preview.provider}
               </span>
             </div>
           </div>
 
           {renderEmbedPlayer()}
+          {preview.provider === 'facebook' && !preview.embedUrl && (
+            <p className="mt-2 text-xs text-gray-700">{tArticles('facebook_direct_link_hint')}</p>
+          )}
         </div>
       )}
 

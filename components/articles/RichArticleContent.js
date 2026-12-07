@@ -8,6 +8,8 @@ import articleContents from '@/lib/utils/articleContents';
 import { isArticleMediaUrl, isVideoLabel } from '@/lib/utils/articleMedia';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import ArticleContents from './ArticleContents';
+import FacebookEmbedPlayer from './FacebookEmbedPlayer';
+import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 
 const InsideArticleLink = createContext(false);
 
@@ -102,6 +104,9 @@ const components = {
 
     if (isVideoLabel(childText)) {
       if (!isArticleMediaUrl(safeHref)) return null;
+      if (parseFacebookVideoUrl(safeHref)) {
+        return <FacebookEmbedPlayer sourceUrl={safeHref} className="my-4" />;
+      }
       const youtubeEmbedUrl = toYouTubeEmbedUrl(safeHref);
       const vimeoEmbedUrl = toVimeoEmbedUrl(safeHref);
 

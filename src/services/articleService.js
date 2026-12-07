@@ -4,6 +4,8 @@ const { Article, User, Organization, Location, LocationLink, TaggableItem, Tag, 
 const { Op } = require('sequelize');
 const { recordAdminActivity } = require('./adminActivityService');
 const { ARTICLE_TYPES } = require('../constants/articleTypes');
+const { isVideoProvider } = require('../../config/videoProviders');
+const { parseFacebookVideoUrl, buildFacebookEmbedUrl, resolveFacebookVideo } = require('../../lib/utils/facebookVideo');
 const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
 const { syncTags, attachTags } = require('../utils/tagUtils');
 const {
@@ -31,6 +33,25 @@ const SUMMARY_MAX_LENGTH = 500;
 const MAX_DATABASE_ID = 2147483647;
 const PUBLIC_PERSON = { claimStatus: { [Op.ne]: null }, slug: { [Op.ne]: null } };
 const PUBLIC_ORGANIZATION = { isPublic: true };
+
+function normalizeVideoSource(sourceUrl, sourceProvider, embedUrl, embedHtml) {
+  const urlResult = normalizeUrl(sourceUrl, 'Source URL', true);
+  if (urlResult.error) return urlResult;
+  if (sourceProvider && !isVideoProvider(sourceProvider)) return { error: 'Invalid source provider.' };
+
+  if (sourceProvider === 'facebook') {
+    const source = parseFacebookVideoUrl(urlResult.value);
+    if (!source) return { error: 'Paste a Facebook video or Reel link.' };
+    const video = resolveFacebookVideo(source.url, embedUrl);
+    return { sourceUrl: source.url, embedUrl: buildFacebookEmbedUrl(video), embedHtml: null };
+  }
+
+  return {
+    sourceUrl: urlResult.value,
+    embedUrl: typeof embedUrl === 'string' && embedUrl ? embedUrl.trim().slice(0, 2048) : null,
+    embedHtml: typeof embedHtml === 'string' && embedHtml ? embedHtml.slice(0, 65535) : null,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Private helpers
@@ -264,20 +285,15 @@ const createArticle = async (userId, userRole, articleData) => {
     let resolvedEmbedHtml = null;
 
     if (sourceUrl !== undefined && sourceUrl !== null && sourceUrl !== '') {
-      const sourceUrlResult = normalizeUrl(sourceUrl, 'Source URL', true);
-      if (sourceUrlResult.error) {
-        return { success: false, status: 400, message: sourceUrlResult.error };
+      const source = normalizeVideoSource(sourceUrl, sourceProvider, embedUrl, embedHtml);
+      if (source.error) {
+        return { success: false, status: 400, message: source.error };
       }
-      resolvedSourceUrl = sourceUrlResult.value;
-
-      const ALLOWED_PROVIDERS = ['youtube', 'tiktok'];
-      if (sourceProvider && !ALLOWED_PROVIDERS.includes(sourceProvider)) {
-        return { success: false, status: 400, message: 'Invalid source provider.' };
-      }
+      resolvedSourceUrl = source.sourceUrl;
       resolvedSourceProvider = sourceProvider || null;
       resolvedSourceMeta = (sourceMeta && typeof sourceMeta === 'object') ? sourceMeta : null;
-      resolvedEmbedUrl = (embedUrl && typeof embedUrl === 'string') ? embedUrl.trim().slice(0, 2048) : null;
-      resolvedEmbedHtml = (embedHtml && typeof embedHtml === 'string') ? embedHtml.slice(0, 65535) : null;
+      resolvedEmbedUrl = source.embedUrl;
+      resolvedEmbedHtml = source.embedHtml;
     }
 
     const autoTitle = resolvedSourceMeta?.title || null;
@@ -875,19 +891,15 @@ const updateArticle = (articleId, user, updateData) => (
         article.embedUrl = null;
         article.embedHtml = null;
       } else {
-        const sourceUrlResult = normalizeUrl(sourceUrl, 'Source URL', true);
-        if (sourceUrlResult.error) {
-          return { success: false, status: 400, message: sourceUrlResult.error };
+        const source = normalizeVideoSource(sourceUrl, sourceProvider, embedUrl, embedHtml);
+        if (source.error) {
+          return { success: false, status: 400, message: source.error };
         }
-        const ALLOWED_PROVIDERS = ['youtube', 'tiktok'];
-        if (sourceProvider && !ALLOWED_PROVIDERS.includes(sourceProvider)) {
-          return { success: false, status: 400, message: 'Invalid source provider.' };
-        }
-        article.sourceUrl = sourceUrlResult.value;
+        article.sourceUrl = source.sourceUrl;
         article.sourceProvider = sourceProvider || null;
         article.sourceMeta = (sourceMeta && typeof sourceMeta === 'object') ? sourceMeta : null;
-        article.embedUrl = (embedUrl && typeof embedUrl === 'string') ? embedUrl.trim().slice(0, 2048) : null;
-        article.embedHtml = (embedHtml && typeof embedHtml === 'string') ? embedHtml.slice(0, 65535) : null;
+        article.embedUrl = source.embedUrl;
+        article.embedHtml = source.embedHtml;
 
         if (title === undefined && article.sourceMeta?.title && !article.title) {
           article.title = String(article.sourceMeta.title).slice(0, TITLE_MAX_LENGTH);

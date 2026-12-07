@@ -12,6 +12,8 @@ import FormSelect from '@/components/ui/FormSelect';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
 import TagInput from '@/components/ui/TagInput';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
+import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
+import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
 import NewsProfilePicker from '@/components/articles/NewsProfilePicker';
 import { locationAPI, tagAPI } from '@/lib/api';
@@ -509,7 +511,7 @@ export default function ArticleForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <AlertMessage className="mb-6" message={submitError} />
 
-      {/* Video Embed Field — paste a YouTube / TikTok URL to embed it */}
+      {/* Video embed */}
       <VideoEmbedField
         value={formData.sourceUrl}
         onChange={handleEmbedChange}
@@ -719,6 +721,9 @@ export default function ArticleForm({
               }
 
               if (media.type === 'video') {
+                if (parseFacebookVideoUrl(media.src)) {
+                  return <FacebookEmbedPlayer key={`${media.src}-${index}`} sourceUrl={media.src} />;
+                }
                 const youtubeEmbed = toYouTubeEmbedUrl(media.src);
                 const vimeoEmbed = toVimeoEmbedUrl(media.src);
                 const embed = youtubeEmbed || vimeoEmbed;

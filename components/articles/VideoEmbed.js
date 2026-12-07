@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import TikTokEmbedPlayer from '@/components/articles/TikTokEmbedPlayer';
+import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 
 /**
- * Renders an embedded video player for YouTube or TikTok.
+ * Renders the embedded player for an article's video provider.
  *
  * YouTube uses the stored privacy-enhanced embed URL. TikTok uses the shared
  * click-to-play player around the official /embed/v2/<videoId> endpoint.
@@ -26,6 +27,19 @@ export default function VideoEmbed({ article, compact = false, autoplay = false 
   const author = sourceMeta?.authorName || null;
   const thumbnail = sourceMeta?.thumbnailUrl || null;
   const outerMargin = compact ? '' : 'mb-8';
+
+  if (sourceProvider === 'facebook') {
+    return (
+      <FacebookEmbedPlayer
+        key={sourceUrl}
+        sourceUrl={sourceUrl}
+        embedUrl={embedUrl}
+        title={title}
+        thumbnailUrl={thumbnail}
+        className={outerMargin}
+      />
+    );
+  }
 
   if (sourceProvider === 'youtube') {
     if (!embedUrl) {
