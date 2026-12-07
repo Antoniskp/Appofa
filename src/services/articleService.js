@@ -348,6 +348,9 @@ const createArticle = async (userId, userRole, articleData) => {
     }
 
     const articleType = typeResult.value || 'personal';
+    const scenePhotos = normalizeBoolean(articleData.hasScenePhotos, 'hasScenePhotos');
+    if (scenePhotos.error) return { success: false, status: 400, message: scenePhotos.error };
+
     const coverImageResult = await resolveArticleCoverImage(coverImageId, userId, userRole);
     if (coverImageResult.error) {
       return { success: false, status: 400, message: coverImageResult.error };
@@ -384,6 +387,7 @@ const createArticle = async (userId, userRole, articleData) => {
         type: articleType,
         bannerImageUrl: coverImageResult.value?.bannerUrl || (bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL),
         coverImageId: coverImage?.id ?? null,
+        hasScenePhotos: articleType === 'news' && scenePhotos.value === true,
         hideAuthor: hideAuthorResult.value ?? false,
         ...commentSettings.value,
         newsApprovedAt: isPreApproved ? new Date() : null,
@@ -742,6 +746,11 @@ const updateArticle = (articleId, user, updateData) => (
     }
 
     const effectiveType = typeResult.value || article.type;
+    const scenePhotos = normalizeBoolean(updateData.hasScenePhotos, 'hasScenePhotos');
+    if (scenePhotos.error) return { success: false, status: 400, message: scenePhotos.error };
+    if (effectiveType !== 'news') article.hasScenePhotos = false;
+    else if (scenePhotos.value !== undefined) article.hasScenePhotos = scenePhotos.value;
+
     const removingNewsLinks = article.type === 'news' && effectiveType !== 'news';
     const links = await validateNewsLinks(updateData, effectiveType, transaction);
     if (links.error) return { success: false, status: 400, message: links.error };

@@ -1,6 +1,7 @@
 const express = require('express');
 const request = require('supertest');
 const { Article, User, sequelize } = require('../src/models');
+const { createArticle, updateArticle } = require('../src/services/articleService');
 const { syncTags } = require('../src/utils/tagUtils');
 
 const app = express();
@@ -40,4 +41,29 @@ test('news tag suggestions count only articles visible in the public news feed',
   expect(allArticles.body.tags.map(({ name, count }) => [name, count])).toEqual([
     [newsTag, 2], ['analysis', 1], ['draft', 1], ['unapproved', 1],
   ]);
+});
+
+test('category feeds return the saved scene-photo setting and default older stories to unmarked', async () => {
+  const author = await User.create({ username: 'scene-editor', email: 'scene-editor@example.com', password: 'password123', role: 'admin' });
+  const article = {
+    type: 'news', category: 'Ελλάδα', status: 'published', newsApproved: true,
+    content: 'Reporting from the scene. ![Scene](/uploads/scene.webp)',
+  };
+  const marked = await createArticle(author.id, author.role, { ...article, title: 'Reporting with photos', hasScenePhotos: true });
+  const unmarked = await createArticle(author.id, author.role, { ...article, title: 'Reporting without marked photos' });
+  expect(marked.success && unmarked.success).toBe(true);
+
+  const id = marked.data.article.id;
+  await updateArticle(id, author, { summary: 'Updated reporting from the scene' });
+  const feed = await request(app).get('/api/articles').query({ type: 'news', status: 'published', category: 'Ελλάδα' }).expect(200);
+  expect(feed.body.data.articles).toHaveLength(2);
+  expect(feed.body.data.articles).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id, hasScenePhotos: true }),
+    expect.objectContaining({ id: unmarked.data.article.id, hasScenePhotos: false }),
+  ]));
+
+  const invalid = await updateArticle(id, author, { hasScenePhotos: 'true' });
+  expect(invalid.status).toBe(400);
+  const cleared = await updateArticle(id, author, { hasScenePhotos: false });
+  expect(cleared.data.article.hasScenePhotos).toBe(false);
 });

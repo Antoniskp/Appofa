@@ -39,6 +39,11 @@ const Article = sequelize.define('Article', {
     },
     onDelete: 'SET NULL'
   },
+  hasScenePhotos: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
   authorId: {
     type: DataTypes.INTEGER,
     allowNull: false,

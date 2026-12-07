@@ -2,10 +2,12 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import { CameraIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import EditorialImage from '@/components/EditorialImage';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import { editorialPreview } from '@/lib/utils/editorialPreview';
+import { getNewsMedia } from '@/lib/utils/articleMedia';
 import { idSlug } from '@/lib/utils/slugify';
 
 function storyHref(article) {
@@ -66,7 +68,7 @@ function StoryCover({ article, className, sizes, compact = false }) {
   );
 }
 
-export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false }) {
+export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false, showMedia = false }) {
   const t = useTranslations('home');
   const summary = editorialPreview(article, 220);
   const cover = article.coverImage?.variants?.articleCover?.url || articleBannerImage(article);
@@ -82,9 +84,10 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
           {article.title}
         </Heading>
         {summary && <p className="mt-3 line-clamp-3 max-w-prose text-base leading-relaxed text-gray-700">{summary}</p>}
-        <p className="mt-3 text-xs text-gray-600">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
           <StoryDate article={article} showTime={article.type === 'news'} />
-        </p>
+          {showMedia && <NewsMediaIcons article={article} />}
+        </div>
         {!zoomCover && <EditorialImage src={cover} alt={article.bannerImageAltText || ''} className="mt-4 aspect-video w-full rounded-sm object-cover sm:aspect-[2/1]" />}
       </Link>
       {zoomCover && <StoryCover article={article} className="mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1]"
@@ -93,25 +96,44 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
   );
 }
 
-function StoryMeta({ article, showCategory = true }) {
+function NewsMediaIcons({ article }) {
+  const t = useTranslations('news');
+  const { video, scenePhotos } = getNewsMedia(article);
+  const badgeClassName = 'inline-flex items-center rounded bg-blue-50 p-1 text-blue-800';
+
+  return (
+    <>
+      {video && <span className={badgeClassName} title={t('contains_video')}>
+        <VideoCameraIcon className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">{t('contains_video')}</span>
+      </span>}
+      {scenePhotos && <span className={badgeClassName} title={t('contains_scene_photos')}>
+        <CameraIcon className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">{t('contains_scene_photos')}</span>
+      </span>}
+    </>
+  );
+}
+
+function StoryMeta({ article, showCategory = true, showMedia = false }) {
   const t = useTranslations('articles');
   const video = ['youtube', 'tiktok'].includes(article.sourceProvider) &&
     (article.embedUrl || article.embedHtml || article.sourceUrl);
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
       <span className="font-semibold tabular-nums text-blue-700"><StoryDate article={article} showTime={article.type === 'news'} /></span>
       {showCategory && article.category && <span>{article.category}</span>}
-      {video && <span>{t('video')}</span>}
+      {showMedia ? <NewsMediaIcons article={article} /> : video && <span>{t('video')}</span>}
     </div>
   );
 }
 
-export function EditorialHeadline({ article, heading: Heading = 'h3', mobilePhoto = false, showCategory = true }) {
+export function EditorialHeadline({ article, heading: Heading = 'h3', mobilePhoto = false, showCategory = true, showMedia = false }) {
   return (
     <div className="flex items-start gap-3">
       <Link href={storyHref(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
-        <StoryMeta article={article} showCategory={showCategory} />
+        <StoryMeta article={article} showCategory={showCategory} showMedia={showMedia} />
         <Heading className="mt-1 break-words text-left font-serif text-lg font-bold leading-snug text-charcoal group-hover:text-blue-700 sm:text-xl">
           {article.title}
         </Heading>
@@ -128,7 +150,7 @@ export function NewsStoryCard({ article, heading: Heading = 'h3' }) {
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-brand-border bg-white">
       <StoryCover article={article} className="aspect-video" sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 390px" />
       <Link href={storyHref(article)} className="group block flex-1 p-4 focus-visible:-outline-offset-2 sm:p-5">
-        <StoryMeta article={article} />
+        <StoryMeta article={article} showMedia />
         <Heading className="mt-2 break-words text-left font-serif text-xl font-bold leading-tight text-charcoal group-hover:text-blue-700 sm:text-2xl">
           {article.title}
         </Heading>

@@ -141,10 +141,13 @@ describe('ArticleForm Component', () => {
     expect(type.disabled).toBe(true);
     expect([...container.querySelector('select[name="status"]').options].map(option => option.value)).toEqual(['draft']);
     expect(container.querySelector('button[type="submit"]').textContent).toBe('Υποβολή για έγκριση');
+    const scenePhotos = container.querySelector('input[name="hasScenePhotos"]');
+    expect(scenePhotos.checked).toBe(false);
+    await act(async () => scenePhotos.click());
     await act(async () => {
       container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft', hasScenePhotos: true }));
     await act(async () => root.unmount());
   });
 

@@ -51,6 +51,7 @@ export default function ArticleForm({
     bannerImageAltText: '',
     bannerImageCaption: '',
     bannerImageCredit: '',
+    hasScenePhotos: false,
     type: fixedType || 'personal',
     category: '',
     tags: [],
@@ -90,6 +91,7 @@ export default function ArticleForm({
         bannerImageAltText: article.coverImage?.altText || '',
         bannerImageCaption: article.coverImage?.caption || '',
         bannerImageCredit: article.coverImage?.credit || '',
+        hasScenePhotos: article.hasScenePhotos === true,
         type: article.type || 'personal',
         category: article.category || '',
         tags: Array.isArray(article.tags) ? article.tags : [],
@@ -273,12 +275,13 @@ export default function ArticleForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting || isEmbedUnresolved) return;
-    const { approved, coverImageId, linkedPeople, linkedOrganizations, ...rest } = formData;
+    const { approved, coverImageId, hasScenePhotos, linkedPeople, linkedOrganizations, ...rest } = formData;
     onSubmit({
       ...rest,
       coverImageId: coverImageId ? Number(coverImageId) : null,
       newsApproved: approved,
       ...(rest.type === 'news' && {
+        hasScenePhotos,
         personIds: linkedPeople.map(({ id }) => id),
         organizationIds: linkedOrganizations.map(({ id }) => id),
       }),
@@ -575,6 +578,22 @@ export default function ArticleForm({
         onSearch={handleTagSearch}
         placeholder={tArticles('form_tags_placeholder')}
       />
+
+      {formData.type === 'news' && (
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            name="hasScenePhotos"
+            checked={formData.hasScenePhotos}
+            onChange={handleInputChange}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          />
+          <span>
+            <span className="block font-medium">{tArticles('scene_photos_label')}</span>
+            <span className="text-gray-600">{tArticles('scene_photos_help')}</span>
+          </span>
+        </label>
+      )}
 
       <FormInput
         name="content"

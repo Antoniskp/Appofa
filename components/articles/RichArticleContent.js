@@ -5,27 +5,11 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import articleContents from '@/lib/utils/articleContents';
+import { isArticleMediaUrl, isVideoLabel } from '@/lib/utils/articleMedia';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import ArticleContents from './ArticleContents';
 
 const InsideArticleLink = createContext(false);
-
-const isSafeUrl = (url) => {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-
-  if (trimmed.startsWith('/')) {
-    return true;
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    return ['http:', 'https:'].includes(parsed.protocol);
-  } catch {
-    return false;
-  }
-};
 
 const toYouTubeEmbedUrl = (url) => {
   try {
@@ -75,7 +59,7 @@ const headings = Object.fromEntries(headingStyles.map((style, index) => {
 function ArticleImage({ src, alt }) {
   const insideLink = useContext(InsideArticleLink);
   const safeSrc = (src || '').trim();
-  if (!isSafeUrl(safeSrc)) return null;
+  if (!isArticleMediaUrl(safeSrc)) return null;
 
   const name = alt || 'Article image';
   const image = <img src={safeSrc} alt={name} className="w-full rounded-lg border border-gray-200" />;
@@ -116,8 +100,8 @@ const components = {
       ? children.filter((c) => typeof c === 'string').join('')
       : typeof children === 'string' ? children : '';
 
-    if (/^video$/i.test(childText)) {
-      if (!isSafeUrl(safeHref)) return null;
+    if (isVideoLabel(childText)) {
+      if (!isArticleMediaUrl(safeHref)) return null;
       const youtubeEmbedUrl = toYouTubeEmbedUrl(safeHref);
       const vimeoEmbedUrl = toVimeoEmbedUrl(safeHref);
 
@@ -145,7 +129,7 @@ const components = {
       );
     }
 
-    if (!isSafeUrl(safeHref) && !safeHref.startsWith('#')) return <>{children}</>;
+    if (!isArticleMediaUrl(safeHref) && !safeHref.startsWith('#')) return <>{children}</>;
 
     return (
       <a
