@@ -537,7 +537,7 @@ describe('Frontend smoke tests', () => {
     const { container, root } = await renderPage(RegisterPage);
 
     expect(container.textContent).toContain('Δημιουργία λογαριασμού');
-    expect(container.textContent).toContain('Η εγγραφή είναι δωρεάν.');
+    expect(container.textContent).toContain('Δημιούργησε δωρεάν λογαριασμό');
     expect(container.textContent).not.toContain('Ή εγγραφή με email');
     expect(container.querySelector('[name="confirmPassword"]')).toBeNull();
 
