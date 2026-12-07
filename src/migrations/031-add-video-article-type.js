@@ -2,6 +2,9 @@
 
 module.exports = {
   async up(queryInterface) {
+    // SQLite stores Sequelize ENUM values as text.
+    if (queryInterface.sequelize.getDialect() !== 'postgres') return;
+
     const tableDescription = await queryInterface.describeTable('Articles').catch(() => null);
     if (!tableDescription) {
       console.log('Articles table does not exist, skipping video type migration');
@@ -19,11 +22,12 @@ module.exports = {
     const tableDescription = await queryInterface.describeTable('Articles').catch(() => null);
     if (!tableDescription) return;
 
-    // PostgreSQL does not support removing values from an ENUM directly.
-    // Recreate the ENUM without 'video' and migrate the column.
     await queryInterface.sequelize.query(`
       UPDATE "Articles" SET "type" = 'personal' WHERE "type" = 'video';
     `);
+    if (queryInterface.sequelize.getDialect() !== 'postgres') return;
+
+    // Recreate the PostgreSQL ENUM without 'video' and migrate the column.
     await queryInterface.sequelize.query(`
       ALTER TYPE "enum_Articles_type" RENAME TO "enum_Articles_type_old";
     `);

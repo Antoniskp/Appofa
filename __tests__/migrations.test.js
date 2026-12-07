@@ -43,51 +43,7 @@ describe('Database Migrations', () => {
     await sequelize.authenticate();
     queryInterface = sequelize.getQueryInterface();
 
-    // Create Users table for foreign key relationships
-    await queryInterface.createTable('Users', {
-      id: {
-        type: Sequelize.INTEGER,
-        primaryKey: true,
-        autoIncrement: true
-      },
-      username: {
-        type: Sequelize.STRING,
-        allowNull: false,
-        unique: true
-      },
-      email: {
-        type: Sequelize.STRING,
-        allowNull: false,
-        unique: true
-      },
-      password: {
-        type: Sequelize.STRING,
-        allowNull: true
-      },
-      role: {
-        type: Sequelize.ENUM('admin', 'moderator', 'editor', 'viewer'),
-        defaultValue: 'viewer',
-        allowNull: false
-      },
-      firstName: {
-        type: Sequelize.STRING,
-        allowNull: true
-      },
-      lastName: {
-        type: Sequelize.STRING,
-        allowNull: true
-      },
-      createdAt: {
-        type: Sequelize.DATE,
-        allowNull: false,
-        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
-      },
-      updatedAt: {
-        type: Sequelize.DATE,
-        allowNull: false,
-        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
-      }
-    });
+    await runMigration('000-create-base-tables.js');
   });
 
   afterEach(async () => {
@@ -506,6 +462,9 @@ describe('Database Migrations', () => {
 
       const usersTable = await queryInterface.describeTable('Users');
       expect(usersTable).toHaveProperty('homeLocationId');
+
+      const articlesTable = await queryInterface.describeTable('Articles');
+      expect(articlesTable).toHaveProperty('hasScenePhotos');
     });
 
     test('should rollback all migrations in reverse order', async () => {

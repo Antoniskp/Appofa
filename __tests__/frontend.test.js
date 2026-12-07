@@ -54,9 +54,11 @@ jest.mock('next/image', () => {
 });
 
 const mockRouter = { push: jest.fn() };
-const mockSearchParams = { get: jest.fn(() => null) };
+const mockSearchParams = new URLSearchParams();
+jest.spyOn(mockSearchParams, 'get');
 
 jest.mock('next/navigation', () => ({
+  useParams: () => ({}),
   useRouter: () => mockRouter,
   usePathname: () => '/',
   useSearchParams: () => mockSearchParams
@@ -302,7 +304,8 @@ describe('Frontend smoke tests', () => {
     geoAPI.detect.mockResolvedValue({ success: true, data: { countryCode: null, countryName: null } });
     locationAPI.getAll.mockReset();
     locationAPI.getAll.mockResolvedValue({ success: true, locations: [] });
-    mockSearchParams.get.mockReset();
+    mockSearchParams.delete('tag');
+    mockSearchParams.get.mockReset().mockImplementation(URLSearchParams.prototype.get.bind(mockSearchParams));
     mockRouter.push.mockReset();
     localStorage.clear();
     document.body.innerHTML = '';
@@ -473,8 +476,10 @@ describe('Frontend smoke tests', () => {
   test('renders news page filters', async () => {
     useAuth.mockReturnValue(buildAuthState());
     tagAPI.getSuggestions.mockResolvedValueOnce({ success: true, tags: [{ name: 'δημόσια υγεία', count: 1 }] });
-    const NewsPage = require('../app/news/page').default;
-    const { container, root } = await renderPage(NewsPage);
+    const NewsPage = require('../app/news/(feed)/page').default;
+    const NewsFeedLayout = require('../app/news/(feed)/layout').default;
+    const renderNews = () => React.createElement(NewsFeedLayout, null, React.createElement(NewsPage));
+    const { container, root } = await renderPage(renderNews);
 
     expect(container.textContent).toContain('Όλες οι κατηγορίες');
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
@@ -487,14 +492,21 @@ describe('Frontend smoke tests', () => {
     const filters = container.querySelector('#news-filters');
     expect(filters.hidden).toBe(false);
     const tagSelect = filters.querySelector('select[name="tag"]');
-    expect(tagSelect.querySelector('option[value="δημόσια υγεία"]').textContent).toBe('#δημόσια υγεία');
+    const tag = 'δημόσια υγεία';
+    expect(tagSelect.querySelector(`option[value="${tag}"]`).textContent).toBe(`#${tag}`);
     await act(async () => {
-      tagSelect.value = 'δημόσια υγεία';
+      tagSelect.value = tag;
       tagSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/news?${new URLSearchParams({ tag })}`, { scroll: false });
+
+    mockSearchParams.set('tag', tag);
+    await act(async () => root.render(React.createElement(ToastProvider, null, renderNews())));
+    await act(async () => {
       await flushPromises();
     });
     expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: 'news', status: 'published', tag: 'δημόσια υγεία', page: 1,
+      type: 'news', status: 'published', tag, page: 1,
     }));
 
     await act(async () => {
