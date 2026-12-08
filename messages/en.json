@@ -823,6 +823,9 @@
     "close": "Close"
   },
   "articles": {
+    "feed_search": "Search text or #tag",
+    "clear_search": "Clear search",
+    "more_stories": "More stories",
     "analysis": {
       "search_placeholder": "Search analyses…",
       "error_loading": "Couldn’t load analyses",

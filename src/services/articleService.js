@@ -15,6 +15,7 @@ const {
   normalizeInteger,
   normalizeStringArray,
   normalizeEnum,
+  escapeLikePattern,
   normalizeUrl,
   normalizePublicHttpUrl
 } = require('../utils/validators');
@@ -444,6 +445,21 @@ const createArticle = async (userId, userRole, articleData) => {
   }
 };
 
+async function findTaggedArticleIds(pattern, operator) {
+  const links = await TaggableItem.findAll({
+    where: { entityType: 'article' },
+    attributes: ['entityId'],
+    include: [{
+      model: Tag,
+      as: 'tag',
+      attributes: [],
+      where: { name: { [operator]: pattern } },
+    }],
+    raw: true,
+  });
+  return [...new Set(links.map(link => link.entityId))];
+}
+
 /**
  * Get all articles with filtering and pagination.
  * @param {object} queryParams - from req.query
@@ -539,23 +555,25 @@ const getAllArticles = async (queryParams, user) => {
 
     const offset = (parsedPage - 1) * parsedLimit;
 
-    if (search) {
-      const trimmedSearch = String(search).trim();
-      if (trimmedSearch) {
-        const dialect = sequelize.getDialect();
-        if (dialect === 'postgres') {
-          where[Op.or] = [
-            { title: { [Op.iLike]: `%${trimmedSearch}%` } },
-            { summary: { [Op.iLike]: `%${trimmedSearch}%` } },
-            { content: { [Op.iLike]: `%${trimmedSearch}%` } }
-          ];
-        } else {
-          where[Op.or] = [
-            { title: { [Op.like]: `%${trimmedSearch}%` } },
-            { summary: { [Op.like]: `%${trimmedSearch}%` } },
-            { content: { [Op.like]: `%${trimmedSearch}%` } }
-          ];
-        }
+    const operator = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
+    const searchTerm = String(search || '').trim();
+    const tagsOnly = searchTerm.startsWith('#');
+    const term = tagsOnly ? searchTerm.slice(1).trim() : searchTerm;
+    if (term) {
+      const textPattern = `%${operator === Op.iLike ? escapeLikePattern(term) : term}%`;
+      const tagTerm = term.toLowerCase();
+      const tagPattern = `%${operator === Op.iLike ? escapeLikePattern(tagTerm) : tagTerm}%`;
+      const ids = await findTaggedArticleIds(tagPattern, operator);
+
+      if (tagsOnly) {
+        where[Op.and] = (where[Op.and] || []).concat({ id: { [Op.in]: ids } });
+      } else {
+        where[Op.or] = [
+          { title: { [operator]: textPattern } },
+          { summary: { [operator]: textPattern } },
+          { content: { [operator]: textPattern } },
+          { id: { [Op.in]: ids } },
+        ];
       }
     }
 
@@ -583,39 +601,10 @@ const getAllArticles = async (queryParams, user) => {
       }
     }
 
-    // Filter by tag using TaggableItems (supports partial prefix matching)
-    if (tag) {
-      const normalizedTag = String(tag).trim().toLowerCase();
-      if (normalizedTag) {
-        const dialect = sequelize.getDialect();
-        const tagWhere = dialect === 'postgres'
-          ? { name: { [Op.iLike]: `%${normalizedTag}%` } }
-          : { name: { [Op.like]: `%${normalizedTag}%` } };
-        const matchingTags = await Tag.findAll({
-          where: tagWhere,
-          attributes: ['id'],
-          raw: true
-        });
-        if (!matchingTags.length) {
-          return {
-            success: true,
-            data: {
-              articles: [],
-              pagination: { total: 0, page: parsedPage, limit: parsedLimit, totalPages: 0 }
-            }
-          };
-        }
-        const matchingTagIds = matchingTags.map((t) => t.id);
-        const linkedItems = await TaggableItem.findAll({
-          where: { tagId: { [Op.in]: matchingTagIds }, entityType: 'article' },
-          attributes: ['entityId'],
-          raw: true
-        });
-        const linkedIds = [...new Set(linkedItems.map((i) => i.entityId))];
-        where[Op.and] = (where[Op.and] || []).concat({
-          id: { [Op.in]: linkedIds.length > 0 ? linkedIds : [-1] }
-        });
-      }
+    const normalizedTag = String(tag || '').trim().toLowerCase();
+    if (normalizedTag) {
+      const linkedIds = await findTaggedArticleIds(`%${normalizedTag}%`, operator);
+      where[Op.and] = (where[Op.and] || []).concat({ id: { [Op.in]: linkedIds } });
     }
 
     const profileFilters = [];

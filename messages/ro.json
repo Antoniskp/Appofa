@@ -823,6 +823,9 @@
     "close": "Închide"
   },
   "articles": {
+    "feed_search": "Caută text sau #etichetă",
+    "clear_search": "Șterge căutarea",
+    "more_stories": "Mai multe publicații",
     "analysis": {
       "search_placeholder": "Caută analize…",
       "error_loading": "Analizele nu au putut fi încărcate",

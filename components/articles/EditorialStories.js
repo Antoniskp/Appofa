@@ -34,12 +34,13 @@ function StoryDate({ article, showTime = false }) {
   );
 }
 
-function StoryCover({ article, className, sizes, compact = false }) {
+function StoryCover({ article, className, sizes, compact = false, loading }) {
   const [failedSources, setFailedSources] = useState([]);
   const fallback = defaultArticleImage(article);
   const banner = articleBannerImage(article);
   const variants = article.coverImage?.variants;
-  const cover = variants?.articleCover?.url || (banner !== fallback ? banner : article.sourceMeta?.thumbnailUrl);
+  const cover = variants?.articleCover?.url || article.coverImage?.url ||
+    (banner !== fallback ? banner : article.sourceMeta?.thumbnailUrl);
   const src = [compact && variants?.thumbnail?.url, cover, variants?.thumbnail?.url, fallback]
     .find(url => url && !failedSources.includes(url));
   const alt = article.bannerImageAltText || article.coverImage?.altText || '';
@@ -47,6 +48,7 @@ function StoryCover({ article, className, sizes, compact = false }) {
     src={src}
     alt={src === fallback ? '' : alt}
     fill
+    loading={loading}
     sizes={sizes}
     unoptimized={src.startsWith('/uploads/') || src.startsWith('http:')}
     className="object-cover"
@@ -91,7 +93,7 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
         </div>
         {!zoomCover && <EditorialImage src={cover} alt={article.bannerImageAltText || ''} className="mt-4 aspect-video w-full rounded-sm object-cover sm:aspect-[2/1]" />}
       </Link>
-      {zoomCover && <StoryCover article={article} className="mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1]"
+      {zoomCover && <StoryCover article={article} loading="eager" className="mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1]"
         sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1279px) 60vw, 752px" />}
     </article>
   );
@@ -130,7 +132,7 @@ function StoryMeta({ article, showCategory = true, showMedia = false }) {
   );
 }
 
-export function EditorialHeadline({ article, heading: Heading = 'h3', mobilePhoto = false, showCategory = true, showMedia = false }) {
+export function EditorialHeadline({ article, heading: Heading = 'h3', showPhoto = false, showCategory = true, showMedia = false }) {
   return (
     <div className="flex items-start gap-3">
       <Link href={storyHref(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
@@ -139,23 +141,27 @@ export function EditorialHeadline({ article, heading: Heading = 'h3', mobilePhot
           {article.title}
         </Heading>
       </Link>
-      {mobilePhoto && <StoryCover article={article} compact className="my-3.5 aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-sm md:hidden" sizes="96px" />}
+      {showPhoto && <StoryCover article={article} compact className="my-3.5 aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-sm" sizes="96px" />}
     </div>
   );
 }
 
-export function NewsStoryCard({ article, heading: Heading = 'h3' }) {
+export function EditorialStoryCard({ article, heading: Heading = 'h3' }) {
+  const t = useTranslations('common');
   const summary = editorialPreview(article, 160);
+  const isNews = article.type === 'news';
+  const author = isNews ? null : article.hideAuthor ? t('anonymous') : article.author?.username;
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-brand-border bg-white">
       <StoryCover article={article} className="aspect-video" sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 390px" />
       <Link href={storyHref(article)} className="group block flex-1 p-4 focus-visible:-outline-offset-2 sm:p-5">
-        <StoryMeta article={article} showMedia />
+        <StoryMeta article={article} showMedia={isNews} />
         <Heading className="mt-2 break-words text-left font-serif text-xl font-bold leading-tight text-charcoal group-hover:text-blue-700 sm:text-2xl">
           {article.title}
         </Heading>
         {summary && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-700">{summary}</p>}
+        {author && <p className="mt-2 text-xs text-gray-600">{author}</p>}
       </Link>
     </article>
   );

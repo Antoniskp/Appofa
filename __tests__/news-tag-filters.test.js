@@ -14,7 +14,7 @@ beforeAll(async () => {
 
 afterAll(() => sequelize.close());
 
-test('news tag suggestions count only articles visible in the public news feed', async () => {
+test('news tag suggestions and search respect public feed visibility', async () => {
   const author = await User.create({ username: 'news-editor', email: 'news-editor@example.com', password: 'password123' });
   const newsApprovedAt = new Date();
   const articleDefaults = { authorId: author.id, type: 'news', status: 'published' };
@@ -27,7 +27,7 @@ test('news tag suggestions count only articles visible in the public news feed',
   const newsTag = 'δημόσια υγεία';
   await syncTags('article', visible.id, [newsTag]);
   await syncTags('article', unapproved.id, [newsTag, 'unapproved']);
-  await syncTags('article', draft.id, ['draft']);
+  await syncTags('article', draft.id, [newsTag, 'draft']);
   await syncTags('article', analysis.id, ['analysis']);
   await syncTags('poll', visible.id, ['poll']);
 
@@ -39,8 +39,19 @@ test('news tag suggestions count only articles visible in the public news feed',
 
   const allArticles = await request(app).get('/api/tags/suggestions').query({ entityType: 'article' }).expect(200);
   expect(allArticles.body.tags.map(({ name, count }) => [name, count])).toEqual([
-    [newsTag, 2], ['analysis', 1], ['draft', 1], ['unapproved', 1],
+    [newsTag, 3], ['analysis', 1], ['draft', 1], ['unapproved', 1],
   ]);
+
+  const textMatch = await Article.create({ ...articleDefaults, title: `Reporting on ${newsTag}`, newsApprovedAt });
+  const searchNews = async (search, filters = {}) => {
+    const result = await request(app).get('/api/articles')
+      .query({ type: 'news', status: 'published', search, ...filters }).expect(200);
+    return result.body.data.articles.map(article => article.id);
+  };
+  expect(new Set(await searchNews(newsTag))).toEqual(new Set([visible.id, textMatch.id]));
+  expect(await searchNews('#ΔΗΜΌΣΙΑ')).toEqual([visible.id]);
+  expect(await searchNews('#missing')).toEqual([]);
+  expect(await searchNews('#δημόσια', { category: 'Ελλάδα' })).toEqual([]);
 });
 
 test('category feeds return the saved scene-photo setting and default older stories to unmarked', async () => {
