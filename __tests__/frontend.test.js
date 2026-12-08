@@ -179,9 +179,6 @@ jest.mock('@/lib/api', () => ({
   adminSummaryAPI: {
     getQueueCounts: jest.fn(() => Promise.resolve({}))
   },
-  tagAPI: {
-    getSuggestions: jest.fn(() => Promise.resolve({ success: true, tags: [] }))
-  },
   pollAPI: {
     getAll: jest.fn(() => Promise.resolve({ success: true, data: [] })),
     getCategoryCounts: jest.fn(() => Promise.resolve({ success: true, data: { counts: {} } })),
@@ -231,7 +228,8 @@ jest.mock('next/headers', () => ({
 jest.mock('next-intl/server', () => ({ getTranslations: jest.fn() }));
 
 const { useAuth } = require('@/lib/auth-context');
-const { articleAPI, geoAPI, homepageAPI, locationAPI, pollAPI, tagAPI } = require('@/lib/api');
+const { articleAPI, geoAPI, homepageAPI, locationAPI, pollAPI } = require('@/lib/api');
+const { newsCategories } = require('@/lib/utils/newsCategories');
 
 const buildAuthState = (overrides = {}) => ({
   user: null,
@@ -305,6 +303,7 @@ describe('Frontend smoke tests', () => {
     locationAPI.getAll.mockReset();
     locationAPI.getAll.mockResolvedValue({ success: true, locations: [] });
     mockSearchParams.delete('tag');
+    mockSearchParams.delete('search');
     mockSearchParams.get.mockReset().mockImplementation(URLSearchParams.prototype.get.bind(mockSearchParams));
     mockRouter.push.mockReset();
     localStorage.clear();
@@ -445,7 +444,7 @@ describe('Frontend smoke tests', () => {
     });
   });
 
-  test('renders articles page filters', async () => {
+  test('renders the articles category menu and empty state', async () => {
     useAuth.mockReturnValue(buildAuthState());
     const ArticlesPage = require('../app/articles/page').default;
     const { container, root } = await renderPage(ArticlesPage);
@@ -465,17 +464,17 @@ describe('Frontend smoke tests', () => {
     const { container, root } = await renderPage(AnalysesPage);
 
     expect(container.querySelector('h1').textContent).toBe('Αναλύσεις');
-    expect(container.querySelector('input[name="search"]').placeholder).toBe('Αναζήτηση αναλύσεων…');
+    const search = container.querySelector('input[type="search"]');
+    expect(search.placeholder).toBe('Αναζήτηση κειμένου ή #ετικέτας');
+    expect(search.value).toBe('#housing policy');
     expect(container.textContent).toContain('Δεν βρέθηκαν αναλύσεις');
-    expect(tagAPI.getSuggestions).toHaveBeenLastCalledWith({ articleType: 'analysis' });
     expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'analysis', tag: 'housing policy' }));
 
     await act(async () => root.unmount());
   });
 
-  test('renders news page filters', async () => {
+  test('lists every news category and submits a tag search', async () => {
     useAuth.mockReturnValue(buildAuthState());
-    tagAPI.getSuggestions.mockResolvedValueOnce({ success: true, tags: [{ name: 'δημόσια υγεία', count: 1 }] });
     const NewsPage = require('../app/news/(feed)/page').default;
     const NewsFeedLayout = require('../app/news/(feed)/layout').default;
     const renderNews = () => React.createElement(NewsFeedLayout, null, React.createElement(NewsPage));
@@ -483,30 +482,30 @@ describe('Frontend smoke tests', () => {
 
     expect(container.textContent).toContain('Όλες οι κατηγορίες');
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
-    expect(tagAPI.getSuggestions).toHaveBeenLastCalledWith({ articleType: 'news' });
 
-    const filterToggle = container.querySelector('button[aria-controls="news-filters"]');
-    expect(filterToggle.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => filterToggle.click());
+    const categoryMenu = container.querySelector('details');
+    expect(categoryMenu.open).toBe(false);
+    await act(async () => categoryMenu.querySelector('summary').click());
+    expect(categoryMenu.open).toBe(true);
+    expect(Array.from(categoryMenu.querySelectorAll('nav a'), link => link.textContent)).toEqual([
+      'Όλες οι κατηγορίες', ...newsCategories.map(category => category.label),
+    ]);
 
-    const filters = container.querySelector('#news-filters');
-    expect(filters.hidden).toBe(false);
-    const tagSelect = filters.querySelector('select[name="tag"]');
-    const tag = 'δημόσια υγεία';
-    expect(tagSelect.querySelector(`option[value="${tag}"]`).textContent).toBe(`#${tag}`);
+    const search = '#δημόσια υγεία';
+    const form = container.querySelector('form[role="search"]');
+    await act(async () => setInputValue(form.querySelector('input[type="search"]'), search));
     await act(async () => {
-      tagSelect.value = tag;
-      tagSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/news?${new URLSearchParams({ tag })}`, { scroll: false });
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/news?${new URLSearchParams({ search })}`, { scroll: false });
 
-    mockSearchParams.set('tag', tag);
-    await act(async () => root.render(React.createElement(ToastProvider, null, renderNews())));
+    mockSearchParams.set('search', search);
+    await act(async () => root.render(React.createElement(ToastProvider, null, React.createElement(renderNews))));
     await act(async () => {
       await flushPromises();
     });
     expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: 'news', status: 'published', tag, page: 1,
+      type: 'news', status: 'published', search, page: 1,
     }));
 
     await act(async () => {
