@@ -588,6 +588,11 @@
     "votes_suffix": "v."
   },
   "home": {
+    "party_participation": {
+      "title": "Susții un partid politic sau ești membru?",
+      "description": "Găsește-ți partidul pe Appofasi și trimite o cerere de aderare. Spune de ce ești de acord sau nu cu pozițiile sale ori citește ce cred ceilalți. Dacă administrezi pagina partidului, îi poți actualiza pozițiile acolo.",
+      "browse": "Explorează partidele politice"
+    },
     "hero_title": "Zona ta. Vocea ta. Următorul pas.",
     "hero_subtitle": "Urmărește noutăți locale, votează pe teme deschise și transformă ideile comunității în propuneri vizibile.",
     "latest_news": "Ultimele știri",
@@ -2023,6 +2028,8 @@
     "pending_request": "Cererea de aderare este în așteptare de aprobare",
     "invited_status": "Ai fost invitat",
     "login_to_manage_membership": "Conectează-te pentru a solicita aderarea.",
+    "party_membership": "Aderare la partid",
+    "party_membership_for": "Aderare la partidul {party}",
     "owner_cannot_leave": "Proprietarii nu își pot părăsi organizația.",
     "member_management": "Gestionare membri",
     "invite_user_id_placeholder": "Caută un utilizator de invitat...",

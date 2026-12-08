@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
@@ -23,10 +23,21 @@ export function EditorialFeedToolbar({ categories, category, categoryHref, query
   const tSearch = useTranslations('siteSearch');
   const [previousQuery, setPreviousQuery] = useState(query);
   const [draft, setDraft] = useState(query);
+  const categoryMenu = useRef(null);
   if (previousQuery !== query) {
     setPreviousQuery(query);
     setDraft(query);
   }
+
+  useEffect(() => {
+    function dismissOnOutsidePointer(event) {
+      const menu = categoryMenu.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    }
+
+    document.addEventListener('pointerdown', dismissOnOutsidePointer, true);
+    return () => document.removeEventListener('pointerdown', dismissOnOutsidePointer, true);
+  }, []);
 
   const selected = categories.find(({ value }) => value === category);
   const sections = [{ value: '', label: t('all_categories') }, ...categories];
@@ -36,9 +47,11 @@ export function EditorialFeedToolbar({ categories, category, categoryHref, query
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-brand-border py-2">
       {sections.length > 1 && (
         <details
+          ref={categoryMenu}
           className="group relative z-10"
-          onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          onBlur={({ currentTarget, relatedTarget }) => {
+            // A touch on a link can blur the summary without moving focus before the click.
+            if (relatedTarget && !currentTarget.contains(relatedTarget)) currentTarget.open = false;
           }}
           onKeyDown={event => {
             if (event.key === 'Escape' && event.currentTarget.open) {

@@ -513,6 +513,32 @@ describe('Frontend smoke tests', () => {
     });
   });
 
+  test('keeps news category links available when a tap blurs the menu without moving focus', async () => {
+    useAuth.mockReturnValue(buildAuthState());
+    const NewsFeedLayout = require('../app/news/(feed)/layout').default;
+    const { container, root } = await renderPage(NewsFeedLayout);
+
+    const menu = container.querySelector('details');
+    const summary = menu.querySelector('summary');
+    const categoryLink = menu.querySelector('nav a[href^="/news/category/"]');
+    categoryLink.addEventListener('click', event => event.preventDefault());
+
+    await act(async () => summary.click());
+    await act(async () => summary.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(menu.open).toBe(true);
+
+    await act(async () => categoryLink.click());
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+
+    await act(async () => summary.click());
+    const search = container.querySelector('input[type="search"]');
+    await act(async () => search.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+    expect(menu.open).toBe(false);
+
+    await act(async () => root.unmount());
+  });
+
   test('renders login page form', async () => {
     mockSearchParams.get.mockReturnValue(null);
     useAuth.mockReturnValue(buildAuthState());

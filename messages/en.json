@@ -588,6 +588,11 @@
     "votes_suffix": "v."
   },
   "home": {
+    "party_participation": {
+      "title": "Support or belong to a political party?",
+      "description": "Find your party on Appofasi and request to join. Share why you agree or disagree with its positions, or read what others think. If you manage the party page, you can update its positions there.",
+      "browse": "Explore political parties"
+    },
     "hero_title": "Your area. Your voice. Your next step.",
     "hero_subtitle": "Follow local updates, vote on open issues, and turn community ideas into visible proposals.",
     "latest_news": "Latest News",
@@ -2023,6 +2028,8 @@
     "pending_request": "Join request pending approval",
     "invited_status": "You are invited",
     "login_to_manage_membership": "Sign in to request membership.",
+    "party_membership": "Membership",
+    "party_membership_for": "Membership for {party}",
     "owner_cannot_leave": "Owners cannot leave their organization.",
     "member_management": "Member management",
     "invite_user_id_placeholder": "Search for a user to invite...",

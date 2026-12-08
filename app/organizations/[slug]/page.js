@@ -20,6 +20,7 @@ import { useAsyncData } from '@/hooks/useAsyncData';
 import { useAuth } from '@/lib/auth-context';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import AlertMessage from '@/components/ui/AlertMessage';
+import LoginLink from '@/components/ui/LoginLink';
 import PersonSearch from '@/components/dream-team/PersonSearch';
 import PollCard from '@/components/polls/PollCard';
 import PollAttachmentEditor from '@/components/polls/PollAttachmentEditor';
@@ -1107,7 +1108,7 @@ export default function OrganizationProfilePage({ params }) {
                 {memberActionSuccess && <AlertMessage tone="success" message={memberActionSuccess} />}
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {!user && <p className="text-sm text-gray-600">{t('login_to_manage_membership')}</p>}
+                  {!user && <LoginLink redirectTo={`/organizations/${organization.slug}?tab=tab_members`} className="text-sm font-medium text-blue-700 underline underline-offset-4">{t('login_to_manage_membership')}</LoginLink>}
                   {user && !myMembership && (
                     <button
                       type="button"

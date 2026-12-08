@@ -95,6 +95,9 @@ describe('Political map homepage', () => {
     expect(container.querySelector('[data-testid="original-hero"]').compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(mockPositions).toHaveBeenCalledWith(expect.objectContaining({ voteView: 'all', pool: 'quiz' }));
     expect(sections[1].querySelector('#policy-vote')).toBeTruthy();
+    const partyCopy = require('../messages/el.json').home.party_participation;
+    expect(sections[1].textContent).toContain(partyCopy.title);
+    expect(sections[1].querySelector('a[href="/elections/political-parties"]').textContent.trim()).toBe(partyCopy.browse);
     expect(sections[2].textContent).toContain('Local news');
     expect(sections[3].textContent).toContain('Δημοφιλείς ψηφοφορίες');
     expect(sections[3].compareDocumentPosition(container.querySelector('[data-testid="action-lanes"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
