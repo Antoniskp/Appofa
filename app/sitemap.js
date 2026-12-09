@@ -1,4 +1,5 @@
 import { idSlug } from '@/lib/utils/slugify';
+import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
 
 import { SITE_URL } from '@/lib/seo';
 
@@ -10,6 +11,7 @@ const STATIC_ROUTES = [
   { url: '/map', priority: 0.8, changeFrequency: 'daily' },
   { url: '/', priority: 1.0, changeFrequency: 'daily' },
   { url: '/news', priority: 0.9, changeFrequency: 'hourly' },
+  ...newsCategories.map(({ value }) => ({ url: getNewsCategoryHref(value), priority: 0.6, changeFrequency: 'daily' })),
   { url: '/articles', priority: 0.8, changeFrequency: 'daily' },
   { url: '/polls', priority: 0.7, changeFrequency: 'daily' },
   { url: '/live', priority: 0.8, changeFrequency: 'hourly' },
@@ -96,13 +98,14 @@ function lastModified(item) {
 }
 
 export default async function sitemap() {
-  const [articles, polls, suggestions, organizations, persons, locations] = await Promise.all([
+  const [articles, polls, suggestions, organizations, persons, locations, positions] = await Promise.all([
     fetchPages('/api/articles?status=published', (json) => json?.data?.articles),
     fetchPages('/api/polls', (json) => json?.data),
     fetchPages('/api/suggestions', (json) => json?.data),
     fetchPages('/api/organizations', (json) => json?.data?.organizations),
     fetchPages('/api/persons', (json) => json?.data?.profiles),
     fetchPages('/api/locations', (json) => json?.locations),
+    fetchPages('/api/positions/sitemap', (json) => json?.data?.positions),
   ]);
 
   const staticEntries = STATIC_ROUTES.map(({ url, priority, changeFrequency }) => ({
@@ -171,5 +174,9 @@ export default async function sitemap() {
     ...organizationEntries,
     ...personEntries,
     ...locationEntries,
+    ...positions.map(position => ({
+      url: `${SITE_URL}/positions/${position.id}`,
+      ...lastModified(position),
+    })),
   ];
 }

@@ -1,35 +1,34 @@
 import Link from 'next/link';
 import { StaticPageLayout } from '@/components/layout';
 import PoliticalPartyComparison from '@/components/political/PoliticalPartyComparison';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
+import { pageMetadata } from '@/lib/seo';
+import { buildQueryEndpoint } from '@/lib/utils/queryString';
 
-const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
+const title = 'Πολιτικά Κόμματα στην Ελλάδα';
+export const metadata = pageMetadata(title,
+  'Γνώρισε τα πολιτικά κόμματα που καταγράφονται στην Απόφαση. Δες τις θέσεις τους, τις επίσημες πηγές και τις ψήφους των συμμετεχόντων.',
+  '/elections/political-parties');
 
-export const metadata = {
-  title: 'Πολιτικά Κόμματα στην Ελλάδα',
-  description:
-    'Σύγκριση κομματικών οργανώσεων στην Appofasi με φιλοσοφία, ανθρώπους, δημόσια στατιστικά και συνδέσμους.',
-  openGraph: {
-    title: 'Πολιτικά Κόμματα στην Ελλάδα',
-    description:
-      'Σύγκριση κομματικών οργανώσεων με φιλοσοφία, ανθρώπους, δημόσια στατιστικά και συνδέσμους.',
-    url: `${SITE_URL}/elections/political-parties`,
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Πολιτικά Κόμματα στην Ελλάδα',
-    description:
-      'Σύγκριση κομματικών οργανώσεων με φιλοσοφία, ανθρώπους, δημόσια στατιστικά και συνδέσμους.',
-  },
-  alternates: {
-    canonical: `${SITE_URL}/elections/political-parties`,
-  },
-};
+async function getPublicParties() {
+  const parties = [];
+  let totalPages = 1;
+  for (let page = 1; page <= totalPages; page++) {
+    const path = buildQueryEndpoint('/api/organizations', { type: 'party', publicOnly: true, positionStats: true, limit: 100, page });
+    const data = (await fetchPublicMetadata(path, { cache: 'no-store' }))?.data;
+    if (!Array.isArray(data?.organizations)) return null;
+    if (!data.organizations.length) break;
+    parties.push(...data.organizations);
+    totalPages = data.pagination.totalPages;
+  }
+  return parties;
+}
 
-export default function PoliticalPartiesPage() {
+export default async function PoliticalPartiesPage() {
+  const parties = await getPublicParties();
   return (
     <StaticPageLayout
-      title="Πολιτικά Κόμματα στην Ελλάδα"
+      title={title}
       maxWidth="max-w-6xl"
       showHelpfulLinks={false}
       breadcrumb={
@@ -39,17 +38,17 @@ export default function PoliticalPartiesPage() {
       }
     >
       <p className="text-lg text-gray-700 -mt-2">
-        Βρες ένα κόμμα και δες τις δημοσιευμένες πολιτικές θέσεις του και τις ψήφους υπέρ και κατά.
+        Βρες ελληνικά κόμματα με δημόσιο προφίλ στην Απόφαση, μέσα και έξω από τη Βουλή. Δες τις θέσεις που έχουμε καταγράψει, τις πηγές τους και πώς ψήφισαν οι συμμετέχοντες.
       </p>
 
-      <PoliticalPartyComparison />
+      <PoliticalPartyComparison parties={parties} />
 
       <section>
-        <p className="text-xs text-gray-400 leading-relaxed border-t border-gray-200 pt-4">
-          <strong>Σημείωση:</strong> Τα στοιχεία προέρχονται από τις κομματικές
-          οργανώσεις της Appofasi και δεν αποτελούν πολιτική τοποθέτηση ή
-          υποστήριξη οποιουδήποτε κόμματος. Για επίσημες πληροφορίες ανατρέξτε
-          στους ιστοτόπους των οργανώσεων ή στο{' '}
+        <h2 className="border-t border-gray-200 pt-4 font-semibold text-gray-900">Πηγές και κάλυψη</h2>
+        <p className="mt-2 text-sm leading-relaxed text-gray-600">
+          Ο κατάλογος καλύπτει τα κόμματα που έχουν καταχωριστεί στην Απόφαση.
+          Οι ψήφοι αφορούν τη συμμετοχή στην πλατφόρμα. Οι ημερομηνίες ελέγχου
+          αφορούν τις πηγές των δημοσιευμένων θέσεων. Για την κοινοβουλευτική εκπροσώπηση, συμβουλεύσου το{' '}
           <a
             href="https://www.hellenicparliament.gr"
             target="_blank"
@@ -58,7 +57,8 @@ export default function PoliticalPartiesPage() {
           >
             Ελληνικό Κοινοβούλιο
           </a>
-          .
+          . Για σύγκριση ανά θέμα, δες τις{' '}
+          <Link href="/positions" className="underline hover:text-blue-700">πολιτικές θέσεις κομμάτων και οργανισμών</Link>.
         </p>
       </section>
     </StaticPageLayout>

@@ -1,38 +1,49 @@
-'use client';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { pageMetadata } from '@/lib/seo';
+import PositionDetailClient from './PositionDetailClient';
 
-import { use, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
-import { positionAPI } from '@/lib/api/positions';
-import { useAuth } from '@/lib/auth-context';
-import { PositionCard } from '@/components/positions/PositionsPanel';
-import CommentsThread from '@/components/comments/CommentsThread';
+const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
-export default function PositionPage({ params }) {
-  const { id } = use(params);
-  const { user } = useAuth();
-  const t = useTranslations('positions');
-  const locale = useLocale();
-  const [row, setRow] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let current = true;
-    setRow(null); setError('');
-    positionAPI.detail(id).then(({ data }) => { if (current) setRow(data); })
-      .catch(err => { if (current) setError(err.message); });
-    return () => { current = false; };
-  }, [id, user?.id]);
-  const vote = async (revisionId, value) => {
-    const { data } = await positionAPI.vote(revisionId, value);
-    setRow(previous => previous?.id === revisionId ? { ...previous, support: data.support, oppose: data.oppose, unsure: data.unsure, myVote: data.value } : previous);
+const getPublicPosition = cache(async (id) => {
+  try {
+    const response = await fetch(new URL(`/api/positions/${id}`, API_URL), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.status === 404) return null;
+    if (response.ok) return (await response.json()).data;
+  } catch {
+    // Let the browser retry a temporary API failure.
+  }
+  return undefined;
+});
+
+async function getPosition(params) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) notFound();
+
+  const position = await getPublicPosition(id);
+  // Signed-in organization members may have access through the authenticated API.
+  if (position === null && !(await cookies()).has('auth_token')) notFound();
+  return { id, position };
+}
+
+export async function generateMetadata({ params }) {
+  const { id, position } = await getPosition(params);
+  if (position) {
+    return pageMetadata(position.title, position.body.trim().replace(/\s+/g, ' ').slice(0, 160), `/positions/${id}`);
+  }
+  const t = await getTranslations('metadata');
+  return {
+    title: t('positionDetails'),
+    ...(position === null && { robots: { index: false, follow: true } }),
   };
-  return <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-    {error ? <p role="alert">{error}</p> : !row ? <p role="status">{t('loading')}</p> : <>
-      <Link className="text-sm text-blue-700 underline" href={`/organizations/${row.position.organization.slug}?tab=tab_positions`}>← {row.position.organization.name}</Link>
-      <PositionCard key={row.id} detail row={row} user={user} metadata={{}} onVote={vote} t={t}
-        categoryName={category => t.has('categories.' + category.slug) ? t('categories.' + category.slug) : category.name}
-        formatDate={value => new Date(value).toLocaleDateString(locale)} />
-      <CommentsThread entityType="position" entityId={row.positionId} />
-    </>}
-  </main>;
+}
+
+export default async function PositionPage({ params }) {
+  const { id, position } = await getPosition(params);
+  return <PositionDetailClient key={id} id={id} initialRow={position} />;
 }

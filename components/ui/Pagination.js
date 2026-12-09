@@ -18,6 +18,10 @@ export default function Pagination({
   onPageChange,
   onPrevious,
   onNext,
+  pageHref,
+  previousLabel = 'Previous',
+  nextLabel = 'Next',
+  label,
   className = ''
 }) {
   if (totalPages <= 1) {
@@ -38,17 +42,21 @@ export default function Pagination({
     pages.push(i);
   }
 
+  const Container = label ? 'nav' : 'div';
+  const linkProps = (page) => pageHref ? { href: pageHref(page), prefetch: false } : {};
+
   return (
-    <div className={`flex flex-wrap justify-center items-center gap-2 mt-8 ${className}`}>
+    <Container aria-label={label} className={`flex flex-wrap justify-center items-center gap-2 mt-8 ${className}`}>
       {/* Previous Button */}
       <Button
         onClick={onPrevious}
         disabled={currentPage === 1}
         variant="secondary"
         size="sm"
-        aria-label="Previous page"
+        aria-label={previousLabel === 'Previous' ? 'Previous page' : previousLabel}
+        {...(currentPage > 1 ? linkProps(currentPage - 1) : {})}
       >
-        Previous
+        {previousLabel}
       </Button>
 
       {/* First page */}
@@ -61,6 +69,7 @@ export default function Pagination({
                 variant="ghost"
                 size="sm"
                 aria-label="Page 1"
+                {...linkProps(1)}
               >
                 1
               </Button>
@@ -81,6 +90,7 @@ export default function Pagination({
           size="sm"
           aria-label={`Page ${pageNum}`}
           aria-current={pageNum === currentPage ? 'page' : undefined}
+          {...linkProps(pageNum)}
         >
           {pageNum}
         </Button>
@@ -99,6 +109,7 @@ export default function Pagination({
                 variant="ghost"
                 size="sm"
                 aria-label={`Page ${totalPages}`}
+                {...linkProps(totalPages)}
               >
                 {totalPages}
               </Button>
@@ -113,10 +124,11 @@ export default function Pagination({
         disabled={currentPage === totalPages}
         variant="secondary"
         size="sm"
-        aria-label="Next page"
+        aria-label={nextLabel === 'Next' ? 'Next page' : nextLabel}
+        {...(currentPage < totalPages ? linkProps(currentPage + 1) : {})}
       >
-        Next
+        {nextLabel}
       </Button>
-    </div>
+    </Container>
   );
 }

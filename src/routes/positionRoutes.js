@@ -17,6 +17,7 @@ const handle = fn => async (req, res) => {
 };
 
 router.get('/metadata', optionalAuth, apiLimiter, handle(req => service.metadata(req.query.organizationId, req.user)));
+router.get('/sitemap', apiLimiter, handle(req => service.sitemapEntries(req.query)));
 router.get('/', optionalAuth, apiLimiter, handle(req => service.list(req.query, req.user)));
 router.get('/organizations/:id/summary', optionalAuth, apiLimiter, handle(req => service.summary(req.params.id, req.user)));
 router.get('/:id', optionalAuth, apiLimiter, handle(req => service.detail(req.params.id, req.user)));

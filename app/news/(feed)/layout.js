@@ -1,5 +1,5 @@
-import NewsListing from './NewsListing';
-
 export default function NewsFeedLayout({ children }) {
-  return <NewsListing>{children}</NewsListing>;
+  return <div className="min-h-screen bg-ivory py-6 sm:py-9">
+    <div className="app-container">{children}</div>
+  </div>;
 }

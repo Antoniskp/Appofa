@@ -46,7 +46,7 @@ const categories = [
       {
         href: '/elections/political-parties',
         label: 'Πολιτικά Κόμματα',
-        description: 'Τα ενεργά πολιτικά κόμματα στην Ελλάδα',
+        description: 'Κόμματα που καταγράφονται στην Απόφαση, με τις θέσεις και τις πηγές τους',
         Icon: FlagIcon,
       },
       {

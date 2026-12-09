@@ -10,34 +10,21 @@ import { useAuth } from '@/lib/auth-context';
 import PolicyExplanation from './PolicyExplanation';
 import LoginLink from '@/components/ui/LoginLink';
 import OrgAvatar from '@/components/organization/OrgAvatar';
+import { positionPageHref, positionSorts as sorts, positionVoteViews as voteViews, PUBLIC_POSITION_SEED, publicPositionDefaults, readPositionQuery } from '@/lib/utils/positionFilters';
 
 const inputClass = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
 const primaryClass = 'rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const blankSource = () => ({ provider: 'website', sourceUrl: '', originalSourceUrl: '', sourcePublishedAt: '' });
 const blankForm = () => ({ title: '', body: '', explanation: '', attribution: 'sourced', categoryId: '', topicIds: [], sources: [blankSource()] });
-const sorts = ['shuffle', 'top', 'support', 'approval', 'divisive', 'newest'];
-const voteViews = ['unanswered', 'agree', 'disagree', 'unsure', 'all'];
-
-function positiveNumber(value, max) {
-  return /^\d+$/.test(value) && Number(value) > 0 && Number(value) <= max ? Number(value) : undefined;
-}
-
-function usePositionFilters(standalone, query) {
+function usePositionFilters(standalone, query, signedIn) {
   const defaultSort = standalone ? 'shuffle' : 'top';
-  const defaults = { categoryId: '', organization: '', search: '', sort: defaultSort, voteView: 'unanswered', page: 1 };
+  const defaults = { ...publicPositionDefaults, sort: defaultSort };
   const [local, setLocal] = useState(defaults);
   const [visitSeed] = useState(() => Math.floor(Math.random() * 2147483646) + 1);
-  const queryCategory = query?.get('categoryId');
-  const querySort = query?.get('sort');
-  const queryView = query?.get('voteView');
-  const categoryId = query ? String(positiveNumber(queryCategory, 2147483647) || '') : local.categoryId;
-  const organization = query ? (query.get('organization') || '').trim().slice(0, 255) : local.organization;
-  const sort = query ? (sorts.includes(querySort) ? querySort : defaultSort) : local.sort;
-  const committedSearch = query ? (query.get('search') || '').slice(0, 200) : local.search;
-  const voteView = query ? (voteViews.includes(queryView) ? queryView : defaults.voteView) : local.voteView;
-  const page = query ? positiveNumber(query.get('page'), 100000) || 1 : local.page;
-  const seed = positiveNumber(query?.get('seed'), 2147483646) || visitSeed;
+  const defaultSeed = standalone && !signedIn ? PUBLIC_POSITION_SEED : visitSeed;
+  const { categoryId, organization, sort, search: committedSearch, voteView, page, seed } =
+    query ? readPositionQuery(query, defaultSeed) : { ...local, seed: defaultSeed };
   const [searchField, setSearchField] = useState({ committed: committedSearch, value: committedSearch });
   if (searchField.committed !== committedSearch) {
     setSearchField({ committed: committedSearch, value: committedSearch });
@@ -254,12 +241,21 @@ export function PositionCard({ detail = false, row, manage, metadata, user, busy
   </article>;
 }
 
-function PositionPagination({ page, pages, loading, onChange, t }) {
+function PositionPagination({ page, pages, loading, onChange, pageHref, t }) {
   if (!(pages > 1)) return null;
+  function control(targetPage, label, disabled) {
+    if (pageHref && !disabled) {
+      return <Link href={pageHref(targetPage)} prefetch={false} className={buttonClass} onNavigate={event => {
+        event.preventDefault();
+        onChange(targetPage);
+      }}>{label}</Link>;
+    }
+    return <button type="button" className={buttonClass} disabled={disabled || loading} onClick={() => onChange(targetPage)}>{label}</button>;
+  }
   return <nav className="flex flex-wrap items-center justify-center gap-3" aria-label={t('pagination')}>
-    <button type="button" className={buttonClass} disabled={page === 1 || loading} onClick={() => onChange(page - 1)}>{t('previous')}</button>
+    {control(page - 1, t('previous'), page === 1)}
     <span className="text-sm">{t('page_count', { page, pages })}</span>
-    <button type="button" className={buttonClass} disabled={page >= pages || loading} onClick={() => onChange(page + 1)}>{t('next')}</button>
+    {control(page + 1, t('next'), page >= pages)}
   </nav>;
 }
 
@@ -296,50 +292,64 @@ function ComparisonColumn({ organization, filters, cardProps, refresh }) {
   </section>;
 }
 
-export function StandalonePositionsPanel() {
+export function StandalonePositionsPanel(props) {
   const query = useSearchParams();
-  return <PositionsPanel standalone query={query} />;
+  return <PositionsPanel standalone query={query} {...props} />;
 }
 
-export default function PositionsPanel({ organizationId, topicId, onChange, standalone = false, query }) {
+export default function PositionsPanel({ organizationId, topicId, onChange, standalone = false, query, initialResult, initialFilters, initialPage }) {
   const Heading = standalone ? 'h1' : 'h2';
   const t = useTranslations('positions');
   const locale = useLocale();
   const { user } = useAuth();
   const [metadata, setMetadata] = useState({ categories: [], topics: [], organizations: [] });
-  const [result, setResult] = useState({ positions: [], pagination: {} });
-  const { filters, search, setSearch, voteView, page, updateFilters } = usePositionFilters(standalone, query);
+  const [result, setResult] = useState(initialResult ?? { positions: [], pagination: {} });
+  const { filters, search, setSearch, voteView, page, updateFilters } = usePositionFilters(standalone, query, Boolean(user));
   const answerViewId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparison, setComparison] = useState(false);
   const [selectedOrganizations, setSelectedOrganizations] = useState([]);
   const [manage, setManage] = useState(false);
   const personalView = standalone && user && !manage ? voteView : undefined;
-  const setPage = (page, replace) => updateFilters({ page, ...(filters.sort === 'shuffle' && page > 1 ? { seed: filters.seed } : {}) }, replace);
+  const pageSeed = filters.sort === 'shuffle' && filters.seed !== PUBLIC_POSITION_SEED ? filters.seed : undefined;
+  const setPage = (page, replace) => updateFilters({ page, ...(pageSeed && page > 1 ? { seed: pageSeed } : {}) }, replace);
+  const pageHref = query && (targetPage => {
+    const params = new URLSearchParams(query);
+    if (pageSeed && targetPage > 1) params.set('seed', pageSeed);
+    return positionPageHref(targetPage, params);
+  });
   const resultsTop = useRef(null);
   function changePage(nextPage) {
     setPage(nextPage);
     resultsTop.current?.scrollIntoView({ block: 'start' });
   }
   const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialResult);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(null);
   const categoryName = category => t.has('categories.' + category.slug) ? t('categories.' + category.slug) : category.name;
   const formatDate = value => new Date(value).toLocaleDateString(locale);
+  const usesInitialResult = initialResult && !user && refresh === 0 && page === initialPage &&
+    Object.keys(filters).every(key => filters[key] === initialFilters[key]);
   useEffect(() => {
     let cancelled = false;
     positionAPI.metadata(organizationId ? { organizationId } : {}).then(response => { if (!cancelled) setMetadata(response.data); }).catch(err => { if (!cancelled) setError(err.message); });
     return () => { cancelled = true; };
   }, [organizationId, user?.id]);
   useEffect(() => {
+    if (usesInitialResult) {
+      setResult(initialResult);
+      setLoading(false);
+      setError('');
+      return;
+    }
     let cancelled = false;
     setLoading(true); setError('');
     positionAPI.list({ ...filters, voteView: personalView, organizationId, topicId, manage: manage ? 'true' : undefined, page }).then(response => { if (!cancelled) setResult(response.data); }).catch(err => { if (!cancelled) { setError(err.message); setResult({ positions: [], pagination: {} }); } }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [organizationId, topicId, filters, personalView, manage, page, refresh, user?.id]);
+  }, [organizationId, topicId, filters, personalView, manage, page, refresh, user?.id, usesInitialResult, initialResult]);
   const vote = async (revisionId, value) => {
     const data = await updateVote(setResult, revisionId, value);
     if (personalView && personalView !== 'all') {
@@ -374,9 +384,12 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
     if (succeeded) { setEditing(null); setManage(true); setPage(1); }
   };
   if (topicId && !result.positions.length && !hasFilters && !error && !manage && !comparison && page === 1) return null;
-  return <section className={topicId ? 'mb-10 space-y-5' : 'space-y-5'} aria-label={t('heading')}>
+  const heading = t(standalone ? 'public_heading' : 'heading');
+  return <section className={topicId ? 'mb-10 space-y-5' : 'space-y-5'} aria-label={heading}>
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><Heading className={standalone ? 'text-3xl font-bold text-gray-900' : 'text-2xl font-bold text-gray-900'}>{t('heading')}</Heading><p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-600">{t('description')}</p></div>
+      <div><Heading className={standalone ? 'text-3xl font-bold text-gray-900' : 'text-2xl font-bold text-gray-900'}>{heading}</Heading><p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-600">{t('description')}</p>
+        {standalone && <Link href="/elections/political-parties" className="mt-2 inline-block text-sm font-medium text-blue-700 underline">{t('political_parties')}</Link>}
+      </div>
       <div className="flex flex-wrap gap-2">{!standalone && <Link href="/positions" className={buttonClass}>{t('compare_all')}</Link>}{metadata.canManage && <><button type="button" className={buttonClass} onClick={() => { setManage(!manage); setPage(1); setEditing(null); }}>{t(manage ? 'public_view' : 'manage')}</button><button type="button" className={primaryClass + ' inline-flex items-center gap-1'} onClick={() => setEditing({ mode: 'create' })}><PlusIcon className="h-4 w-4" />{t('add_position')}</button></>}</div>
     </div>
     <p className="text-xs leading-relaxed text-gray-600">{t("participation_short")}</p>
@@ -448,12 +461,12 @@ export default function PositionsPanel({ organizationId, topicId, onChange, stan
       {!(filters.categoryId || topicId) ? <p className="text-sm text-gray-600">{t('compare_scope')}</p> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{selectedOrganizations.map(id => <ComparisonColumn key={id + JSON.stringify(filters)} refresh={refresh} organization={metadata.organizations.find(org => org.id === id)} filters={{ ...filters, topicId }} cardProps={{ metadata, user, busy, onVote: (revisionId, value) => updateVote(setResult, revisionId, value), onEdit: setEditing, onAction: action, t, categoryName, formatDate }} />)}</div>}
     </>}
 
-    {(!comparison || manage) && <PositionPagination page={page} pages={result.pagination.pages} loading={loading} onChange={changePage} t={t} />}
+    {(!comparison || manage) && <PositionPagination page={page} pages={result.pagination.pages} loading={loading} onChange={changePage} pageHref={pageHref} t={t} />}
     {(!comparison || manage) && (loading && !result.positions.length ? <div role="status" className="rounded-xl border border-gray-200 p-10 text-center text-gray-500">{t('loading')}</div> : result.positions.length ? <div className="grid items-start gap-5 lg:grid-cols-2">{result.positions.map(row => <PositionCard key={row.id + ':' + row.status} row={row} manage={manage} metadata={metadata} user={user} busy={busy} onVote={vote} onEdit={setEditing} onAction={action} t={t} categoryName={categoryName} formatDate={formatDate} />)}</div> : !error && <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-10 text-center"><h3 className="font-semibold text-gray-800">{t(showReviewAnswers ? 'all_answered' : 'empty')}</h3>
       {showReviewAnswers ? <button type="button" className={buttonClass + ' mt-3'} onClick={() => { updateFilters({ voteView: 'all' }); setNotice(''); }}>{t('review_answers')}</button>
         : <><p className="mt-2 text-sm text-gray-500">{t(manage ? 'empty_manage' : 'empty_public')}</p>
 </>}
     </div>)}
-    {(!comparison || manage) && <PositionPagination page={page} pages={result.pagination.pages} loading={loading} onChange={changePage} t={t} />}
+    {(!comparison || manage) && <PositionPagination page={page} pages={result.pagination.pages} loading={loading} onChange={changePage} pageHref={pageHref} t={t} />}
   </section>;
 }

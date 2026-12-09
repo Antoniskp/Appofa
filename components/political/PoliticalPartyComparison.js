@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useFormatter, useTranslations } from 'next-intl';
 import OrgAvatar from '@/components/organization/OrgAvatar';
 import { CheckBadgeIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { organizationAPI } from '@/lib/api';
-import { POSITION_LABELS } from '@/lib/utils/politicalParties';
+import { partySourceLinks, POSITION_LABELS } from '@/lib/utils/politicalParties';
+import { positionPageHref } from '@/lib/utils/positionFilters';
 
 const POSITION_ORDER = ['far-left', 'left', 'center-left', 'independent', 'center-right', 'right', 'far-right'];
 const POSITION_FILTERS = ['all', ...POSITION_ORDER];
@@ -27,10 +28,6 @@ function getInitials(name) {
   return words.slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
 }
 
-function listFromResponse(response, key) {
-  return response?.data?.[key] || response?.[key] || [];
-}
-
 function PartyLogo({ party }) {
   return <OrgAvatar org={{ ...party, type: 'party' }} size="h-12 w-12" fallback={
     <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-200 bg-gray-100 text-sm font-semibold text-gray-600">
@@ -39,77 +36,32 @@ function PartyLogo({ party }) {
   } />;
 }
 
-export default function PoliticalPartyComparison() {
+export default function PoliticalPartyComparison({ parties }) {
   const t = useTranslations('organizations');
-  const [parties, setParties] = useState([]);
+  const tCommon = useTranslations('common');
+  const format = useFormatter();
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [position, setPosition] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadParties() {
-      setLoading(true);
-      setError('');
-
-      try {
-        const organizations = [];
-        let page = 1;
-        let pages;
-        do {
-          const response = await organizationAPI.getAll({ type: 'party', positionStats: true, limit: 100, page });
-          if (cancelled) return;
-          organizations.push(...listFromResponse(response, 'organizations'));
-          pages = response?.data?.pagination?.totalPages || 1;
-        } while (++page <= pages);
-        setParties(organizations.sort(sortParties));
-        setLoading(false);
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(loadError?.message || 'Δεν ήταν δυνατή η φόρτωση των κομματικών οργανισμών.');
-          setLoading(false);
-        }
-      }
-    }
-
-    loadParties();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const filteredParties = useMemo(() => {
     const cleanSearch = search.trim().toLocaleLowerCase('el');
 
-    return parties.filter((party) => {
+    return (parties || []).filter((party) => {
       const matchesPosition = position === 'all' || party.politicalPosition === position;
       const matchesSearch = !cleanSearch
         || String(party.name || '').toLocaleLowerCase('el').includes(cleanSearch)
         || String(party.description || '').toLocaleLowerCase('el').includes(cleanSearch);
 
       return matchesPosition && matchesSearch;
-    });
+    }).sort(sortParties);
   }, [parties, position, search]);
 
-  if (loading) {
+  if (!parties) {
     return (
-      <div className="space-y-4">
-        <div className="h-11 rounded-lg bg-gray-100" />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="h-52 rounded-lg bg-gray-100" />
-          <div className="h-52 rounded-lg bg-gray-100" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        {error}
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+        Δεν ήταν δυνατή η φόρτωση των κομματικών οργανισμών.{' '}
+        <button type="button" className="underline" onClick={() => router.refresh()}>{tCommon('try_again')}</button>
       </div>
     );
   }
@@ -153,6 +105,8 @@ export default function PoliticalPartyComparison() {
           {filteredParties.map(party => {
             const profile = `/organizations/${party.slug}`;
             const stats = party.positionStats;
+            const sources = partySourceLinks(party);
+            const reviewed = stats?.latestSourceReviewAt && new Date(stats.latestSourceReviewAt);
             return <article key={party.id} className="flex min-w-0 flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
               <Link href={profile} className="group flex items-center gap-3 rounded">
                 <span aria-hidden="true"><PartyLogo party={party} /></span>
@@ -165,8 +119,23 @@ export default function PoliticalPartyComparison() {
                 </div>
               </Link>
               {party.description && <p className="mt-2 line-clamp-2 text-sm leading-5 text-gray-600">{party.description}</p>}
+              {sources.length > 0 && <ul aria-label="Πηγές" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                {sources.map((source, index) => {
+                  const hostname = new URL(source).hostname;
+                  return <li key={source}>
+                    <a href={source} className="text-xs text-blue-700 underline" aria-label={`Πηγή ${index + 1} για ${party.name} (${hostname})`}>
+                      {hostname}
+                    </a>
+                  </li>;
+                })}
+              </ul>}
+              {reviewed && Number.isFinite(reviewed.getTime()) && <p className="mt-2 text-xs text-gray-600">
+                Τελευταίος έλεγχος πηγών θέσης{' '}
+                <time dateTime={reviewed.toISOString()}>{format.dateTime(reviewed, { dateStyle: 'medium', timeZone: 'Europe/Athens' })}</time>
+              </p>}
               <div className="mt-auto pt-3">
-                <Link href={profile + '?tab=tab_positions'} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-xs font-medium tabular-nums hover:underline">
+                <Link href={positionPageHref(1, { organization: party.slug })} prefetch={false}
+                  aria-label={`Πολιτικές θέσεις · ${party.name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-xs font-medium tabular-nums hover:underline">
                   <span className="text-blue-800">{stats ? stats.positions + (stats.positions === 1 ? ' θέση' : ' θέσεις') : 'Πολιτικές θέσεις'}</span>
                   {stats && <><span className="text-emerald-800">+{stats.support} υπέρ</span><span className="text-rose-800">−{stats.oppose} κατά</span></>}
                 </Link>

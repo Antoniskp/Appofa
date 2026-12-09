@@ -125,6 +125,28 @@ async function detail(positionId, user) {
   return result.positions[0];
 }
 
+async function sitemapEntries(query) {
+  const page = Math.max(1, Math.min(100000, parseInt(query.page, 10) || 1));
+  const limit = Math.max(1, Math.min(100, parseInt(query.limit, 10) || 50));
+  const { count, rows } = await PositionRevision.findAndCountAll({
+    attributes: ['positionId', 'publishedAt'],
+    where: { status: 'published' },
+    include: [{
+      model: OrganizationPosition, as: 'position', attributes: [], required: true,
+      where: { status: 'active' },
+      include: [{ model: Organization, as: 'organization', attributes: [], required: true, where: { isPublic: true } }],
+    }],
+    order: [['positionId', 'ASC']],
+    limit,
+    offset: (page - 1) * limit,
+    raw: true,
+  });
+  return {
+    positions: rows.map(({ positionId, publishedAt }) => ({ id: positionId, updatedAt: publishedAt })),
+    pagination: { totalPages: Math.ceil(count / limit) },
+  };
+}
+
 async function list(query, user) {
   const organizationId = query.organizationId ? id(query.organizationId) : null;
   const publisherSlug = query.organization ? requiredText(query.organization, 255) : null;
@@ -315,4 +337,4 @@ async function createCategory(input, user) {
   return PolicyCategory.create({ name, slug });
 }
 
-module.exports = { access, metadata, list, summary, detail, create, revise, mutateRevision, changeStatus, vote, history, createCategory };
+module.exports = { access, metadata, list, summary, detail, sitemapEntries, create, revise, mutateRevision, changeStatus, vote, history, createCategory };

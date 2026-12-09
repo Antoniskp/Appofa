@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 /**
  * Reusable button component with consistent styling and accessibility
  * 
@@ -24,6 +26,7 @@ export default function Button({
   loading = false,
   icon,
   type = 'button',
+  href,
   onClick,
   className = '',
   children,
@@ -45,13 +48,21 @@ export default function Button({
   };
   
   const isDisabled = disabled || loading;
+  const styles = `${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`;
+
+  if (href && !isDisabled) {
+    return <Link href={href} onClick={onClick} className={styles} {...rest}>
+      {icon && <span className="flex-shrink-0" aria-hidden="true">{icon}</span>}
+      {children}
+    </Link>;
+  }
   
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={isDisabled}
-      className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={styles}
       {...rest}
     >
       {loading ? (

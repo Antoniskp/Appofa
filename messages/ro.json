@@ -1052,6 +1052,9 @@
   },
   "news": {
     "title": "Știri",
+    "seo_title": "Știri din Grecia, din lume și din zona ta",
+    "seo_description": "Citește cele mai recente știri din Grecia, din lume și din comunitățile locale. Găsește știri după categorie și zonă.",
+    "pagination": "Pagini de știri",
     "sections": "Secțiuni de știri",
     "all_sections": "Toate",
     "search_and_filters": "Căutare și filtre",
@@ -1767,6 +1770,7 @@
     "compare_scope": "Alege o categorie sau o temă pentru a compara.",
     "no_recorded_position": "Nu există nicio poziție înregistrată pentru această selecție.",
     "heading": "Poziții și propuneri",
+    "public_heading": "Pozițiile politice ale partidelor și organizațiilor",
     "description": "Descoperă propunerile organizațiilor, verifică sursele și susține sau respinge fiecare poziție.",
     "compare_all": "Compară organizațiile",
     "manage": "Gestionează pozițiile",

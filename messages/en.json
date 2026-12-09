@@ -1052,6 +1052,9 @@
   },
   "news": {
     "title": "News",
+    "seo_title": "News from Greece, the world and your area",
+    "seo_description": "Read the latest news from Greece, around the world and in local communities. Browse stories by category and area.",
+    "pagination": "News pages",
     "sections": "News sections",
     "all_sections": "All",
     "search_and_filters": "Search and filters",
@@ -1767,6 +1770,7 @@
     "compare_scope": "Choose a category to start comparing.",
     "no_recorded_position": "No position recorded for this selection.",
     "heading": "Positions & proposals",
+    "public_heading": "Policy positions of parties and organizations",
     "description": "Explore what organizations propose, check their sources, and support or oppose each position.",
     "compare_all": "Compare organizations",
     "manage": "Manage positions",

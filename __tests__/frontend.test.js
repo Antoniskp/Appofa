@@ -477,8 +477,14 @@ describe('Frontend smoke tests', () => {
     useAuth.mockReturnValue(buildAuthState());
     const NewsPage = require('../app/news/(feed)/page').default;
     const NewsFeedLayout = require('../app/news/(feed)/layout').default;
-    const renderNews = () => React.createElement(NewsFeedLayout, null, React.createElement(NewsPage));
-    const { container, root } = await renderPage(renderNews);
+    async function renderNews(query = {}) {
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+        data: { articles: [], pagination: { totalPages: 1 } },
+      }) });
+      const listing = await NewsPage({ searchParams: Promise.resolve(query) });
+      return () => React.createElement(NewsFeedLayout, null, listing);
+    }
+    const { container, root } = await renderPage(await renderNews());
 
     expect(container.textContent).toContain('Όλες οι κατηγορίες');
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
@@ -499,13 +505,11 @@ describe('Frontend smoke tests', () => {
     });
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/news?${new URLSearchParams({ search })}`, { scroll: false });
 
-    mockSearchParams.set('search', search);
-    await act(async () => root.render(React.createElement(ToastProvider, null, React.createElement(renderNews))));
-    await act(async () => {
-      await flushPromises();
-    });
-    expect(articleAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: 'news', status: 'published', search, page: 1,
+    const SearchResults = await renderNews({ search });
+    await act(async () => root.render(React.createElement(ToastProvider, null, React.createElement(SearchResults))));
+    const [feedRequest] = global.fetch.mock.lastCall;
+    expect(Object.fromEntries(feedRequest.searchParams)).toEqual(expect.objectContaining({
+      type: 'news', status: 'published', search, page: '1',
     }));
 
     await act(async () => {
@@ -515,8 +519,12 @@ describe('Frontend smoke tests', () => {
 
   test('keeps news category links available when a tap blurs the menu without moving focus', async () => {
     useAuth.mockReturnValue(buildAuthState());
-    const NewsFeedLayout = require('../app/news/(feed)/layout').default;
-    const { container, root } = await renderPage(NewsFeedLayout);
+    const NewsListing = require('../app/news/(feed)/NewsListing').default;
+    const { container, root } = await renderPage(() => React.createElement(NewsListing, {
+      query: { category: '', page: 1 },
+      data: { articles: [], pagination: { totalPages: 1 } },
+      locationPath: [],
+    }));
 
     const menu = container.querySelector('details');
     const summary = menu.querySelector('summary');

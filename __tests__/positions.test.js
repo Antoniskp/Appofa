@@ -7,6 +7,7 @@ const { storeCsrfToken } = require('../src/utils/csrf');
 const app = express();
 app.use(express.json());
 app.use('/api/positions', require('../src/routes/positionRoutes'));
+app.use('/api/organizations', require('../src/routes/organizationRoutes'));
 
 describe('Organization positions workflow', () => {
   let owner, viewer, admin, category, topic, org;
@@ -152,6 +153,51 @@ describe('Organization positions workflow', () => {
     await expect(service.history(created.positionId, viewer)).rejects.toMatchObject({ status: 404 });
     await expect(service.vote(created.revisionId, 1, viewer)).rejects.toMatchObject({ status: 404 });
     expect((await service.list({ organizationId: org.id }, owner)).positions).toHaveLength(1);
+  });
+
+  test('the sitemap endpoint paginates only active published public positions', async () => {
+    const published = await service.create(org.id, input(), owner);
+    const draft = await service.create(org.id, input(), owner);
+    const withdrawn = await service.create(org.id, input(), owner);
+    await publish(published.revisionId);
+    await publish(withdrawn.revisionId);
+    await service.changeStatus(withdrawn.positionId, 'withdrawn', owner);
+    const privateOrg = await Organization.create({
+      name: 'Private party', slug: 'private-sitemap-party', type: 'party', isPublic: false, createdByUserId: owner.id,
+    });
+    await OrganizationMember.create({ organizationId: privateOrg.id, userId: owner.id, role: 'owner' });
+    const hidden = await service.create(privateOrg.id, input(), owner);
+    await publish(hidden.revisionId);
+
+    const first = await request(app).get('/api/positions/sitemap').query({ limit: 1 });
+    expect(first.status).toBe(200);
+    expect(first.body.data.positions).toHaveLength(1);
+    expect(first.body.data.pagination.totalPages).toBeGreaterThan(1);
+
+    const response = await request(app).get('/api/positions/sitemap');
+    expect(response.status).toBe(200);
+    const ids = response.body.data.positions.map(position => position.id);
+    expect(ids).toContain(published.positionId);
+    expect(ids).not.toContain(draft.positionId);
+    expect(ids).not.toContain(withdrawn.positionId);
+    expect(ids).not.toContain(hidden.positionId);
+  });
+
+  test('public party cards use the source review date from a published position', async () => {
+    const published = await service.create(org.id, input(), owner);
+    await publish(published.revisionId);
+    const unreviewed = await service.create(org.id, input(), owner);
+    const future = new Date('2029-01-01');
+    await PositionRevision.update({ reviewedAt: future }, { where: { id: unreviewed.revisionId } });
+
+    const response = await request(app).get('/api/organizations').query({
+      type: 'party', publicOnly: true, positionStats: true,
+    });
+    expect(response.status).toBe(200);
+    const stats = response.body.data.organizations.find(party => party.id === org.id).positionStats;
+    expect(stats.positions).toBe(1);
+    const revision = await PositionRevision.findByPk(published.revisionId);
+    expect(new Date(stats.latestSourceReviewAt)).toEqual(revision.reviewedAt);
   });
 
   test('public publisher slugs scope the list and unknown slugs return no positions', async () => {

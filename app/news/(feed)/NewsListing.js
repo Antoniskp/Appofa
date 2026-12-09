@@ -1,111 +1,80 @@
 'use client';
 
-import { useState, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { PlusCircleIcon } from '@heroicons/react/24/outline';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { articleAPI } from '@/lib/api';
-import { findNewsCategoryBySlug, getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
-import { EditorialCardGrid, EditorialFeedHeader, EditorialFeedToolbar, EditorialFrontPage, editorialGrid } from '@/components/articles/EditorialFeed';
-import SkeletonLoader from '@/components/ui/SkeletonLoader';
+import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
+import { EditorialCardGrid, EditorialFeedHeader, EditorialFeedToolbar, EditorialFrontPage } from '@/components/articles/EditorialFeed';
 import EmptyState from '@/components/ui/EmptyState';
-import { useAsyncData } from '@/hooks/useAsyncData';
 import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth-context';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 
-function NewsContent() {
+export default function NewsListing({ query, categoryLabel, data, locationPath }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { categorySlug } = useParams();
-  const category = findNewsCategoryBySlug(categorySlug)?.value || searchParams.get('category') || '';
-  const tag = searchParams.get('tag') || '';
-  const search = searchParams.get('search') || '';
-  const [locationId, setLocationId] = useState(null);
-  const filters = { category, tag, search, locationId };
+  const t = useTranslations('news');
+  const tCommon = useTranslations('common');
+  const tSearch = useTranslations('siteSearch');
+  const { category, tag, search, locationId, page } = query;
+  const filters = Object.fromEntries(Object.entries({ tag, search, locationId }).filter(([, value]) => value));
+  const hasFilters = Boolean(category || tag || search || locationId);
+  const articles = data?.articles || [];
+  const totalPages = data?.pagination?.totalPages || 1;
+  const pageHref = (nextPage) => getNewsCategoryHref(category, {
+    ...filters,
+    ...(nextPage > 1 ? { page: nextPage } : {}),
+  });
 
   function changeSearch(value) {
-    const params = new URLSearchParams(searchParams);
+    const params = new URLSearchParams(filters);
     params.delete('tag');
     if (value) params.set('search', value);
     else params.delete('search');
     router.push(getNewsCategoryHref(category, params), { scroll: false });
   }
 
+  function changeLocation(id) {
+    const params = new URLSearchParams(filters);
+    if (id) params.set('locationId', id);
+    else params.delete('locationId');
+    router.push(getNewsCategoryHref(category, params), { scroll: false });
+  }
+
   return (
     <>
+      <NewsHeading category={categoryLabel} />
       <EditorialFeedToolbar
         categories={newsCategories}
         category={category}
-        categoryHref={value => getNewsCategoryHref(value, searchParams)}
+        categoryHref={value => getNewsCategoryHref(value, filters)}
         query={search || (tag ? `#${tag}` : '')}
         onSearch={changeSearch}
       />
       <div className="[&:not(:empty)]:mt-3">
-        <LocationFilterBreadcrumb onChange={setLocationId} />
+        {locationId && !locationPath.length ? (
+          <button type="button" className="text-sm text-blue-700 underline" onClick={() => changeLocation(null)}>
+            {tSearch('clearLocation')}
+          </button>
+        ) : <LocationFilterBreadcrumb path={locationPath} onChange={changeLocation} />}
       </div>
-      <NewsResults key={JSON.stringify(filters)} filters={filters} />
+      <div className="scroll-mt-24 pt-6 sm:pt-8">
+        {!data ? (
+          <EmptyState type="error" title={t('error_loading')} action={{ text: tCommon('try_again'), onClick: () => router.refresh() }} />
+        ) : articles.length === 0 ? (
+          <EmptyState type="empty" title={t(hasFilters ? 'no_results' : 'no_news_available')}
+            description={t(hasFilters ? 'no_results_description' : 'no_news_description')} />
+        ) : page === 1 && !hasFilters ? (
+          <EditorialFrontPage articles={articles} moreLabel={t('more_headlines')} />
+        ) : <EditorialCardGrid articles={articles} heading="h2" label={t('headlines')} />}
+        <Pagination currentPage={page} totalPages={totalPages} pageHref={pageHref}
+          previousLabel={tSearch('previous')} nextLabel={tSearch('next')} label={t('pagination')} />
+      </div>
     </>
   );
 }
 
-function NewsResults({ filters }) {
-  const t = useTranslations('news');
-  const tCommon = useTranslations('common');
-  const [page, setPage] = useState(1);
-  const resultsTop = useRef(null);
-  const activeFilters = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
-  const hasFilters = Object.keys(activeFilters).length > 0;
-  const frontPage = page === 1 && !hasFilters;
-
-  const { data, loading, error, refetch } = useAsyncData(async () => {
-    const response = await articleAPI.getAll({
-      page,
-      limit: 12,
-      status: 'published',
-      type: 'news',
-      orderBy: 'newsApprovedAt',
-      order: 'desc',
-      ...activeFilters,
-    });
-    if (!response.success) throw new Error(response.message || t('error_loading'));
-    return response.data;
-  }, [page]);
-
-  const articles = data?.articles || [];
-  const totalPages = data?.pagination?.totalPages || 1;
-
-  function changePage(nextPage) {
-    setPage(Math.max(1, Math.min(totalPages, nextPage)));
-    resultsTop.current?.scrollIntoView({ block: 'start' });
-  }
-
-  return (
-    <div ref={resultsTop} aria-busy={loading} className="scroll-mt-24 pt-6 sm:pt-8">
-      {loading && (
-        <div className={`${editorialGrid} sm:[&>*]:col-span-3 lg:[&>*]:col-span-2`} role="status" aria-label={tCommon('loading')}>
-          <SkeletonLoader type="card" count={3} />
-        </div>
-      )}
-      {error && (
-        <EmptyState type="error" title={t('error_loading')} description={error} action={{ text: tCommon('try_again'), onClick: () => refetch() }} />
-      )}
-      {!loading && !error && articles.length === 0 && (
-        <EmptyState type="empty" title={t(hasFilters ? 'no_results' : 'no_news_available')}
-          description={t(hasFilters ? 'no_results_description' : 'no_news_description')} />
-      )}
-      {!loading && !error && articles.length > 0 && (
-        frontPage ? <EditorialFrontPage articles={articles} moreLabel={t('more_headlines')} /> :
-          <EditorialCardGrid articles={articles} heading="h2" label={t('headlines')} />
-      )}
-      {!error && <Pagination currentPage={page} totalPages={totalPages} onPageChange={changePage}
-        onPrevious={() => changePage(page - 1)} onNext={() => changePage(page + 1)} />}
-    </div>
-  );
-}
-
-export function NewsHeading({ category }) {
+function NewsHeading({ category }) {
   const t = useTranslations('news');
   const { user } = useAuth();
   const format = useFormatter();
@@ -120,20 +89,5 @@ export function NewsHeading({ category }) {
     )}>
       {format.dateTime(now, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Europe/Athens' })}
     </EditorialFeedHeader>
-  );
-}
-
-export default function NewsListing({ children }) {
-  const tCommon = useTranslations('common');
-
-  return (
-    <div className="min-h-screen bg-ivory py-6 sm:py-9">
-      <div className="app-container">
-        {children}
-        <Suspense fallback={<p role="status" className="py-8 text-gray-600">{tCommon('loading')}</p>}>
-          <NewsContent />
-        </Suspense>
-      </div>
-    </div>
   );
 }

@@ -5,6 +5,8 @@ import { generateMetadata as newsMetadata } from '@/app/news/[id]/page';
 import { generateMetadata as articleMetadata } from '@/app/articles/[id]/page';
 import { generateMetadata as suggestionMetadata } from '@/app/suggestions/[id]/page';
 import { generateMetadata as videoMetadata } from '@/app/videos/[id]/page';
+import { newsFeedMetadata } from '@/app/news/(feed)/news-feed';
+import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
 
 jest.mock('@/app/news/[id]/NewsDetailClient', () => () => null);
 jest.mock('@/app/articles/[id]/ArticleDetailClient', () => () => null);
@@ -102,4 +104,31 @@ test('sitemap supports offset-based location pagination', async () => {
   });
   const entries = await sitemap();
   expect(entries.some((entry) => entry.url === `${SITE_URL}/locations/place-51`)).toBe(true);
+});
+
+test('news archives use their own canonical URLs and exclude filtered searches from indexing', async () => {
+  const category = newsCategories[0];
+  const archive = await newsFeedMetadata({ page: '2' }, category);
+  expect(archive.alternates.canonical).toBe(SITE_URL + getNewsCategoryHref(category.value, { page: 2 }));
+  expect(archive.robots).toBeUndefined();
+  const filtered = await newsFeedMetadata({ page: '2', search: 'transport' }, category);
+  expect(filtered.robots).toEqual({ index: false, follow: true });
+  expect(filtered.alternates.canonical).toBe(SITE_URL + getNewsCategoryHref(category.value));
+});
+
+test('sitemap lists public position details by position ID and includes news categories', async () => {
+  global.fetch = jest.fn(async (input) => {
+    const url = new URL(input);
+    if (url.pathname !== '/api/positions/sitemap') return { ok: true, json: async () => ({}) };
+    const page = Number(url.searchParams.get('page'));
+    return { ok: true, json: async () => ({
+      data: { positions: [{ id: page + 40, updatedAt: '2026-12-01' }], pagination: { totalPages: 2 } },
+    }) };
+  });
+  const sitemapEntries = await sitemap();
+  expect(sitemapEntries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ url: `${SITE_URL}/positions/41`, lastModified: new Date('2026-12-01') }),
+    expect.objectContaining({ url: `${SITE_URL}/positions/42` }),
+    expect.objectContaining({ url: SITE_URL + getNewsCategoryHref(newsCategories[0].value) }),
+  ]));
 });

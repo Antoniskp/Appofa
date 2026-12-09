@@ -5,56 +5,57 @@ import { locationAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
-export default function LocationFilterBreadcrumb({ onChange }) {
+export default function LocationFilterBreadcrumb({ onChange, path }) {
   const { user, loading: authLoading } = useAuth();
-  const [selections, setSelections] = useState([]);
+  const [localSelections, setSelections] = useState([]);
+  const selections = path ?? localSelections;
+  const parentId = selections.at(-1)?.id;
   const [children, setChildren] = useState([]);
   const [childrenLoading, setChildrenLoading] = useState(false);
 
   // Load children of the deepest selected location (only when there is a selection)
   useEffect(() => {
-    if (selections.length === 0) {
+    if (!parentId) {
       setChildren([]);
       return;
     }
-    const parentId = selections[selections.length - 1].id;
+    let active = true;
     setChildrenLoading(true);
     locationAPI.getAll({ parent_id: parentId, limit: 200 })
       .then(res => {
-        if (res.success) setChildren(res.data || res.locations || []);
-        else setChildren([]);
+        if (active) setChildren(res.success ? res.data || res.locations || [] : []);
       })
-      .catch(() => setChildren([]))
-      .finally(() => setChildrenLoading(false));
-  }, [selections]);
+      .catch(() => { if (active) setChildren([]); })
+      .finally(() => { if (active) setChildrenLoading(false); });
+    return () => { active = false; };
+  }, [parentId]);
+
+  const selectPath = (nextPath) => {
+    if (!path) setSelections(nextPath);
+    onChange(nextPath.at(-1)?.id ?? null);
+  };
 
   const handleSelect = (location) => {
-    const newSelections = [...selections, location];
-    setSelections(newSelections);
-    onChange(location.id);
+    selectPath([...selections, location]);
   };
 
   const handleBreadcrumbClick = (index) => {
-    const newSelections = selections.slice(0, index + 1);
-    setSelections(newSelections);
-    onChange(newSelections[newSelections.length - 1].id);
+    selectPath(selections.slice(0, index + 1));
   };
 
   const handleClear = () => {
-    setSelections([]);
-    onChange(null);
+    selectPath([]);
   };
 
   const handleRestoreHome = () => {
     if (user?.homeLocation) {
-      const path = [];
+      const homePath = [];
       let loc = user.homeLocation;
       while (loc) {
-        path.unshift(loc);
+        homePath.unshift(loc);
         loc = loc.parent;
       }
-      setSelections(path);
-      onChange(user.homeLocation.id);
+      selectPath(homePath);
     }
   };
 
