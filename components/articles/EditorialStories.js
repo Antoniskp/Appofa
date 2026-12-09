@@ -8,13 +8,8 @@ import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import { editorialPreview } from '@/lib/utils/editorialPreview';
 import { getNewsMedia } from '@/lib/utils/articleMedia';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import { isVideoProvider } from '@/config/videoProviders';
-
-function storyHref(article) {
-  const section = article.type === 'news' ? 'news' : 'articles';
-  return `/${section}/${idSlug(article.id, article.title)}`;
-}
 
 function StoryDate({ article, showTime = false }) {
   const format = useFormatter();
@@ -81,7 +76,7 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
 
   return (
     <article className="min-w-0">
-      <Link href={storyHref(article)} className="group block">
+      <Link href={editorialPath(article)} className="group block">
         <p className="text-xs font-bold uppercase tracking-wider text-blue-700">{label}</p>
         <Heading className="mt-2 break-words text-left font-serif text-[clamp(1.875rem,4.1vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-charcoal group-hover:text-blue-700">
           {article.title}
@@ -135,7 +130,7 @@ function StoryMeta({ article, showCategory = true, showMedia = false }) {
 export function EditorialHeadline({ article, heading: Heading = 'h3', showPhoto = false, showCategory = true, showMedia = false }) {
   return (
     <div className="flex items-start gap-3">
-      <Link href={storyHref(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
+      <Link href={editorialPath(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
         <StoryMeta article={article} showCategory={showCategory} showMedia={showMedia} />
         <Heading className="mt-1 break-words text-left font-serif text-lg font-bold leading-snug text-charcoal group-hover:text-blue-700 sm:text-xl">
           {article.title}
@@ -155,7 +150,7 @@ export function EditorialStoryCard({ article, heading: Heading = 'h3' }) {
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-brand-border bg-white">
       <StoryCover article={article} className="aspect-video" sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 390px" />
-      <Link href={storyHref(article)} className="group block flex-1 p-4 focus-visible:-outline-offset-2 sm:p-5">
+      <Link href={editorialPath(article)} className="group block flex-1 p-4 focus-visible:-outline-offset-2 sm:p-5">
         <StoryMeta article={article} showMedia={isNews} />
         <Heading className="mt-2 break-words text-left font-serif text-xl font-bold leading-tight text-charcoal group-hover:text-blue-700 sm:text-2xl">
           {article.title}

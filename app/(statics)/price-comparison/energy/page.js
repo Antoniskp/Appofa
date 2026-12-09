@@ -65,8 +65,6 @@ export default function EnergyPriceComparisonPage() {
       maxWidth="max-w-5xl"
       breadcrumb={
         <>
-          <Link href="/pages" className="hover:underline">Σελίδες</Link>
-          {' → '}
           <Link href="/price-comparison" className="hover:underline">Σύγκριση Τιμών</Link>
           {' → '}
           <span aria-current="page" className="text-charcoal">Ρεύμα</span>

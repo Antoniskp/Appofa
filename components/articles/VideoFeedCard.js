@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { useTranslations } from 'next-intl';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import TikTokEmbedPlayer from '@/components/articles/TikTokEmbedPlayer';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 
@@ -183,7 +183,6 @@ export default function VideoFeedCard({ article, onPlay }) {
   if (!article) return null;
 
   const {
-    id,
     title,
     summary,
     category,
@@ -199,7 +198,7 @@ export default function VideoFeedCard({ article, onPlay }) {
   const videoTitle = title || sourceMeta?.title || tArticles('video');
   const authorName = sourceMeta?.authorName;
   const postingUser = author?.username;
-  const articleHref = `/articles/${idSlug(id, title)}`;
+  const articleHref = editorialPath(article);
   const relativeTime = createdAt
     ? formatDistanceToNow(new Date(createdAt), { addSuffix: true })
     : null;

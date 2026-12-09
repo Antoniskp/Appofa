@@ -216,6 +216,7 @@ function AdminUsersContent() {
                 >
                   <option value="">{t('all')}</option>
                   <option value="admin">{t('roles.admin')}</option>
+                  <option value="regional_admin">{t('roles.regional_admin')}</option>
                   <option value="moderator">{t('roles.moderator')}</option>
                   <option value="editor">{t('roles.editor')}</option>
                   <option value="viewer">{t('roles.viewer')}</option>
@@ -343,7 +344,7 @@ function AdminUsersContent() {
                             <select
                               value={u.role}
                               aria-label={t('roleFor', { name: u.username })}
-                              disabled={updatingRole}
+                              disabled={updatingRole || (user?.role !== 'admin' && ['admin', 'regional_admin'].includes(u.role))}
                               onChange={(e) => requestRoleChange(u, e.target.value)}
                               className="border border-gray-300 rounded px-2 py-1 text-sm"
                             >
@@ -351,27 +352,28 @@ function AdminUsersContent() {
                               <option value="editor">{t('roles.editor')}</option>
                               <option value="moderator">{t('roles.moderator')}</option>
                               <option value="admin">{t('roles.admin')}</option>
+                              {u.role === 'regional_admin' && <option value="regional_admin" disabled>{t('roles.regional_admin')}</option>}
                             </select>
                           </Tooltip>
                         </td>
 
-                        {/* Moderator Location Assignments — read-only summary; managed from location page */}
+                        {/* Location assignments */}
                         <td className="px-4 py-3">
-                          {u.role === 'moderator' ? (
+                          {['moderator', 'regional_admin'].includes(u.role) ? (
                             <div className="flex flex-wrap gap-1">
                               {(u.locationRoleAssignments || [])
-                                .filter((a) => a.roleKey === 'moderator')
+                                .filter((a) => a.roleKey === u.role)
                                 .map((a) => (
                                   <Link
                                     key={a.id}
                                     href={`/locations/${a.location?.slug || a.locationId}`}
                                     className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
-                                    title={t('manageAtLocation')}
+                                    title={u.role === 'moderator' ? t('manageAtLocation') : undefined}
                                   >
                                     {a.location?.name || `#${a.locationId}`}
                                   </Link>
                                 ))}
-                              {(u.locationRoleAssignments || []).filter((a) => a.roleKey === 'moderator').length === 0 && (
+                              {!u.locationRoleAssignments?.some((a) => a.roleKey === u.role) && (
                                 <span className="text-xs text-amber-600 italic">{t('noLocation')}</span>
                               )}
                             </div>

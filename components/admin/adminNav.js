@@ -77,6 +77,7 @@ export const adminNavSections = [
     label: 'Locations',
     items: [
       { href: '/admin/locations', label: 'Locations', icon: MapPinIcon, roles: STAFF_ROLES, translationKey: 'manage_locations' },
+      { href: '/admin/regional', label: 'Regional Admins', icon: UserGroupIcon, roles: ADMIN_ROLES },
       { href: '/admin/geo', label: 'Geo & Countries', icon: GlobeEuropeAfricaIcon, roles: ADMIN_ROLES, translationKey: 'geo_countries', descriptionKey: 'geo_countries_description' },
       { href: '/admin/ip-rules', label: 'IP Rules', icon: ShieldExclamationIcon, roles: ADMIN_ROLES },
     ],

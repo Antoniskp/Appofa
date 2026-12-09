@@ -5,7 +5,7 @@ import { editorialPreview } from '@/lib/utils/editorialPreview';
 import { ImageCard, ImageTopCard } from '@/components/ui/Card';
 import Badge, { TypeBadge } from '@/components/ui/Badge';
 import { TruncatedTextTooltip } from '@/components/ui/Tooltip';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import { FilmIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
 import UserAvatar from '@/components/user/UserAvatar';
@@ -76,9 +76,7 @@ export default function ArticleCard({ article, variant = 'grid', imageSizes }) {
   const createdAt = new Date(article.createdAt);
   const formattedDate = createdAt.toLocaleDateString('el-GR');
   const formattedTime = createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const articleHref = article.type === 'news'
-    ? `/news/${idSlug(article.id, article.title)}`
-    : `/articles/${idSlug(article.id, article.title)}`;
+  const articleHref = editorialPath(article);
 
   const isVideoArticle =
     isVideoProvider(article.sourceProvider) &&

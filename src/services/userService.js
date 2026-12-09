@@ -80,7 +80,7 @@ class ServiceError extends Error {
 
 async function buildUserStats(where = { claimStatus: null }) {
   const totalUsers = await User.count({ where });
-  const roles = ['admin', 'moderator', 'editor', 'viewer'];
+  const roles = ['admin', 'regional_admin', 'moderator', 'editor', 'viewer'];
   const counts = await User.findAll({
     attributes: [
       'role',
@@ -104,7 +104,7 @@ async function buildUserStats(where = { claimStatus: null }) {
 }
 
 function buildUserStatsFromList(users = []) {
-  const byRole = { admin: 0, moderator: 0, editor: 0, viewer: 0 };
+  const byRole = { admin: 0, regional_admin: 0, moderator: 0, editor: 0, viewer: 0 };
   users.forEach((user) => {
     if (byRole[user.role] !== undefined) {
       byRole[user.role] += 1;
@@ -130,7 +130,7 @@ async function getModeratorScopeLocationIds(moderatorUserId) {
 async function getUserStatsForModeratorScope(moderatorUserId) {
   const manageableLocationIds = await getModeratorScopeLocationIds(moderatorUserId);
   if (manageableLocationIds.length === 0) {
-    return { total: 0, byRole: { admin: 0, moderator: 0, editor: 0, viewer: 0 } };
+    return buildUserStatsFromList();
   }
 
   const users = await User.findAll({
@@ -878,6 +878,9 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
     }
 
     if (actingUser.role === 'moderator') {
+      if (['admin', 'regional_admin'].includes(user.role)) {
+        throw new ServiceError(403, 'Only full admins can change this account’s role.');
+      }
       const targetManagedLocationId = role === 'moderator' ? validatedModeratorLocationId : user.homeLocationId;
 
       if (!targetManagedLocationId || !moderatorManageableLocationIds.includes(Number(targetManagedLocationId))) {
@@ -934,6 +937,13 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
     // Update the user's global role (homeLocationId is NOT changed for moderator assignments)
     user.role = role;
     await user.save({ transaction });
+
+    if (previousRole === 'regional_admin') {
+      await UserLocationRole.destroy({
+        where: { userId: user.id, roleKey: 'regional_admin' },
+        transaction,
+      });
+    }
 
     // Upsert the UserLocationRole record for moderator assignments
     let assignmentCreated = false;

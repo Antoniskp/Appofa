@@ -1,9 +1,8 @@
 import { metaDescription } from '@/lib/utils/editorialPreview';
 import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
 import NewsDetailClient from './NewsDetailClient';
-import { idSlug } from '@/lib/utils/slugify';
-
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+import { editorialPath } from '@/lib/utils/editorialPath';
+import { getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -14,30 +13,13 @@ function absoluteImageUrl(url) {
   }
 }
 
-async function fetchArticle(id) {
-  try {
-    const numericId = parseInt(id, 10);
-    if (!numericId) return null;
-    const res = await fetch(`${API_URL}/api/articles/${numericId}`, {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.article || null;
-  } catch {
-    return null;
-  }
-}
-
 export async function generateMetadata({ params }) {
-  const { id } = await params;
-  const article = await fetchArticle(id);
+  const { article, restricted } = await getEditorialArticle(params);
   if (!article) {
-    return { title: 'Είδηση' };
+    return { title: 'Είδηση', ...(restricted && { robots: { index: false, follow: true } }) };
   }
 
-  const slug = idSlug(article.id, article.title);
-  const canonicalUrl = `${SITE_URL}/news/${slug}`;
+  const canonicalUrl = SITE_URL + editorialPath(article);
   const image = absoluteImageUrl(article.bannerImageUrl);
   const description = metaDescription(article);
 
@@ -63,9 +45,9 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function NewsDetailPage({ params }) {
-  const { id } = await params;
-  const article = await fetchArticle(id);
+export default async function NewsDetailPage({ params, searchParams }) {
+  const article = await getCanonicalEditorialArticle('news', params, searchParams);
+  const canonicalUrl = article && SITE_URL + editorialPath(article);
 
   const jsonLd = article
     ? {
@@ -79,10 +61,10 @@ export default async function NewsDetailPage({ params }) {
         author: !article.hideAuthor && article.author?.username
           ? { '@type': 'Person', name: article.author.username }
           : undefined,
-        url: `${SITE_URL}/news/${idSlug(article.id, article.title)}`,
+        url: canonicalUrl,
         mainEntityOfPage: {
           '@type': 'WebPage',
-          '@id': `${SITE_URL}/news/${idSlug(article.id, article.title)}`,
+          '@id': canonicalUrl,
         },
       }
     : null;

@@ -1,5 +1,6 @@
 import { idSlug } from '@/lib/utils/slugify';
 import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
+import { editorialPath } from '@/lib/utils/editorialPath';
 
 import { SITE_URL } from '@/lib/seo';
 
@@ -41,6 +42,8 @@ const STATIC_ROUTES = [
   { url: '/education/ai', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/education/digital-tools', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/price-comparison', priority: 0.6, changeFrequency: 'weekly' },
+  { url: '/price-comparison/energy', priority: 0.6, changeFrequency: 'weekly' },
+  { url: '/price-comparison/telecom', priority: 0.6, changeFrequency: 'weekly' },
   { url: '/car-transfer', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/boat-transfer', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/property-transfer', priority: 0.6, changeFrequency: 'monthly' },
@@ -102,7 +105,7 @@ export default async function sitemap() {
     fetchPages('/api/articles?status=published', (json) => json?.data?.articles),
     fetchPages('/api/polls', (json) => json?.data),
     fetchPages('/api/suggestions', (json) => json?.data),
-    fetchPages('/api/organizations', (json) => json?.data?.organizations),
+    fetchPages('/api/organizations?publicOnly=true', (json) => json?.data?.organizations),
     fetchPages('/api/persons', (json) => json?.data?.profiles),
     fetchPages('/api/locations', (json) => json?.locations),
     fetchPages('/api/positions/sitemap', (json) => json?.data?.positions),
@@ -114,16 +117,12 @@ export default async function sitemap() {
     priority,
   }));
 
-  const articleEntries = articles.map((article) => {
-    const basePath = { news: '/news', video: '/videos' }[article.type] || '/articles';
-    const slug = idSlug(article.id, article.title);
-    return {
-      url: `${SITE_URL}${basePath}/${slug}`,
-      ...lastModified(article),
-      changeFrequency: 'weekly',
-      priority: 0.6,
-    };
-  });
+  const articleEntries = articles.map((article) => ({
+    url: SITE_URL + editorialPath(article),
+    ...lastModified(article),
+    changeFrequency: 'weekly',
+    priority: 0.6,
+  }));
 
   const pollEntries = polls.map((poll) => ({
     url: `${SITE_URL}/polls/${idSlug(poll.id, poll.title)}`,
@@ -140,7 +139,7 @@ export default async function sitemap() {
   }));
 
   const organizationEntries = organizations
-    .filter((organization) => organization.slug)
+    .filter((organization) => organization.slug && organization.isPublic !== false)
     .map((organization) => ({
       url: `${SITE_URL}/organizations/${organization.slug}`,
       ...lastModified(organization),

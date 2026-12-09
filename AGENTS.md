@@ -13,3 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Make and verify changes locally. Leave them unstaged for the user to review, commit, and push through the GitHub app.
 
 Only stage changes, create commits, push branches, open or merge pull requests, or deploy if the user explicitly requests that action for the current task.
+
+## Find the relevant code
+
+Start with the [quick troubleshooting guide](doc/VISUAL_APP_MAP.md#quick-troubleshooting-guide) for entry points and focused tests. Search the relevant source paths first and widen the search when the request flow or test results point elsewhere.

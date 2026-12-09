@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
 const { LocationEvent, Location } = require('../../models');
 const { getDescendantLocationIds } = require('../../utils/locationUtils');
-const { canManage } = require('../locationEventPermissions');
+const { canManage } = require('../locationManagementPermissions');
 const { EVENT_CATEGORIES, OBSERVANCE_CATEGORIES } = require('../../../lib/calendar/categories');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 

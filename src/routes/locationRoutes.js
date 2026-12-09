@@ -5,6 +5,7 @@ const improvements = require('../controllers/locationImprovementController');
 const locationSectionController = require('../controllers/locationSectionController');
 const locationRoleController = require('../controllers/locationRoleController');
 const locationPlatformRoleController = require('../controllers/locationPlatformRoleController');
+const regionalAdminController = require('../controllers/regionalAdminController');
 const locationElectionController = require('../controllers/locationElectionController');
 const electoralDistrictController = require('../controllers/electoralDistrictController');
 const authMiddleware = require('../middleware/auth');
@@ -13,6 +14,12 @@ const checkRole = require('../middleware/checkRole');
 const { apiLimiter, uploadLimiter, createLimiter } = require('../middleware/rateLimiter');
 const { locationImageUpload } = require('../middleware/upload');
 const csrfProtection = require('../middleware/csrfProtection');
+const { REGIONAL_ADMIN } = require('../services/locationManagementPermissions');
+
+const sectionStaff = checkRole('admin', 'moderator', REGIONAL_ADMIN);
+const regionalAdminCsrf = (req, res, next) => req.user.role === REGIONAL_ADMIN
+  ? csrfProtection(req, res, next)
+  : next();
 
 // Public routes
 router.get('/:locationId/improvements', optionalAuthMiddleware, apiLimiter, improvements.list);
@@ -28,6 +35,7 @@ router.put('/cameras/:sectionId/:index/status', apiLimiter, authMiddleware, loca
 router.post('/requests', apiLimiter, authMiddleware, locationController.createLocationRequest);
 router.get('/requests', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationController.getLocationRequests);
 router.put('/requests/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationController.updateLocationRequest);
+router.get('/regional-admin', apiLimiter, authMiddleware, checkRole(REGIONAL_ADMIN), regionalAdminController.list);
 
 // Protected routes - require authentication
 router.post('/link', apiLimiter, authMiddleware, locationController.linkLocation);
@@ -41,19 +49,20 @@ router.get('/:entity_type/:entity_id/locations', locationController.getEntityLoc
 // Public: list published sections (optionalAuth so moderators can also see drafts)
 router.get('/:locationId/sections', optionalAuthMiddleware, apiLimiter, locationSectionController.getSections);
 // Moderator/Admin: create, update, delete, reorder
-router.post('/:locationId/sections', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationSectionController.createSection);
-router.put('/:locationId/sections/reorder', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationSectionController.reorderSections);
-router.put('/:locationId/sections/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationSectionController.updateSection);
-router.delete('/:locationId/sections/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationSectionController.deleteSection);
+router.post('/:locationId/sections', apiLimiter, authMiddleware, sectionStaff, regionalAdminCsrf, locationSectionController.createSection);
+router.put('/:locationId/sections/reorder', apiLimiter, authMiddleware, sectionStaff, regionalAdminCsrf, locationSectionController.reorderSections);
+router.put('/:locationId/sections/:id', apiLimiter, authMiddleware, sectionStaff, regionalAdminCsrf, locationSectionController.updateSection);
+router.delete('/:locationId/sections/:id', apiLimiter, authMiddleware, sectionStaff, regionalAdminCsrf, locationSectionController.deleteSection);
 
 // Location roles routes
 router.get('/:locationId/roles', optionalAuthMiddleware, apiLimiter, locationRoleController.getRoles);
 router.put('/:locationId/roles', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, locationRoleController.upsertRoles);
 
-// Platform role assignment routes (admin or in-scope moderator) — manages UserLocationRole join table
-router.get('/:locationId/platform-roles', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationPlatformRoleController.listAssignments);
-router.post('/:locationId/platform-roles', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, locationPlatformRoleController.addAssignment);
-router.delete('/:locationId/platform-roles/:assignmentId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, locationPlatformRoleController.removeAssignment);
+// The controller enforces which assignment types and locations each role can manage.
+const platformRoleStaff = checkRole('admin', 'moderator', REGIONAL_ADMIN);
+router.get('/:locationId/platform-roles', apiLimiter, authMiddleware, platformRoleStaff, locationPlatformRoleController.listAssignments);
+router.post('/:locationId/platform-roles', apiLimiter, authMiddleware, platformRoleStaff, csrfProtection, locationPlatformRoleController.addAssignment);
+router.delete('/:locationId/platform-roles/:assignmentId', apiLimiter, authMiddleware, platformRoleStaff, csrfProtection, locationPlatformRoleController.removeAssignment);
 router.get('/:locationId/elections', optionalAuthMiddleware, apiLimiter, locationElectionController.getElections);
 router.post('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware, csrfProtection, locationElectionController.castVote);
 router.delete('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware, csrfProtection, locationElectionController.removeVote);

@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import { EditorialHeadline, EditorialLead } from '@/components/articles/EditorialStories';
 import HomepageSection from '@/components/HomepageSection';
+import { getNewsCategoryHref } from '@/lib/utils/newsCategories';
 
 function StoryList({ stories, label, href }) {
   return (
@@ -58,7 +59,7 @@ export default function HomeEditorial({ analysis, news, greekNews, worldNews, ar
           {groups.length > 0 && (
             <div className="grid min-w-0 gap-4 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
               {groups.map(({ category, label, stories }) => (
-                <StoryList key={category || 'latest'} label={label} href={category && `/news?${new URLSearchParams({ category })}`} stories={stories} />
+                <StoryList key={category || 'latest'} label={label} href={category && getNewsCategoryHref(category)} stories={stories} />
               ))}
             </div>
           )}

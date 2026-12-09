@@ -181,7 +181,7 @@ async function createRegistration(userId, data) {
     {
       where: {
         id: userId,
-        role: { [Op.notIn]: ['admin', 'moderator', 'editor'] },
+        role: { [Op.notIn]: ['admin', 'regional_admin', 'moderator', 'editor'] },
       },
     }
   );

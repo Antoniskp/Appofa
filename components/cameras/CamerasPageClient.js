@@ -313,7 +313,7 @@ function CameraLocationGroup({
   );
 }
 
-export default function CamerasPageClient() {
+export default function CamerasPageClient({ initialCameras = null }) {
   const t = useTranslations('cameras');
   const { user } = useAuth();
   const [view, setView] = useState('list');
@@ -327,8 +327,8 @@ export default function CamerasPageClient() {
   const [cameraStatusFilter, setCameraStatusFilter] = useState('all');
   const {
     data: cameras,
-    loading,
-    error,
+    loading: isFetching,
+    error: requestError,
     refetch,
   } = useAsyncData(
     async () => {
@@ -339,8 +339,10 @@ export default function CamerasPageClient() {
       return response.cameras || [];
     },
     [],
-    { initialData: [] }
+    { initialData: initialCameras, initialLoading: !initialCameras }
   );
+  const loading = isFetching && !cameras;
+  const error = cameras ? null : requestError;
   const allCameras = useMemo(
     () => (cameras || []).map((camera) => (
       Object.prototype.hasOwnProperty.call(statusOverrides, camera.id)
@@ -454,6 +456,7 @@ export default function CamerasPageClient() {
             <h1 className="text-2xl font-bold tracking-tight text-gray-950 sm:text-3xl">{t('title')}</h1>
             {!loading && !error && <p className="text-sm text-gray-600" aria-live="polite">{t('camera_results_count', { shown: filteredCameras.length, total: allCameras.length })}</p>}
           </div>
+          <p className="mt-2 text-sm text-gray-600">{t('subtitle')}</p>
               <div className="mt-4 grid gap-3 grid-cols-[minmax(0,1fr)_130px] sm:grid-cols-[minmax(0,1fr)_220px]">
                 <label className="block text-sm font-medium text-gray-700">
                   <span className="inline-flex items-center gap-1.5">

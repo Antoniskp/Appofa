@@ -39,9 +39,10 @@ const getDescendantLocationIds = async (rootId, includeSelf = false, transaction
  * Collect the ancestor location IDs for a given location (walking up parent_id).
  * @param {number|string} locationId
  * @param {boolean} includeSelf
+ * @param {object} [transaction]
  * @returns {Promise<number[]>}
  */
-const getAncestorLocationIds = async (locationId, includeSelf = false) => {
+const getAncestorLocationIds = async (locationId, includeSelf = false, transaction) => {
   if (locationId === null || locationId === undefined) {
     return [];
   }
@@ -55,7 +56,7 @@ const getAncestorLocationIds = async (locationId, includeSelf = false) => {
   let currentId = parsedLocationId;
 
   while (currentId) {
-    const location = await Location.findByPk(currentId, { attributes: ['id', 'parent_id'] });
+    const location = await Location.findByPk(currentId, { attributes: ['id', 'parent_id'], transaction });
     if (!location || !location.parent_id) break;
     ancestorIds.push(location.parent_id);
     currentId = location.parent_id;

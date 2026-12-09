@@ -1,6 +1,6 @@
-const SITE_URL = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://appofasi.gr';
+import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+
 const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/images/branding/news default.png`;
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -27,6 +27,9 @@ async function fetchOrganization(slug) {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const organization = await fetchOrganization(slug);
+  if (organization?.isPublic === false) {
+    return { title: organization.name, robots: { index: false, follow: true } };
+  }
   if (!organization) {
     return {
       title: 'Οργάνωση',
@@ -65,7 +68,7 @@ export default async function OrganizationLayout({ children, params }) {
   const organization = await fetchOrganization(slug);
   const canonicalUrl = organization ? `${SITE_URL}/organizations/${organization.slug || slug}` : null;
 
-  const jsonLd = organization
+  const jsonLd = organization && organization.isPublic !== false
     ? {
         '@context': 'https://schema.org',
         '@type': 'Organization',
@@ -86,7 +89,7 @@ export default async function OrganizationLayout({ children, params }) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
       {children}

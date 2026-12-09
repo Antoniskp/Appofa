@@ -89,7 +89,7 @@ export function usePermissions() {
   
   // General admin access
   const canAccessAdmin = () => {
-    return user && (user.role === 'admin' || user.role === 'moderator');
+    return ['admin', 'moderator', 'regional_admin'].includes(user?.role);
   };
   
   return {

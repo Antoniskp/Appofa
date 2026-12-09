@@ -19,12 +19,14 @@ const shortcutPaths = ['/admin/users', '/admin/articles', '/admin/communications
 function AdminDashboardContent() {
   const t = useTranslations('adminWorkspace');
   const tAdmin = useTranslations('admin');
+  const tRegional = useTranslations('regionalAdmin');
   const { user } = useAuth();
   const quickActions = getVisibleAdminNavItems(user?.role).filter(({ href }) => shortcutPaths.includes(href));
   const [userStats, setUserStats] = useState({
     total: 0,
     byRole: {
       admin: 0,
+      regional_admin: 0,
       moderator: 0,
       editor: 0,
       viewer: 0,
@@ -72,7 +74,7 @@ function AdminDashboardContent() {
           {statsError && <p role="alert" className="mb-3 text-red-700">{t('unavailable')} <button onClick={retryStats} className="underline">{t('retry')}</button></p>}
           {statsLoading && <p role="status">{t('loading')}</p>}
           <Link href="/admin/users" className="block mb-8 group">
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-6">
               <StatsCard
                 title={tAdmin('total_users')}
                 value={statsLoading || statsError ? '—' : userStats.total}
@@ -81,6 +83,11 @@ function AdminDashboardContent() {
               <StatsCard
                 title={tAdmin('admins')}
                 value={statsLoading || statsError ? '—' : userStats.byRole.admin}
+                icon={ShieldCheckIcon}
+              />
+              <StatsCard
+                title={tRegional('regionalAdmins')}
+                value={statsLoading || statsError ? '—' : userStats.byRole.regional_admin || 0}
                 icon={ShieldCheckIcon}
               />
               <StatsCard

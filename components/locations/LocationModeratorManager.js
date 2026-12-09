@@ -1,21 +1,8 @@
 'use client';
 
-/**
- * LocationModeratorManager
- *
- * Admin-only component for managing platform-level moderator assignments for a
- * specific location.  Displayed in the LocationEditForm so that the location
- * page is the primary place to manage who moderates each location.
- *
- * Features:
- * - Lists currently assigned moderators as removable chips
- * - Allows searching for users to add as moderators
- * - Only valid users (home location ancestor-chain) can be added (validated server-side)
- * - Removing the last assignment automatically demotes the user's global role
- */
-
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import {
   UserCircleIcon,
   MagnifyingGlassIcon,
@@ -39,11 +26,12 @@ function formatName(user) {
 // ---------------------------------------------------------------------------
 // User search picker (re-used from LocationRoleManager pattern)
 // ---------------------------------------------------------------------------
-function UserSearchPicker({ onSelect, onClose }) {
+function UserSearchPicker({ onSelect, onClose, regional, delegateId }) {
+  const t = useTranslations('regionalAdmin');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const debounceRef = useRef(null);
+  const [searchError, setSearchError] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -51,25 +39,30 @@ function UserSearchPicker({ onSelect, onClose }) {
   }, []);
 
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setSearching(true);
+    if (!query.trim()) return;
+    let active = true;
+    const timer = setTimeout(async () => {
       try {
-        const res = await authAPI.getAdminUsers({ search: query, limit: 8, placeholder: 'false' }).catch(() => null);
-        const items = res?.data?.users || [];
-        setResults(items);
+        const res = delegateId
+          ? await authAPI.searchUsers({ search: query.trim(), limit: 20 })
+          : await authAPI.getAdminUsers({ search: query, limit: regional ? 25 : 8, placeholder: 'false' });
+        const items = res.data?.users || [];
+        if (active) {
+          setResults(items.filter(user => delegateId
+            ? user.id !== delegateId
+            : !regional || ['viewer', 'regional_admin'].includes(user.role)));
+        }
       } catch {
-        // ignore
+        if (active) setSearchError(true);
       } finally {
-        setSearching(false);
+        if (active) setSearching(false);
       }
     }, 300);
-    return () => clearTimeout(debounceRef.current);
-  }, [query]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, regional, delegateId]);
 
   return (
     <div className="border border-gray-200 rounded-lg bg-white shadow-sm p-3 mt-2">
@@ -80,8 +73,14 @@ function UserSearchPicker({ onSelect, onClose }) {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Αναζήτηση χρήστη..."
+            onChange={(e) => {
+              setResults([]);
+              setSearchError(false);
+              setSearching(Boolean(e.target.value.trim()));
+              setQuery(e.target.value);
+            }}
+            placeholder={t('searchAccounts')}
+            aria-label={t('searchAccounts')}
             className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -89,18 +88,19 @@ function UserSearchPicker({ onSelect, onClose }) {
           type="button"
           onClick={onClose}
           className="p-1.5 text-gray-400 hover:text-gray-600 rounded"
-          aria-label="Κλείσιμο"
+          aria-label={t('close')}
         >
           <XMarkIcon className="h-4 w-4" />
         </button>
       </div>
 
       {searching && (
-        <p className="text-xs text-gray-400 px-1 py-1">Αναζήτηση...</p>
+        <p className="text-xs text-gray-600 px-1 py-1" role="status">{t('searching')}</p>
       )}
 
-      {!searching && query.trim() && results.length === 0 && (
-        <p className="text-xs text-gray-400 px-1 py-1">Δεν βρέθηκαν χρήστες.</p>
+      {searchError && <p className="text-xs text-red-700 px-1 py-1" role="alert">{t('loadError')}</p>}
+      {!searching && !searchError && query.trim() && results.length === 0 && (
+        <p className="text-xs text-gray-600 px-1 py-1">{t('noAccounts')}</p>
       )}
 
       {results.length > 0 && (
@@ -140,27 +140,32 @@ function UserSearchPicker({ onSelect, onClose }) {
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
-export default function LocationModeratorManager({ locationId }) {
+export default function LocationModeratorManager({ locationId, roleKey = 'moderator', delegateId }) {
+  const t = useTranslations('regionalAdmin');
+  const regional = roleKey === 'regional_admin';
   const { success: toastSuccess, error: toastError } = useToast();
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showPicker, setShowPicker] = useState(false);
   const [removingId, setRemovingId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     if (!locationId) return;
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await locationPlatformRoleAPI.listAssignments(locationId);
       if (res.success) {
-        setAssignments(res.assignments.filter((a) => a.roleKey === 'moderator'));
+        setAssignments(res.assignments.filter((a) => a.roleKey === roleKey));
       }
     } catch {
-      // silent — component may be outside admin context
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [locationId]);
+  }, [locationId, roleKey]);
 
   useEffect(() => {
     load();
@@ -168,14 +173,17 @@ export default function LocationModeratorManager({ locationId }) {
 
   const handleAdd = async (user) => {
     setShowPicker(false);
+    setAdding(true);
     try {
-      const res = await locationPlatformRoleAPI.addAssignment(locationId, user.id, 'moderator');
+      const res = await locationPlatformRoleAPI.addAssignment(locationId, user.id, roleKey);
       if (res.success) {
-        toastSuccess('Ο συντονιστής προστέθηκε!');
+        toastSuccess(t('assigned'));
         setAssignments((prev) => [...prev, res.assignment]);
       }
     } catch (err) {
-      toastError(err.message || 'Αποτυχία προσθήκης συντονιστή.');
+      toastError(err.message || t('assignmentError'));
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -184,11 +192,11 @@ export default function LocationModeratorManager({ locationId }) {
     try {
       const res = await locationPlatformRoleAPI.removeAssignment(locationId, assignment.id);
       if (res.success) {
-        toastSuccess('Η ανάθεση αφαιρέθηκε.');
+        toastSuccess(t('revoked'));
         setAssignments((prev) => prev.filter((a) => a.id !== assignment.id));
       }
     } catch (err) {
-      toastError(err.message || 'Αποτυχία αφαιρέσης ανάθεσης.');
+      toastError(err.message || t('assignmentError'));
     } finally {
       setRemovingId(null);
     }
@@ -200,29 +208,32 @@ export default function LocationModeratorManager({ locationId }) {
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
           <ShieldCheckIcon className="h-4 w-4 text-blue-500" />
-          Συντονιστές τοποθεσίας
+          {t(regional ? 'regionalAdmins' : 'moderators')}
         </div>
         <button
           type="button"
+          disabled={loading || loadError || adding}
           onClick={() => setShowPicker((v) => !v)}
           className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 px-2 py-1 rounded-md hover:bg-blue-50 transition-colors"
         >
           <PlusIcon className="h-3.5 w-3.5" />
-          Προσθήκη
+          {t('add')}
         </button>
       </div>
 
       {/* Search picker */}
       {showPicker && (
-        <UserSearchPicker onSelect={handleAdd} onClose={() => setShowPicker(false)} />
+        <UserSearchPicker regional={regional} delegateId={delegateId} onSelect={handleAdd} onClose={() => setShowPicker(false)} />
       )}
 
       {/* List */}
       {loading ? (
-        <p className="text-xs text-gray-400">Φόρτωση...</p>
+        <p className="text-xs text-gray-600">{t('loading')}</p>
+      ) : loadError ? (
+        <p className="text-sm text-red-700" role="alert">{t('loadError')} <button type="button" className="underline" onClick={load}>{t('retry')}</button></p>
       ) : assignments.length === 0 ? (
         <p className="text-xs text-gray-400 italic">
-          Δεν υπάρχουν ανατεθειμένοι συντονιστές γι&apos; αυτήν την τοποθεσία.
+          {t('noAssignments')}
         </p>
       ) : (
         <ul className="flex flex-wrap gap-2 mt-1">
@@ -248,15 +259,15 @@ export default function LocationModeratorManager({ locationId }) {
                   <span className="text-blue-500 font-normal ml-1">@{a.user.username}</span>
                 )}
               </span>
-              <button
+              {a.userId !== delegateId && <button
                 type="button"
-                disabled={removingId === a.id}
+                disabled={removingId !== null}
                 onClick={() => handleRemove(a)}
                 className="ml-0.5 text-blue-400 hover:text-red-500 rounded-full p-0.5 disabled:opacity-40 transition-colors"
-                aria-label={`Αφαίρεση ${formatName(a.user)}`}
+                aria-label={t('removeAccount', { name: formatName(a.user) })}
               >
                 <XMarkIcon className="h-3.5 w-3.5" />
-              </button>
+              </button>}
             </li>
           ))}
         </ul>

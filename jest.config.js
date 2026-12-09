@@ -7,6 +7,8 @@ const createJestConfig = nextJest({
 const customJestConfig = {
   testEnvironment: 'node',
   testMatch: ['**/__tests__/**/*.test.js'],
+  // Local review builds can contain source copies with their own tests and mocks.
+  modulePathIgnorePatterns: ['<rootDir>/\\.next(?:-[A-Za-z0-9_-]+)?/'],
   setupFiles: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',

@@ -17,7 +17,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import RichArticleContent from '@/components/RichArticleContent';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import { TooltipIconButton } from '@/components/ui/Tooltip';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath, matchesEditorialPath } from '@/lib/utils/editorialPath';
 import VideoEmbed from '@/components/articles/VideoEmbed';
 import ReportButton from '@/components/ReportButton';
 import ShareModal from '@/components/ui/ShareModal';
@@ -146,19 +146,9 @@ export default function ArticleDetailPage({ initialArticle = null }) {
       commentsEnabled: article.commentsEnabled !== false,
       commentsLocked: article.commentsLocked === true,
     });
-    const isVideoType = article.type === 'video';
-    const isOnVideosPath = pathname?.startsWith('/videos/');
-    let basePath;
-    if (article.type === 'news') {
-      basePath = '/news';
-    } else if (isVideoType && isOnVideosPath) {
-      basePath = '/videos';
-    } else {
-      basePath = '/articles';
-    }
-    const canonical = idSlug(article.id, article.title);
-    if (params.id !== canonical) {
-      router.replace(`${basePath}/${canonical}${window.location.hash}`);
+    const canonical = editorialPath(article);
+    if (pathname && Number(article.id) === parseInt(params.id, 10) && !matchesEditorialPath(pathname, canonical)) {
+      router.replace(`${canonical}${window.location.search}${window.location.hash}`);
     }
   }, [article, params.id, router, pathname]);
 

@@ -40,7 +40,7 @@ describe('Admin registered-user list and counts', () => {
     const result = await service.getAdminUsers(admin.id, 'admin', { search: 'real', role: 'viewer', page: 99, limit: 1 });
     expect(result.pagination.currentPage).toBe(1);
     expect(result.pagination.totalItems).toBe(1);
-    expect(result.stats).toEqual({ total: 1, byRole: { admin: 0, moderator: 0, editor: 0, viewer: 1 } });
+    expect(result.stats).toEqual({ total: 1, byRole: { admin: 0, regional_admin: 0, moderator: 0, editor: 0, viewer: 1 } });
     expect(result.users[0].username).toBe('realviewer');
   });
   test('moderator statistics cover their full scope, not just the current page', async () => {

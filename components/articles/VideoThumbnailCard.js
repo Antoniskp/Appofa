@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import { useFormatter, useTranslations } from 'next-intl';
 
@@ -71,7 +71,7 @@ export default function VideoThumbnailCard({ article, variant }) {
     ? [sourceMeta?.thumbnailUrl, cover].find(src => src && !failedThumbnails.includes(src))
     : sourceMeta?.thumbnailUrl;
   const authorName = sourceMeta?.authorName || author?.username || null;
-  const articleHref = `/videos/${idSlug(id, title)}`;
+  const articleHref = editorialPath({ id, title, type: 'video' });
   const date = new Date(createdAt);
   const hasDate = createdAt && Number.isFinite(date.getTime());
 

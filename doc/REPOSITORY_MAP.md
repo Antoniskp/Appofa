@@ -32,7 +32,7 @@ This instruction is permanent and must never be removed.
 
 ### Homepage reliability and browser journeys
 
-- `app/page.js`: server entry using `lib/api/homepage-server.js` to request only public articles, news, videos and locations, with a bounded timeout and no cookie forwarding or cache.
+- `app/page.js`: defines homepage metadata and renders `HomePageClient`. The client loads `/api/homepage` through `hooks/useHomepageData.js` and `lib/api/homepage.js`.
 - `components/home/HomePageClient.js`: client composition and section retry controls; `ManifestSupporters.js` owns supporter rendering.
 - `hooks/useHomepageData.js`: account-scoped state, partial response merging and cumulative retries; uses `useAsyncData` generation guards to ignore superseded requests.
 - `src/controllers/homepageController.js`: validates location/section parameters. `src/services/homepageService.js`: assembles partial responses and performs SQL tag aggregation. `config/homepageSections.json`: shared allowlist.

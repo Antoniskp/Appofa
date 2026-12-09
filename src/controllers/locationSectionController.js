@@ -1,6 +1,7 @@
 const { LocationSection, Location, User } = require('../models');
 const { Op } = require('sequelize');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
+const { canManage, REGIONAL_ADMIN } = require('../services/locationManagementPermissions');
 
 // ---------------------------------------------------------------------------
 // Validation helpers
@@ -170,20 +171,24 @@ const validateContent = (type, content) => {
 exports.getSections = async (req, res) => {
   try {
     const { locationId } = req.params;
-    const isModerator = req.user && ['admin', 'moderator'].includes(req.user.role);
+    res.set('Cache-Control', 'private, no-store');
+    const regionalAdmin = req.user?.role === REGIONAL_ADMIN;
 
     const location = await Location.findByPk(locationId);
     if (!location) {
       return res.status(404).json({ success: false, message: 'Location not found' });
     }
 
-    const scopeError = await ensureModeratorWithinScope(req, locationId);
+    const scopeError = regionalAdmin ? null : await ensureModeratorWithinScope(req, locationId);
     if (scopeError) {
       return res.status(scopeError.status).json({ success: false, message: scopeError.message });
     }
 
     const where = { locationId };
-    if (!isModerator) {
+    const canSeeDrafts = regionalAdmin
+      ? await canManage(req.user, locationId)
+      : ['admin', 'moderator'].includes(req.user?.role);
+    if (!canSeeDrafts) {
       where.isPublished = true;
     }
 
@@ -513,6 +518,9 @@ exports.reorderSections = async (req, res) => {
 exports.validateContent = validateContent;
 exports.isValidHttpsUrl = isValidHttpsUrl;
 const ensureModeratorWithinScope = async (req, locationId) => {
+  if (req.user?.role === REGIONAL_ADMIN) {
+    return await canManage(req.user, locationId) ? null : { status: 403, message: 'Forbidden: location outside your scope.' };
+  }
   if (!(req.user && req.user.role === 'moderator')) return null;
   const actor = await User.findByPk(req.user.id, { attributes: ['id', 'homeLocationId'] });
   if (!actor || !actor.homeLocationId) {

@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, CalendarSubscription, LocationEvent, Location, User } = require('../models');
 const { getAncestorLocationIds } = require('../utils/locationUtils');
-const { canManage } = require('../services/locationEventPermissions');
+const { canManage } = require('../services/locationManagementPermissions');
 const { listEntries, findNextEventDay } = require('../services/calendarService');
 const notificationService = require('../services/notificationService');
 const { CALENDAR_CATEGORIES, EVENT_CATEGORIES } = require('../../lib/calendar/categories');

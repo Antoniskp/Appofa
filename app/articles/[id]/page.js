@@ -2,10 +2,9 @@ import { metaDescription } from '@/lib/utils/editorialPreview';
 import { articleBannerImage } from '@/lib/utils/articleImage';
 import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
 import ArticleDetailClient from './ArticleDetailClient';
-import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import { getTranslations } from 'next-intl/server';
-
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+import { getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -16,31 +15,14 @@ function absoluteImageUrl(url) {
   }
 }
 
-async function fetchArticle(id) {
-  try {
-    const numericId = parseInt(id, 10);
-    if (!numericId) return null;
-    const res = await fetch(`${API_URL}/api/articles/${numericId}`, {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.article || null;
-  } catch {
-    return null;
-  }
-}
-
 export async function generateMetadata({ params }) {
-  const { id } = await params;
-  const tArticles = await getTranslations('articles');
-  const article = await fetchArticle(id);
+  const { article, restricted } = await getEditorialArticle(params);
   if (!article) {
-    return { title: tArticles('single_title') };
+    const t = await getTranslations('articles');
+    return { title: t('single_title'), ...(restricted && { robots: { index: false, follow: true } }) };
   }
 
-  const slug = idSlug(article.id, article.title);
-  const canonicalUrl = `${SITE_URL}/articles/${slug}`;
+  const canonicalUrl = SITE_URL + editorialPath(article);
   const image = absoluteImageUrl(article.coverImage?.variants?.articleCover?.url || articleBannerImage(article));
   const description = metaDescription(article);
 
@@ -66,9 +48,9 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function ArticleDetailPage({ params }) {
-  const { id } = await params;
-  const article = await fetchArticle(id);
+export default async function ArticleDetailPage({ params, searchParams }) {
+  const article = await getCanonicalEditorialArticle('articles', params, searchParams);
+  const canonicalUrl = article && SITE_URL + editorialPath(article);
 
   const jsonLd = article
     ? {
@@ -82,10 +64,10 @@ export default async function ArticleDetailPage({ params }) {
         author: !article.hideAuthor && article.author?.username
           ? { '@type': 'Person', name: article.author.username }
           : undefined,
-        url: `${SITE_URL}/articles/${idSlug(article.id, article.title)}`,
+        url: canonicalUrl,
         mainEntityOfPage: {
           '@type': 'WebPage',
-          '@id': `${SITE_URL}/articles/${idSlug(article.id, article.title)}`,
+          '@id': canonicalUrl,
         },
       }
     : null;

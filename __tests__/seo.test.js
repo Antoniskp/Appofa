@@ -7,6 +7,7 @@ import { generateMetadata as suggestionMetadata } from '@/app/suggestions/[id]/p
 import { generateMetadata as videoMetadata } from '@/app/videos/[id]/page';
 import { newsFeedMetadata } from '@/app/news/(feed)/news-feed';
 import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
+import { getCanonicalEditorialArticle } from '@/lib/api/editorial-server';
 
 jest.mock('@/app/news/[id]/NewsDetailClient', () => () => null);
 jest.mock('@/app/articles/[id]/ArticleDetailClient', () => () => null);
@@ -63,6 +64,49 @@ test('video metadata and the sitemap use the same detail URL', async () => {
   expect(metadata.title).toBe(video.title);
   expect(metadata.alternates.canonical).toBe(canonical);
   expect((await sitemap()).map(entry => entry.url)).toContain(canonical);
+});
+
+test('editorial aliases use one permanent redirect and retain repeated query parameters', async () => {
+  const article = { id: 42, title: 'Δημόσιες συγκοινωνίες', type: 'news' };
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true, json: async () => ({ data: { article } }),
+  });
+  const params = Promise.resolve({ id: '42-old-title' });
+  const canonical = `/news/42-${encodeURIComponent('δημόσιες-συγκοινωνίες')}`;
+  expect((await articleMetadata({ params })).alternates.canonical).toBe(SITE_URL + canonical);
+  await expect(getCanonicalEditorialArticle('articles', params, Promise.resolve({ utm_source: ['a', 'b'] })))
+    .rejects.toMatchObject({ digest: expect.stringContaining(`;${canonical}?utm_source=a&utm_source=b;308;`) });
+  for (const id of [canonical.split('/').at(-1), decodeURIComponent(canonical.split('/').at(-1))]) {
+    await expect(getCanonicalEditorialArticle('news', Promise.resolve({ id }))).resolves.toEqual(article);
+  }
+});
+
+test('a missing editorial item returns not found while a temporary API failure allows recovery', async () => {
+  global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 404 }).mockResolvedValueOnce({ ok: false, status: 503 });
+  await expect(getCanonicalEditorialArticle('articles', Promise.resolve({ id: '40' })))
+    .rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+  await expect(getCanonicalEditorialArticle('articles', Promise.resolve({ id: '41' }))).resolves.toBeNull();
+});
+
+test('the sitemap includes both price guides and only public organizations', async () => {
+  global.fetch = jest.fn(async input => {
+    const url = new URL(input);
+    if (url.pathname !== '/api/organizations') return { ok: true, json: async () => ({}) };
+    expect(url.searchParams.get('publicOnly')).toBe('true');
+    return { ok: true, json: async () => ({
+      data: { organizations: [
+        { id: 1, slug: 'public-organization', isPublic: true },
+        { id: 2, slug: 'private-organization', isPublic: false },
+      ] },
+    }) };
+  });
+  const urls = (await sitemap()).map(({ url }) => url);
+  expect(urls).toEqual(expect.arrayContaining([
+    `${SITE_URL}/organizations/public-organization`,
+    `${SITE_URL}/price-comparison/telecom`,
+    `${SITE_URL}/price-comparison/energy`,
+  ]));
+  expect(urls).not.toContain(`${SITE_URL}/organizations/private-organization`);
 });
 
 test('sitemap follows capped API pages, deduplicates and omits unknown dates', async () => {

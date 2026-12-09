@@ -46,6 +46,7 @@ export default function TopNav() {
   const tFounding = useTranslations('foundingInitiative');
   const { user, loading, logout } = useAuth();
   const { canAccessAdmin } = usePermissions();
+  const adminHref = user?.role === 'regional_admin' ? '/admin/regional' : '/admin';
   const pathname = usePathname();
   const { analysisArticlePath } = useContext(AnalysisArticleNavigationContext);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -269,9 +270,9 @@ export default function TopNav() {
       {
         id: 'admin',
         label: tNav('admin'),
-        href: '/admin',
+        href: adminHref,
         icon: <ShieldCheckIcon className="h-4 w-4" />,
-        className: isActive('/admin')
+        className: isActive(adminHref)
       }
     ] : []),
     { divider: true },
@@ -303,9 +304,9 @@ export default function TopNav() {
       {
         id: 'admin',
         label: tNav('admin'),
-        href: '/admin',
+        href: adminHref,
         icon: <ShieldCheckIcon className="h-5 w-5" />,
-        className: `text-base font-medium ${isMobileActive('/admin')}`
+        className: `text-base font-medium ${isMobileActive(adminHref)}`
       }
     ] : [])
   ];

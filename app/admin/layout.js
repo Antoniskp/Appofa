@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { AdminQueuesProvider } from '@/hooks/useAdminQueues';
 import { privatePageMetadata } from '@/lib/route-metadata';
+import RegionalAdminRedirect from '@/components/admin/RegionalAdminRedirect';
 
 const adminMetadata = privatePageMetadata('metadata.adminDashboard');
 
@@ -16,5 +17,9 @@ export async function generateMetadata(_props, parent) {
 }
 
 export default function AdminLayout({ children }) {
-  return <Suspense fallback={<div className="p-6" role="status">...</div>}><AdminQueuesProvider>{children}</AdminQueuesProvider></Suspense>;
+  return (
+    <Suspense fallback={<div className="p-6" role="status">...</div>}>
+      <RegionalAdminRedirect><AdminQueuesProvider>{children}</AdminQueuesProvider></RegionalAdminRedirect>
+    </Suspense>
+  );
 }

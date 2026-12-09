@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
-const { sequelize, Location, LocationImprovement, User, UserLocationRole } = require('../models');
-const { getAncestorLocationIds } = require('../utils/locationUtils');
+const { sequelize, Location, LocationImprovement, User } = require('../models');
+const { canManage } = require('../services/locationManagementPermissions');
 
 const FIELDS = ['description', 'name_local', 'population_override', 'wikipedia_url'];
 const KINDS = ['addition', 'correction', 'source'];
@@ -41,13 +41,6 @@ function validate(body) {
   if (body.kind === 'source' && !sourceUrl) fail(400, 'A source link is required for this contribution.');
   return { field: body.field, kind: body.kind, proposedValue, sourceUrl, note: text(body.note, 2000) };
 }
-async function canReview(user, locationId) {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  if (user.role !== 'moderator') return false;
-  const ancestors = await getAncestorLocationIds(locationId, true);
-  return !!await UserLocationRole.findOne({ where: { userId: user.id, roleKey: 'moderator', locationId: { [Op.in]: ancestors } } });
-}
 const handle = fn => async (req, res) => {
   try { await fn(req, res); }
   catch (error) {
@@ -60,7 +53,7 @@ exports.list = handle(async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   const locationId = idOf(req.params.locationId);
   if (!await Location.findByPk(locationId)) fail(404, 'Location not found.');
-  const allowed = await canReview(req.user, locationId);
+  const allowed = await canManage(req.user, locationId);
   const view = req.query.view || 'history';
   const where = { locationId };
   if (view === 'history') where.status = 'accepted';
@@ -112,7 +105,7 @@ exports.revise = handle(async (req, res) => {
 exports.review = handle(async (req, res) => {
   const locationId = idOf(req.params.locationId);
   const id = idOf(req.params.id);
-  if (!await canReview(req.user, locationId)) fail(403, 'This location is outside your review permissions.');
+  if (!await canManage(req.user, locationId)) fail(403, 'This location is outside your review permissions.');
   const { status, revision } = req.body;
   if (!['accepted', 'declined', 'needs_clarification'].includes(status)) fail(400, 'Invalid review decision.');
   const reviewNote = text(req.body.reviewNote, 2000, status !== 'accepted');

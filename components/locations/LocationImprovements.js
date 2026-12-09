@@ -148,12 +148,14 @@ export default function LocationImprovements({ location, onPublished }) {
   const t = useTranslations('locationImprovements');
   const search = useSearchParams();
   const { user } = useAuth();
-  const [view, setView] = useState(search.get('view') === 'history' ? 'history' : 'contribute');
+  const requestedView = search.get('view');
+  const [view, setView] = useState(['history', 'review'].includes(requestedView) ? requestedView : 'contribute');
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
   const { data: permissions } = useAsyncData(() => api.list(location.id, 'history'), [location.id, user?.id, user?.role]);
-  const activeView = !user && ['mine', 'review'].includes(view) ? 'contribute' : view;
+  const activeView = (view === 'mine' && !user) || (view === 'review' && !permissions?.canReview)
+    ? 'contribute' : view;
   const changeView = next => { setView(next); setEditing(null); setNotice(''); };
   return (
     <div className="space-y-6">

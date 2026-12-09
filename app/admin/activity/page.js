@@ -30,7 +30,7 @@ function ActivityLog() {
       }
       case 'voting_restriction': return t(details.blocked ? 'blocked' : 'restored');
       case 'location_role_granted':
-      case 'location_role_revoked': return t('locationAssignment', { id: details.locationId, role: details.roleKey });
+      case 'location_role_revoked': return t('locationAssignment', { id: details.locationId, role: t(`roles.${details.roleKey}`) });
       case 'removal_reviewed': return t('statusChange', { from: t(`statuses.${details.previousStatus}`), to: t(`statuses.${details.status}`) });
       case 'broadcast_sent': return t('sent', { count: details.count, audience: details.targetRole ? t(`roles.${details.targetRole}`) : t('allUsers') });
       default: return '—';

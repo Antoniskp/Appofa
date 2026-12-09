@@ -1,29 +1,12 @@
 import Link from 'next/link';
 import StaticPageLayout from '@/components/StaticPageLayout';
 import TelecomCostCalculator from './TelecomCostCalculator';
+import { pageMetadata } from '@/lib/seo';
 
-const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
-const title = 'Σύγκριση τιμών τηλεπικοινωνιών';
-const description = 'Τρέχουσες τιμές κινητής, σταθερής και internet από την ΕΕΤΤ, έλεγχος κάλυψης και υπολογισμός του συνολικού κόστους δύο προσφορών.';
+const title = 'Σύγκριση παρόχων ίντερνετ και κινητής στην Ελλάδα';
+const description = 'Βρες τιμές για ίντερνετ, σταθερή και κινητή μέσω της ΕΕΤΤ, έλεγξε την κάλυψη στη διεύθυνσή σου και σύγκρινε το συνολικό κόστος δύο προσφορών.';
 
-export const metadata = {
-  title,
-  description,
-  openGraph: {
-    title: `${title} - Απόφαση`,
-    description,
-    url: `${SITE_URL}/price-comparison/telecom`,
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary',
-    title: `${title} - Απόφαση`,
-    description,
-  },
-  alternates: {
-    canonical: `${SITE_URL}/price-comparison/telecom`,
-  },
-};
+export const metadata = pageMetadata(title, description, '/price-comparison/telecom');
 
 const eettComparison = 'https://www.eett.gr/online-efarmoges/efarmoges-gia-katanalotes/eett-360o-sygkrisi-timon-tilepikoinoniakon-programmaton-kai-tachydromikon-ypiresion/';
 const coverageMap = 'https://www.gov.gr/ipiresies/polites-kai-kathemerinoteta/telepikoinonies/khartes-euruzonikotetas';
@@ -59,8 +42,6 @@ export default function TelecomPriceComparisonPage() {
       maxWidth="max-w-5xl"
       breadcrumb={
         <>
-          <Link href="/pages" className="hover:underline">Σελίδες</Link>
-          {' → '}
           <Link href="/price-comparison" className="hover:underline">Σύγκριση Τιμών</Link>
           {' → '}
           <span aria-current="page" className="text-charcoal">Τηλεπικοινωνίες</span>

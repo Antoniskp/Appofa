@@ -167,7 +167,10 @@ describe('Political map homepage', () => {
     expect(editorial.querySelector('a[href="/analyses"]').textContent).toBe('Όλες οι αναλύσεις');
     expect(editorial.querySelector('a[href="/news"]').textContent).toBe('Όλες οι ειδήσεις');
     const categoryLinks = [...editorial.querySelectorAll('h3 a')];
-    expect(categoryLinks.map(link => new URL(link.href).searchParams.get('category'))).toEqual(['Ελλάδα', 'Κόσμος']);
+    expect(categoryLinks.map(link => decodeURIComponent(new URL(link.href).pathname))).toEqual([
+      '/news/category/ελλάδα',
+      '/news/category/κόσμος',
+    ]);
     expect(container.textContent.match(/Lead analysis/g)).toHaveLength(1);
 
     const polls = container.querySelector('section[aria-label="Δημοφιλείς ψηφοφορίες"]');

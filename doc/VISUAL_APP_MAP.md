@@ -6,6 +6,22 @@ Live site: https://appofasi.gr
 
 This is a visual working map of Appofa. Keep it high-level enough to navigate the app, and use `doc/REPOSITORY_MAP.md` for the exhaustive file-by-file index.
 
+## Quick troubleshooting guide
+
+| Symptom | Start here | First Jest suite under `__tests__/` |
+|---|---|---|
+| Homepage content is missing or fails to load | `components/home/HomePageClient.js` → `hooks/useHomepageData.js`. For missing data in the response, check `src/services/homepageService.js`. | `homepage-payload.test.js` |
+| A poll vote fails | `lib/api/polls.js` → `src/routes/pollRoutes.js` → `src/controllers/pollController.js` | `polls.test.js` |
+| A public title, canonical URL, or sitemap entry is wrong | The matching `app/` route’s `page.js` or `layout.js`, then `lib/seo.js`. For sitemap entries, check `app/sitemap.js`. | `seo.test.js` |
+| Sign-in sends the user to the wrong page | `app/login/page.js` and `lib/auth-context.js` | `auth-pages-redirect.test.js` |
+| A request through Next returns a 502 or 504 | `app/api/[...path]/route.js`. Match the endpoint in `src/routes/index.js` to trace it into Express. | `proxy-error-handling.test.js` |
+
+For other features, use the [feature-to-code table](#5-feature-to-code-map). Use `rg` on the listed paths or `git grep` for a repo-wide search of tracked files. Start with the focused suite and broaden verification when a change crosses shared code or affects a browser flow.
+
+```powershell
+npm run test:ci -- --runTestsByPath __tests__/polls.test.js
+```
+
 ## 1. System Map
 
 ```mermaid
