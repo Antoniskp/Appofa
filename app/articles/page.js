@@ -11,6 +11,7 @@ import { EditorialCardGrid, EditorialFeedHeader, EditorialFeedToolbar, Editorial
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
 import { useInfiniteData } from '@/hooks/useInfiniteData';
+import { useArticleCategoryCounts } from '@/hooks/useArticleCategoryCounts';
 import { useAuth } from '@/lib/auth-context';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 import LoadMoreTrigger from '@/components/ui/LoadMoreTrigger';
@@ -68,6 +69,7 @@ function ArticlesContent({ defaultType }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const type = defaultType === 'analysis' ? 'analysis' : searchParams.get('type') || defaultType;
+  const categoryCounts = useArticleCategoryCounts(type);
   const category = searchParams.get('category') || '';
   const tag = searchParams.get('tag') || '';
   const search = searchParams.get('search') || '';
@@ -102,6 +104,7 @@ function ArticlesContent({ defaultType }) {
         </EditorialFeedHeader>
         <EditorialFeedToolbar
           categories={categories}
+          categoryCounts={categoryCounts}
           category={category}
           categoryHref={value => feedHref('category', value)}
           query={search || (tag ? `#${tag}` : '')}

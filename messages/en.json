@@ -829,6 +829,7 @@
   },
   "articles": {
     "feed_search": "Search text or #tag",
+    "more_categories": "More",
     "clear_search": "Clear search",
     "more_stories": "More stories",
     "analysis": {

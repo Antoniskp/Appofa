@@ -61,7 +61,7 @@ export default function ClaimOrganizationPage({ params }) {
         website: form.website,
         supportingStatement: form.supportingStatement,
       });
-      router.push(`/organizations/${slug}?claim=submitted`);
+      router.push(`/organizations/${organization.slug}?claim=submitted`);
     } catch (claimError) {
       setSubmitError(claimError?.message || t('claim_submit_failed'));
       setSubmitting(false);
@@ -87,7 +87,7 @@ export default function ClaimOrganizationPage({ params }) {
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="app-container mx-auto max-w-2xl">
-        <Link href={`/organizations/${slug}`} className="mb-4 inline-block text-sm text-blue-600 hover:underline">
+        <Link href={`/organizations/${organization.slug}`} className="mb-4 inline-block text-sm text-blue-600 hover:underline">
           {t('back_to_organization')}
         </Link>
 

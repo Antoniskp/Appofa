@@ -7,11 +7,13 @@ import { PlusCircleIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
 import { articleAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
+import EditorialCategoryFilter from '@/components/articles/EditorialCategoryFilter';
 import VideoThumbnailCard from '@/components/articles/VideoThumbnailCard';
 import EmptyState from '@/components/ui/EmptyState';
 import SearchInput from '@/components/ui/SearchInput';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 import { useAuth } from '@/lib/auth-context';
+import { useArticleCategoryCounts } from '@/hooks/useArticleCategoryCounts';
 
 const PAGE_SIZE = 18;
 
@@ -42,8 +44,7 @@ function VideosContent() {
   const [videoKind, setVideoKind] = useState('');
   const tVideos = useTranslations('videos');
   const [locationId, setLocationId] = useState(null);
-  const [categoryCounts, setCategoryCounts] = useState({});
-  const [countsLoaded, setCountsLoaded] = useState(false);
+  const categoryCounts = useArticleCategoryCounts('video', videoKind);
 
   // Feed state
   const [videos, setVideos] = useState([]);
@@ -122,18 +123,6 @@ function VideosContent() {
     fetchPage(1, filtersRef.current, true);
   }, [search, category, locationId, videoKind, tag, fetchPage]);
 
-  /** Refresh topic counts for the selected video kind. */
-  useEffect(() => {
-    let active = true;
-    setCountsLoaded(false);
-    setCategoryCounts({});
-    articleAPI.getCategoryCounts({ type: 'video', status: 'published', videoKind })
-      .then((res) => { if (active && res?.success) setCategoryCounts(res.data.counts); })
-      .catch((err) => console.error('Failed to fetch video category counts:', err))
-      .finally(() => { if (active) setCountsLoaded(true); });
-    return () => { active = false; };
-  }, [videoKind]);
-
   /** Load next page when sentinel enters viewport */
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -208,15 +197,8 @@ function VideosContent() {
           )}
           <div>
             <p className="mb-2 text-sm font-semibold text-gray-700">{tVideos('topics')}</p>
-            <div className="flex flex-wrap gap-2">
-              {[{ value: '', label: tVideos('all_topics') }, ...videoCategoryOptions].map((topic) => (
-                <button key={topic.value} type="button" aria-pressed={category === topic.value}
-                  onClick={() => setCategory(topic.value)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${category === topic.value ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 bg-white text-gray-600 hover:border-blue-300'}`}>
-                  {topic.label}{countsLoaded && categoryCounts[topic.value] > 0 && <span className="ml-1 text-xs opacity-70">({categoryCounts[topic.value]})</span>}
-                </button>
-              ))}
-            </div>
+            <EditorialCategoryFilter categories={videoCategoryOptions} counts={categoryCounts}
+              category={category} onSelect={setCategory} allLabel={tVideos('all_topics')} showCounts />
           </div>
         </div>
 

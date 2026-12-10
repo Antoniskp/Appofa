@@ -43,9 +43,10 @@ export async function getNewsFeed({ category, search, tag, locationId, page }) {
     locationId,
   });
   const options = search || tag || locationId ? { cache: 'no-store' } : { next: { revalidate: 60 } };
-  const [response, locationResponse] = await Promise.all([
+  const [response, locationResponse, countsResponse] = await Promise.all([
     fetchPublicMetadata(path, options),
     locationId && fetchPublicMetadata(`/api/locations/${locationId}`),
+    fetchPublicMetadata('/api/articles/category-counts?type=news&status=published', { next: { revalidate: 60 } }),
   ]);
   const data = response?.data ?? null;
   if (data && page > Math.max(1, data.pagination.totalPages)) notFound();
@@ -54,5 +55,5 @@ export async function getNewsFeed({ category, search, tag, locationId, page }) {
   for (let location = locationResponse?.location; location; location = location.parent) {
     locationPath.unshift({ id: location.id, name: location.name });
   }
-  return { data, locationPath };
+  return { data, locationPath, categoryCounts: countsResponse?.data?.counts };
 }

@@ -11,7 +11,7 @@ import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth-context';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 
-export default function NewsListing({ query, categoryLabel, data, locationPath }) {
+export default function NewsListing({ query, categoryLabel, data, locationPath, categoryCounts }) {
   const router = useRouter();
   const t = useTranslations('news');
   const tCommon = useTranslations('common');
@@ -46,6 +46,7 @@ export default function NewsListing({ query, categoryLabel, data, locationPath }
       <NewsHeading category={categoryLabel} />
       <EditorialFeedToolbar
         categories={newsCategories}
+        categoryCounts={categoryCounts}
         category={category}
         categoryHref={value => getNewsCategoryHref(value, filters)}
         query={search || (tag ? `#${tag}` : '')}

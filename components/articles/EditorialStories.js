@@ -29,14 +29,14 @@ function StoryDate({ article, showTime = false }) {
   );
 }
 
-function StoryCover({ article, className, sizes, compact = false, loading }) {
+function StoryCover({ article, className, sizes, loading }) {
   const [failedSources, setFailedSources] = useState([]);
   const fallback = defaultArticleImage(article);
   const banner = articleBannerImage(article);
   const variants = article.coverImage?.variants;
   const cover = variants?.articleCover?.url || article.coverImage?.url ||
     (banner !== fallback ? banner : article.sourceMeta?.thumbnailUrl);
-  const src = [compact && variants?.thumbnail?.url, cover, variants?.thumbnail?.url, fallback]
+  const src = [cover, variants?.thumbnail?.url, fallback]
     .find(url => url && !failedSources.includes(url));
   const alt = article.bannerImageAltText || article.coverImage?.altText || '';
   const photo = src && <Image
@@ -127,16 +127,15 @@ function StoryMeta({ article, showCategory = true, showMedia = false }) {
   );
 }
 
-export function EditorialHeadline({ article, heading: Heading = 'h3', showPhoto = false, showCategory = true, showMedia = false }) {
+export function EditorialHeadline({ article, heading: Heading = 'h3', showCategory = true }) {
   return (
     <div className="flex items-start gap-3">
       <Link href={editorialPath(article)} className="group block min-h-11 min-w-0 flex-1 py-3.5">
-        <StoryMeta article={article} showCategory={showCategory} showMedia={showMedia} />
+        <StoryMeta article={article} showCategory={showCategory} />
         <Heading className="mt-1 break-words text-left font-serif text-lg font-bold leading-snug text-charcoal group-hover:text-blue-700 sm:text-xl">
           {article.title}
         </Heading>
       </Link>
-      {showPhoto && <StoryCover article={article} compact className="my-3.5 aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-sm" sizes="96px" />}
     </div>
   );
 }

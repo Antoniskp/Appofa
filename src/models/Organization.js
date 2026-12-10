@@ -16,6 +16,10 @@ const Organization = sequelize.define('Organization', {
     allowNull: false,
     unique: true,
   },
+  legacySlug: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
   type: {
     type: DataTypes.ENUM('company', 'organization', 'institution', 'school', 'university', 'party', 'block'),
     allowNull: false,
@@ -86,6 +90,7 @@ const Organization = sequelize.define('Organization', {
   timestamps: true,
   indexes: [
     { unique: true, fields: ['slug'], name: 'organization_slug_unique' },
+    { unique: true, fields: ['legacySlug'], name: 'organization_legacy_slug_unique' },
     { fields: ['type'], name: 'organization_type_index' },
     { fields: ['locationId'], name: 'organization_location_id_index' },
     { fields: ['latitude', 'longitude'], name: 'organization_coordinates_index' },

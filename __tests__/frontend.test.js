@@ -41,7 +41,16 @@ jest.mock('next/link', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children)
+    default: ({ href, children, onClick, onNavigate, prefetch, scroll, ...props }) => React.createElement('a', {
+      href, ...props,
+      onClick: event => {
+        onClick?.(event);
+        if (onNavigate && !event.defaultPrevented) {
+          event.preventDefault();
+          onNavigate();
+        }
+      },
+    }, children)
   };
 });
 
@@ -473,14 +482,18 @@ describe('Frontend smoke tests', () => {
     await act(async () => root.unmount());
   });
 
-  test('lists every news category and submits a tag search', async () => {
+  test('shows popular news categories as pills, offers the rest under More, and submits a tag search', async () => {
     useAuth.mockReturnValue(buildAuthState());
     const NewsPage = require('../app/news/(feed)/page').default;
     const NewsFeedLayout = require('../app/news/(feed)/layout').default;
     async function renderNews(query = {}) {
-      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({
-        data: { articles: [], pagination: { totalPages: 1 } },
-      }) });
+      global.fetch
+        .mockResolvedValueOnce({ ok: true, json: async () => ({
+          data: { articles: [], pagination: { totalPages: 1 } },
+        }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({
+          data: { counts: { Θάλασσα: 7, Τεχνολογία: 3, Κόσμος: 2, Ελλάδα: 1, Οικονομία: 1 } },
+        }) });
       const listing = await NewsPage({ searchParams: Promise.resolve(query) });
       return () => React.createElement(NewsFeedLayout, null, listing);
     }
@@ -489,13 +502,18 @@ describe('Frontend smoke tests', () => {
     expect(container.textContent).toContain('Όλες οι κατηγορίες');
     expect(container.textContent).toContain('Δεν υπάρχουν ειδήσεις');
 
-    const categoryMenu = container.querySelector('details');
+    const categoryGroup = container.querySelector('[aria-label="Όλες οι κατηγορίες"]');
+    const pills = ['Όλες οι κατηγορίες', 'Θάλασσα', 'Τεχνολογία', 'Κόσμος', 'Ελλάδα'];
+    expect(Array.from(categoryGroup.querySelectorAll(':scope > a'), link => link.textContent)).toEqual(pills);
+
+    const categoryMenu = categoryGroup.querySelector('details');
+    expect(categoryMenu.querySelector('summary').textContent).toBe('Περισσότερες');
     expect(categoryMenu.open).toBe(false);
     await act(async () => categoryMenu.querySelector('summary').click());
     expect(categoryMenu.open).toBe(true);
-    expect(Array.from(categoryMenu.querySelectorAll('nav a'), link => link.textContent)).toEqual([
-      'Όλες οι κατηγορίες', ...newsCategories.map(category => category.label),
-    ]);
+    expect(Array.from(categoryMenu.querySelectorAll('a'), link => link.textContent)).toEqual(
+      newsCategories.map(category => category.label).filter(label => !pills.includes(label)),
+    );
 
     const search = '#δημόσια υγεία';
     const form = container.querySelector('form[role="search"]');
@@ -507,7 +525,7 @@ describe('Frontend smoke tests', () => {
 
     const SearchResults = await renderNews({ search });
     await act(async () => root.render(React.createElement(ToastProvider, null, React.createElement(SearchResults))));
-    const [feedRequest] = global.fetch.mock.lastCall;
+    const [feedRequest] = global.fetch.mock.calls.find(([url]) => url.searchParams?.get('search') === search);
     expect(Object.fromEntries(feedRequest.searchParams)).toEqual(expect.objectContaining({
       type: 'news', status: 'published', search, page: '1',
     }));
@@ -528,8 +546,7 @@ describe('Frontend smoke tests', () => {
 
     const menu = container.querySelector('details');
     const summary = menu.querySelector('summary');
-    const categoryLink = menu.querySelector('nav a[href^="/news/category/"]');
-    categoryLink.addEventListener('click', event => event.preventDefault());
+    const categoryLink = menu.querySelector('a[href^="/news/category/"]');
 
     await act(async () => summary.click());
     await act(async () => summary.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));

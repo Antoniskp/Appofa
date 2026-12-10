@@ -212,6 +212,57 @@ describe('Organizations API', () => {
     expect(singleRes.body.data.organization.createdBy).toBeDefined();
   });
 
+  it('creates distinct, stable profile URLs from Greek organization names', async () => {
+    const create = (name, token) => request(app)
+      .post('/api/organizations')
+      .set(withCsrf(adminUser.id, adminToken, token))
+      .send({ name, type: 'organization' });
+
+    const first = await create('Σύλλογος Αθηνών', 'csrf-greek-org-first');
+    const second = await create('Σύλλογος Κρήτης', 'csrf-greek-org-second');
+    const duplicate = await create('Συλλογος Αθηνων', 'csrf-greek-org-duplicate');
+    expect([first.status, second.status, duplicate.status]).toEqual([201, 201, 201]);
+    const organizations = [first, second, duplicate].map(({ body }) => body.data.organization);
+    expect(organizations.map(({ slug }) => slug)).toEqual([
+      'syllogos-athinon', 'syllogos-kritis', 'syllogos-athinon-2',
+    ]);
+
+    const [organization] = organizations;
+    const renamed = await request(app)
+      .put(`/api/organizations/${organization.id}`)
+      .set(withCsrf(adminUser.id, adminToken, 'csrf-greek-org-rename'))
+      .send({ name: 'Νέος Σύλλογος Αθηνών' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data.organization.slug).toBe(organization.slug);
+
+    for (const { id, slug } of organizations) {
+      const profile = await request(app).get(`/api/organizations/${slug}`);
+      expect(profile.status).toBe(200);
+      expect(profile.body.data.organization.id).toBe(id);
+    }
+  });
+
+  it('resolves a legacy profile URL and reserves it when creating another organization', async () => {
+    const original = await Organization.create({
+      name: 'Παλιός Σύλλογος',
+      slug: 'palios-syllogos',
+      legacySlug: 'organization',
+      type: 'organization',
+      createdByUserId: adminUser.id,
+    });
+
+    const created = await request(app)
+      .post('/api/organizations')
+      .set(withCsrf(adminUser.id, adminToken, 'csrf-legacy-slug-reserved'))
+      .send({ name: 'Organization', type: 'organization' });
+    expect(created.status).toBe(201);
+    expect(created.body.data.organization.slug).toBe('organization-2');
+
+    const oldProfile = await request(app).get('/api/organizations/organization');
+    expect(oldProfile.status).toBe(200);
+    expect(oldProfile.body.data.organization).toMatchObject({ id: original.id, slug: original.slug });
+  });
+
   it('filters organization discovery by verification, local link, and official posts', async () => {
     const createParty = await request(app)
       .post('/api/organizations')

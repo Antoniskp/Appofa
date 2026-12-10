@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import OrgAvatar from '@/components/organization/OrgAvatar';
 import RolePersonPhoto from '@/components/organization/RolePersonPhoto';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   AcademicCapIcon, BuildingLibraryIcon, BuildingOffice2Icon, BriefcaseIcon, FlagIcon,
@@ -95,6 +95,7 @@ export default function OrganizationProfilePage({ params }) {
   const t = useTranslations('organizations');
   const { slug } = use(params);
   const { user } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => BASE_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tab_roles');
   const [actionLoading, setActionLoading] = useState(false);
@@ -143,6 +144,13 @@ export default function OrganizationProfilePage({ params }) {
     [slug],
     { initialData: null }
   );
+
+  useEffect(() => {
+    if (organization?.legacySlug === slug) {
+      const { search, hash } = window.location;
+      router.replace(`/organizations/${encodeURIComponent(organization.slug)}${search}${hash}`, { scroll: false });
+    }
+  }, [organization, router, slug]);
 
   const { data: membersData, loading: membersLoading, error: membersError, refetch: refetchMembers } = useAsyncData(
     async () => {

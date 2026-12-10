@@ -367,8 +367,9 @@ const organizationController = {
 
   getOrganizationBySlug: async (req, res) => {
     try {
+      const { slug } = req.params;
       const organization = await Organization.findOne({
-        where: { slug: req.params.slug },
+        where: { [Op.or]: [{ slug }, { legacySlug: slug }] },
         include: ORGANIZATION_BASE_INCLUDE,
       });
 
@@ -661,7 +662,6 @@ const organizationController = {
           return res.status(400).json({ success: false, message: 'Name must be a non-empty string.' });
         }
         updates.name = req.body.name.trim();
-        updates.slug = await organizationService.generateSlug(updates.name, organization.id);
       }
 
       if (req.body.isPublic !== undefined) {

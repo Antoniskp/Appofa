@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { useState } from 'react';
+import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
-import { EditorialHeadline, EditorialLead, EditorialStoryCard } from './EditorialStories';
+import EditorialCategoryFilter from './EditorialCategoryFilter';
+import { EditorialLead, EditorialStoryCard } from './EditorialStories';
 
 export const editorialGrid = 'grid grid-cols-1 gap-5 sm:grid-cols-6 lg:gap-6';
 
@@ -18,72 +18,22 @@ export function EditorialFeedHeader({ title, children, action }) {
   );
 }
 
-export function EditorialFeedToolbar({ categories, category, categoryHref, query, onSearch }) {
+export function EditorialFeedToolbar({ categories, categoryCounts, category, categoryHref, query, onSearch }) {
   const t = useTranslations('articles');
   const tSearch = useTranslations('siteSearch');
   const [previousQuery, setPreviousQuery] = useState(query);
   const [draft, setDraft] = useState(query);
-  const categoryMenu = useRef(null);
   if (previousQuery !== query) {
     setPreviousQuery(query);
     setDraft(query);
   }
 
-  useEffect(() => {
-    function dismissOnOutsidePointer(event) {
-      const menu = categoryMenu.current;
-      if (menu?.open && !menu.contains(event.target)) menu.open = false;
-    }
-
-    document.addEventListener('pointerdown', dismissOnOutsidePointer, true);
-    return () => document.removeEventListener('pointerdown', dismissOnOutsidePointer, true);
-  }, []);
-
-  const selected = categories.find(({ value }) => value === category);
-  const sections = [{ value: '', label: t('all_categories') }, ...categories];
-  if (category && !selected) sections.push({ value: category, label: category });
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-brand-border py-2">
-      {sections.length > 1 && (
-        <details
-          ref={categoryMenu}
-          className="group relative z-10"
-          onBlur={({ currentTarget, relatedTarget }) => {
-            // A touch on a link can blur the summary without moving focus before the click.
-            if (relatedTarget && !currentTarget.contains(relatedTarget)) currentTarget.open = false;
-          }}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && event.currentTarget.open) {
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector('summary').focus();
-            }
-          }}
-        >
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm pr-1 text-sm font-semibold text-charcoal hover:text-blue-700 [&::-webkit-details-marker]:hidden">
-            <span className="max-w-[70vw] truncate sm:max-w-60">{selected?.label || category || t('all_categories')}</span>
-            <ChevronDownIcon className="h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <nav aria-label={t('all_categories')} className="absolute left-0 top-full grid max-h-[60vh] w-[min(34rem,calc(100vw-2rem))] overflow-auto rounded-md border border-brand-border bg-white p-2 shadow-lg sm:grid-cols-2">
-            {sections.map(({ value, label }) => (
-              <Link
-                key={value}
-                href={categoryHref(value)}
-                scroll={false}
-                aria-current={category === value ? 'page' : undefined}
-                onClick={event => {
-                  const details = event.currentTarget.closest('details');
-                  details.open = false;
-                  details.querySelector('summary').focus();
-                }}
-                className={`flex min-h-11 items-center rounded px-3 py-2 text-sm hover:bg-blue-50 hover:text-blue-700 ${category === value ? 'bg-blue-50 font-semibold text-blue-700' : 'text-charcoal'}`}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-        </details>
-      )}
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-brand-border py-2">
+      <div className="min-w-0 grow basis-full empty:hidden sm:basis-96">
+        <EditorialCategoryFilter categories={categories} counts={categoryCounts}
+          category={category} categoryHref={categoryHref} />
+      </div>
       <form
         role="search"
         className="relative w-full sm:ml-auto sm:w-72"
@@ -148,7 +98,7 @@ export function EditorialFrontPage({ articles, moreLabel }) {
   const [lead, second, ...remaining] = articles;
   // Keep the remaining stories together when there would be just one grid card.
   const sidebarCount = remaining.length <= 2 ? remaining.length : 1;
-  const sidebar = remaining.slice(0, sidebarCount);
+  const sidebar = [second, ...remaining.slice(0, sidebarCount)];
   const more = remaining.slice(sidebarCount);
 
   return (
@@ -157,16 +107,13 @@ export function EditorialFrontPage({ articles, moreLabel }) {
         <EditorialLead article={lead} zoomCover showMedia={lead.type === 'news'} />
         {second && (
           <div className="min-w-0 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
-            <EditorialStoryCard article={second} heading="h2" />
-            {sidebar.length > 0 && (
-              <ul className="mt-3 divide-y divide-brand-border">
-                {sidebar.map(article => (
-                  <li key={article.id}>
-                    <EditorialHeadline article={article} heading="h2" showPhoto showMedia={article.type === 'news'} />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="grid gap-3">
+              {sidebar.map(article => (
+                <li key={article.id}>
+                  <EditorialStoryCard article={article} heading="h2" />
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

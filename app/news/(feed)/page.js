@@ -7,6 +7,6 @@ export async function generateMetadata({ searchParams }) {
 
 export default async function NewsPage({ searchParams }) {
   const query = newsFeedQuery(await searchParams);
-  const { data, locationPath } = await getNewsFeed(query);
-  return <NewsListing query={query} data={data} locationPath={locationPath} />;
+  const feed = await getNewsFeed(query);
+  return <NewsListing query={query} {...feed} />;
 }

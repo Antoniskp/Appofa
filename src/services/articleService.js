@@ -1038,6 +1038,8 @@ const getCategoryCounts = async (queryParams = {}) => {
       where['sourceMeta.videoKind'] = videoKind;
     }
 
+    if (where.type === 'news') where.newsApprovedAt = { [Op.ne]: null };
+
     const rows = await Article.findAll({
       attributes: [
         'category',
@@ -1048,12 +1050,9 @@ const getCategoryCounts = async (queryParams = {}) => {
       raw: true
     });
 
-    const counts = {};
-    rows.forEach((row) => {
-      if (row.category && row.category.trim()) {
-        counts[row.category] = parseInt(row.count, 10);
-      }
-    });
+    const counts = Object.fromEntries(rows
+      .filter(({ category }) => category?.trim())
+      .map(({ category, count }) => [category, parseInt(count, 10)]));
 
     return { success: true, data: { counts } };
   } catch (error) {

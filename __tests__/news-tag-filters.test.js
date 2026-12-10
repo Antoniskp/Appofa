@@ -17,11 +17,11 @@ afterAll(() => sequelize.close());
 test('news tag suggestions and search respect public feed visibility', async () => {
   const author = await User.create({ username: 'news-editor', email: 'news-editor@example.com', password: 'password123' });
   const newsApprovedAt = new Date();
-  const articleDefaults = { authorId: author.id, type: 'news', status: 'published' };
+  const articleDefaults = { authorId: author.id, type: 'news', status: 'published', category: 'Κόσμος' };
   const [visible, unapproved, draft, analysis] = await Article.bulkCreate([
     { title: 'Published news', newsApprovedAt },
-    { title: 'Unapproved news' },
-    { title: 'Draft news', status: 'draft', newsApprovedAt },
+    { title: 'Unapproved news', category: 'Ελλάδα' },
+    { title: 'Draft news', category: 'Ελλάδα', status: 'draft', newsApprovedAt },
     { title: 'Published analysis', type: 'analysis' },
   ].map((article) => ({ ...articleDefaults, ...article })));
   const newsTag = 'δημόσια υγεία';
@@ -36,6 +36,9 @@ test('news tag suggestions and search respect public feed visibility', async () 
 
   const feed = await request(app).get('/api/articles').query({ type: 'news', status: 'published', tag: newsTag }).expect(200);
   expect(feed.body.data.articles.map((article) => article.id)).toEqual([visible.id]);
+
+  const categories = await request(app).get('/api/articles/category-counts').query({ type: 'news', status: 'published' }).expect(200);
+  expect(categories.body.data.counts).toEqual({ Κόσμος: 1 });
 
   const allArticles = await request(app).get('/api/tags/suggestions').query({ entityType: 'article' }).expect(200);
   expect(allArticles.body.tags.map(({ name, count }) => [name, count])).toEqual([
