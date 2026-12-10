@@ -1,17 +1,17 @@
 jest.mock('next/navigation', () => ({
-  redirect: jest.fn(),
+  permanentRedirect: jest.fn(),
 }));
 
-const { redirect } = require('next/navigation');
+const { permanentRedirect } = require('next/navigation');
 const PagesRoute = require('../app/(statics)/pages/page').default;
 
 describe('/pages route deprecation', () => {
   beforeEach(() => {
-    redirect.mockClear();
+    permanentRedirect.mockClear();
   });
 
-  test('redirects legacy /pages visits to /platform', () => {
+  test('permanently redirects legacy /pages visits to /platform', () => {
     PagesRoute();
-    expect(redirect).toHaveBeenCalledWith('/platform');
+    expect(permanentRedirect).toHaveBeenCalledWith('/platform');
   });
 });
