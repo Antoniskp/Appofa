@@ -7,6 +7,7 @@ import { getDirectoryContent } from './digital-tools/content';
 import { directoryPath } from './digital-tools/tools';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
+const SCHOOL_MAP_URL = 'https://imedd-lab.github.io/isodistance_schools_Greece/';
 
 export const metadata = {
   title: 'Εκπαίδευση',
@@ -84,6 +85,21 @@ export default function EducationPage() {
             </p>
           </div>
           <Link href="/organizations" className="text-indigo-700 underline">Βρες πανεπιστήμια στον κατάλογο οργανισμών</Link>
+        </div>
+        <div className="mt-5">
+          <h3 className="mb-2 text-lg font-semibold">Αποστάσεις από γυμνάσια και λύκεια</h3>
+          <iframe
+            src={SCHOOL_MAP_URL}
+            title="Διαδραστικός χάρτης αποστάσεων από γυμνάσια και λύκεια"
+            width="100%"
+            height={600}
+            loading="lazy"
+            allow="fullscreen"
+            className="block w-full rounded-lg border border-gray-200"
+          />
+          <a href={SCHOOL_MAP_URL} className="mt-2 inline-block text-indigo-700 underline">
+            Άνοιξε τον χάρτη στο iMEdD Lab
+          </a>
         </div>
       </section>
 

@@ -10,15 +10,43 @@ process.env.GOOGLE_CLIENT_ID = '';
 process.env.SMTP_HOST = '';
 process.env.SMTP_PASS = '';
 
-// Only delivery is stubbed; registration, sessions, permissions and CSRF stay real.
+const express = require('express');
+const sharp = require('sharp');
+
+// Stub email delivery while using the real application for account and session flows.
 require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
 const app = require('../src/index');
-const { sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, CivicQuestion } = require('../src/models');
+const {
+  sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption,
+  Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, CivicQuestion, Article, MediaAsset,
+} = require('../src/models');
 
 async function start() {
   if (sequelize.getDialect() !== 'sqlite' || sequelize.options.storage !== ':memory:') throw new Error('E2E requires an in-memory database');
   await sequelize.sync({ force: true });
   const author = await User.create({ username: 'e2e-author', email: 'author@example.test', password: 'TestPassword123!', role: 'admin' });
+  const photoUrl = '/uploads/media/article-viewer-test.webp';
+  const articlePhoto = await sharp({ create: { width: 512, height: 320, channels: 3, background: '#246c9f' } }).webp().toBuffer();
+  const articleCover = await MediaAsset.create({
+    storageKey: 'media/article-viewer-test.webp',
+    url: photoUrl,
+    mimeType: 'image/webp',
+    size: articlePhoto.length,
+    altText: 'Article cover',
+    usageType: 'article_cover',
+    entityType: 'article',
+    uploadedByUserId: author.id,
+  });
+  await Article.create({
+    id: 900,
+    title: 'Article with photos',
+    type: 'analysis',
+    status: 'published',
+    authorId: author.id,
+    coverImageId: articleCover.id,
+    bannerImageUrl: photoUrl,
+    content: `![Street scene](${photoUrl})\n\n[![Linked street scene](${photoUrl})](/locations/test-municipality)`,
+  });
   await User.create({ username: 'e2e-contributor', email: 'contributor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
   const policyOrg = await Organization.create({ name: 'Civic Policy Lab', slug: 'civic-policy-lab', type: 'party', createdByUserId: author.id });
   await Organization.create({ name: 'Community Forum', slug: 'community-forum', type: 'party', createdByUserId: author.id });
@@ -56,7 +84,10 @@ async function start() {
     { title: 'Συμφωνείτε με τις φορολογικές και κοινωνικές ρυθμίσεις για εισόδημα, αποταμίευση και επενδύσεις;', category: 'Οικονομία / Φορολογία', sourceStatus: 'Κατατέθηκε — στοιχεία επίσημης πηγής', simplified: 'Πρόταση αλλαγών στη φορολογία εισοδήματος, την αποταμίευση και τις επενδύσεις.' },
     { title: 'Συμφωνείτε με το προηγούμενο προσχέδιο προϋπολογισμού;', category: 'Οικονομία', status: 'closed', simplified: 'Προηγούμενο προσχέδιο προϋπολογισμού.' },
   ].map((topic) => ({ sourceType: 'parliament', visibility: 'public', creatorId: author.id, ...topic })));
-  const server = app.listen(Number(process.env.E2E_API_PORT || 3100), '127.0.0.1', () => console.log('Disposable E2E API ready'));
+  const testApp = express();
+  testApp.get(photoUrl, (_req, res) => res.type('image/webp').send(articlePhoto));
+  testApp.use(app);
+  const server = testApp.listen(Number(process.env.E2E_API_PORT || 3100), '127.0.0.1', () => console.log('Disposable E2E API ready'));
   const close = () => server.close(() => sequelize.close().finally(() => process.exit(0)));
   process.on('SIGTERM', close);
   process.on('SIGINT', close);

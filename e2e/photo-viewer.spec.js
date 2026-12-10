@@ -124,17 +124,8 @@ test('suggestion photos open in the same popup from cards and detail pages', asy
 });
 
 test('article photos open in the viewer and linked images retain their links', async ({ page }) => {
-  const article = {
-    id: 900,
-    title: 'Article with photos',
-    type: 'analysis',
-    status: 'published',
-    bannerImageUrl: suggestionPhoto,
-    bannerImageAltText: 'Article cover',
-    content: `![Street scene](${suggestionPhoto})\n\n[![Linked street scene](${suggestionPhoto})](/locations/test-municipality)`,
-  };
-  await page.route('**/api/articles/900', route => route.fulfill({ json: { success: true, data: { article } } }));
   await page.goto('/articles/900-article-with-photos');
+  await expect(page.getByRole('heading', { name: 'Article with photos', exact: true })).toBeVisible();
 
   for (const name of ['Article cover', 'Street scene']) {
     await page.getByRole('button', { name: `View larger photo of ${name}` }).click();
