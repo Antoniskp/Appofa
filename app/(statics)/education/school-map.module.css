@@ -1,0 +1,26 @@
+.embed {
+  container-type: inline-size;
+}
+
+.viewport {
+  /* iMEdD uses min(600px, 80vh) inside the iframe above 480px wide. */
+  height: 480px;
+  overflow: clip;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 600px;
+}
+
+@container (max-width: 480px) {
+  .viewport {
+    /* The narrow map fills its iframe and has a 420px minimum. */
+    height: clamp(420px, 75dvh, 600px);
+  }
+
+  .frame {
+    height: 100%;
+  }
+}

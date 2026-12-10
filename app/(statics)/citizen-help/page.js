@@ -23,7 +23,8 @@ import { civicToolsPath } from '../education/digital-tools/tools';
 
 export const metadata = {
   title: 'Βοήθεια Πολίτη',
-  description: 'Πρακτικοί οδηγοί και πληροφορίες για τον πολίτη — δικαιώματα, φορολογία, εργασία, μεταβιβάσεις και πολλά ακόμα.',
+  description: 'Οδηγοί για αναζήτηση εργασίας, επιδόματα, δημόσιες υπηρεσίες, δικαιώματα, φορολογία και μεταβιβάσεις.',
+  alternates: { canonical: '/citizen-help' },
 };
 
 const categories = [
@@ -50,6 +51,7 @@ const categories = [
   {
     title: '💼 Εργασία & Ασφάλιση',
     pages: [
+      { href: '/citizen-help/job-search', label: 'Αναζήτηση εργασίας', description: 'Αγγελίες στην Ελλάδα και την Ευρώπη, ΔΥΠΑ και προκηρύξεις ΑΣΕΠ', Icon: MagnifyingGlassIcon },
       { href: '/dypa-unemployment', label: 'ΔΥΠΑ - Ανεργία', description: 'Επίδομα ανεργίας και υπηρεσίες ΔΥΠΑ', Icon: BriefcaseIcon },
       { href: '/health-insurance', label: 'Ασφάλιση Υγείας', description: 'ΕΦΚΑ και κάλυψη υγείας', Icon: HeartIcon },
       { href: '/labor-market', label: 'Αγορά Εργασίας', description: 'Δικαιώματα εργαζομένων και εργοδοτών', Icon: UsersIcon },
@@ -103,7 +105,8 @@ export default function CitizenHelpPage() {
       showHelpfulLinks={false}
     >
       <p className="text-lg text-gray-700 -mt-6">
-        Πρακτικοί οδηγοί και πληροφορίες για τον πολίτη — δικαιώματα, φορολογία, εργασία, μεταβιβάσεις και πολλά ακόμα.
+        Βρείτε πού να αναζητήσετε εργασία, πώς να κάνετε αίτηση για επιδόματα και ποιες δημόσιες
+        υπηρεσίες μπορείτε να χρησιμοποιήσετε για τις καθημερινές σας υποθέσεις.
       </p>
 
       <div className="space-y-10">

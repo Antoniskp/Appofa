@@ -16,9 +16,11 @@ beforeEach(() => {
     gtag: mockGtag,
     dataLayer: mockDataLayer,
     location: {
+      hostname: 'appofasi.gr',
       pathname: '/test-path'
     }
   };
+  global.document = { cookie: '' };
   
   // Mock environment variable
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = 'G-TEST123456';
@@ -26,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete global.window;
+  delete global.document;
   delete process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 });
 
@@ -70,6 +73,55 @@ describe('Google Analytics Module', () => {
       
       expect(global.window.dataLayer).toBeDefined();
       expect(global.window.gtag).toBeDefined();
+    });
+
+    it('enables data collection on the first opt-in without reloading', () => {
+      const measurementId = analytics.getGAMeasurementId();
+      delete window.gtag;
+
+      analytics.revokeGA(measurementId);
+      expect(window[`ga-disable-${measurementId}`]).toBe(true);
+      expect(mockDataLayer).toHaveLength(0);
+
+      analytics.initGA(measurementId);
+      analytics.trackPageView('/test-path?page=2');
+
+      expect(window[`ga-disable-${measurementId}`]).toBe(false);
+      const commands = mockDataLayer.map((command) => Array.from(command));
+      expect(commands.slice(0, 3)).toEqual([
+        ['consent', 'default', {
+          analytics_storage: 'denied',
+          ad_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+        }],
+        ['js', expect.any(Date)],
+        ['consent', 'update', { analytics_storage: 'granted' }],
+      ]);
+      expect(commands.at(-1)).toEqual(['config', measurementId, { page_path: '/test-path?page=2' }]);
+    });
+
+    it('restores consent after withdrawal in the same page', () => {
+      const measurementId = analytics.getGAMeasurementId();
+      delete window.gtag;
+      analytics.initGA(measurementId);
+      const initialCommandCount = mockDataLayer.length;
+
+      analytics.revokeGA(measurementId);
+      expect(window[`ga-disable-${measurementId}`]).toBe(true);
+      analytics.trackPageView('/while-disabled');
+      analytics.trackEvent('while_disabled');
+      analytics.initGA(measurementId);
+      analytics.trackPageView('/after-regrant');
+
+      expect(window[`ga-disable-${measurementId}`]).toBe(false);
+      const commands = mockDataLayer.map((command) => Array.from(command));
+      expect(commands.slice(initialCommandCount)).toEqual([
+        ['consent', 'update', { analytics_storage: 'denied' }],
+        ['consent', 'update', { analytics_storage: 'granted' }],
+        ['config', measurementId, { page_path: '/test-path' }],
+        ['config', measurementId, { page_path: '/after-regrant' }],
+      ]);
     });
 
     it('should not initialize when window is undefined', () => {

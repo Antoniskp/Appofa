@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import StaticPageLayout from '@/components/StaticPageLayout';
 import { getDirectoryContent } from './digital-tools/content';
 import { directoryPath } from './digital-tools/tools';
+import schoolMap from './school-map.module.css';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 const SCHOOL_MAP_URL = 'https://imedd-lab.github.io/isodistance_schools_Greece/';
@@ -87,19 +88,27 @@ export default function EducationPage() {
           <Link href="/organizations" className="text-indigo-700 underline">Βρες πανεπιστήμια στον κατάλογο οργανισμών</Link>
         </div>
         <div className="mt-5">
-          <h3 className="mb-2 text-lg font-semibold">Αποστάσεις από γυμνάσια και λύκεια</h3>
-          <iframe
-            src={SCHOOL_MAP_URL}
-            title="Διαδραστικός χάρτης αποστάσεων από γυμνάσια και λύκεια"
-            width="100%"
-            height={600}
-            loading="lazy"
-            allow="fullscreen"
-            className="block w-full rounded-lg border border-gray-200"
-          />
-          <a href={SCHOOL_MAP_URL} className="mt-2 inline-block text-indigo-700 underline">
-            Άνοιξε τον χάρτη στο iMEdD Lab
-          </a>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="text-lg font-semibold">Αποστάσεις από γυμνάσια και λύκεια</h3>
+            <a href={SCHOOL_MAP_URL} className="text-sm text-indigo-700 underline">
+              Άνοιξε τον χάρτη στο iMEdD Lab
+            </a>
+          </div>
+          <p className="mb-3 text-sm text-gray-700">
+            Πάτησε σε μια χρωματισμένη περιοχή για να δεις τη διαδρομή προς το πλησιέστερο σχολείο.
+            Η χαρτογράφηση εξαιρεί την Αττική και τη Θεσσαλονίκη.
+          </p>
+          <div className={schoolMap.embed}>
+            <div className={`${schoolMap.viewport} rounded-lg ring-1 ring-gray-200 focus-within:ring-2 focus-within:ring-indigo-600`}>
+              <iframe
+                src={SCHOOL_MAP_URL}
+                title="Διαδραστικός χάρτης αποστάσεων από γυμνάσια και λύκεια"
+                loading="lazy"
+                allow="fullscreen"
+                className={schoolMap.frame}
+              />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -177,19 +186,14 @@ export default function EducationPage() {
             <h3 className="text-xl font-bold text-indigo-700">Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία</h3>
           </div>
           <p className="text-gray-700 text-sm leading-relaxed">
-            Ανακάλυψε δεκάδες δωρεάν AI εργαλεία για γραφή, έρευνα, κώδικα, εικόνες, μετάφραση και μάθηση
-            — μαζί με πρακτικούς οδηγούς βήμα-βήμα για σπουδές, βιογραφικό, ξένη γλώσσα και πολλά άλλα.
+            Βρες εργαλεία AI με δωρεάν πρόσβαση για γραφή, έρευνα, μετάφραση και κώδικα.
+            Δες πώς να τα χρησιμοποιείς στη μελέτη, στον έλεγχο πηγών και στην προετοιμασία μαθήματος.
           </p>
-          <div className="flex flex-wrap gap-2 text-xs text-gray-500">
-            {['✍️ Γραφή', '🔬 Έρευνα', '💻 Κώδικας', '🎨 Εικόνες', '🌍 Μετάφραση', '🎓 Μάθηση'].map((tag) => (
-              <span key={tag} className="bg-white border border-indigo-200 rounded-full px-2 py-0.5">{tag}</span>
-            ))}
-          </div>
           <Link
             href="/education/ai"
-            className="self-start inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+            className="self-start inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
           >
-            🚀 Εξερεύνησε τα Δωρεάν Εργαλεία AI →
+            Δες τα εργαλεία και τους οδηγούς AI →
           </Link>
         </div>
       </section>

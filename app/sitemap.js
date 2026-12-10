@@ -31,6 +31,7 @@ const STATIC_ROUTES = [
   { url: '/citizen-help/benefits', priority: 0.7, changeFrequency: 'weekly' },
   { url: '/citizen-help/government-positions', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/citizen-help/independent-candidate', priority: 0.5, changeFrequency: 'monthly' },
+  { url: '/citizen-help/job-search', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/citizen-help/prefecture-seats', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/citizen-help/public-officials-salaries', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/citizen-help/regions-electoral-map', priority: 0.6, changeFrequency: 'monthly' },

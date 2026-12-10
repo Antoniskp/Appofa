@@ -2,23 +2,22 @@ import Link from 'next/link';
 import StaticPageLayout from '@/components/StaticPageLayout';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
+const title = 'Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία & Οδηγοί';
+const description = 'Εργαλεία AI με δωρεάν πρόσβαση για γραφή, έρευνα, κώδικα και μάθηση, με πρακτικούς οδηγούς χρήσης.';
 
 export const metadata = {
-  title: 'Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία & Λύσεις',
-  description:
-    'Δωρεάν εργαλεία AI για γραφή, έρευνα, κώδικα, εικόνες, μετάφραση και μάθηση — συν πρακτικοί οδηγοί για κάθε χρήση.',
+  title,
+  description,
   openGraph: {
-    title: 'Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία & Λύσεις | Απόφαση',
-    description:
-      'Δωρεάν εργαλεία AI για γραφή, έρευνα, κώδικα, εικόνες, μετάφραση και μάθηση — συν πρακτικοί οδηγοί για κάθε χρήση.',
+    title: `${title} | Απόφαση`,
+    description,
     url: `${SITE_URL}/education/ai`,
     type: 'website',
   },
   twitter: {
     card: 'summary',
-    title: 'Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία & Λύσεις | Απόφαση',
-    description:
-      'Δωρεάν εργαλεία AI για γραφή, έρευνα, κώδικα, εικόνες, μετάφραση και μάθηση — συν πρακτικοί οδηγοί για κάθε χρήση.',
+    title: `${title} | Απόφαση`,
+    description,
   },
   alternates: {
     canonical: `${SITE_URL}/education/ai`,
@@ -28,11 +27,11 @@ export const metadata = {
 /* ─── Category data ─── */
 
 const FREE_WRITING_TOOLS = [
-  { emoji: '✍️', name: 'ChatGPT (free tier)', desc: 'Γραφή κειμένων, emails, περιλήψεων και ιδεών.', href: 'https://chat.openai.com/' },
-  { emoji: '🤖', name: 'Claude (free tier)', desc: 'Ανάλυση κειμένου, γραφή δοκιμίων, brainstorming.', href: 'https://claude.ai/' },
-  { emoji: '💎', name: 'Gemini (Google, free)', desc: 'Συνεργατική γραφή με σύνδεση στο Google Docs.', href: 'https://gemini.google.com/' },
+  { emoji: '✍️', name: 'ChatGPT', desc: 'Προσχέδια, περιλήψεις και ιδέες με δωρεάν πρόσβαση και όρια χρήσης.', href: 'https://chatgpt.com/' },
+  { emoji: '🤖', name: 'Claude', desc: 'Ανάλυση κειμένου, ανατροφοδότηση σε προσχέδια και οργάνωση ιδεών.', href: 'https://claude.ai/' },
+  { emoji: '💎', name: 'Google Gemini', desc: 'Γράψε, αναδιατύπωσε ή σύνοψε κείμενο στην εφαρμογή Gemini.', href: 'https://gemini.google.com/' },
   { emoji: '🌐', name: 'Copilot (Microsoft, free)', desc: 'Αναζήτηση + γραφή απευθείας στον browser.', href: 'https://copilot.microsoft.com/' },
-  { emoji: '📝', name: 'Notion AI (free για νέους χρήστες)', desc: 'Σύνθεση σημειώσεων και βελτίωση κειμένου.', href: 'https://www.notion.so/product/ai' },
+  { emoji: '📝', name: 'Notion AI (δωρεάν δοκιμή)', desc: 'Σύνοψη σημειώσεων και βελτίωση κειμένου με περιορισμένες δοκιμαστικές χρήσεις.', href: 'https://www.notion.com/help/complimentary-ai-responses' },
 ];
 
 const FREE_RESEARCH_TOOLS = [
@@ -40,49 +39,49 @@ const FREE_RESEARCH_TOOLS = [
   { emoji: '📚', name: 'Consensus (free tier)', desc: 'Αναζήτηση επιστημονικών papers με AI περίληψη.', href: 'https://consensus.app/' },
   { emoji: '🧠', name: 'Elicit (free)', desc: 'Εξαγωγή δεδομένων από ακαδημαϊκά άρθρα.', href: 'https://elicit.com/' },
   { emoji: '🗂️', name: 'Connected Papers (free)', desc: 'Χάρτης σχέσεων μεταξύ ερευνητικών εργασιών.', href: 'https://www.connectedpapers.com/' },
-  { emoji: '📖', name: 'Open Alex (free)', desc: 'Βάση ανοιχτής πρόσβασης για ακαδημαϊκά έργα.', href: 'https://openalex.org/' },
+  { emoji: '📖', name: 'OpenAlex (ανοιχτός κατάλογος)', desc: 'Αναζήτηση ακαδημαϊκών δημοσιεύσεων, συγγραφέων και παραπομπών.', href: 'https://openalex.org/' },
 ];
 
 const FREE_CODING_TOOLS = [
-  { emoji: '💻', name: 'GitHub Copilot (δωρεάν για φοιτητές)', desc: 'Αυτόματη συμπλήρωση κώδικα στον editor σου.', href: 'https://github.com/features/copilot' },
+  { emoji: '💻', name: 'GitHub Copilot Free', desc: 'Συμπλήρωση κώδικα με όρια χρήσης. Ξεχωριστό πρόγραμμα για επαληθευμένους φοιτητές.', href: 'https://docs.github.com/en/copilot/get-started/plans' },
   { emoji: '🛠️', name: 'Google Colab (δωρεάν)', desc: 'Jupyter notebooks με GPU/TPU στο cloud.', href: 'https://colab.research.google.com/' },
   { emoji: '🤗', name: 'Hugging Face (δωρεάν tier)', desc: 'Δοκιμή χιλιάδων AI μοντέλων δωρεάν.', href: 'https://huggingface.co/' },
-  { emoji: '🌊', name: 'Replit (δωρεάν tier)', desc: 'Online coding περιβάλλον με AI βοηθό.', href: 'https://replit.com/' },
-  { emoji: '⚡', name: 'Codeium (δωρεάν)', desc: 'AI autocomplete για 70+ γλώσσες προγραμματισμού.', href: 'https://codeium.com/' },
+  { emoji: '🌊', name: 'Replit Starter', desc: 'Περιβάλλον ανάπτυξης στον browser με περιορισμένη πρόσβαση στον βοηθό Agent.', href: 'https://replit.com/pricing' },
 ];
 
 const FREE_IMAGE_TOOLS = [
-  { emoji: '🎨', name: 'Adobe Firefly (δωρεάν credits)', desc: 'Δημιουργία εικόνων από κείμενο, ασφαλές για εμπορική χρήση.', href: 'https://www.adobe.com/products/firefly.html' },
-  { emoji: '🖼️', name: 'Stable Diffusion (open source)', desc: 'Τοπικό ή web-based image generation εντελώς δωρεάν.', href: 'https://stability.ai/' },
-  { emoji: '✂️', name: 'Remove.bg (5 δωρεάν/μήνα)', desc: 'Αφαίρεση background από εικόνες με ένα κλικ.', href: 'https://www.remove.bg/' },
+  { emoji: '🎨', name: 'Adobe Firefly Free', desc: 'Δημιουργία εικόνων από κείμενο με περιορισμένο αριθμό δωρεάν χρήσεων.', href: 'https://www.adobe.com/products/firefly/plans.html' },
+  { emoji: '🖼️', name: 'Stable Diffusion', desc: 'Μοντέλα δημιουργίας εικόνων που μπορούν να εκτελεστούν τοπικά. Έλεγξε την άδεια κάθε μοντέλου.', href: 'https://stability.ai/' },
+  { emoji: '✂️', name: 'remove.bg', desc: 'Αφαίρεση φόντου με δωρεάν λήψη σε χαμηλή ανάλυση για προσωπική χρήση.', href: 'https://www.remove.bg/' },
   { emoji: '🎭', name: 'Canva AI (δωρεάν tier)', desc: 'Δημιουργία γραφικών και παρουσιάσεων με AI.', href: 'https://www.canva.com/' },
   { emoji: '🌄', name: 'Bing Image Creator (δωρεάν)', desc: 'Δωρεάν εικόνες από κείμενο μέσω DALL-E.', href: 'https://www.bing.com/images/create' },
 ];
 
 const FREE_TRANSLATION_TOOLS = [
-  { emoji: '🗣️', name: 'DeepL (δωρεάν tier)', desc: 'Υψηλής ποιότητας μετάφραση για 31 γλώσσες.', href: 'https://www.deepl.com/' },
+  { emoji: '🗣️', name: 'DeepL (δωρεάν tier)', desc: 'Μετάφραση κειμένου με όρια στη δωρεάν έκδοση.', href: 'https://www.deepl.com/' },
   { emoji: '🌍', name: 'Google Translate (δωρεάν)', desc: 'Γρήγορη μετάφραση κειμένου, εγγράφων και εικόνων.', href: 'https://translate.google.com/' },
-  { emoji: '📄', name: 'DeepL Document (δωρεάν)', desc: 'Ανέβασε έγγραφο Word/PDF και πάρε άμεσα μετάφραση.', href: 'https://www.deepl.com/translator' },
+  { emoji: '📄', name: 'DeepL Document', desc: 'Μετάφραση εγγράφων Word και PDF. Τα όρια εξαρτώνται από το πρόγραμμα.', href: 'https://www.deepl.com/translator/files' },
   { emoji: '🔤', name: 'LibreTranslate (open source)', desc: 'Self-hosted μετάφραση, χωρίς αποστολή δεδομένων.', href: 'https://libretranslate.com/' },
 ];
 
 const FREE_AUDIO_TOOLS = [
   { emoji: '🎙️', name: 'Whisper (OpenAI, open source)', desc: 'Αναγνώριση ομιλίας και μεταγραφή σε 100 γλώσσες.', href: 'https://openai.com/research/whisper' },
-  { emoji: '🎵', name: 'ElevenLabs (δωρεάν tier)', desc: '10 000 χαρακτήρες/μήνα text-to-speech δωρεάν.', href: 'https://elevenlabs.io/' },
-  { emoji: '📝', name: 'Otter.ai (δωρεάν 300 min/μήνα)', desc: 'Αυτόματη μεταγραφή συναντήσεων και σημειώσεων.', href: 'https://otter.ai/' },
+  { emoji: '🎵', name: 'ElevenLabs', desc: 'Μετατροπή κειμένου σε ομιλία με όριο στη δωρεάν έκδοση.', href: 'https://elevenlabs.io/' },
+  { emoji: '📝', name: 'Otter.ai', desc: 'Αυτόματη μεταγραφή συναντήσεων με όριο στο δωρεάν πρόγραμμα.', href: 'https://otter.ai/' },
   { emoji: '🎤', name: 'Whisper.cpp (open source)', desc: 'Offline μεταγραφή στον υπολογιστή σου.', href: 'https://github.com/ggerganov/whisper.cpp' },
 ];
 
 const FREE_LEARNING_TOOLS = [
-  { emoji: '🌟', name: 'Khan Academy (Khanmigo, δωρεάν)', desc: 'AI δάσκαλος για μαθηματικά, επιστήμες και ιστορία.', href: 'https://www.khanacademy.org/' },
-  { emoji: '📊', name: 'Coursera (δωρεάν audit)', desc: 'Παρακολούθηση δωρεάν μαθημάτων χωρίς πιστοποιητικό.', href: 'https://www.coursera.org/' },
-  { emoji: '🏫', name: 'edX (δωρεάν audit)', desc: 'Μαθήματα από MIT, Harvard και άλλα πανεπιστήμια.', href: 'https://www.edx.org/' },
+  { emoji: '📒', name: 'Gemini Notebook (πρώην NotebookLM)', desc: 'Κάνε ερωτήσεις στις πηγές σου και δημιούργησε σημειώσεις, κάρτες επανάληψης και κουίζ.', href: 'https://workspace.google.com/products/gemini-notebook/' },
+  { emoji: '🌟', name: 'Khanmigo για εκπαιδευτικούς', desc: 'Προετοιμασία μαθημάτων και ασκήσεων. Διατίθεται δωρεάν για εκπαιδευτικούς σε επιλεγμένες χώρες.', href: 'https://www.khanmigo.ai/teachers' },
+  { emoji: '📊', name: 'Coursera (δωρεάν προεπισκόπηση)', desc: 'Δωρεάν πρόσβαση στην πρώτη ενότητα των περισσότερων μαθημάτων.', href: 'https://www.coursera.org/' },
+  { emoji: '🏫', name: 'edX (δωρεάν παρακολούθηση)', desc: 'Πρόσβαση στο υλικό όσων μαθημάτων διαθέτουν επιλογή audit.', href: 'https://www.edx.org/' },
   { emoji: '🌐', name: 'MIT OpenCourseWare (δωρεάν)', desc: 'Πλήρες εκπαιδευτικό υλικό ΜΙΤ, ελεύθερα διαθέσιμο.', href: 'https://ocw.mit.edu/' },
   { emoji: '🎮', name: 'Duolingo (δωρεάν)', desc: 'Εκμάθηση ξένων γλωσσών με AI-powered προσαρμογή.', href: 'https://www.duolingo.com/' },
 ];
 
 const FREE_PRODUCTIVITY_TOOLS = [
-  { emoji: '🗓️', name: 'Notion (δωρεάν tier)', desc: 'Σημειώσεις, tasks και wiki με ενσωματωμένο AI.', href: 'https://www.notion.so/' },
+  { emoji: '🗓️', name: 'Notion', desc: 'Δωρεάν οργάνωση σημειώσεων και εργασιών. Οι λειτουργίες AI έχουν ξεχωριστή δοκιμή.', href: 'https://www.notion.com/pricing' },
   { emoji: '🔍', name: 'ChatPDF (δωρεάν tier)', desc: 'Ανέβασε PDF και κάνε ερωτήσεις στο περιεχόμενό του.', href: 'https://www.chatpdf.com/' },
   { emoji: '📋', name: 'Gamma (δωρεάν tier)', desc: 'Δημιουργία παρουσιάσεων και reports από κείμενο.', href: 'https://gamma.app/' },
   { emoji: '⏱️', name: 'Reclaim.ai (δωρεάν tier)', desc: 'AI scheduler που οργανώνει αυτόματα τη μέρα σου.', href: 'https://reclaim.ai/' },
@@ -117,11 +116,10 @@ const PRACTICAL_GUIDES = [
     color: 'bg-green-50 border-green-200',
     headerColor: 'text-green-700',
     steps: [
-      'Για PDF: Ανέβασε το αρχείο στο ChatPDF.com (δωρεάν).',
-      'Γράψε: «Δώσε μου περίληψη 5 σημείων.»',
-      'Εναλλακτικά: Αντέγραψε κείμενο στο Perplexity ή Claude.',
-      'Για επιστημονικά άρθρα: Χρησιμοποίησε Consensus ή Elicit.',
-      'Αποθήκευσε την περίληψη ως σημείωση για μελλοντική αναφορά.',
+      'Άνοιξε ένα PDF στο Gemini Notebook ή στο ChatPDF, εφόσον επιτρέπεται η κοινοποίησή του.',
+      'Ζήτησε περίληψη πέντε σημείων με παραπομπή στο αντίστοιχο απόσπασμα.',
+      'Σύγκρινε κάθε βασικό σημείο με το πρωτότυπο και διόρθωσε τυχόν αποκλίσεις.',
+      'Κράτησε την περίληψη μαζί με τον τίτλο και τον σύνδεσμο της πηγής.',
     ],
   },
   {
@@ -201,12 +199,12 @@ function CategorySection({ emoji, title, bgColor, borderColor, textColor, tools 
   return (
     <section aria-labelledby={`section-${title.replace(/\s/g, '-')}`}>
       <div className={`${bgColor} ${borderColor} border rounded-2xl p-5`}>
-        <h2
+        <h3
           id={`section-${title.replace(/\s/g, '-')}`}
           className={`text-xl font-bold mb-4 flex items-center gap-2 ${textColor}`}
         >
           <span aria-hidden="true">{emoji}</span> {title}
-        </h2>
+        </h3>
         <div className="grid sm:grid-cols-2 gap-3">
           {tools.map((t) => (
             <ToolCard key={t.name} {...t} />
@@ -240,7 +238,7 @@ function GuideCard({ emoji, title, color, headerColor, steps }) {
 export default function EducationAIPage() {
   return (
     <StaticPageLayout
-      title="🤖 Τεχνητή Νοημοσύνη (AI) — Δωρεάν Εργαλεία & Λύσεις"
+      title={title}
       maxWidth="max-w-5xl"
       breadcrumb={
         <Link href="/education" className="text-gray-500 hover:text-blue-600 transition-colors">
@@ -248,19 +246,17 @@ export default function EducationAIPage() {
         </Link>
       }
     >
-      {/* Hero intro */}
       <section className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-2xl p-6 space-y-3">
         <p className="text-lg text-gray-800 leading-relaxed font-medium">
-          Η τεχνητή νοημοσύνη δεν είναι πλέον πολυτέλεια — τα καλύτερα εργαλεία προσφέρουν ισχυρές
-          δωρεάν επιλογές για μάθηση, δημιουργία και παραγωγικότητα. Εδώ θα βρεις{' '}
-          <strong>δωρεάν εργαλεία ανά κατηγορία</strong> και{' '}
-          <strong>πρακτικούς οδηγούς</strong> για να τα χρησιμοποιείς αποτελεσματικά.
+          Βρες εργαλεία για μελέτη, έρευνα, γραφή και δημιουργία, μαζί με πρακτικούς οδηγούς
+          για να ξεκινήσεις. Η δωρεάν πρόσβαση μπορεί να έχει όρια χρήσης, να απαιτεί λογαριασμό
+          ή να προσφέρεται ως δοκιμή.
         </p>
-        <p className="text-sm text-gray-500">Τελευταία ενημέρωση: Ιούνιος 2026 · Κανένα εργαλείο δεν απαιτεί πληρωμή για βασική χρήση</p>
+        <p className="text-sm text-gray-600">Ενημέρωση <time dateTime="2026-12-10">10 Δεκεμβρίου 2026</time></p>
       </section>
 
-      {/* Tool categories */}
-      <div className="space-y-6">
+      <section aria-labelledby="ai-tools" className="space-y-6">
+        <h2 id="ai-tools" className="text-2xl font-bold">Εργαλεία ανά κατηγορία</h2>
         <CategorySection
           emoji="✍️"
           title="Γραφή & Δημιουργία Κειμένου"
@@ -341,7 +337,7 @@ export default function EducationAIPage() {
           textColor="text-rose-800"
           tools={FREE_ACCESSIBILITY_TOOLS}
         />
-      </div>
+      </section>
 
       {/* Practical guides */}
       <section aria-labelledby="practical-guides-heading">
@@ -363,10 +359,9 @@ export default function EducationAIPage() {
         <ul className="space-y-2">
           {[
             'Πάντα επαλήθευε τις πληροφορίες που δίνει το AI από αξιόπιστες πηγές.',
-            'Τα δωρεάν tiers είναι αρκετά για τις περισσότερες καθημερινές ανάγκες.',
-            'Ο συνδυασμός εργαλείων δίνει καλύτερα αποτελέσματα (π.χ. Perplexity + ChatPDF).',
-            'Μην βάζεις προσωπικά δεδομένα σε AI chatbots χωρίς να διαβάσεις τους όρους χρήσης.',
-            'Για πιο αξιόπιστα αποτελέσματα, δώσε πλαίσιο στις ερωτήσεις σου (context).',
+            'Έλεγξε τα όρια του δωρεάν προγράμματος πριν ξεκινήσεις μια μεγάλη εργασία.',
+            'Αφαίρεσε ονόματα και άλλα προσωπικά στοιχεία πριν ανεβάσεις υλικό.',
+            'Δώσε στο εργαλείο το πλαίσιο της ερώτησης και ζήτησε συγκεκριμένη μορφή απάντησης.',
           ].map((tip, i) => (
             <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
               <span className="text-amber-500 font-bold flex-shrink-0">→</span>
@@ -383,12 +378,12 @@ export default function EducationAIPage() {
         </h2>
         <div className="grid sm:grid-cols-3 gap-3 text-sm">
           {[
-            { name: 'OpenAI GPT-4o', href: 'https://openai.com/', badge: 'Γραφή / Ανάλυση' },
+            { name: 'OpenAI GPT', href: 'https://openai.com/', badge: 'Γραφή / Ανάλυση' },
             { name: 'Google Gemini', href: 'https://gemini.google.com/', badge: 'Multimodal' },
             { name: 'Anthropic Claude', href: 'https://claude.ai/', badge: 'Μεγάλα κείμενα' },
-            { name: 'Meta Llama (ανοιχτό)', href: 'https://ai.meta.com/llama/', badge: 'Open Source' },
-            { name: 'Mistral (ανοιχτό)', href: 'https://mistral.ai/', badge: 'Open Source' },
-            { name: 'Hugging Face Hub', href: 'https://huggingface.co/', badge: '400 000+ μοντέλα' },
+            { name: 'Meta Llama', href: 'https://ai.meta.com/llama/', badge: 'Οικογένεια μοντέλων' },
+            { name: 'Mistral AI', href: 'https://mistral.ai/', badge: 'Οικογένειες μοντέλων' },
+            { name: 'Hugging Face Hub', href: 'https://huggingface.co/', badge: 'Κατάλογος μοντέλων' },
           ].map((m) => (
             <a
               key={m.name}
