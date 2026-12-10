@@ -100,9 +100,18 @@ test('opens the online reader and limits verified accounts to read-only content'
   expect(global.fetch).toHaveBeenCalledTimes(6);
 });
 
-test('links the two reader logos separately and shows the loopback AI shortcut to admins', async () => {
-  const nav = '<button class="nav-item active" data-view="sources">Αρχική</button>';
-  const workerAiLink = '<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" hidden>Local AI</a>';
+test.each([
+  {
+    homeElement: 'button',
+    nav: '<button class="nav-item active" data-view="sources">Αρχική</button>',
+    workerAiLink: '<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" hidden>Local AI</a>',
+  },
+  {
+    homeElement: 'anchor',
+    nav: '<a class="nav-item active" href="#sources" data-view="sources" aria-current="page">Αρχική</a>',
+    workerAiLink: '<a class="nav-item local-ai-link" href="/laws/ai/" data-local-ai hidden>Local AI</a>',
+  },
+])('links both reader logos and shows the admin AI shortcut after the home $homeElement', async ({ nav, workerAiLink }) => {
   let html = `<aside class="sidebar"><a class="brand" href="/" aria-label="Appofasistis αρχική">Appofasistis</a>
     <nav>${nav}${workerAiLink}</nav></aside><main><header class="topbar">Νομοθεσία</header></main>`;
   global.fetch.mockImplementation(async url => url.pathname === '/laws'
@@ -120,7 +129,7 @@ test('links the two reader logos separately and shows the loopback AI shortcut t
     html = workerHtml;
     const adminReader = await signedIn('/view').expect(200).expect('Cache-Control', 'private, no-store');
     expect(adminReader.text).toContain(`${nav}<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" target="_blank" rel="noopener noreferrer">`);
-    expect(adminReader.text.match(/id="local-ai-link"/g)).toHaveLength(1);
+    expect(adminReader.text.match(/class="nav-item local-ai-link"/g)).toHaveLength(1);
   }
 });
 

@@ -49,11 +49,11 @@ function readerDestination({ law, unit }) {
 function hostedReaderHtml(html, showLocalAi) {
   const hosted = html
     .replace('<a class="brand" href="/"', '<a class="brand" href="/laws#sources"')
-    .replace(/<a\b[^>]*\bid="local-ai-link"[^>]*>[\s\S]*?<\/a>/, '')
+    .replace(/<a\b[^>]*\s(?:id="local-ai-link"|data-local-ai(?=[\s>]))[^>]*>[\s\S]*?<\/a>/, '')
     .replace(/(<header class="topbar"[^>]*>[\s\S]*?)(<\/header>)/, `$1${APPOFASI_HOME_LINK}$2`);
   // The link opens the browser's own machine. It never uses the reader relay.
   return showLocalAi
-    ? hosted.replace(/(<button\b[^>]*\bdata-view="sources"[^>]*>[\s\S]*?<\/button>)/, `$1${LOCAL_AI_LINK}`)
+    ? hosted.replace(/<(a|button)\b[^>]*\bdata-view="sources"[^>]*>[\s\S]*?<\/\1>/, home => home + LOCAL_AI_LINK)
     : hosted;
 }
 
