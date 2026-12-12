@@ -16,7 +16,7 @@ export default function ProposalProgress({ proposal, user, onUpdated }) {
   useEffect(() => {
     if (window.location.hash === '#proposal-progress') sectionRef.current?.scrollIntoView?.();
   }, [proposal.id]);
-  const canManage = user && (user.id === proposal.authorId || ['admin', 'moderator'].includes(user.role));
+  const canManage = user && (proposal.canPublishProgress ?? (user.id === proposal.authorId || ['admin', 'moderator'].includes(user.role)));
   const isProblem = proposal.type === 'problem';
   const stages = isProblem ? STAGES.filter(item => item !== 'voting') : STAGES;
   const fields = isProblem ? FIELDS.filter(key => !['cost', 'decisionPollId'].includes(key)) : FIELDS;

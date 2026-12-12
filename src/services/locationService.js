@@ -1204,7 +1204,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const polls = pollIds.length > 0 ? await Poll.findAll({
       where: { id: pollIds },
-      attributes: ['id', 'title', 'description', 'status', 'visibility', 'createdAt', 'creatorId', 'hideCreator', 'locationId'],
+      attributes: ['id', 'title', 'description', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId'],
       include: [
         { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'type', 'slug', 'code'], required: false },
         {

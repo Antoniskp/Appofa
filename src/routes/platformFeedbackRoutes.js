@@ -1,8 +1,8 @@
 const express = require('express');
-const { col, literal, UniqueConstraintError } = require('sequelize');
+const { col, literal, Op, UniqueConstraintError } = require('sequelize');
 const sequelize = require('../config/database');
 const { PlatformFeedback, PlatformFeedbackVote } = require('../models/PlatformFeedback');
-const { types, statuses, limits } = require('../../config/platformFeedback.json');
+const { types, statuses, reviewGroups, limits } = require('../../config/platformFeedback.json');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
 const checkRole = require('../middleware/checkRole');
@@ -35,7 +35,10 @@ function serialize(row, fields, voted = false) {
 async function list(req, res, where, fields, review = false) {
   const { type, status, sort, page = '1' } = req.query;
   const pageNumber = Number(page);
-  if ((type && !types.includes(type)) || (status && !statuses.includes(status)) ||
+  const groupedStatuses = review && typeof status === 'string' && Object.hasOwn(reviewGroups, status)
+    ? reviewGroups[status]
+    : null;
+  if ((type && !types.includes(type)) || (status && !statuses.includes(status) && !groupedStatuses) ||
       (sort && !['top', 'newest', ...(review ? ['oldest'] : [])].includes(sort)) || typeof page !== 'string' ||
       !/^[1-9]\d*$/.test(page) || pageNumber > 100000) {
     return res.status(400).json({ message: 'Invalid feedback filters.' });
@@ -44,7 +47,8 @@ async function list(req, res, where, fields, review = false) {
   const direction = sort === 'oldest' ? 'ASC' : 'DESC';
   const order = [['createdAt', direction], ['id', direction]];
   if (sort === 'top') order.unshift([col('voteCount'), 'DESC']);
-  const filters = { ...where, ...(type && { type }), ...(status && { status }) };
+  const statusFilter = groupedStatuses?.length > 1 ? { [Op.in]: groupedStatuses } : status;
+  const filters = { ...where, ...(type && { type }), ...(status && { status: statusFilter }) };
   if (review && req.query.summary === 'true') {
     const { count, rows } = await PlatformFeedback.findAndCountAll({ where: filters, attributes: ['createdAt'], order: [['createdAt', 'ASC']], limit: 1 });
     return res.json({ total: count, oldestAt: rows[0]?.createdAt ?? null });
@@ -143,8 +147,14 @@ router.patch('/:id/review', auth, admin, apiLimiter, csrf, async (req, res) => {
   if (row.isPrivate && published) return res.status(400).json({ message: 'Private feedback cannot be published.' });
 
   // Write both fields together, including when only one changed in the admin form.
-  await PlatformFeedback.update({ status, published }, { where: { id: row.id } });
+  const [updated] = await PlatformFeedback.update({ status, published }, { where: { id: row.id } });
+  if (!updated) return res.status(404).json({ message: 'Feedback not found.' });
   return res.json({ status, published });
+});
+
+router.delete('/:id', auth, admin, apiLimiter, csrf, async (req, res) => {
+  await PlatformFeedback.destroy({ where: { id: req.params.id } });
+  return res.status(204).end();
 });
 
 module.exports = router;

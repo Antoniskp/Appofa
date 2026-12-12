@@ -17,7 +17,7 @@ const sharp = require('sharp');
 require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
 const app = require('../src/index');
 const {
-  sequelize, User, Location, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption,
+  sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption,
   Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, CivicQuestion, Article, MediaAsset,
 } = require('../src/models');
 
@@ -58,6 +58,12 @@ async function start() {
   const region = await Location.create({ id: 2, name: 'Attica', slug: 'attica', type: 'prefecture', parent_id: country.id });
   const town = await Location.create({ id: 3, name: 'Test Municipality', slug: 'test-municipality', type: 'municipality', parent_id: region.id,
     lat: 37.98, lng: 23.73, boundary_geojson: { type: 'Polygon', coordinates: [[[23.70, 37.96], [23.76, 37.96], [23.76, 38.00], [23.70, 38.00], [23.70, 37.96]]] } });
+  const mayor = await User.create({ username: 'e2e-mayor', email: 'mayor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
+  await LocationRole.create({ locationId: town.id, userId: mayor.id, roleKey: 'mayor' });
+  await LocationSection.bulkCreate([
+    { type: 'contacts', content: { phones: [{ label: 'Town Hall', value: '+302100000000' }], emails: [] } },
+    { type: 'announcements', content: { items: [{ title: 'Town hall hours this week', body: 'Town hall opens at 9 am.', priority: 2 }] } },
+  ].map(section => ({ ...section, locationId: town.id, isPublished: true })));
   // Link the district through the mapping table so it stays outside the geographic tree used by other tests.
   const homeDistrict = await Location.create({ name: 'Α΄ Αθηνών', slug: 'gr-electoral-athens-a', type: 'electoral_district' });
   await MunicipalityDistrictMap.create({ municipalityId: town.id, electoralDistrictId: homeDistrict.id });
@@ -76,7 +82,8 @@ async function start() {
     { title: 'Rubbish beside the square', body: 'Waste has accumulated beside the neighbourhood square.', mapLat: 37.976, mapLng: 23.740, mapIssueType: 'trash', status: 'under_review' },
     { title: 'Pothole repaired on Pine Street', body: 'The road surface has been repaired and inspected.', mapLat: 37.982, mapLng: 23.746, mapIssueType: 'pothole', status: 'implemented' },
   ].map(issue => ({ ...issue, authorId: author.id, locationId: town.id, type: 'problem', visibility: 'public' })));
-  const poll = await Poll.create({ id: 1, title: 'Improve our local park', creatorId: author.id, locationId: town.id, voteRestriction: 'anyone', visibility: 'public', status: 'active' });
+  const poll = await Poll.create({ id: 1, title: 'Improve our local park', creatorId: author.id, locationId: town.id,
+    deadline: new Date(Date.now() + 86400000), voteRestriction: 'anyone', visibility: 'public', status: 'active' });
   await PollOption.bulkCreate([{ id: 1, pollId: poll.id, text: 'More trees', order: 0 }, { id: 2, pollId: poll.id, text: 'More benches', order: 1 }]);
   await LocationLink.create({ location_id: town.id, entity_type: 'poll', entity_id: poll.id });
   await CivicQuestion.bulkCreate([

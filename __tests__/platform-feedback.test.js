@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const { randomUUID } = require('node:crypto');
 const { sequelize, User } = require('../src/models');
+const { PlatformFeedbackVote } = require('../src/models/PlatformFeedback');
 const { DataTypes } = require('sequelize');
 const feedbackRoutes = require('../src/routes/platformFeedbackRoutes');
 const migration = require('../src/migrations/20261129000001-create-platform-feedback');
@@ -94,4 +95,45 @@ test('counts one vote per member, supports withdrawal and blocks votes after unp
   await review(item.id, { status: 'closed', published: false }).expect(200);
   await vote(item.id, true).expect(404);
   await request(app).get('/api/feedback?type=improvement').expect(200, { items: [], hasMore: false });
+});
+
+test('groups review statuses on the admin list and still accepts exact status filters', async () => {
+  const entries = {};
+  for (const status of ['reviewing', 'planned', 'shipped', 'closed']) {
+    const { body: { item } } = await submit(newFeedback({ type: 'idea' })).expect(201);
+    await review(item.id, { status, published: true }).expect(200);
+    entries[status] = item.id;
+  }
+  const idsFor = async status => {
+    const { body } = await request(app).get('/api/feedback/review')
+      .query({ status, type: 'idea', sort: 'oldest' }).set(auth(admin)).expect(200);
+    return body.items.map(item => item.id);
+  };
+  expect(await idsFor('progress')).toEqual([entries.reviewing, entries.planned]);
+  expect(await idsFor('resolved')).toEqual([entries.shipped, entries.closed]);
+  expect(await idsFor('planned')).toEqual([entries.planned]);
+  await request(app).get('/api/feedback?status=progress').expect(400);
+  await request(app).get('/api/feedback/mine?status=resolved').set(auth(author)).expect(400);
+});
+
+test('only admins with CSRF protection can delete feedback and its votes', async () => {
+  const { body: { item } } = await submit(newFeedback({ type: 'improvement' })).expect(201);
+  await review(item.id, { status: 'planned', published: true }).expect(200);
+  await vote(item.id, true).expect(200);
+  const remove = (headers = {}) => request(app).delete('/api/feedback/' + item.id).set(headers);
+
+  await remove().expect(401);
+  await remove(auth(author)).expect(403);
+  await remove(auth(admin, false)).expect(403);
+  expect(await PlatformFeedbackVote.count({ where: { feedbackId: item.id } })).toBe(1);
+  await remove(auth(admin)).expect(204);
+  await remove(auth(admin)).expect(204);
+  expect(await PlatformFeedbackVote.count({ where: { feedbackId: item.id } })).toBe(0);
+  await vote(item.id, true).expect(404);
+  await review(item.id, { status: 'closed', published: false }).expect(404);
+
+  for (const [view, headers] of [['', {}], ['/mine', auth(author)], ['/review', auth(admin)]]) {
+    const { body } = await request(app).get('/api/feedback' + view).set(headers).expect(200);
+    expect(body.items.map(row => row.id)).not.toContain(item.id);
+  }
 });

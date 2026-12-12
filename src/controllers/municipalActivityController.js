@@ -1,0 +1,70 @@
+const { Op, fn, json, where: sqlWhere } = require('sequelize');
+const { Location, Suggestion } = require('../models');
+const { getDescendantLocationIds } = require('../utils/locationUtils');
+const { canRespondForMunicipality } = require('../services/municipalResponsePermissions');
+
+const DAY_MS = 86400000;
+const PAGE_SIZE = 8;
+const openStatuses = ['open', 'under_review'];
+const problems = ['problem', 'problem_request'];
+
+exports.list = async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const { view, area, category, olderThan, page } = req.query;
+  const locationId = Number(req.params.locationId);
+  if (!Number.isSafeInteger(locationId) || locationId < 1
+      || (view && !['issues', 'proposals', 'needs-response'].includes(view))
+      || (area && (!/^\d+$/.test(area) || typeof area !== 'string'))
+      || (category && (typeof category !== 'string' || category.length > 40))
+      || (olderThan && !['7', '30', '90'].includes(olderThan))) {
+    return res.status(400).json({ success: false, message: 'Invalid activity filters.' });
+  }
+  try {
+    const municipality = await Location.findOne({ where: { id: locationId, type: 'municipality' }, attributes: ['id'] });
+    if (!municipality) return res.status(404).json({ success: false, message: 'Municipality not found.' });
+    const canRespond = await canRespondForMunicipality(req.user, locationId);
+    const needsResponse = view === 'needs-response';
+    if (needsResponse && !canRespond) return res.status(403).json({ success: false, message: 'Access denied.' });
+
+    const ids = await getDescendantLocationIds(locationId, true);
+    const areaId = area ? Number(area) : null;
+    if (areaId && !ids.includes(areaId)) return res.status(400).json({ success: false, message: 'Area is outside this municipality.' });
+    const filters = { locationId: areaId || { [Op.in]: ids }, visibility: 'public' };
+    if (view === 'issues') filters.type = { [Op.in]: problems };
+    if (view === 'proposals') filters.type = { [Op.notIn]: problems };
+    if (category) filters.mapIssueType = category;
+    if (olderThan) filters.updatedAt = { [Op.lte]: new Date(Date.now() - Number(olderThan) * DAY_MS) };
+    if (needsResponse) {
+      filters.organizationId = null;
+      filters.status = { [Op.in]: openStatuses };
+      filters[Op.and] = sqlWhere(fn('coalesce', fn('trim', json('progress.response')), ''), '');
+    }
+
+    const currentPage = Math.max(1, Math.min(10000, Number.parseInt(page, 10) || 1));
+    const areaFields = ['id', 'name', 'name_local'];
+    const [{ rows, count }, areas] = await Promise.all([
+      Suggestion.findAndCountAll({
+        where: filters,
+        attributes: ['id', 'title', 'type', 'status', 'mapIssueType', 'progress', 'updatedAt'],
+        include: [{ model: Location, as: 'location', attributes: areaFields }],
+        order: [['updatedAt', needsResponse ? 'ASC' : 'DESC'], ['id', needsResponse ? 'ASC' : 'DESC']],
+        limit: PAGE_SIZE, offset: (currentPage - 1) * PAGE_SIZE,
+      }),
+      Location.findAll({ where: { id: ids }, attributes: areaFields, order: [['name', 'ASC']] }),
+    ]);
+
+    const data = rows.map(row => {
+      const { id, title, type, status, mapIssueType, progress, updatedAt, location } = row.get({ plain: true });
+      return {
+        id, title, kind: problems.includes(type) ? 'issue' : 'proposal', status, mapIssueType, updatedAt, location,
+        stage: progress?.stage, hasResponse: Boolean(progress?.response?.trim()),
+      };
+    });
+    return res.json({
+      success: true, data, areas, canRespond, pagination: { page: currentPage, totalPages: Math.ceil(count / PAGE_SIZE) },
+    });
+  } catch (error) {
+    console.error('Municipal activity error:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to load municipal activity.' });
+  }
+};

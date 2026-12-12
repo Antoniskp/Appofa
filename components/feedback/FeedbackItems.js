@@ -8,14 +8,14 @@ export const primaryClass = 'inline-flex min-h-11 items-center justify-center ro
 
 const labelClass = 'rounded-md px-2 py-1';
 const neutralColor = 'bg-gray-100 text-gray-800';
-const statusColors = {
+export const statusColors = {
   pending: 'bg-amber-100 text-amber-900',
   reviewing: 'bg-sky-100 text-sky-900',
   planned: 'bg-indigo-100 text-indigo-900',
   shipped: 'bg-green-100 text-green-900',
   closed: neutralColor,
 };
-const typeColors = {
+export const typeColors = {
   bug: 'bg-red-100 text-red-900',
   improvement: 'bg-teal-100 text-teal-900',
   idea: 'bg-purple-100 text-purple-900',

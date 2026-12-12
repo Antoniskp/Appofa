@@ -1,6 +1,7 @@
 'use strict';
 
 const { Suggestion, Poll, sequelize } = require('../models');
+const { progressPublisher } = require('./municipalResponsePermissions');
 const STAGES = ['discussion', 'voting', 'response', 'delivery', 'completed', 'rejected'];
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -9,7 +10,8 @@ async function updateProgress(id, user, input) {
   return sequelize.transaction(async (transaction) => {
     const proposal = await Suggestion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!proposal) throw fail(404, 'Proposal not found.');
-    if (proposal.authorId !== user.id && !['admin', 'moderator'].includes(user.role)) throw fail(403, 'Only the author or a moderator can publish progress.');
+    const publisherRole = await progressPublisher(user, proposal, transaction);
+    if (!publisherRole) throw fail(403, 'You do not have permission to publish progress on this proposal.');
     const previous = proposal.progress || { revision: 0, history: [] };
     if (input.revision !== previous.revision) throw fail(409, 'Progress changed. Reload before saving.');
     if (!STAGES.includes(input.stage)) throw fail(400, 'Invalid progress stage.');
@@ -39,7 +41,7 @@ async function updateProgress(id, user, input) {
     const repairPhotos = (proposal.photos || []).filter(photo => photo.kind === 'repair');
     if (next.stage === 'completed' && !next.evidenceUrl && !repairPhotos.length) throw fail(400, 'Completion requires an evidence link or a repair photo.');
     const revision = previous.revision + 1;
-    const event = { ...next, repairPhotos, revision, at: new Date().toISOString(), publisherRole: ['admin', 'moderator'].includes(user.role) ? 'administrator' : 'author' };
+    const event = { ...next, repairPhotos, revision, at: new Date().toISOString(), publisherRole };
     const progress = { ...next, revision, history: [...previous.history, event] };
     const status = { discussion: 'open', voting: 'under_review', response: 'under_review', delivery: 'under_review', completed: 'implemented', rejected: 'rejected' }[next.stage];
     await proposal.update({ progress, status }, { transaction });

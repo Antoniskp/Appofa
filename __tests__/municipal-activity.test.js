@@ -1,0 +1,94 @@
+const express = require('express');
+const request = require('supertest');
+const { sequelize, Location, LocationRole, User, UserLocationRole, Suggestion } = require('../src/models');
+const activityController = require('../src/controllers/municipalActivityController');
+const suggestionController = require('../src/controllers/suggestionController');
+const progressController = require('../src/controllers/proposalProgressController');
+
+const app = express();
+const users = {};
+app.use(express.json(), (req, res, next) => {
+  req.user = users[req.get('Test-User')];
+  next();
+});
+app.get('/municipal/:locationId', activityController.list);
+app.get('/proposal/:id', suggestionController.getSuggestionById);
+app.patch('/proposal/:id', progressController.update);
+
+let town, neighborhood, otherTown, waiting, answered, hidden, outside;
+const pathFor = view => `/municipal/${town.id}${view ? '?view=' + view : ''}`;
+const as = (method, path, user) => request(app)[method](path).set('Test-User', user);
+
+beforeAll(async () => {
+  await sequelize.sync({ force: true });
+  const place = (name, type, parent) => Location.create({ name, type, slug: name.toLowerCase(), parent_id: parent?.id });
+  const region = await place('Region', 'prefecture');
+  town = await place('Town', 'municipality', region);
+  neighborhood = await place('Neighborhood', 'electoral_district', town);
+  otherTown = await place('Other', 'municipality');
+
+  for (const [name, role] of [['resident', 'viewer'], ['mayor', 'viewer'], ['staff', 'regional_admin'], ['former', 'viewer']]) {
+    users[name] = await User.create({ username: name, email: `${name}@example.test`, password: 'Password123!', role });
+  }
+  await LocationRole.create({ locationId: town.id, userId: users.mayor.id, roleKey: 'mayor', isActive: true });
+  await LocationRole.create({ locationId: town.id, userId: users.former.id, roleKey: 'mayor', isActive: false });
+  await UserLocationRole.create({ userId: users.staff.id, roleKey: 'regional_admin', locationId: region.id });
+  const report = (title, overrides) => Suggestion.create({
+    title, body: 'A practical report from the community.', type: 'problem', mapIssueType: 'trash',
+    authorId: users.resident.id, locationId: neighborhood.id, hideCreator: true, ...overrides,
+  });
+  waiting = await report('Waiting for reply');
+  await sequelize.getQueryInterface().bulkUpdate('Suggestions', { updatedAt: '2024-01-01 00:00:00.000 +00:00' }, { id: waiting.id });
+  answered = await report('Already answered', { status: 'under_review', progress: { stage: 'response', response: 'Inspection booked.' } });
+  hidden = await report('Hidden from public view', { visibility: 'private' });
+  outside = await report('Outside the municipality', { locationId: otherTown.id });
+  await report('Completed work', { status: 'implemented' });
+  await report('An idea for the town', { type: 'idea', locationId: town.id, mapIssueType: null });
+});
+
+afterAll(() => sequelize.close());
+
+test('public activity includes the location tree, protects the author, and shows response links only where a response exists', async () => {
+  const result = await request(app).get(pathFor('issues')).expect(200);
+  expect(result.body.canRespond).toBe(false);
+  expect(result.body.data).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: waiting.id, location: expect.objectContaining({ id: neighborhood.id }), hasResponse: false }),
+    expect.objectContaining({ id: answered.id, hasResponse: true, stage: 'response' }),
+  ]));
+  expect(result.body.data.map(item => item.id)).not.toContain(hidden.id);
+  expect(result.body.data.map(item => item.id)).not.toContain(outside.id);
+  expect(result.body.data.find(item => item.id === waiting.id)).not.toHaveProperty('authorId');
+  const proposals = await request(app).get(pathFor('proposals')).expect(200);
+  expect(proposals.body.data.map(item => item.title)).toEqual(['An idea for the town']);
+});
+
+test('the queue is scoped to active municipal roles and filters unaddressed items by area, issue category and age', async () => {
+  const queuePath = pathFor('needs-response');
+  await request(app).get(queuePath).expect(403);
+  await as('get', queuePath, 'resident').expect(403);
+  await as('get', queuePath, 'former').expect(403);
+  await as('get', `/municipal/${otherTown.id}?view=needs-response`, 'mayor').expect(403);
+  await as('get', `${queuePath}&area=${otherTown.id}`, 'mayor').expect(400);
+
+  const filters = `&area=${neighborhood.id}&category=trash&olderThan=7`;
+  for (const user of ['mayor', 'staff']) {
+    const response = await as('get', queuePath + filters, user).expect(200);
+    expect(response.body.canRespond).toBe(true);
+    expect(response.body.data.map(item => item.id)).toEqual([waiting.id]);
+  }
+  const queue = await as('get', queuePath, 'mayor').expect(200);
+  expect(queue.body.data.map(item => item.id)).not.toContain(answered.id);
+});
+
+test('authorized mayors can publish a response to local public activity, which leaves the queue', async () => {
+  const endpoint = `/proposal/${waiting.id}`;
+  const draft = { revision: 0, stage: 'response', responsibleBody: 'Town hall', response: 'Repair scheduled.', note: 'Public works reviewed the report.', cost: '', milestones: '', evidenceUrl: '' };
+  expect((await as('get', endpoint, 'mayor').expect(200)).body.data.canPublishProgress).toBe(true);
+  await as('patch', `/proposal/${outside.id}`, 'mayor').send(draft).expect(403);
+  await as('patch', `/proposal/${hidden.id}`, 'mayor').send(draft).expect(403);
+  await as('patch', endpoint, 'former').send(draft).expect(403);
+  const published = await as('patch', endpoint, 'mayor').send(draft).expect(200);
+  expect(published.body.data.progress.history[0].publisherRole).toBe('municipalStaff');
+  const queue = await as('get', pathFor('needs-response'), 'mayor').expect(200);
+  expect(queue.body.data.map(item => item.id)).not.toContain(waiting.id);
+});

@@ -5,10 +5,11 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { personAPI, organizationAPI } from '@/lib/api';
+import { organizationAPI } from '@/lib/api';
 import regionsMetaData from '@/config/map-data/regions.metadata.json';
 import districtsMetaData from '@/config/map-data/electoral-districts.metadata.json';
 import { getProfileDistrictId } from '@/lib/parliamentary-districts';
+import { loadParliamentarians } from '@/lib/political-map-data';
 
 const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('el').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -44,17 +45,10 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
     (async () => {
       setLoading(true);
       try {
-        const [peopleResult, partyResult] = await Promise.all([
-          personAPI.getAll({ position: 'parliamentary', page: 1, limit: 100 }),
+        const [allProfiles, partyResult] = await Promise.all([
+          loadParliamentarians(),
           organizationAPI.getAll({ type: 'party', limit: 100 }),
         ]);
-        const peopleData = peopleResult?.data || {};
-        const allProfiles = [...(peopleData.profiles || [])];
-        const pages = Math.min(20, Number(peopleData.pagination?.totalPages || 1));
-        for (let page = 2; page <= pages; page += 1) {
-          const result = await personAPI.getAll({ position: 'parliamentary', page, limit: 100 });
-          allProfiles.push(...(result?.data?.profiles || []));
-        }
         if (!active) return;
         setProfiles(allProfiles);
         setParties(partyResult?.organizations || partyResult?.data?.organizations || []);

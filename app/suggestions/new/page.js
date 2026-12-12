@@ -55,7 +55,9 @@ export default function NewSuggestionPage() {
   const hasAutoFilledLocation = useRef(false);
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('locationId');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('locationId');
+    if (params.get('type') === 'problem') setForm(prev => ({ ...prev, type: 'problem' }));
     if (requested && /^[1-9]\d*$/.test(requested) && Number.isSafeInteger(Number(requested))) {
       hasAutoFilledLocation.current = true;
       setForm(prev => ({ ...prev, locationId: Number(requested) }));

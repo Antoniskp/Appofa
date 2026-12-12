@@ -54,7 +54,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const activePanel = panel === undefined ? localPanel : (['areas', 'cameras'].includes(panel) ? panel : 'issues');
   const setActivePanel = onPanelChange || setLocalPanel;
   const [expanded, setExpanded] = useState(false);
-  const [sheetHeight, setSheetHeight] = useState(248);
+  const [sheetHeight, setSheetHeight] = useState(reporting ? 400 : 248);
   const [addressState, setAddressState] = useState({ results: null, loading: false, error: false });
   const markerControls = useRef(null);
   const areaControls = useRef(null);

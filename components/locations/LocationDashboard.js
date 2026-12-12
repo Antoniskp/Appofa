@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDaysIcon, UsersIcon, VideoCameraIcon, HandRaisedIcon, ChatBubbleLeftRightIcon, ArrowUpRightIcon } from '@heroicons/react/24/outline';
 import { calendarAPI } from '@/lib/api/calendar';
+import MunicipalHighlights from './MunicipalHighlights';
 
-export default function LocationDashboard({ location, polls = [], usersCount = 0, sections = [], loading, hasMap = false }) {
+export default function LocationDashboard({ location, polls = [], news = [], usersCount = 0, sections = [], loading, hasMap = false }) {
   const [agenda, setAgenda] = useState({ locationId: null, loading: true, entries: [], error: false });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -23,6 +24,12 @@ export default function LocationDashboard({ location, polls = [], usersCount = 0
     return () => { current = false; };
   }, [location.id, retry]);
 
+  const pending = agenda.loading || agenda.locationId !== location.id;
+  if (location.type === 'municipality') {
+    return <MunicipalHighlights location={location} sections={sections} polls={polls} news={news}
+      agenda={pending ? { entries: [], error: false } : agenda} loading={loading || pending} onRetry={() => setRetry(value => value + 1)} />;
+  }
+
   const base = `/locations/${location.slug || location.id}`;
   const tabHref = tab => `${base}?tab=${tab}#location-content`;
   const votes = polls.filter(p => ['active', 'open'].includes(p.status)).length;
@@ -35,7 +42,6 @@ export default function LocationDashboard({ location, polls = [], usersCount = 0
     { title: 'Κάμερες', hint: hasMap ? 'Κάμερες στον χάρτη της περιοχής' : 'Εξερεύνησε τις διαθέσιμες κάμερες', icon: VideoCameraIcon,
       href: hasMap ? `${base}?map=cameras#location-map` : (!loading && cameras ? '#location-cameras' : '/cameras'), tone: 'bg-sky-50 text-sky-700' },
   ];
-  const pending = agenda.loading || agenda.locationId !== location.id;
   const entries = agenda.entries.slice(0, 3);
 
   return <section aria-label="Η περιοχή με μια ματιά" className="mb-8 space-y-5">

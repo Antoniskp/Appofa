@@ -5,15 +5,16 @@ const { getAncestorLocationIds, getManageableLocationIdsFromAssignments } = requ
 const REGIONAL_ADMIN = 'regional_admin';
 const REGIONAL_LOCATION_TYPES = ['prefecture', 'electoral_district', 'municipality'];
 
-async function canManage(user, locationId) {
+async function canManage(user, locationId, transaction) {
   if (!user) return false;
   if (user.role === 'admin') return true;
   if (!['moderator', REGIONAL_ADMIN].includes(user.role)) return false;
   return !!await UserLocationRole.findOne({
     where: {
       userId: user.id, roleKey: user.role,
-      locationId: { [Op.in]: await getAncestorLocationIds(locationId, true) },
+      locationId: { [Op.in]: await getAncestorLocationIds(locationId, true, transaction) },
     },
+    transaction,
   });
 }
 

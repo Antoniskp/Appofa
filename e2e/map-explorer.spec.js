@@ -10,6 +10,7 @@ test('map explorer links cards and pins, filters without moving the map, and res
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/locations/test-municipality');
+  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
   await explorer.scrollIntoViewIfNeeded();
@@ -67,6 +68,7 @@ test('map explorer gates reporting and searches an address only on explicit subm
     return route.fulfill({ json: { success: true, data: [{ label: 'Oak Street, Test Municipality', lat: 37.985, lng: 23.724 }] } });
   });
   await page.goto('/locations/test-municipality');
+  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
   const search = explorer.getByRole('searchbox', { name: 'Search issues, areas or a street' });

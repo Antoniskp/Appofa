@@ -1,14 +1,18 @@
 /* global document, window */
 const { test, expect } = require('@playwright/test');
 
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
+  await context.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
+});
+
 const calendarResponse = data => ({
   success: true,
   data,
   pagination: { page: 1, totalPages: data.length ? 1 : 0, total: data.length },
 });
 
-test('location dashboard provides useful routes and a scoped agenda', async ({ page, context }, testInfo) => {
-  await context.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
+test('location dashboard provides useful routes and a scoped agenda', async ({ page }, testInfo) => {
   const event = {
     id: 'event-1',
     title: 'Neighbourhood gathering',
@@ -20,36 +24,59 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   };
   await page.route('**/api/calendar?**', route => route.fulfill({ json: calendarResponse([event]) }));
   await page.goto('/locations/test-municipality');
-  const dashboard = page.getByRole('region', { name: 'Η περιοχή με μια ματιά' });
+  const dashboard = page.getByRole('region', { name: 'What’s happening now' });
+  const activity = page.getByRole('region', { name: 'Issues and proposals' });
   await expect(dashboard.getByText('Neighbourhood gathering')).toBeVisible();
-  const cameras = dashboard.getByRole('link', { name: /Κάμερες/ });
-  await expect(cameras).toHaveAttribute('href', '/locations/test-municipality?map=cameras#location-map');
+  await expect(dashboard.getByRole('link', { name: 'Town hall hours this week' })).toBeVisible();
+  await expect(dashboard.getByRole('link', { name: 'Improve our local park' }).locator('..').locator('time')).toBeVisible();
+  await expect(activity.getByRole('link', { name: 'Broken light on Oak Street' })).toBeVisible();
+  await expect(activity.getByRole('button', { name: 'Needs a response' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Contact the municipality' }).click();
+  await expect(page).toHaveURL(/#location-contacts$/);
+  await expect(page.getByRole('region', { name: 'Municipality and services' }).getByRole('link', { name: '+302100000000' })).toHaveAttribute('href', 'tel:+302100000000');
   await page.screenshot({ path: testInfo.outputPath('location-dashboard.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await cameras.click();
+  await activity.getByRole('button', { name: 'View on map' }).click();
+  await expect(page).toHaveURL(/\?map=issues#location-map$/);
+  await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: /Cameras/ }).click();
   await expect(page).toHaveURL(/\?map=cameras#location-map$/);
   await page.reload();
   await expect(page.locator('#map-tab-cameras')).toHaveAttribute('aria-selected', 'true');
   const cameraSection = page.locator('#map-panel-cameras');
   await expect(cameraSection.getByText('Harbour camera', { exact: true })).toBeVisible();
   await expect(cameraSection.locator('a[href="https://camera.example/harbour"]').first()).toBeVisible();
-  await dashboard.getByRole('link', { name: /Κοινότητα/ }).click();
-  await expect(page.locator('#tab-users')).toHaveAttribute('aria-selected', 'true');
-  await expect(dashboard.getByRole('link', { name: 'Όλο το ημερολόγιο' })).toHaveAttribute('href', /tab=events/);
-  await page.getByRole('tab', { name: 'Εκδηλώσεις', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await expect(page).toHaveURL(/#location-issues$/);
+  await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
+  await dashboard.getByRole('link', { name: 'Full calendar' }).click();
   await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('agenda distinguishes failures from an empty calendar and supports retry', async ({ page, context }) => {
-  await context.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
+test('agenda distinguishes failures from an empty calendar and supports retry', async ({ page }) => {
   let failing = true;
   await page.route('**/api/calendar?**', route => route.fulfill(failing
     ? { status: 503, json: { success: false, message: 'Unavailable' } }
     : { json: calendarResponse([]) }));
   await page.goto('/locations/test-municipality');
-  const dashboard = page.getByRole('region', { name: 'Η περιοχή με μια ματιά' });
-  await expect(dashboard.getByText('Το ημερολόγιο δεν είναι διαθέσιμο αυτή τη στιγμή.')).toBeVisible();
+  const dashboard = page.getByRole('region', { name: 'What’s happening now' });
+  await expect(dashboard.getByText('The calendar is currently unavailable.')).toBeVisible();
   failing = false;
-  await dashboard.getByRole('button', { name: 'Δοκίμασε ξανά' }).click();
-  await expect(dashboard.getByRole('link', { name: 'Πρότεινε εκδήλωση →' })).toHaveAttribute('href', '/events/new?locationId=3');
+  await dashboard.getByRole('button', { name: 'Try again' }).click();
+  await expect(dashboard.getByText('The calendar is currently unavailable.')).toHaveCount(0);
+});
+
+test('an assigned mayor can filter the queue and reach the response editor', async ({ page }) => {
+  const login = await page.request.post('/api/auth/login', { data: { email: 'mayor@example.test', password: 'TestPassword123!' } });
+  expect(login.ok()).toBe(true);
+  await page.goto('/locations/test-municipality');
+  const queue = page.getByRole('region', { name: 'Issues and proposals' });
+  await queue.getByRole('button', { name: 'Needs a response' }).click();
+  await queue.getByRole('combobox', { name: 'Issue category', exact: true }).selectOption('broken_lighting');
+  const reply = queue.getByRole('link', { name: 'Respond', exact: true });
+  await expect(reply).toHaveCount(1);
+  await reply.click();
+  await expect(page).toHaveURL(/#proposal-progress$/);
+  await expect(page.getByRole('button', { name: 'Publish progress' })).toBeVisible();
 });

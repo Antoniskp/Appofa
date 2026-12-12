@@ -4,6 +4,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { GlobeAltIcon, PhoneIcon, VideoCameraIcon, MegaphoneIcon, NewspaperIcon } from '@heroicons/react/24/outline';
+import { currentLocationAnnouncements } from '@/lib/utils/locationActivity';
 
 // ---------------------------------------------------------------------------
 // Default titles per section type
@@ -81,6 +82,7 @@ function OfficialLinksSection({ content }) {
 }
 
 function ContactsSection({ content }) {
+  const t = useTranslations('municipality');
   const phones = content?.phones || [];
   const emails = content?.emails || [];
   if (phones.length === 0 && emails.length === 0) {
@@ -90,10 +92,10 @@ function ContactsSection({ content }) {
     <div className="space-y-4">
       {phones.length > 0 && (
         <div>
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Phone</h4>
+          <p className="mb-2 text-sm font-semibold text-gray-700">{t('phone')}</p>
           <ul className="space-y-1">
             {phones.map((p, i) => (
-              <li key={i} className="flex items-center gap-2 text-sm">
+              <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <PhoneIcon className="w-4 h-4 text-green-500 flex-shrink-0" />
                 <span className="text-gray-600 font-medium">{p.label}:</span>
                 <a href={`tel:${p.value}`} className="text-blue-600 hover:underline">{p.value}</a>
@@ -104,12 +106,12 @@ function ContactsSection({ content }) {
       )}
       {emails.length > 0 && (
         <div>
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Email</h4>
+          <p className="mb-2 text-sm font-semibold text-gray-700">{t('email')}</p>
           <ul className="space-y-1">
             {emails.map((e, i) => (
-              <li key={i} className="flex items-center gap-2 text-sm">
+              <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span className="text-gray-600 font-medium">{e.label}:</span>
-                <a href={`mailto:${e.value}`} className="text-blue-600 hover:underline">{e.value}</a>
+                <a href={`mailto:${e.value}`} className="break-all text-blue-600 hover:underline">{e.value}</a>
               </li>
             ))}
           </ul>
@@ -197,21 +199,12 @@ function WebcamsSection({ content, compact = false }) {
 }
 
 function AnnouncementsSection({ content }) {
-  const items = content?.items || [];
-  const now = new Date();
-  // Show only active announcements (not expired)
-  const active = items.filter(item => {
-    if (item.endsAt && new Date(item.endsAt) < now) return false;
-    return true;
-  });
-  if (active.length === 0) return <p className="text-gray-500 text-sm">No active announcements.</p>;
-
-  // Sort by priority descending (higher = more important)
-  const sorted = [...active].sort((a, b) => (b.priority || 0) - (a.priority || 0));
+  const announcements = currentLocationAnnouncements(content?.items || []);
+  if (announcements.length === 0) return <p className="text-gray-500 text-sm">No active announcements.</p>;
 
   return (
     <div className="space-y-3">
-      {sorted.map((ann, i) => {
+      {announcements.map((ann, i) => {
         const tone = getAnnouncementTone(ann.priority || 0);
         return (
           <div key={i} className={`rounded-xl border p-4 ${tone.card}`}>

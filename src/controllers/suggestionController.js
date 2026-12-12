@@ -7,6 +7,7 @@ const { shouldHideSuggestionAuthor } = require('../utils/suggestionAuthorVisibil
 const { syncTags, attachTags } = require('../utils/tagUtils');
 const { getRecipients, resolveRecipient, validRecipientKey } = require('../services/suggestionRecipientService');
 const { resolvePhotos } = require('../services/suggestionPhotoService');
+const { progressPublisher } = require('../services/municipalResponsePermissions');
 
 const SUGGESTION_TYPES = ['idea', 'problem', 'problem_request', 'location_suggestion'];
 const SUGGESTION_STATUSES = ['open', 'under_review', 'implemented', 'rejected'];
@@ -383,7 +384,7 @@ const suggestionController = {
 
       return res.json({
         success: true,
-        data: { ...withTags, solutions: solutionsWithVotes }
+        data: { ...withTags, solutions: solutionsWithVotes, canPublishProgress: Boolean(await progressPublisher(viewer, suggestion)) }
       });
     } catch (error) {
       console.error('Get suggestion by ID error:', error);

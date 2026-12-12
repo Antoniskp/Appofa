@@ -349,7 +349,8 @@ module.exports = [
     "partyOrganizationSlug": "organization-3"
   },
   {
-    "profileSlug": "christos-dimas-2",
+    "profileSlug": "christos-dimas",
+    "previousProfileSlug": "christos-dimas-2",
     "electoralDistrictSlug": "gr-electoral-corinthia",
     "partyOrganizationSlug": "organization-3"
   },
@@ -399,7 +400,8 @@ module.exports = [
     "partyOrganizationSlug": "organization-3"
   },
   {
-    "profileSlug": "sofia-zacharaki-2",
+    "profileSlug": "sofia-zacharaki",
+    "previousProfileSlug": "sofia-zacharaki-2",
     "electoralDistrictSlug": "gr-electoral-east-attica",
     "partyOrganizationSlug": "organization-3"
   },
@@ -489,7 +491,8 @@ module.exports = [
     "partyOrganizationSlug": "organization-3"
   },
   {
-    "profileSlug": "panagis-kappatos-2",
+    "profileSlug": "panagis-kappatos",
+    "previousProfileSlug": "panagis-kappatos-2",
     "electoralDistrictSlug": "gr-electoral-cephalonia",
     "partyOrganizationSlug": "organization-3"
   },
@@ -589,7 +592,8 @@ module.exports = [
     "partyOrganizationSlug": "organization-3"
   },
   {
-    "profileSlug": "niki-kerameus-2",
+    "profileSlug": "niki-kerameus",
+    "previousProfileSlug": "niki-kerameus-2",
     "electoralDistrictSlug": "gr-electoral-athens-b1-north-athens",
     "partyOrganizationSlug": "organization-3"
   },
@@ -1369,7 +1373,8 @@ module.exports = [
     "partyOrganizationSlug": "organization-3"
   },
   {
-    "profileSlug": "sokratis-famellos-2",
+    "profileSlug": "sokratis-famellos",
+    "previousProfileSlug": "sokratis-famellos-2",
     "electoralDistrictSlug": "gr-electoral-thessaloniki-b",
     "partyOrganizationSlug": null
   },
