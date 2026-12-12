@@ -329,6 +329,10 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(255),
     allowNull: true
   },
+  personHistory: {
+    type: DataTypes.JSON,
+    allowNull: true,
+  },
   politicalPositions: {
     type: DataTypes.TEXT,
     allowNull: true,

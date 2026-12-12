@@ -324,7 +324,7 @@
     "locations": "Locations",
     "cameras": "Cameras",
     "live_map": "Live map",
-    "users": "Users",
+    "users": "People",
     "candidates": "Candidates",
     "independents": "Independents",
     "discover_people": "Discover People",
@@ -2817,7 +2817,7 @@
     "functional_description": "Enable personalised features and tracking."
   },
   "users": {
-    "title": "Community",
+    "title": "People",
     "subtitle": "Discover public figures and registered users.",
     "tab_all": "Everyone",
     "tab_persons": "Public figures",

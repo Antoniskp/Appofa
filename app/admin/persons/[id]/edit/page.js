@@ -13,6 +13,7 @@ import NationalitySelector from '@/components/ui/NationalitySelector';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
 import ProfileExpertiseSection from '@/components/profile/ProfileExpertiseSection';
+import PersonHistoryEditor from '@/components/admin/PersonHistoryEditor';
 
 const SOCIAL_LINK_KEYS = [
   { key: 'website', label: 'Ιστοσελίδα' },
@@ -54,6 +55,7 @@ function EditPersonProfilePageContent({ params }) {
     Object.fromEntries(SOCIAL_LINK_KEYS.map(({ key }) => [key, '']))
   );
   const [expertiseArea, setExpertiseArea] = useState([]);
+  const [personHistory, setPersonHistory] = useState([]);
 
   // Person location cascading picker
   const [personCountries, setPersonCountries] = useState([]);
@@ -192,6 +194,7 @@ function EditPersonProfilePageContent({ params }) {
 
     // Expertise area
     setExpertiseArea(Array.isArray(profile.expertiseArea) ? profile.expertiseArea : []);
+    setPersonHistory(profile.personHistory || []);
 
     // Political positions
     const pp = profile.politicalPositions || {};
@@ -303,6 +306,7 @@ function EditPersonProfilePageContent({ params }) {
       const locationId = personSelectedMunicipalityId || personSelectedPrefectureId || personSelectedCountryId || undefined;
 
       const payload = {
+        personHistory,
         firstNameNative: form.firstNameNative,
         lastNameNative: form.lastNameNative,
       };
@@ -585,6 +589,8 @@ function EditPersonProfilePageContent({ params }) {
               />
             </div>
           </div>
+
+          <PersonHistoryEditor value={personHistory} onChange={setPersonHistory} />
 
           {/* Section 2 — Political fields (collapsible) */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-5">

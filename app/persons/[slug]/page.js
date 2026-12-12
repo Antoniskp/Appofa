@@ -16,6 +16,7 @@ import ReportButton from '@/components/ReportButton';
 import EndorsementPanel from '@/components/EndorsementPanel';
 import UserAvatar from '@/components/user/UserAvatar';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
+import PersonTimeline from '@/components/profile/public/PersonTimeline';
 
 const SOCIAL_LINK_LABELS = {
   website: 'Ιστοσελίδα',
@@ -61,7 +62,7 @@ export default function PersonProfilePage({ params }) {
   return (
     <div className="bg-gray-50 min-h-screen py-8">
       <div className="app-container max-w-3xl mx-auto">
-        <Link href="/users" className="text-sm text-blue-600 hover:underline mb-4 inline-block">← Όλα τα Πρόσωπα</Link>
+        <Link href="/users" className="text-sm text-blue-600 hover:underline mb-4 inline-block">← Όλα τα πρόσωπα</Link>
 
         {/* Claim Banner */}
         {profile.claimStatus === 'unclaimed' && user && (
@@ -114,10 +115,10 @@ export default function PersonProfilePage({ params }) {
                   )}
                   <ReportButton contentType="person" contentId={profile.id} />
                 </div>
-                {profile.location && (
+                {profile.homeLocation && (
                   <p className="mt-1 flex items-center gap-1 text-gray-500">
                     <MapPinIcon className="h-4 w-4 flex-shrink-0" />
-                    Τοποθεσία: {profile.location.name}
+                    Τοποθεσία: {profile.homeLocation.name}
                   </p>
                 )}
                 {profile.constituency && (
@@ -189,6 +190,8 @@ export default function PersonProfilePage({ params }) {
                 <p className="text-gray-700 whitespace-pre-line">{profile.bio}</p>
               </div>
             )}
+
+            <PersonTimeline profile={profile} />
 
             {/* Political Positions */}
             {politicalPositions && Object.keys(politicalPositions).length > 0 && (

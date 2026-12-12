@@ -324,7 +324,7 @@
     "locations": "Locații",
     "cameras": "Camere",
     "live_map": "Hartă live",
-    "users": "Utilizatori",
+    "users": "Persoane",
     "candidates": "Candidați",
     "independents": "Independenți",
     "discover_people": "Descoperă persoane",
@@ -2817,7 +2817,7 @@
     "functional_description": "Enable personalised features and tracking."
   },
   "users": {
-    "title": "Comunitate",
+    "title": "Persoane",
     "subtitle": "Descoperă persoane publice și membri înregistrați.",
     "tab_all": "Toți",
     "tab_persons": "Persoane publice",

@@ -2,6 +2,7 @@ const authService = require('../services/authService');
 const oauthService = require('../services/oauthService');
 const emailCodeAuthService = require('../services/emailCodeAuthService');
 const { claimGuestVotesForRequest } = require('../services/guestVoteService');
+const { getDirectory, institutionalRoles, publicRoles } = require('../services/personDirectory');
 const userService = require('../services/userService');
 const profileVoteShowcase = require('../services/profileVoteShowcaseService');
 const badgeService = require('../services/badgeService');
@@ -53,8 +54,12 @@ const clearAuthCookies = (res) => {
 };
 
 const sendPublicProfile = async (res, user, viewer) => {
-  const featuredVotes = await profileVoteShowcase.getPublicEntries(user, viewer);
-  return res.json({ success: true, data: { user: { ...user.toJSON(), featuredVotes } } });
+  const [featuredVotes, assignments] = await Promise.all([
+    profileVoteShowcase.getPublicEntries(user, viewer),
+    institutionalRoles([user.id]),
+  ]);
+  const roles = publicRoles(user, assignments.get(user.id));
+  return res.json({ success: true, data: { user: { ...user.toJSON(), featuredVotes, publicRoles: roles } } });
 };
 
 const sendShowcaseResult = (res, result) => {
@@ -601,6 +606,17 @@ const authController = {
   },
 
   // Search users with visibility enforcement
+  getDirectory: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    try {
+      const data = await getDirectory(req.query, req.user);
+      return res.json({ success: true, data });
+    } catch (error) {
+      console.error('getDirectory error:', error);
+      return res.status(500).json({ success: false, message: 'Error fetching directory.' });
+    }
+  },
+
   searchUsers: async (req, res) => {
     try {
       const {

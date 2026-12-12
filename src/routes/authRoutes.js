@@ -63,6 +63,7 @@ router.get('/check-username', optionalAuthMiddleware, apiLimiter, authController
 
 // Public search endpoint (guests see public profiles only; authenticated users see registered+public)
 router.get('/users/contact-people', apiLimiter, authController.getContactPeople);
+router.get('/users/directory', optionalAuthMiddleware, apiLimiter, authController.getDirectory);
 router.get('/users/search', optionalAuthMiddleware, apiLimiter, authController.searchUsers);
 
 // Public profile endpoints with visibility enforcement

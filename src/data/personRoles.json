@@ -1,0 +1,52 @@
+{
+  "politics": {
+    "label": "Πολιτική",
+    "domains": ["politics-government"],
+    "roles": {
+      "party_leader": "Αρχηγός κόμματος", "parliamentary": "Βουλευτής", "minister": "Υπουργός",
+      "deputy_minister": "Υφυπουργός", "mep": "Ευρωβουλευτής", "prime_minister": "Πρωθυπουργός",
+      "head_of_state": "Πρόεδρος Δημοκρατίας", "parliament_speaker": "Πρόεδρος Βουλής",
+      "parliamentary_candidate": "Υποψήφιος βουλευτής", "politician": "Πολιτικός"
+    }
+  },
+  "local": {
+    "label": "Αυτοδιοίκηση",
+    "roles": {
+      "mayor": "Δήμαρχος", "deputy_mayor": "Αντιδήμαρχος", "regional_governor": "Περιφερειάρχης",
+      "vice_governor": "Αντιπεριφερειάρχης", "municipal_council": "Δημοτικός σύμβουλος",
+      "council_president": "Πρόεδρος δημοτικού συμβουλίου", "regional_council_president": "Πρόεδρος περιφερειακού συμβουλίου"
+    }
+  },
+  "media": {
+    "label": "ΜΜΕ", "domains": ["media-journalism"],
+    "roles": {"journalist": "Δημοσιογράφος", "editor": "Συντάκτης", "broadcaster": "Παρουσιαστής", "content-producer": "Παραγωγός"}
+  },
+  "science": {
+    "label": "Επιστήμη & Παιδεία", "domains": ["education-academia", "science-research"],
+    "roles": {"professor": "Καθηγητής πανεπιστημίου", "lecturer": "Λέκτορας", "researcher": "Ερευνητής", "scientist": "Επιστήμονας", "teacher": "Εκπαιδευτικός", "rector": "Πρύτανης"}
+  },
+  "sports": {
+    "label": "Αθλητισμός", "domains": ["sports-athletics"],
+    "roles": {"athlete": "Αθλητής", "coach": "Προπονητής", "referee": "Διαιτητής", "trainer": "Γυμναστής", "sports_executive": "Αθλητικός παράγοντας"}
+  },
+  "business": {
+    "label": "Επιχειρήσεις", "domains": ["business-entrepreneurship", "finance-economics"],
+    "roles": {"entrepreneur": "Επιχειρηματίας", "ceo": "Διευθύνων σύμβουλος", "economist": "Οικονομολόγος", "executive": "Στέλεχος"}
+  },
+  "culture": {
+    "label": "Πολιτισμός", "domains": ["arts-culture"],
+    "roles": {"artist": "Καλλιτέχνης", "musician": "Μουσικός", "actor": "Ηθοποιός", "director": "Σκηνοθέτης", "writer": "Συγγραφέας"}
+  },
+  "justice": {
+    "label": "Δικαιοσύνη", "domains": ["law-legal"],
+    "roles": {"judge": "Δικαστής", "prosecutor": "Εισαγγελέας", "lawyer": "Δικηγόρος"}
+  },
+  "society": {
+    "label": "Κοινωνία", "domains": ["social-impact"],
+    "roles": {"activist": "Ακτιβιστής", "union_leader": "Συνδικαλιστής", "ngo-professional": "Στέλεχος ΜΚΟ", "social-worker": "Κοινωνικός λειτουργός"}
+  },
+  "health": {
+    "label": "Υγεία", "domains": ["health-medicine"],
+    "roles": {"doctor": "Ιατρός", "surgeon": "Χειρουργός", "nurse": "Νοσηλευτής", "pharmacist": "Φαρμακοποιός"}
+  }
+}

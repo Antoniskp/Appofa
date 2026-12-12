@@ -25,6 +25,7 @@ const {
   DOMAIN_MAP,
 } = require('../utils/professionTaxonomy');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
+const { validateHistory, institutionalRoles, publicRoles } = require('./personDirectory');
 const { PROFILE_VISIBILITY, getDiscoverableVisibilities } = require('../utils/profileVisibility');
 
 const CLAIM_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000;
@@ -435,6 +436,8 @@ async function getPersonBySlug(slug) {
     include: buildProfileInclude()
   });
   if (!profile) throw new ServiceError(404, 'Person profile not found.');
+  const assignments = await institutionalRoles([profile.id]);
+  profile.setDataValue('publicRoles', publicRoles(profile, assignments.get(profile.id)));
   return profile;
 }
 
@@ -492,6 +495,7 @@ async function createProfile(moderatorUserId, moderatorRole, data) {
     socialLinks: socialLinks || null,
     politicalPositions: politicalPositions || null,
     position: validatedPosition,
+    personHistory: validateHistory(data.personHistory),
     manifesto: manifesto || null,
     expertiseArea: validatedExpertiseArea,
     nationality: nationality || null,
@@ -632,6 +636,9 @@ async function approveClaim(moderatorUserId, moderatorRole, profileId) {
     if (!claimingUser.firstNameEn && unclaimedProfile.firstNameEn) nameUpdates.firstNameEn = unclaimedProfile.firstNameEn;
     if (!claimingUser.lastNameEn && unclaimedProfile.lastNameEn) nameUpdates.lastNameEn = unclaimedProfile.lastNameEn;
     if (!claimingUser.nickname && unclaimedProfile.nickname) nameUpdates.nickname = unclaimedProfile.nickname;
+    if (unclaimedProfile.personHistory?.length) {
+      nameUpdates.personHistory = [...(claimingUser.personHistory || []), ...unclaimedProfile.personHistory];
+    }
     await claimingUser.update(nameUpdates);
 
     // Delete the unclaimed User row (all its FKs have been transferred)
@@ -698,6 +705,9 @@ async function updateProfile(requestingUserId, requestingRole, profileId, data) 
   });
   if (isModerator && data.position !== undefined) {
     updates.position = validatePublicPersonPosition(data.position);
+  }
+  if (isModerator && data.personHistory !== undefined) {
+    updates.personHistory = validateHistory(data.personHistory);
   }
   // Support 'locationId' as alias for 'homeLocationId'
   if (data.locationId !== undefined) updates.homeLocationId = data.locationId;

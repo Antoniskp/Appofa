@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/auth-context';
 import FollowButton from '@/components/follow/FollowButton';
 import EndorsementPanel from '@/components/EndorsementPanel';
 import PublicProfileHeader from '@/components/profile/public/PublicProfileHeader';
+import PersonTimeline from '@/components/profile/public/PersonTimeline';
 import PublicProfileOverview from '@/components/profile/public/PublicProfileOverview';
 import PublicProfileBadges from '@/components/profile/public/PublicProfileBadges';
 import ProfileVoteHighlights from '@/components/profile/public/ProfileVoteHighlights';
@@ -266,6 +267,9 @@ export default function PublicUserProfilePage() {
                 <div className="space-y-6">
                   <ProfileVoteHighlights entries={user.featuredVotes} isOwner={authUser?.id === user.id} />
                   <PublicProfileOverview user={user} labels={publicLabels} />
+                  {(user.publicRoles?.length > 0 || user.personHistory?.length > 0) && (
+                    <Card><PersonTimeline profile={user} /></Card>
+                  )}
                 </div>
               )}
 

@@ -1,0 +1,149 @@
+const express = require('express');
+const request = require('supertest');
+const {
+  sequelize, User, Location, LocationRole, GovernmentPosition, GovernmentCurrentHolder,
+  Organization, OrganizationRole, UserPoliticalAffiliation,
+} = require('../src/models');
+const { createProfile, updateProfile } = require('../src/services/personService');
+const { validateHistory } = require('../src/services/personDirectory');
+const { getDirectory } = require('../src/services/personDirectory');
+const migration = require('../src/migrations/20261212000000-add-person-history');
+
+const app = express();
+app.use('/api/persons', require('../src/routes/personRoutes'));
+app.use('/api/auth', require('../src/routes/authRoutes'));
+const url = '/api/auth/users/directory';
+const former = {
+  kind: 'role', key: 'mayor', area: 'Πάτρα', start: '2019-01-01', end: '2022-10-10',
+  source: 'https://example.org/council',
+};
+const current = {
+  kind: 'role', key: 'minister', organization: 'Υπουργείο Υγείας', start: '2023-01-01',
+  source: 'https://example.org/ministry',
+};
+let person;
+beforeAll(async () => {
+  await sequelize.sync({ force: true });
+  const admin = await User.create({ username: 'directory-admin', role: 'admin' });
+  person = await createProfile(admin.id, 'admin', {
+    firstNameNative: 'Ελένη', lastNameNative: 'Μάρκου', firstNameEn: 'Eleni', lastNameEn: 'Markou',
+    contactEmail: 'not-in-index@example.org', personHistory: [former, current, {
+      kind: 'education', title: 'Ιατρική', start: '2010-02-01', source: 'https://example.org/studies',
+    }],
+  });
+  const party = await Organization.create({ type: 'party', name: 'Δοκιμή', slug: 'directory-party', createdByUserId: admin.id });
+  await UserPoliticalAffiliation.create({ userId: person.id, organizationId: party.id, endorsementLevel: 'active' });
+  await OrganizationRole.create({ personId: person.id, organizationId: party.id, title: 'Πρόεδρος' });
+  const privateParty = await Organization.create({ type: 'party', name: 'Private', slug: 'private', createdByUserId: admin.id, isPublic: false });
+  await OrganizationRole.create({ personId: person.id, organizationId: privateParty.id, title: 'Secret' });
+  const city = await Location.create({ name: 'Athens', name_local: 'Αθήνα', slug: 'athens', type: 'municipality' });
+  const local = await User.create({ slug: 'local', claimStatus: 'unclaimed', firstNameNative: 'Νίκος', position: 'mayor' });
+  await LocationRole.create({ userId: local.id, roleKey: 'mayor', locationId: city.id });
+  const position = await GovernmentPosition.create({ slug: 'speaker', positionTypeKey: 'parliament_speaker', title: 'Πρόεδρος Βουλής' });
+  await GovernmentCurrentHolder.create({ userId: person.id, positionId: position.id, since: '2020-02-03' });
+  await User.create({ claimStatus: 'unclaimed', slug: 'legacy', politicalPositions: { title: 'βουλευτής' } });
+  await User.create({ claimStatus: 'unclaimed', slug: 'hidden', profileVisibility: 'hidden' });
+  await User.create({ username: 'member', profileVisibility: 'public' });
+  await User.create({ username: 'signed-in-only', profileVisibility: 'registered' });
+  await User.create({ username: 'invisible', profileVisibility: 'hidden' });
+  await User.create({ slug: 'media', claimStatus: 'unclaimed', professions: [{ domainId: 'media-journalism', professionId: 'journalist' }] });
+});
+afterAll(() => sequelize.close());
+
+test('directory only returns public summaries and merges institutional records', async () => {
+  const { body } = await request(app).get(url).expect(200);
+  expect(body.data.total).toBe(5);
+  const byHref = href => body.data.profiles.find(p => p.href === href);
+  const first = byHref('/persons/' + person.slug);
+  const local = byHref('/persons/local');
+  const legacy = byHref('/persons/legacy');
+  const media = byHref('/persons/media');
+  expect(byHref('/users/member').name).toBe('member');
+  expect(first.parties).toEqual(['Δοκιμή']);
+  expect(first.roles.map(r => r.key)).toEqual(['mayor', 'minister', 'parliament_speaker', 'party_leader']);
+  expect(first).not.toHaveProperty('email');
+  expect(JSON.stringify(first)).not.toMatch(/not-in-index|Secret|sessionVersion|claimToken/);
+  expect(local.roles).toEqual([expect.objectContaining({ key: 'mayor', status: 'current', area: 'Αθήνα' })]);
+  expect(legacy.roles[0]).toMatchObject({ key: 'parliamentary', status: 'unknown' });
+  expect(media.roles[0]).toMatchObject({ key: 'journalist', group: 'media' });
+  const members = await getDirectory({}, { id: 1 });
+  expect(members.profiles.map(p => p.username)).toContain('signed-in-only');
+  expect(members.profiles.map(p => p.username)).not.toContain('invisible');
+  const compared = await getDirectory({ compare: person.id + ',' + byHref('/users/member').id, search: 'member' });
+  expect(compared.selected.map(p => p.name)).toEqual(['Ελένη Μάρκου', 'member']);
+  expect(compared.total).toBe(1);
+});
+
+test('same-tenure filters, Greek search, topic and unknown dates', async () => {
+  const search = async query => {
+    const data = await getDirectory(Object.fromEntries(new URLSearchParams(query)));
+    return data.profiles.map(r => r.href.split('/').pop());
+  };
+  expect(await search('q=μαρκου+υγειας')).toEqual([person.slug]);
+  expect(await search('category=politics&role=minister&year=2020')).toEqual([]);
+  expect(await search('category=local&role=mayor&status=current')).toEqual(['local']);
+  expect(await search('role=mayor&area=Πάτρα&year=2022')).toEqual([person.slug]);
+  expect(await search('role=mayor&status=former&org=Υπουργείο Υγείας')).toEqual([]);
+  expect(await search('role=parliamentary&status=current')).toEqual([]);
+  expect(await search('role=parliamentary&year=2024')).toEqual([]);
+  expect(await search('category=media')).toEqual(['media']);
+});
+
+test('history appears on profiles and only moderators can change it', async () => {
+  await person.update({ claimedByUserId: person.id });
+  await updateProfile(person.id, 'viewer', person.id, { personHistory: [] });
+  const { body } = await request(app).get('/api/persons/' + person.slug).expect(200);
+  expect(body.data.profile.personHistory).toHaveLength(3);
+  expect(body.data.profile.publicRoles[0]).toMatchObject({ key: 'mayor', status: 'former', source: former.source });
+  await updateProfile(person.id, 'moderator', person.id, { personHistory: [current] });
+  expect((await person.reload()).personHistory).toHaveLength(1);
+});
+
+test('one visible result per confirmed link and no hidden comparison targets', async () => {
+  const member = await User.create({ username: 'merged-member', profileVisibility: 'public' });
+  const linked = await User.create({
+    slug: 'linked-profile', firstNameNative: 'Linked', claimStatus: 'claimed',
+    claimedByUserId: member.id, profileVisibility: 'public',
+  });
+  const hidden = await User.findOne({ where: { username: 'invisible' } });
+  const { body, headers } = await request(app).get(url).query({ compare: [member.id, hidden.id, linked.id].join(',') }).expect(200);
+  expect(headers['cache-control']).toContain('no-store');
+  expect(body.data.profiles.filter(p => [member.id, linked.id].includes(p.id))).toHaveLength(1);
+  expect(body.data.selected.map(p => p.id)).toEqual([linked.id]);
+  expect((await getDirectory({ search: member.username })).profiles[0].id).toBe(linked.id);
+});
+
+test('filters before paginating and compares across pages', async () => {
+  await User.bulkCreate(Array.from({ length: 20 }, (_, i) => ({
+    username: 'academic-' + String(i).padStart(2, '0'), profileVisibility: 'public',
+    professions: [{ domainId: 'education-academia', professionId: 'professor' }],
+  })));
+  const first = await getDirectory({ category: 'science' });
+  const second = await getDirectory({ category: 'science', page: '2', compare: String(first.profiles[0].id) });
+  expect(first.totalPages).toBe(2);
+  expect(first.profiles).toHaveLength(18);
+  expect(second.profiles.map(p => p.username)).toEqual(['academic-18', 'academic-19']);
+  expect(second.selected[0].id).toBe(first.profiles[0].id);
+  const { body } = await request(app).get('/api/auth/users/username/academic-19/public').expect(200);
+  expect(body.data.user.publicRoles[0].key).toBe('professor');
+});
+
+test.each([
+  { source: 'javascript:bad' }, { source: '' }, { start: '2019-02-29' }, { end: '2000-01-01' },
+  { key: 'bad' }, { kind: 'unknown' }, { checked: '9999-12-01' },
+])('rejects invalid public entry %j', patch => {
+  expect(() => validateHistory([{ ...former, ...patch }])).toThrow();
+});
+
+test('history migration can be applied twice and rolled back', async () => {
+  const db = new (require('sequelize').Sequelize)({ dialect: 'sqlite', storage: ':memory:', logging: false });
+  try {
+    const qi = db.getQueryInterface();
+    await qi.createTable('Users', { id: { type: db.Sequelize.INTEGER, primaryKey: true } });
+    await migration.up(qi, db.Sequelize);
+    await migration.up(qi, db.Sequelize);
+    expect(await qi.describeTable('Users')).toHaveProperty('personHistory');
+    await migration.down(qi);
+    expect(await qi.describeTable('Users')).not.toHaveProperty('personHistory');
+  } finally { await db.close(); }
+});

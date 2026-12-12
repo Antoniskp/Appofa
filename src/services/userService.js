@@ -1088,7 +1088,7 @@ async function getPublicUserProfile(userId, viewer = null) {
 
   const user = await User.findOne({
     where: { id: userId },
-    attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'avatar', 'avatarColor', 'createdAt', 'bio', 'socialLinks', 'isVerified', 'professions', 'interests', 'expertiseArea', 'displayBadgeSlug', 'displayBadgeTier', 'politicalAffiliationStatus', 'politicalAffiliationOtherText', 'twitchChannel', 'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked', 'homeLocationId'],
+    attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'avatar', 'avatarColor', 'createdAt', 'bio', 'socialLinks', 'isVerified', 'professions', 'interests', 'expertiseArea', 'displayBadgeSlug', 'displayBadgeTier', 'politicalAffiliationStatus', 'politicalAffiliationOtherText', 'twitchChannel', 'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked', 'homeLocationId', 'personHistory'],
     include: [
       {
         model: Location,
@@ -1152,7 +1152,7 @@ async function getPublicUserProfileByUsername(username, viewer = null) {
 
   const user = await User.findOne({
     where: { username: username.trim() },
-    attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'avatar', 'avatarColor', 'createdAt', 'bio', 'socialLinks', 'isVerified', 'professions', 'interests', 'expertiseArea', 'displayBadgeSlug', 'displayBadgeTier', 'politicalAffiliationStatus', 'politicalAffiliationOtherText', 'twitchChannel', 'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked', 'homeLocationId'],
+    attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'avatar', 'avatarColor', 'createdAt', 'bio', 'socialLinks', 'isVerified', 'professions', 'interests', 'expertiseArea', 'displayBadgeSlug', 'displayBadgeTier', 'politicalAffiliationStatus', 'politicalAffiliationOtherText', 'twitchChannel', 'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked', 'homeLocationId', 'personHistory'],
     include: [
       {
         model: Location,
