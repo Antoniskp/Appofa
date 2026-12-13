@@ -1,0 +1,61 @@
+/** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
+const { act, createElement } = require('react');
+const { createRoot } = require('react-dom/client');
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const mockParty = {
+  id: 1, type: 'party', name: 'Test Party', slug: 'test-party', isPublic: true,
+  logo: '/party-logo.png',
+};
+let mockUser;
+jest.mock('next/navigation', () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
+jest.mock('next-intl', () => ({ useTranslations: () => key => key, useFormatter: () => ({}) }));
+jest.mock('next/dynamic', () => () => () => null);
+jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mockUser }) }));
+jest.mock('@/hooks/useAsyncData', () => ({
+  useAsyncData: (_, deps, { initialData }) => ({ data: initialData ?? mockParty }),
+}));
+jest.mock('@/lib/api/positions', () => ({ positionAPI: { summary: async () => ({ data: null }) } }));
+jest.mock('@/components/articles/ProfileRelatedNews', () => () => null);
+
+const Comparison = require('@/components/political/PoliticalPartyComparison').default;
+const Profile = require('@/app/organizations/[slug]/page').default;
+
+describe('party membership', () => {
+  let container, root;
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  test('the card links to the profile once through the party name and logo', async () => {
+    await act(async () => root.render(createElement(Comparison, { parties: [mockParty] })));
+    const links = container.querySelectorAll('article a[href^="/organizations/"]');
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('/organizations/' + mockParty.slug);
+    expect(links[0].querySelector('h2').textContent).toBe(mockParty.name);
+    expect(links[0].querySelector('img').getAttribute('src')).toBe(mockParty.logo);
+    expect(container.querySelector('a[href^="/positions?"]')).not.toBeNull();
+  });
+
+  test.each([[null, 'login_to_manage_membership'], [{ id: 2 }, 'join']])(
+    'the profile shortcut opens the membership controls for %j',
+    async (user, action) => {
+      mockUser = user;
+      const params = Promise.resolve({ slug: mockParty.slug });
+      await act(async () => root.render(createElement(Profile, { params })));
+      const section = container.querySelector('#organization-sections');
+      section.scrollIntoView = jest.fn();
+      const shortcut = container.querySelector('button[aria-label="party_membership_for"]');
+      await act(async () => shortcut.click());
+      expect(section.scrollIntoView).toHaveBeenCalled();
+      expect(Array.from(container.querySelectorAll('a,button'), el => el.textContent)).toContain(action);
+    }
+  );
+});

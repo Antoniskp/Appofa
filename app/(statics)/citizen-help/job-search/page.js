@@ -343,10 +343,23 @@ export default function JobSearchPage() {
         </Link>
       }
     >
-      <p className="text-lg leading-relaxed text-gray-700">
-        Για θέσεις κοντά σας, αναζητήστε την ειδικότητά σας μαζί με την πόλη ή το νησί σας.
-        Στις διεθνείς πλατφόρμες, δοκιμάστε και τον αγγλικό τίτλο της θέσης με τοποθεσία «Greece».
-      </p>
+      <div className="space-y-4 text-lg leading-relaxed text-gray-700">
+        <p>
+          Συμπληρώστε πρώτα το προφίλ σας στο{' '}
+          <a href="https://europass.europa.eu/en" className="text-copper underline underline-offset-4">Europass</a>{' '}
+          και δημιουργήστε το βιογραφικό σας. Αν θέλετε, ζητήστε από ένα εργαλείο τεχνητής νοημοσύνης
+          να σας βοηθήσει να περιγράψετε με σαφήνεια την εμπειρία και τις δεξιότητές σας.
+        </p>
+        <p>
+          Συμπληρώστε επίσης το προφίλ σας στο{' '}
+          <a href="https://www.linkedin.com/" className="text-copper underline underline-offset-4">LinkedIn</a>.
+          Ορισμένοι εργοδότες ζητούν βιογραφικό Europass, σύνδεσμο προς το προφίλ σας στο LinkedIn ή και τα δύο.
+        </p>
+        <p>
+          Για θέσεις κοντά σας, αναζητήστε την ειδικότητά σας μαζί με την πόλη ή το νησί σας.
+          Στις διεθνείς πλατφόρμες, δοκιμάστε και τον αγγλικό τίτλο της θέσης με τοποθεσία «Greece».
+        </p>
+      </div>
 
       {sections.map(({ id, title: sectionTitle, note, platforms }) => (
         <section key={id} aria-labelledby={id}>

@@ -657,6 +657,11 @@ export default function OrganizationProfilePage({ params }) {
     }
   };
 
+  function openSection(tab) {
+    setActiveTab(tab);
+    document.getElementById('organization-sections')?.scrollIntoView({ block: 'start' });
+  }
+
   if (loading) {
     return <div className="app-container py-10"><SkeletonLoader count={1} type="card" /></div>;
   }
@@ -723,6 +728,16 @@ export default function OrganizationProfilePage({ params }) {
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600">
+                  {organization.type === 'party' && !myMembership && (
+                    <button
+                      type="button"
+                      onClick={() => openSection('tab_members')}
+                      className="font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900"
+                      aria-label={t('party_membership_for', { party: organization.name })}
+                    >
+                      {t('party_membership')}
+                    </button>
+                  )}
                   {organization.website && (
                     <a href={organization.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-blue-600">
                       <GlobeAltIcon className="h-4 w-4" />
@@ -757,7 +772,7 @@ export default function OrganizationProfilePage({ params }) {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold">{t(`type_focus_title_${organization.type}`)}</p>
                       <p className="mt-1 text-sm leading-5">{t(`type_focus_body_${organization.type}`)}</p>
-                      <button type="button" onClick={() => { setActiveTab('tab_positions'); document.getElementById('organization-sections')?.scrollIntoView({ block: 'start' }); }} className="mt-4 grid w-full grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-white p-3 text-left shadow-sm hover:border-blue-500">
+                      <button type="button" onClick={() => openSection('tab_positions')} className="mt-4 grid w-full grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-white p-3 text-left shadow-sm hover:border-blue-500">
                         {[['positions', 'text-blue-800', ''], ['support', 'text-emerald-700', '+'], ['oppose', 'text-rose-700', '−']].map(([key, color, sign]) => <span key={key}><strong className={`block text-xl tabular-nums ${color}`}>{stats ? sign + stats[key] : '—'}</strong><span className="text-xs text-gray-700">{t('summary_' + key)}</span></span>)}
                       </button>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">

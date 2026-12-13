@@ -37,7 +37,6 @@ function PartyLogo({ party }) {
 }
 
 export default function PoliticalPartyComparison({ parties }) {
-  const t = useTranslations('organizations');
   const tCommon = useTranslations('common');
   const format = useFormatter();
   const router = useRouter();
@@ -138,9 +137,6 @@ export default function PoliticalPartyComparison({ parties }) {
                   aria-label={`Πολιτικές θέσεις · ${party.name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-xs font-medium tabular-nums hover:underline">
                   <span className="text-blue-800">{stats ? stats.positions + (stats.positions === 1 ? ' θέση' : ' θέσεις') : 'Πολιτικές θέσεις'}</span>
                   {stats && <><span className="text-emerald-800">+{stats.support} υπέρ</span><span className="text-rose-800">−{stats.oppose} κατά</span></>}
-                </Link>
-                <Link href={profile + '?tab=tab_members'} className="inline-flex min-h-11 items-center text-sm font-medium text-blue-700 underline decoration-brand-border underline-offset-4 hover:decoration-current" aria-label={t('party_membership_for', { party: party.name })}>
-                  {t('party_membership')}
                 </Link>
               </div>
             </article>;
