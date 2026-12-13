@@ -1906,6 +1906,11 @@
   },
   "organizations": {
     "tab_positions": "Poziții și propuneri",
+    "profile_people": "Persoane",
+    "profile_positions": "Poziții",
+    "profile_more": "Mai multe",
+    "profile_membership": "Aderare",
+    "profile_view_all": "Vezi tot",
     "title": "Organizații",
     "create": "Creează organizație",
     "create_button": "Creează o entitate sau organizație",

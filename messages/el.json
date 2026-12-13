@@ -1906,6 +1906,11 @@
   },
   "organizations": {
     "tab_positions": "Θέσεις & προτάσεις",
+    "profile_people": "Πρόσωπα",
+    "profile_positions": "Θέσεις",
+    "profile_more": "Περισσότερα",
+    "profile_membership": "Συμμετοχή",
+    "profile_view_all": "Προβολή όλων",
     "title": "Οργανισμοί",
     "create": "Δημιουργία Οργανισμού",
     "create_button": "Δημιουργία οντότητας ή οργανισμού",

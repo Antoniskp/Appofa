@@ -19,16 +19,18 @@ export default function RolePersonPhoto({ person, name, expandable = false }) {
         width={192}
         height={192}
         unoptimized={src.startsWith('/uploads/')}
-        className="h-20 w-20 shrink-0 rounded-xl border border-gray-200 object-cover sm:h-24 sm:w-24"
+        className="h-16 w-16 shrink-0 rounded-full border border-brand-border object-cover sm:h-20 sm:w-20"
         onError={() => setFailedSources(previous => [...previous, src])}
       />
     );
-    return expandable ? <ExpandablePhoto src={src} name={name} className="rounded-xl">{portrait}</ExpandablePhoto> : portrait;
+    return expandable ? <ExpandablePhoto src={src} name={name} className="rounded-full">{portrait}</ExpandablePhoto> : portrait;
   }
 
   return (
-    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-gray-100 sm:h-24 sm:w-24">
-      <UserCircleIcon className="h-12 w-12 text-gray-400" aria-hidden="true" />
+    <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-ivory text-copper sm:h-20 sm:w-20" aria-hidden="true">
+      {person && name ? (
+        <span className="text-lg font-semibold">{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}</span>
+      ) : <UserCircleIcon className="h-10 w-10" />}
     </div>
   );
 }

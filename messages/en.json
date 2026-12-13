@@ -1906,6 +1906,11 @@
   },
   "organizations": {
     "tab_positions": "Positions & proposals",
+    "profile_people": "People",
+    "profile_positions": "Positions",
+    "profile_more": "More",
+    "profile_membership": "Membership",
+    "profile_view_all": "View all",
     "title": "Organizations",
     "create": "Create Organization",
     "create_button": "Create entity or organization",

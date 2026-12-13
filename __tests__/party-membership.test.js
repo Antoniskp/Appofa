@@ -58,4 +58,23 @@ describe('party membership', () => {
       expect(Array.from(container.querySelectorAll('a,button'), el => el.textContent)).toContain(action);
     }
   );
+
+  test('profile counts open sections and the secondary menu respects visitor permissions', async () => {
+    mockUser = null;
+    const params = Promise.resolve({ slug: mockParty.slug });
+    await act(async () => root.render(createElement(Profile, { params })));
+    container.querySelector('#organization-sections').scrollIntoView = jest.fn();
+    const nav = container.querySelector('nav');
+    await act(async () => container.querySelector('button[aria-label^="summary_branches"]').click());
+    expect(nav.querySelector('[aria-current]').textContent).toBe('tab_info');
+    expect(container.textContent).toContain('sub_organizations');
+    const menu = nav.querySelector('details');
+    expect(menu.textContent).not.toContain('tab_analytics');
+    expect(menu.textContent).toContain('tab_official_posts');
+    await act(async () => menu.querySelector('summary').click());
+    expect(menu.open).toBe(true);
+    await act(async () => Array.from(menu.querySelectorAll('button')).find(el => el.textContent === 'tab_polls').click());
+    expect(menu.open).toBe(false);
+    expect(container.querySelector('h2').textContent).toBe('tab_polls');
+  });
 });

@@ -4,16 +4,14 @@ import { useEffect, useMemo, useState, use } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
-import OrgAvatar from '@/components/organization/OrgAvatar';
+import OrganizationProfileHeader from '@/components/organization/OrganizationProfileHeader';
 import RolePersonPhoto from '@/components/organization/RolePersonPhoto';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
-  AcademicCapIcon, BuildingLibraryIcon, BuildingOffice2Icon, BriefcaseIcon, FlagIcon,
-  GlobeAltIcon, EnvelopeIcon, HomeModernIcon, MapPinIcon,
+  BuildingOffice2Icon, GlobeAltIcon, EnvelopeIcon, MapPinIcon, ChevronDownIcon,
   PencilSquareIcon, UserCircleIcon, PlusIcon, ChevronUpIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
-import { CheckBadgeIcon } from '@heroicons/react/24/solid';
 import { organizationAPI, personAPI } from '@/lib/api';
 import organizationContentConfig from '@/config/organizationContent.json';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -37,15 +35,6 @@ const MANAGEABLE_ROLES = ['admin', 'moderator', 'member'];
 const ORG_VISIBILITY_OPTIONS = organizationContentConfig.visibilities;
 const ORG_SUGGESTION_TYPES = organizationContentConfig.suggestionTypes;
 const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
-const TYPE_PROFILE_DETAILS = {
-  company: { icon: BriefcaseIcon, panel: 'border-slate-200 bg-slate-50 text-slate-700', iconBox: 'bg-white text-slate-500' },
-  organization: { icon: BuildingOffice2Icon, panel: 'border-blue-200 bg-blue-50 text-blue-700', iconBox: 'bg-white text-blue-500' },
-  institution: { icon: BuildingLibraryIcon, panel: 'border-emerald-200 bg-emerald-50 text-emerald-700', iconBox: 'bg-white text-emerald-500' },
-  school: { icon: AcademicCapIcon, panel: 'border-amber-200 bg-amber-50 text-amber-800', iconBox: 'bg-white text-amber-600' },
-  university: { icon: AcademicCapIcon, panel: 'border-indigo-200 bg-indigo-50 text-indigo-700', iconBox: 'bg-white text-indigo-500' },
-  party: { icon: FlagIcon, panel: 'border-rose-200 bg-rose-50 text-rose-700', iconBox: 'bg-white text-rose-500' },
-  block: { icon: HomeModernIcon, panel: 'border-cyan-200 bg-cyan-50 text-cyan-700', iconBox: 'bg-white text-cyan-600' },
-};
 const ROLE_TEMPLATES = {
   party: [
     ['role_template_president', 'role_category_leadership'],
@@ -359,8 +348,6 @@ export default function OrganizationProfilePage({ params }) {
   const canLeave = myMembership?.status === 'active' && myMembership?.role !== 'owner';
   const canClaimOrganization = Boolean(user) && !canManageMembers;
   const claimSubmitted = searchParams.get('claim') === 'submitted';
-  const profileDetail = TYPE_PROFILE_DETAILS[organization?.type] || TYPE_PROFILE_DETAILS.organization;
-  const ProfileTypeIcon = profileDetail.icon;
   const hasMapPin = organization?.latitude != null && organization?.longitude != null;
   const activeMemberCount = members.filter((member) => member.status === 'active').length;
   const [summaryVersion, refreshSummary] = useState(0);
@@ -675,151 +662,64 @@ export default function OrganizationProfilePage({ params }) {
   }
 
   return (
-    <div className="bg-gray-50 min-h-screen py-8">
-      <div className="app-container max-w-4xl mx-auto">
-        <Link href={organization.type === 'party' ? '/elections/political-parties' : '/organizations'} className="text-sm text-blue-600 hover:underline mb-4 inline-block">← {t(organization.type === 'party' ? 'parties' : 'title')}</Link>
-
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="p-6">
-            <div className="flex items-start gap-5">
-              <OrgAvatar org={organization} size="h-20 w-20" expandable fallback={
-                <div className="w-20 h-20 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center flex-shrink-0">
-                  <ProfileTypeIcon className="w-10 h-10 text-gray-400" />
-                </div>
-              } />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-bold text-gray-900">{organization.name}</h1>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{t(`type_${organization.type}`)}</span>
-                  {organization.isVerified && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700">
-                      <CheckBadgeIcon className="h-4 w-4" /> {t('verified_badge')}
-                    </span>
-                  )}
-                  {!organization.isPublic && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-700">{t('private_badge')}</span>
-                  )}
-                  {canEdit && (
-                    <Link
-                      href={`/admin/organizations?edit=${organization.id}`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
-                    >
-                      <PencilSquareIcon className="h-4 w-4" />
-                      {t('edit')}
-                    </Link>
-                  )}
-                  {canClaimOrganization && (
-                    <Link
-                      href={`/organizations/${organization.slug}/claim`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors"
-                    >
-                      <CheckBadgeIcon className="h-4 w-4" />
-                      {t('claim_organization')}
-                    </Link>
-                  )}
-                </div>
-
-                {organization.description && <p className="mt-2 text-gray-700 whitespace-pre-line">{organization.description}</p>}
-
-                {claimSubmitted && (
-                  <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-                    {t('claim_submitted_notice')}
-                  </div>
-                )}
-
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600">
-                  {organization.type === 'party' && !myMembership && (
-                    <button
-                      type="button"
-                      onClick={() => openSection('tab_members')}
-                      className="font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900"
-                      aria-label={t('party_membership_for', { party: organization.name })}
-                    >
-                      {t('party_membership')}
-                    </button>
-                  )}
+    <div className="app-container min-h-screen max-w-6xl py-4 sm:py-7">
+      <Link href={organization.type === 'party' ? '/elections/political-parties' : '/organizations'} className="mb-4 inline-block text-sm font-medium text-blue-600 hover:underline">
+        ← {t(organization.type === 'party' ? 'parties' : 'title')}
+      </Link>
+      <div className="surface-card text-charcoal">
+        <OrganizationProfileHeader
+          organization={organization}
+          canEdit={canEdit}
+          canClaim={canClaimOrganization}
+          claimSubmitted={claimSubmitted}
+          showMembership={!myMembership && !membersLoading && !membersError}
+          counts={{
+            positions: stats?.positions,
+            members: membersLoading || membersError ? null : activeMemberCount,
+            roles: rolesLoading || rolesError ? null : currentRoleCount,
+            branches: childrenLoading || childrenError ? null : children.length,
+          }}
+          tabs={tabs}
+          activeTab={activeTab}
+          openSection={openSection}
+        />
+        <div className="flex flex-col gap-6 p-4 sm:p-7 lg:flex-row lg:gap-8">
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            {contentActionError && <AlertMessage message={contentActionError} />}
+            {contentActionSuccess && <AlertMessage tone="success" message={contentActionSuccess} />}
+            {!['tab_roles', 'tab_positions', 'tab_info'].includes(activeTab) && (
+              <h2 className="mb-4 text-xl font-semibold">{t(activeTab)}</h2>
+            )}
+            {activeTab === 'tab_positions' && stats && (
+              <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-600">
+                {['support', 'oppose'].map(key => (
+                  <span key={key}>{t('summary_' + key)} <strong className="tabular-nums text-charcoal">{stats[key]}</strong></span>
+                ))}
+              </div>
+            )}
+            {activeTab === 'tab_positions' && <PositionsPanel onChange={() => refreshSummary(value => value + 1)} organizationId={organization.id} />}
+            {activeTab === 'tab_info' && (
+              <div className="space-y-4 text-sm text-stone-700">
+                <h2 className="text-xl font-semibold text-charcoal">{t('tab_info')}</h2>
+                {organization.description && <p className="whitespace-pre-line leading-relaxed sm:text-base">{organization.description}</p>}
+                <div className="grid gap-3 empty:hidden sm:grid-cols-2">
                   {organization.website && (
-                    <a href={organization.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-blue-600">
-                      <GlobeAltIcon className="h-4 w-4" />
-                      {organization.website}
+                    <a href={organization.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-blue-600 hover:underline">
+                      <GlobeAltIcon className="h-5 w-5 shrink-0" />{organization.website}
                     </a>
                   )}
                   {organization.contactEmail && (
-                    <a href={`mailto:${organization.contactEmail}`} className="inline-flex items-center gap-1 hover:text-blue-600">
-                      <EnvelopeIcon className="h-4 w-4" />
-                      {organization.contactEmail}
+                    <a href={`mailto:${organization.contactEmail}`} className="flex items-center gap-2 text-blue-600 hover:underline">
+                      <EnvelopeIcon className="h-5 w-5 shrink-0" />{organization.contactEmail}
                     </a>
                   )}
+                  {organization.address && <p className="flex items-center gap-2"><MapPinIcon className="h-5 w-5 shrink-0" />{organization.address}</p>}
                   {organization.location && (
-                    <Link href={`/locations/${organization.location.slug}`} className="inline-flex items-center gap-1 hover:text-blue-600">
-                      <MapPinIcon className="h-4 w-4" />
-                      {organization.location.name}
+                    <Link href={`/locations/${organization.location.slug}`} className="flex items-center gap-2 text-blue-600 hover:underline">
+                      <MapPinIcon className="h-5 w-5 shrink-0" />{organization.location.name}
                     </Link>
                   )}
-                  {organization.address && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPinIcon className="h-4 w-4" />
-                      {organization.address}
-                    </span>
-                  )}
                 </div>
-
-                <div className={`mt-5 rounded-lg border p-4 ${profileDetail.panel}`}>
-                  <div className="flex items-start gap-3">
-                    <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${profileDetail.iconBox}`}>
-                      <ProfileTypeIcon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{t(`type_focus_title_${organization.type}`)}</p>
-                      <p className="mt-1 text-sm leading-5">{t(`type_focus_body_${organization.type}`)}</p>
-                      <button type="button" onClick={() => openSection('tab_positions')} className="mt-4 grid w-full grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-white p-3 text-left shadow-sm hover:border-blue-500">
-                        {[['positions', 'text-blue-800', ''], ['support', 'text-emerald-700', '+'], ['oppose', 'text-rose-700', '−']].map(([key, color, sign]) => <span key={key}><strong className={`block text-xl tabular-nums ${color}`}>{stats ? sign + stats[key] : '—'}</strong><span className="text-xs text-gray-700">{t('summary_' + key)}</span></span>)}
-                      </button>
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-                        {[[activeMemberCount, 'active_members'], [currentRoleCount, 'roles'], [children.length, 'branches']].map(([value, key]) => <span key={key}><strong>{value}</strong> {t('summary_' + key)}</span>)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {organization.isPublic && (
-            <ProfileRelatedNews key={organization.id} organizationId={organization.id} className="mx-4 mb-4 sm:mx-6" />
-          )}
-
-          <div id="organization-sections" className="border-t border-gray-200 px-4 sm:px-6">
-            <div className="flex gap-2 overflow-x-auto py-3">
-              {tabs.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1.5 text-sm rounded-lg transition-colors whitespace-nowrap ${
-                    activeTab === tab
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  {t(tab)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-6 border-t border-gray-200">
-            {contentActionError && <AlertMessage message={contentActionError} />}
-            {contentActionSuccess && <AlertMessage tone="success" message={contentActionSuccess} />}
-
-            {activeTab === 'tab_positions' && <PositionsPanel onChange={() => refreshSummary(value => value + 1)} organizationId={organization.id} />}
-            {activeTab === 'tab_info' && (
-              <div className="space-y-3 text-sm text-gray-700">
-                {organization.description && <p><span className="font-semibold">{t('description')}:</span> {organization.description}</p>}
-                {organization.website && <p><span className="font-semibold">{t('website')}:</span> <a className="text-blue-600 hover:underline" href={organization.website} target="_blank" rel="noopener noreferrer">{organization.website}</a></p>}
-                {organization.contactEmail && <p><span className="font-semibold">{t('contact_email')}:</span> <a className="text-blue-600 hover:underline" href={`mailto:${organization.contactEmail}`}>{organization.contactEmail}</a></p>}
-                {organization.address && <p><span className="font-semibold">{t('address')}:</span> {organization.address}</p>}
-                {organization.location && <p><span className="font-semibold">{t('location')}:</span> <Link className="text-blue-600 hover:underline" href={`/locations/${organization.location.slug}`}>{organization.location.name}</Link></p>}
                 {hasMapPin && (
                   <div className="overflow-hidden rounded-lg border border-gray-200">
                     <BaseMap
@@ -869,40 +769,12 @@ export default function OrganizationProfilePage({ params }) {
 
             {activeTab === 'tab_roles' && (
               <div className="space-y-4">
-                {organization.type === 'party' && (
-                  <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-base font-semibold text-gray-900">{t('parliamentarians')}</h3>
-                      <Link href={`/parliamentarians?party=${organization.id}`} className="text-sm font-medium text-blue-700 hover:underline">Προβολή όλων →</Link>
-                    </div>
-                    {parliamentariansLoading ? (
-                      <p className="mt-2 text-sm text-gray-500">{t('parliamentarians_loading')}</p>
-                    ) : parliamentarians.length > 0 ? (
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {parliamentarians.map((person) => {
-                          const name = person.fullName || [person.firstNameNative, person.lastNameNative].filter(Boolean).join(' ') || person.username;
-                          return (
-                            <div key={person.id} className="relative flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 hover:border-blue-300 hover:shadow-sm">
-                              <div className="relative z-10 shrink-0"><RolePersonPhoto person={person} name={name} expandable /></div>
-                              <Link href={`/persons/${person.slug}`} className="min-w-0 after:absolute after:inset-0 focus-visible:underline">
-                                <span className="block font-medium text-gray-900">{name}</span>
-                                <span className="block text-sm text-gray-500">{t('parliamentarian_position')}</span>
-                              </Link>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-sm text-gray-500">{t('no_parliamentarians')}</p>
-                    )}
-                  </section>
-                )}
                 {roleActionError && <AlertMessage message={roleActionError} />}
                 {roleActionSuccess && <AlertMessage tone="success" message={roleActionSuccess} />}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-base font-semibold text-gray-800">{t('roles')}</h3>
-                  <div className="flex items-center gap-2">
+                  <h2 className="text-xl font-semibold">{t('roles')}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setShowHistoricalRoles((v) => !v)}
@@ -1058,62 +930,39 @@ export default function OrganizationProfilePage({ params }) {
                   <p className="text-sm text-gray-500 py-4">{t('roles_empty')}</p>
                 )}
                 {!rolesLoading && !rolesError && orgRoles.length > 0 && (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="divide-y divide-brand-border">
                     {orgRoles.map((role) => {
                       const assignee = role.user || role.personProfile || null;
-                      const nativeName = assignee ? (`${assignee.firstNameNative || ''} ${assignee.lastNameNative || ''}`).trim() : '';
-                      const enName = assignee ? (`${assignee.firstNameEn || ''} ${assignee.lastNameEn || ''}`).trim() : '';
-                      const displayName = nativeName || enName || assignee?.username || '';
+                      const nativeName = assignee ? `${assignee.firstNameNative || ''} ${assignee.lastNameNative || ''}`.trim() : '';
+                      const enName = assignee ? `${assignee.firstNameEn || ''} ${assignee.lastNameEn || ''}`.trim() : '';
+                      const displayName = nativeName || enName || assignee?.fullName || assignee?.username || '';
                       const profileHref = role.user ? `/users/${role.user.username}` : role.personProfile ? `/persons/${role.personProfile.slug}` : null;
 
                       return (
-                        <article key={role.id} className="relative flex flex-wrap items-start gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-                          <div className="flex-shrink-0 mt-0.5">
-                            <RolePersonPhoto person={assignee} name={displayName} expandable />
-                          </div>
-                          <div className={`min-w-0 flex-1 ${canManageMembers ? 'pr-8' : ''}`}>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-medium text-sm text-gray-900">{role.title}</span>
-                              {role.category && (
-                                <span className="px-1.5 py-0.5 text-xs rounded bg-gray-100 text-gray-600">{role.category}</span>
-                              )}
-                              {!role.isCurrent && (
-                                <span className="px-1.5 py-0.5 text-xs rounded bg-amber-100 text-amber-700">{t('role_historical_badge')}</span>
-                              )}
-                            </div>
+                        <article key={role.id} className="flex items-start gap-3 py-4 first:pt-1 sm:gap-4">
+                          <RolePersonPhoto person={assignee} name={displayName} expandable />
+                          <div className="my-auto min-w-0 flex-1">
                             {assignee ? (
-                              <div className="mt-2 break-words text-lg font-semibold text-gray-900">
-                                {profileHref ? (
-                                  <Link href={profileHref} className="hover:text-blue-600 hover:underline">{displayName}</Link>
-                                ) : (
-                                  <span>{displayName}</span>
-                                )}
-                              </div>
+                              <Link href={profileHref} className="font-semibold hover:text-copper hover:underline sm:text-lg">{displayName}</Link>
                             ) : (
-                              <p className="mt-0.5 text-sm text-gray-400 italic">{t('roles_vacant')}</p>
+                              <p className="italic text-stone-500">{t('roles_vacant')}</p>
                             )}
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-600">
+                              <span>{role.title}</span>
+                              {role.category && <span className="rounded bg-ivory px-2 py-0.5 text-xs">{role.category}</span>}
+                              {!role.isCurrent && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t('role_historical_badge')}</span>}
+                            </div>
+                            {role.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-700">{role.description}</p>}
                           </div>
-                          {role.description && (
-                            <p className="w-full border-t border-gray-100 pt-3 text-sm leading-relaxed text-gray-600 whitespace-pre-line break-words [overflow-wrap:anywhere]">{role.description}</p>
-                          )}
                           {canManageMembers && (
-                            <div className="absolute right-2 top-2 flex flex-col gap-1">
-                              <button
-                                type="button"
-                                onClick={() => openRoleEdit(role)}
-                                className="p-1.5 rounded text-gray-500 hover:bg-gray-100 hover:text-blue-600"
-                                aria-label={t('edit_role')}
-                              >
-                                <PencilSquareIcon className="h-4 w-4" />
+                            <div className="flex flex-col sm:flex-row">
+                              <button type="button" onClick={() => openRoleEdit(role)} disabled={roleActionLoading}
+                                className="rounded-lg p-2.5 text-stone-500 hover:bg-ivory hover:text-copper" aria-label={t('edit_role')}>
+                                <PencilSquareIcon className="h-5 w-5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteRole(role.id)}
-                                disabled={roleActionLoading}
-                                className="p-1.5 rounded text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                                aria-label={t('delete_role')}
-                              >
-                                <TrashIcon className="h-4 w-4" />
+                              <button type="button" onClick={() => handleDeleteRole(role.id)} disabled={roleActionLoading}
+                                className="rounded-lg p-2.5 text-stone-500 hover:bg-red-50 hover:text-red-700" aria-label={t('delete_role')}>
+                                <TrashIcon className="h-5 w-5" />
                               </button>
                             </div>
                           )}
@@ -1121,6 +970,37 @@ export default function OrganizationProfilePage({ params }) {
                       );
                     })}
                   </div>
+                )}
+                {organization.type === 'party' && (
+                  <details className="group border-t border-brand-border pt-2">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-blue-600 [&::-webkit-details-marker]:hidden">
+                      {t('parliamentarians')} {!parliamentariansLoading && `(${parliamentarians.length})`}
+                      <ChevronDownIcon className="h-4 w-4 group-open:rotate-180" />
+                    </summary>
+                    {parliamentariansLoading ? (
+                      <p className="text-sm text-stone-600">{t('parliamentarians_loading')}</p>
+                    ) : parliamentarians.length ? (
+                      <div className="grid gap-4 py-3 sm:grid-cols-2">
+                        {parliamentarians.map(person => {
+                          const name = person.fullName || [person.firstNameNative, person.lastNameNative].filter(Boolean).join(' ') || person.username;
+                          return (
+                            <div key={person.id} className="flex min-w-0 items-center gap-3">
+                              <RolePersonPhoto person={person} name={name} expandable />
+                              <Link href={`/persons/${person.slug}`} className="min-w-0 hover:text-copper hover:underline">
+                                <span className="block font-semibold">{name}</span>
+                                <span className="block text-sm text-stone-600">{t('parliamentarian_position')}</span>
+                              </Link>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-stone-600">{t('no_parliamentarians')}</p>
+                    )}
+                    <Link href={`/parliamentarians?party=${organization.id}`} className="mt-3 inline-block text-sm font-semibold text-blue-600 hover:underline">
+                      {t('profile_view_all')} →
+                    </Link>
+                  </details>
                 )}
               </div>
             )}
@@ -1146,7 +1026,7 @@ export default function OrganizationProfilePage({ params }) {
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-700">{t('pending_request')}</span>
                   )}
                   {myMembership?.status === 'invited' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">{t('invited_status')}</span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{t('invited_status')}</span>
                   )}
                   {canLeave && (
                     <button
@@ -1182,7 +1062,7 @@ export default function OrganizationProfilePage({ params }) {
                         type="button"
                         onClick={handleInvite}
                         disabled={actionLoading || !inviteSelectedUser}
-                        className="px-3 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                        className="px-3 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
                       >
                         {t('invite_member')}
                       </button>
@@ -1230,7 +1110,7 @@ export default function OrganizationProfilePage({ params }) {
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-gray-900 truncate">{member.user?.username || '-'}</p>
                           <div className="flex flex-wrap gap-2 mt-1">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-700">{roleLabel(member.role)}</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{roleLabel(member.role)}</span>
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{statusLabel(member.status)}</span>
                           </div>
                         </div>
@@ -1420,15 +1300,15 @@ export default function OrganizationProfilePage({ params }) {
                     <button
                       type="button"
                       onClick={() => setShowSuggestionForm((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-purple-200 text-purple-700 hover:bg-purple-50 transition-colors mb-3"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 transition-colors mb-3"
                     >
                       {showSuggestionForm ? <ChevronUpIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                       {t('create_suggestion')}
                     </button>
 
                     {showSuggestionForm && (
-                      <form onSubmit={handleCreateSuggestion} className="space-y-3 rounded-lg border border-purple-200 bg-purple-50 p-4 mb-4">
-                        <p className="text-sm font-semibold text-purple-800">{t('create_suggestion')}</p>
+                      <form onSubmit={handleCreateSuggestion} className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4 mb-4">
+                        <p className="text-sm font-semibold text-blue-800">{t('create_suggestion')}</p>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
                             <label className="mb-1 block text-xs font-medium text-gray-700">{t('suggestion_type')}</label>
@@ -1474,7 +1354,7 @@ export default function OrganizationProfilePage({ params }) {
                           <button
                             type="submit"
                             disabled={contentActionLoading}
-                            className="rounded-lg bg-purple-600 px-3 py-2 text-sm text-white hover:bg-purple-700 disabled:opacity-50"
+                            className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
                           >
                             {t('create_suggestion')}
                           </button>
@@ -1646,7 +1526,7 @@ export default function OrganizationProfilePage({ params }) {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-medium text-gray-900">{post.title}</p>
                           <div className="flex items-center gap-2">
-                            <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">
+                            <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
                               {t(`official_post_type_${post.contentType}`)}
                             </span>
                             <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
@@ -1672,6 +1552,9 @@ export default function OrganizationProfilePage({ params }) {
               </div>
             )}
           </div>
+          {organization.isPublic && (
+            <ProfileRelatedNews key={organization.id} organizationId={organization.id} compact />
+          )}
         </div>
       </div>
     </div>
