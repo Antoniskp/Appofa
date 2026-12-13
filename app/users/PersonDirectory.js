@@ -35,39 +35,6 @@ function Portrait({ person }) {
   return <UserAvatar user={{ ...person, username: person.name, avatar: person.photo }} size="h-14 w-14" textSize="text-lg" expandable />;
 }
 
-function Comparison({ people, remove }) {
-  return (
-    <section className="mb-6 rounded-xl border border-blue-200 bg-white p-4" aria-label="Σύγκριση προσώπων">
-      <h2 className="mb-3 font-semibold">Σύγκριση · {people.length}/3</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-left text-xs [overflow-wrap:anywhere] sm:text-sm">
-          <thead><tr><th className="w-[76px] sm:w-24" scope="col">Πρόσωπο</th>{people.map(p => (
-            <th key={p.id} scope="col" className="px-1 pb-3 align-top sm:px-3">
-              <Link className="text-blue-700 hover:underline" href={p.href}>{p.name}</Link>
-              <button type="button" className="mt-1 block text-xs font-normal text-gray-600 underline" aria-label={'Αφαίρεση ' + p.name} onClick={() => remove(p)}>Αφαίρεση</button>
-            </th>
-          ))}</tr></thead>
-          <tbody>{[
-            ['Ιδιότητες', p => p.roles.map((r, i) => <div key={i} className="mb-2">{roleTitle(r)}<span className="block text-xs text-gray-500">{period(r)}</span></div>)],
-            ['Κόμμα προφίλ', p => p.parties.join(', ')],
-            ['Τοποθεσία', p => p.location],
-            ['Ειδίκευση', p => [...new Set([...p.expertise, ...p.roles.map(r => r.subject).filter(Boolean)])].join(', ')],
-            ['Βιογραφικό', p => p.bio],
-          ].map(([label, render]) => (
-            <tr key={label} className="border-t align-top">
-              <th scope="row" className="py-3 text-xs font-medium text-slate-600">{label}</th>
-              {people.map(p => {
-                const value = render(p);
-                return <td className="px-1 py-3 sm:px-3" key={p.id}>{value?.length ? value : '—'}</td>;
-              })}
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 export default function PersonDirectory() {
   const params = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -79,7 +46,6 @@ export default function PersonDirectory() {
   const search = params.get('search') || params.get('q') || '';
   const [text, setText] = useState(search);
   const [expanded, setExpanded] = useState(false);
-  const [pending, setPending] = useState(null);
   const [locationPath, setLocationPath] = useState([]);
   useEffect(() => { setText(search); }, [search]);
   useEffect(() => {
@@ -94,13 +60,13 @@ export default function PersonDirectory() {
     return { ...response.data, viewer: user?.id };
   }, [query, authLoading, user?.id]);
   const ready = !authLoading && data?.viewer === user?.id;
-  const { profiles = [], filters = {}, total = 0, selected: saved = [], page = 1, totalPages = 0 } = ready ? data || {} : {};
-  const selected = pending && ready && pending.data === data ? pending.people : saved;
+  const { profiles = [], filters = {}, total = 0, page = 1, totalPages = 0 } = ready ? data || {} : {};
   const activeFilters = Object.keys(labels).filter(key => key !== 'role' && params.has(key)).length;
 
   function change(key, value) {
     const next = new URLSearchParams(window.location.search);
-    if (key !== 'compare') next.delete('page');
+    next.delete('page');
+    next.delete('compare');
     if (key === 'search') next.delete('q');
     if (key === 'category' || key === 'role' || key === 'clear') {
       for (const id of Object.keys(labels)) next.delete(id);
@@ -115,15 +81,9 @@ export default function PersonDirectory() {
     } else if (value) next.set(key, value);
     else next.delete(key);
     const href = next.size ? '/users?' + next : '/users';
-    if (key === 'search' || key === 'compare') window.history.replaceState(null, '', href);
+    if (key === 'search') window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
     if (key === 'page') start.current?.scrollIntoView({ block: 'start' });
-  }
-
-  function toggle(person) {
-    const list = selected.some(p => p.id === person.id) ? selected.filter(p => p.id !== person.id) : [...selected, person];
-    setPending({ data, people: list });
-    change('compare', list.map(p => p.id).join(','));
   }
 
   return (
@@ -136,7 +96,7 @@ export default function PersonDirectory() {
               <span className="text-sm text-slate-500">{stats.registeredUsers} {t('stats_community_members')}</span>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-600">Αναζητήστε πρόσωπα, εξερευνήστε τη διαδρομή τους και συγκρίνετε έως τρία προφίλ.</p>
+          <p className="mt-1 text-sm text-slate-600">{t('subtitle')}</p>
         </div>
         <nav className="flex flex-wrap gap-4 text-sm font-medium text-blue-700">
           <Link className="inline-flex items-center gap-1.5 hover:underline" href="/parliamentarians"><MapIcon className="h-5 w-5" />Εκλογικός χάρτης</Link>
@@ -210,11 +170,6 @@ export default function PersonDirectory() {
           <AdjustmentsHorizontalIcon className="h-4 w-4" />Καθαρισμός φίλτρων
         </button>
       </div>
-      {selected.length === 1 && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">
-        <button type="button" onClick={() => toggle(selected[0])} className="font-semibold text-blue-800" aria-label={'Αφαίρεση ' + selected[0].name}>{selected[0].name} ×</button>
-        Επιλέξτε ακόμη ένα πρόσωπο για σύγκριση.
-      </div>}
-      {selected.length > 1 && <Comparison people={selected} remove={toggle} />}
       {loading && !profiles.length ? <SkeletonLoader type="card" count={6} /> : error ? (
         <div role="alert">Δεν ήταν δυνατή η φόρτωση του καταλόγου. <button type="button" className="text-blue-700 underline" onClick={() => refetch()}>Δοκιμάστε ξανά</button></div>
       ) : !profiles.length ? (
@@ -222,36 +177,19 @@ export default function PersonDirectory() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {profiles.map(p => {
-            const checked = selected.some(item => item.id === p.id);
             const first = p.first;
             return (
-              <article key={p.id} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300">
-                <div className="flex flex-1 items-start gap-3 [overflow-wrap:anywhere]">
-                  <Portrait person={p} />
-                  <Link className="group min-w-0 flex-1" href={p.href} prefetch={false} aria-label={p.name}>
-                    <h2 className="font-semibold group-hover:text-blue-700">{p.name}</h2>
-                    {p.username && <p className="text-sm text-slate-500">@{p.username}</p>}
-                    {first && <p className="mt-1 text-sm font-medium text-blue-800">{roleTitle(first)}</p>}
-                    {first && <p className="text-xs text-slate-500">{period(first)}</p>}
-                    <p className="mt-1 text-sm text-slate-600">{[...p.parties, !first?.area && p.location, first?.subject].filter(Boolean).join(' · ')}</p>
-                    {p.expertise.length > 0 && <p className="mt-1 text-xs text-indigo-700">{p.expertise.slice(0, 2).join(' · ')}</p>}
-                    {p.bio && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{p.bio}</p>}
-                  </Link>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
-                  <details className="min-w-0 flex-1">
-                    <summary className="cursor-pointer font-medium text-blue-700">Σύντομο προφίλ</summary>
-                    <div className="mt-2 space-y-2 text-slate-600 [overflow-wrap:anywhere]">
-                      {p.roles.map((r, i) => <div key={i}>{roleTitle(r)}<span className="block text-xs">{period(r)}</span></div>)}
-                      {p.expertise.length > 0 && <p>{p.expertise.join(' · ')}</p>}
-                      <Link className="inline-block text-blue-700 underline" href={p.href}>Πλήρες προφίλ →</Link>
-                    </div>
-                  </details>
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 self-start text-slate-700">
-                    <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={checked} disabled={!checked && selected.length >= 3}
-                      aria-label={'Σύγκριση ' + p.name} onChange={() => toggle(p)} />Σύγκριση
-                  </label>
-                </div>
+              <article key={p.id} className="flex min-w-0 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 [overflow-wrap:anywhere]">
+                <Portrait person={p} />
+                <Link className="group min-w-0 flex-1" href={p.href} prefetch={false} aria-label={p.name}>
+                  <h2 className="font-semibold group-hover:text-blue-700">{p.name}</h2>
+                  {p.username && <p className="text-sm text-slate-500">@{p.username}</p>}
+                  {first && <p className="mt-1 text-sm font-medium text-blue-800">{roleTitle(first)}</p>}
+                  {first && <p className="text-xs text-slate-500">{period(first)}</p>}
+                  <p className="mt-1 text-sm text-slate-600">{[...p.parties, !first?.area && p.location, first?.subject].filter(Boolean).join(' · ')}</p>
+                  {p.expertise.length > 0 && <p className="mt-1 text-xs text-indigo-700">{p.expertise.slice(0, 2).join(' · ')}</p>}
+                  {p.bio && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{p.bio}</p>}
+                </Link>
               </article>
             );
           })}

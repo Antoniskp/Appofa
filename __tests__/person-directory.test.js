@@ -69,9 +69,9 @@ test('directory only returns public summaries and merges institutional records',
   const members = await getDirectory({}, { id: 1 });
   expect(members.profiles.map(p => p.username)).toContain('signed-in-only');
   expect(members.profiles.map(p => p.username)).not.toContain('invisible');
-  const compared = await getDirectory({ compare: person.id + ',' + byHref('/users/member').id, search: 'member' });
-  expect(compared.selected.map(p => p.name)).toEqual(['Ελένη Μάρκου', 'member']);
-  expect(compared.total).toBe(1);
+  const search = await getDirectory({ search: 'member' });
+  expect(search.total).toBe(1);
+  expect(search.profiles[0].href).toBe('/users/member');
 });
 
 test('same-tenure filters, Greek search, topic and unknown dates', async () => {
@@ -99,7 +99,7 @@ test('history appears on profiles and only moderators can change it', async () =
   expect((await person.reload()).personHistory).toHaveLength(1);
 });
 
-test('one visible result per confirmed link and no hidden comparison targets', async () => {
+test('one visible result per confirmed link and no hidden profiles', async () => {
   const member = await User.create({ username: 'merged-member', profileVisibility: 'public' });
   const linked = await User.create({
     slug: 'linked-profile', firstNameNative: 'Linked', claimStatus: 'claimed',
@@ -109,21 +109,22 @@ test('one visible result per confirmed link and no hidden comparison targets', a
   const { body, headers } = await request(app).get(url).query({ compare: [member.id, hidden.id, linked.id].join(',') }).expect(200);
   expect(headers['cache-control']).toContain('no-store');
   expect(body.data.profiles.filter(p => [member.id, linked.id].includes(p.id))).toHaveLength(1);
-  expect(body.data.selected.map(p => p.id)).toEqual([linked.id]);
+  expect(body.data.profiles.map(p => p.id)).not.toContain(hidden.id);
+  expect(body.data).not.toHaveProperty('selected');
   expect((await getDirectory({ search: member.username })).profiles[0].id).toBe(linked.id);
 });
 
-test('filters before paginating and compares across pages', async () => {
+test('filters before paginating across pages', async () => {
   await User.bulkCreate(Array.from({ length: 20 }, (_, i) => ({
     username: 'academic-' + String(i).padStart(2, '0'), profileVisibility: 'public',
     professions: [{ domainId: 'education-academia', professionId: 'professor' }],
   })));
   const first = await getDirectory({ category: 'science' });
-  const second = await getDirectory({ category: 'science', page: '2', compare: String(first.profiles[0].id) });
+  const second = await getDirectory({ category: 'science', page: '2' });
   expect(first.totalPages).toBe(2);
   expect(first.profiles).toHaveLength(18);
   expect(second.profiles.map(p => p.username)).toEqual(['academic-18', 'academic-19']);
-  expect(second.selected[0].id).toBe(first.profiles[0].id);
+  expect(second.profiles.map(p => p.id)).not.toContain(first.profiles[0].id);
   const { body } = await request(app).get('/api/auth/users/username/academic-19/public').expect(200);
   expect(body.data.user.publicRoles[0].key).toBe('professor');
 });

@@ -206,8 +206,6 @@ async function getDirectory(query = {}, viewer = null) {
       roles: publicRoles(p, assignments.get(p.id)),
     };
   });
-  const compareIds = [...new Set((params.get('compare') || '').split(',').map(Number))].slice(0, 3);
-  const selected = compareIds.map(id => profiles.find(p => p.id === id)).filter(Boolean);
   const { results, filters } = filterDirectory(profiles, params);
   const totalPages = Math.ceil(results.length / limit);
   const page = Math.max(1, Math.min(Number.parseInt(params.get('page'), 10) || 1, totalPages));
@@ -215,7 +213,7 @@ async function getDirectory(query = {}, viewer = null) {
     profiles: results.slice((page - 1) * limit, page * limit).map(({ person, matching }) => {
       return { ...person, first: matching.find(r => r.status === 'current') || matching[0] };
     }),
-    filters, selected, total: results.length, totalPages, page,
+    filters, total: results.length, totalPages, page,
   };
 }
 
