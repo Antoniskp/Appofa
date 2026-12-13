@@ -167,7 +167,6 @@ export default memo(function LocationMap({
   mapIssues = [],
   mapCameras = [],
   pendingIssuePin = null,
-  picking = false,
   className,
   overlays = [],
   scrollWheelZoom = false,
@@ -238,7 +237,7 @@ export default memo(function LocationMap({
         },
       ]
     : [];
-  if (!picking && childBoundaries.length) polygonLayers.push({
+  if (childBoundaries.length) polygonLayers.push({
     id: 'child-boundaries', geojson: { type: 'FeatureCollection', features: childBoundaries },
     style: { color: '#8a8178', weight: 1.3, fillOpacity: 0.015 },
     styleFeature: feature => ({ color: String(feature.properties.childId) === String(selectedChildId) ? '#80462f' : '#8a8178', weight: String(feature.properties.childId) === String(selectedChildId) ? 2.5 : 1.3, fillOpacity: 0.025 }),
@@ -383,8 +382,8 @@ export default memo(function LocationMap({
       center={center}
       zoom={zoom}
       bounds={initialBounds}
-      markers={picking ? pendingMarker : markers}
-      clusterMarkers={!picking && (childMarkers.length + issueMarkers.length + cameraMarkers.length) > 8}
+      markers={markers}
+      clusterMarkers={(childMarkers.length + issueMarkers.length + cameraMarkers.length) > 8}
       overlays={overlays}
       polygonLayers={polygonLayers}
       className={className || 'h-64 w-full rounded-lg overflow-hidden'}

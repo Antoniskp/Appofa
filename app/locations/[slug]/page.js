@@ -11,20 +11,31 @@ import { useAsyncData } from '@/hooks/useAsyncData';
 import { usePermissions } from '@/hooks/usePermissions';
 import LocationSections from '@/components/LocationSections';
 import LocationRoles from '@/components/LocationRoles';
-import { currentLocationAnnouncements } from '@/lib/utils/locationActivity';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
-import LocationFinder from '@/components/locations/LocationFinder';
-import LocationHeader, { LocationDetails } from '@/components/locations/LocationHeader';
-import LocationReport from '@/components/locations/LocationReport';
+import LocationHeader from '@/components/locations/LocationHeader';
+import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
 import LocationTabs from '@/components/locations/LocationTabs';
 import CountryFundingBanner from '@/components/locations/CountryFundingBanner';
 import LocationMapExplorer from '@/components/locations/LocationMapExplorer';
+import LocationChildrenExplorer from '@/components/locations/LocationChildrenExplorer';
 import CommentsThread from '@/components/comments/CommentsThread';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
-import { VALID_TABS, DEFAULT_TAB } from '@/lib/constants/locations';
+import LoginLink from '@/components/ui/LoginLink';
+import { VALID_TABS, ALWAYS_VISIBLE_TABS, DEFAULT_TAB } from '@/lib/constants/locations';
+import SuggestionPhotos from '@/components/suggestions/SuggestionPhotos';
+import NearbySuggestions from '@/components/suggestions/NearbySuggestions';
+import { MAP_ISSUE_TYPES } from '@/lib/constants/mapIssues';
+
+const DEFAULT_MAP_ISSUE_FORM = {
+  photos: [],
+  mapIssueType: 'pothole',
+  title: '',
+  body: '',
+  hideCreator: false,
+};
 
 export async function buildLocationBreadcrumb(locationIdOrSlug) {
   const crumbs = [];
@@ -73,8 +84,35 @@ export function shouldShowMainLocationMap({ location, children = [], secondaryLo
   return hasOwnGeometry || hasChildGeometry;
 }
 
+function LocationPageNav({ items, label, compact = false }) {
+  if (!items.length) return null;
+
+  return (
+    <nav
+      aria-label={label || 'Πλοήγηση σελίδας τοποθεσίας'}
+      className={compact ? 'mb-4 border-b border-slate-200' : 'sticky top-16 z-[500] mb-6 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur'}
+    >
+      <div className="flex items-center gap-3 overflow-x-auto">
+        {!compact && <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Σελίδα
+        </span>}
+        <div className={`flex items-center gap-x-3 ${compact ? 'flex-wrap' : 'min-w-max'}`}>
+          {items.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
 export default function LocationDetailPage() {
-  const t = useTranslations('placePage');
   const tCalendar = useTranslations('calendar');
   const tMunicipality = useTranslations('municipality');
   const tNav = useTranslations('nav');
@@ -84,7 +122,6 @@ export default function LocationDetailPage() {
   const searchParams = useSearchParams();
   const mapPanel = searchParams.get('map');
   const mapRequested = mapPanel !== null;
-  const reporting = mapPanel === 'report';
   const { error: toastError, success: toastSuccess } = useToast();
   const { user, loading: authLoading } = useAuth();
   const { canManageLocations } = usePermissions();
@@ -105,8 +142,12 @@ export default function LocationDetailPage() {
   const [secondaryLoading, setSecondaryLoading] = useState(false);
   const [fundingData, setFundingData] = useState(null);
   const [fundingLoaded, setFundingLoaded] = useState(false);
+  const [uploadingIssuePhoto, setUploadingIssuePhoto] = useState(false);
+  const [mapIssuePin, setMapIssuePin] = useState(null);
+  const [mapIssueForm, setMapIssueForm] = useState(DEFAULT_MAP_ISSUE_FORM);
+  const [isSubmittingMapIssue, setIsSubmittingMapIssue] = useState(false);
+  const [isReportingMapIssue, setIsReportingMapIssue] = useState(false);
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
-  const previousMap = useRef(null);
 
   const locationRequest = useRef(0);
   const mapNavigationTarget = useRef(null);
@@ -119,16 +160,22 @@ export default function LocationDetailPage() {
     window.history.replaceState(null, '', url);
   }, []);
 
-  const setMap = (panel, replace = false) => {
-    if (panel === 'report' && !reporting) previousMap.current = mapPanel;
+  const setMunicipalMap = (panel) => {
     const url = new URL(window.location.href);
     if (panel) url.searchParams.set('map', panel);
-    else url.searchParams.delete('map');
-    url.hash = panel ? 'location-map' : 'location-content';
-    mapNavigationTarget.current = url.hash.slice(1);
-    if (url.href === window.location.href) document.getElementById(mapNavigationTarget.current)?.scrollIntoView();
-    else if (replace) window.history.replaceState(null, '', url);
-    else window.history.pushState(null, '', url);
+    else {
+      url.searchParams.delete('map');
+      setIsReportingMapIssue(false);
+      setMapIssuePin(null);
+    }
+    url.hash = panel ? 'location-map' : 'location-issues';
+    const target = url.hash.slice(1);
+    if (Boolean(panel) !== mapRequested) mapNavigationTarget.current = target;
+    else {
+      document.getElementById(target)?.scrollIntoView();
+      document.getElementById(target)?.focus({ preventScroll: true });
+    }
+    if (url.href !== window.location.href) window.history.pushState(null, '', url);
   };
 
   // Derive active tab from URL query param
@@ -163,9 +210,11 @@ export default function LocationDetailPage() {
         setSections([]);
         setImageError(false);
         setIsEditing(false);
+        setMapIssuePin(null);
+        setIsReportingMapIssue(false);
+        setMapIssueForm(DEFAULT_MAP_ISSUE_FORM);
         setFundingData(null);
         setFundingLoaded(false);
-        previousMap.current = null;
         setSecondaryLoading(true);
 
         // Build breadcrumb
@@ -208,7 +257,7 @@ export default function LocationDetailPage() {
             // 3: suggestions feed
             suggestionAPI.getAll({ locationId: locId, limit: 50 }),
             // 4: sibling locations (same parent)
-            loc.parent?.id ? locationAPI.getAll({ view: 'directory', parent_id: loc.parent.id, limit: 500 }) : Promise.resolve({ success: true, locations: [] }),
+            loc.parent?.id ? locationAPI.getAll({ parent_id: loc.parent.id }) : Promise.resolve({ success: true, locations: [] }),
             // 5: candidate registrations scoped to this location tree
             candidateRegistrationAPI.getAll({ locationId: locId, limit: 50 }),
             loc.children?.length
@@ -246,8 +295,7 @@ export default function LocationDetailPage() {
         const proposalRows = [suggestionsRes, descendantSuggestions].flatMap(result =>
           result.status === 'fulfilled' && result.value?.success ? result.value.data || [] : []
         );
-        const uniqueProposals = new Map(proposalRows.map(proposal => [proposal.id, proposal]));
-        setSuggestions([...uniqueProposals.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+        setSuggestions(proposalRows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
 
         if (siblingsRes.status === 'fulfilled' && siblingsRes.value.success) {
           setSiblings((siblingsRes.value.locations || []).filter((item) => item.id !== locId));
@@ -461,36 +509,102 @@ export default function LocationDetailPage() {
     }
   };
 
+  const handleMapIssueTypeChange = (mapIssueType) => {
+    setMapIssueForm((prev) => ({ ...prev, mapIssueType }));
+    setMapIssuePin((prev) => (prev ? { ...prev, mapIssueType } : prev));
+  };
+
+  const handleMapIssueMapClick = (lat, lng) => {
+    if (!isAuthenticated) return;
+    setMapIssuePin({
+      lat,
+      lng,
+      mapIssueType: mapIssueForm.mapIssueType || DEFAULT_MAP_ISSUE_FORM.mapIssueType,
+    });
+  };
+
+  const handleSubmitMapIssue = async (event) => {
+    event.preventDefault();
+    if (!location) return;
+    if (!isAuthenticated) {
+      toastError('Please sign in to post a local issue.');
+      return;
+    }
+    if (uploadingIssuePhoto) return;
+    if (!mapIssuePin) {
+      toastError('Select a point on the map first.');
+      return;
+    }
+
+    const title = mapIssueForm.title.trim();
+    const body = mapIssueForm.body.trim();
+    if (title.length < 5) {
+      toastError('Title must be at least 5 characters.');
+      return;
+    }
+    if (body.length < 10) {
+      toastError('Details must be at least 10 characters.');
+      return;
+    }
+
+    setIsSubmittingMapIssue(true);
+    try {
+      const response = await suggestionAPI.create({
+        photos: mapIssueForm.photos,
+        title,
+        body,
+        type: 'problem',
+        locationId: location.id,
+        visibility: 'public',
+        voteRestriction: 'locals_only',
+        category: 'map_issue',
+        mapLat: mapIssuePin.lat,
+        mapLng: mapIssuePin.lng,
+        mapIssueType: mapIssueForm.mapIssueType || 'other',
+        hideCreator: mapIssueForm.hideCreator,
+      });
+
+      if (!response?.success) {
+        throw new Error(response?.message || 'Failed to post local issue.');
+      }
+
+      setSuggestions((prev) => [response.data, ...prev]);
+      setIsReportingMapIssue(false);
+      setMapRefreshKey(value => value + 1);
+      setMapIssuePin(null);
+      setMapIssueForm(DEFAULT_MAP_ISSUE_FORM);
+      toastSuccess('Local issue posted.');
+    } catch (err) {
+      console.error('Failed to post local issue:', err);
+      toastError(err.message || 'Failed to post local issue.');
+    } finally {
+      setIsSubmittingMapIssue(false);
+    }
+  };
+
   useEffect(() => {
     if (loading || secondaryLoading || !location) return;
-    const reveal = () => {
-      const section = window.location.hash.slice(1);
-      if (section === 'location-map' && !mapRequested) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('map', 'issues');
-        window.history.replaceState(null, '', url);
-        return;
-      }
-      if (!section.startsWith('location-')) return;
+    const section = window.location.hash.slice(1);
+    if (location.type === 'municipality' && section === 'location-map' && !mapRequested) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('map', 'issues');
+      window.history.replaceState(null, '', url);
+      return;
+    }
+    if (section.startsWith('location-')) {
       const target = document.getElementById(section);
-      if (!target) return;
-      const details = target.closest('details');
-      if (details) details.open = true;
-      target.scrollIntoView?.();
+      target?.scrollIntoView?.();
       if (mapNavigationTarget.current === section) {
-        target.focus({ preventScroll: true });
+        target?.focus({ preventScroll: true });
         mapNavigationTarget.current = null;
       }
-    };
-    reveal();
-    window.addEventListener('hashchange', reveal);
-    return () => window.removeEventListener('hashchange', reveal);
-  }, [loading, secondaryLoading, location, mapRequested, reporting, activeTab]);
+    }
+  }, [loading, secondaryLoading, location, mapRequested]);
 
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
-        <p className="text-gray-600">{t('loading')}</p>
+        <p className="text-gray-600">Loading location...</p>
       </div>
     );
   }
@@ -500,7 +614,7 @@ export default function LocationDetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <p className="text-red-600 mb-4">{error || 'Location not found'}</p>
         <Link href="/" className="inline-block mt-4 text-blue-600 hover:text-blue-800">
-          ← {t('backHome')}
+          ← Back to Home
         </Link>
       </div>
     );
@@ -533,23 +647,43 @@ export default function LocationDetailPage() {
   const tabLabel = (label, count) => count ? `${label} (${count})` : label;
 
   const TAB_LABELS = {
-    recent: t('all'),
+    recent: 'Πρόσφατη δραστηριότητα',
     events: tCalendar('events'),
-    polls: tabLabel(tNav('polls'), activePolls.length),
-    news: tabLabel(tNav('news'), newsArticles.length),
-    articles: tabLabel(tNav('articles'), regularArticles.length),
-    users: tabLabel(tNav('users'), entities.usersCount),
-    unclaimed: tabLabel(t('profiles'), entities.unclaimedCount),
-    candidates: tabLabel(tNav('candidates'), candidates.length),
-    suggestions: tabLabel(t('problems'), suggestions.length),
-    elections: t('elections'),
+    polls: tabLabel(isMunicipality ? tNav('polls') : 'Ψηφοφορίες', activePolls.length),
+    news: tabLabel(isMunicipality ? tNav('news') : 'Ειδήσεις', newsArticles.length),
+    articles: tabLabel(isMunicipality ? tNav('articles') : 'Άρθρα και αναλύσεις', regularArticles.length),
+    users: tabLabel(isMunicipality ? tNav('users') : 'Χρήστες', entities.usersCount),
+    unclaimed: tabLabel('Αδιεκδίκητα', entities.unclaimedCount),
+    candidates: tabLabel(isMunicipality ? tNav('candidates') : 'Υποψήφιοι', candidates.length),
+    suggestions: tabLabel(isMunicipality ? tMunicipality('proposals') : 'Προτάσεις', suggestions.length),
+    elections: '🗳️ Εκλογές',
   };
-  const visibleTabs = VALID_TABS.filter(tab => {
-    if (activeTab === tab) return true;
-    if (tab === 'unclaimed') return canManageLocations() && entities.unclaimedCount > 0;
-    if (tab === 'candidates') return candidates.length > 0;
-    return true;
-  });
+
+  // Determine which tabs have content (for hiding empty tabs)
+  const TAB_COUNTS = {
+    polls: activePolls.length,
+    news: newsArticles.length,
+    articles: regularArticles.length,
+    users: entities.usersCount,
+    unclaimed: entities.unclaimedCount,
+    candidates: candidates.length,
+    suggestions: suggestions.length,
+    elections: 1,
+  };
+  const preferredAlwaysVisibleTabs = ['polls', 'news', 'articles', 'suggestions', 'users', ...ALWAYS_VISIBLE_TABS];
+  const allVisibleTabs = secondaryLoading
+    ? VALID_TABS
+    : [
+      ...VALID_TABS.filter(tab => !preferredAlwaysVisibleTabs.includes(tab) && TAB_COUNTS[tab] > 0),
+      ...preferredAlwaysVisibleTabs,
+    ].sort((a, b) => VALID_TABS.indexOf(a) - VALID_TABS.indexOf(b));
+  const visibleTabs = isMunicipality
+    ? allVisibleTabs.filter(tab => !['recent', 'suggestions'].includes(tab) || tab === rawTab)
+    : allVisibleTabs;
+  // If current active tab is hidden, fall back to first visible tab
+  const resolvedActiveTab = visibleTabs.includes(activeTab)
+    ? activeTab
+    : (isMunicipality ? 'polls' : (visibleTabs[0] ?? DEFAULT_TAB));
 
   const bodySections = sections.filter(s => s.isPublished);
 
@@ -576,31 +710,65 @@ export default function LocationDetailPage() {
     (section.type === 'official_links' && section.content?.links?.length)
     || (section.type === 'contacts' && (section.content?.phones?.length || section.content?.emails?.length))
   ) : [];
-  const announcements = mergedBodySections.filter(section => section.type === 'announcements' && currentLocationAnnouncements(section.content?.items || []).length);
+  const announcements = mergedBodySections.filter(section => section.type === 'announcements');
   const localSections = isMunicipality
     ? mergedBodySections.filter(section => !['official_links', 'contacts', 'announcements'].includes(section.type))
-    : mergedBodySections.filter(section => section.type !== 'announcements');
-  const districts = children.filter(child => child.type === 'electoral_district');
-  const actionClass = 'inline-flex min-h-11 items-center justify-center px-2 text-sm font-semibold text-copper hover:underline';
-  const reportClass = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-copper px-4 font-semibold text-white hover:bg-copper/90 sm:w-auto';
-  const summaryClass = 'cursor-pointer py-3 font-semibold text-charcoal';
-  const panelClass = 'rounded-2xl border border-brand-border bg-white px-4 py-1 sm:px-6';
-  const municipalityActions = isMunicipality && (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <button type="button" className={reportClass} onClick={() => setMap('report')}>{tMunicipality('report')}</button>
-      <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
-      {municipalContacts.length > 0 && <a href="#location-contacts" className={actionClass}>{tMunicipality('contact')}</a>}
+    : mergedBodySections;
+  const pageNavItems = isMunicipality ? [
+    { href: '#location-issues', label: tMunicipality('activity') },
+    { href: '#location-content', label: tMunicipality('participation') },
+    { href: '#location-wall', label: tMunicipality('discussion') },
+  ] : [
+    ...(showMainLocationMap ? [{ href: '#location-map', label: 'Χάρτης' }] : []),
+    { href: '#location-content', label: 'Δραστηριότητα' },
+    { href: '#location-roles', label: 'Εκπρόσωποι' },
+    { href: '#location-local-info', label: 'Για την περιοχή' },
+    { href: '#location-wall', label: 'Συζήτηση' },
+  ];
+
+  const RoleHeading = isMunicipality ? 'h3' : 'h2';
+  const roleSection = (
+    <div id="location-roles" className="space-y-3 scroll-mt-24">
+      <RoleHeading className={isMunicipality ? 'text-base font-semibold text-slate-900' : 'text-lg font-semibold text-gray-900'}>
+        {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
+      </RoleHeading>
+      <LocationRoles locationId={location.id} showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
     </div>
+  );
+  const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
+  const reportClass = 'inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800';
+  const municipalityActions = isMunicipality && (
+    <div className="flex flex-wrap gap-2">
+      {showMainLocationMap && isAuthenticated ? (
+        <button type="button" className={reportClass} onClick={() => { setMunicipalMap('issues'); setIsReportingMapIssue(true); }}>
+          {tMunicipality('report')}
+        </button>
+      ) : (
+        <Link href={`/suggestions/new?locationId=${location.id}&type=problem`} className={reportClass}>{tMunicipality('report')}</Link>
+      )}
+      <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
+      <a href="#location-contacts" className={actionClass}>{tMunicipality('contact')}</a>
+    </div>
+  );
+  const hierarchyNavigation = (
+    <LocationChildrenExplorer
+      location={location}
+      parent={location.parent}
+      siblings={siblings}
+      children={children}
+      loading={secondaryLoading}
+      compactNavigation
+    />
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-3 sm:py-6">
-      <div key={location.id} className="mx-auto max-w-5xl space-y-4 px-3 sm:px-6">
-        <div id="location-overview" className="scroll-mt-24 rounded-2xl border border-brand-border bg-white px-4 pb-4 sm:px-6 sm:pb-6">
-          {!isEditing && <LocationFinder location={location} childrenPlaces={children} home={homeBreadcrumb.at(-1)} siblings={siblings}
-            mapAction={showMainLocationMap && !mapRequested && (
-              <button type="button" className={actionClass} onClick={() => setMap('issues')}>{tMunicipality('showMap')}</button>
-            )} />}
+    <div className="bg-gray-50 min-h-screen py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Breadcrumb */}
+        <LocationBreadcrumb breadcrumb={breadcrumb} homeBreadcrumb={homeBreadcrumb} />
+
+        {/* Compact Location Header */}
+        <div id="location-overview" className={`rounded-3xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 mb-6 scroll-mt-36 ${isMunicipality ? 'p-4 sm:p-6' : 'p-6 sm:p-8'}`}>
           {isEditing ? (
             <LocationEditForm
               location={location}
@@ -627,146 +795,279 @@ export default function LocationDetailPage() {
           )}
         </div>
 
-        {!isEditing && <>
-          {mapRequested && !secondaryLoading && (
-            <div id="location-map" tabIndex={-1} className="scroll-mt-24">
-              {reporting ? (
-                <LocationReport key={location.id} location={location} childLocations={children} hasMap={showMainLocationMap}
-                  isAuthenticated={isAuthenticated} onCancel={() => setMap(previousMap.current, true)}
-                  onCreated={proposal => {
-                    setSuggestions(prev => [proposal, ...prev]);
-                    setMapRefreshKey(value => value + 1);
-                    toastSuccess(t('published'));
-                    setMap(showMainLocationMap ? 'issues' : null, true);
-                  }} />
-              ) : showMainLocationMap && <>
-                <button type="button" className={actionClass} onClick={() => setMap(null)}>← {tMunicipality('backToList')}</button>
-                <LocationMapExplorer key={location.id} panel={mapPanel || 'issues'} onPanelChange={handleMapPanelChange}
-                  location={location} childLocations={children} breadcrumb={breadcrumb} summaryCounts={mapSummaryCounts}
-                  refreshKey={mapRefreshKey} onReport={() => setMap('report')} />
-              </>}
-            </div>
-          )}
+        {/* Location overview, participation, representatives and information. */}
+        {!isEditing && (
+          <>
+            {!isMunicipality && hierarchyNavigation}
 
-          <div id="location-content" tabIndex={-1} className="scroll-mt-24">
-            <LocationTabs key={location.id} sections={bodySections}
+            <LocationPageNav items={pageNavItems} compact={isMunicipality} label={isMunicipality ? tMunicipality('navigation') : undefined} />
+
+            <LocationDashboard
+              hasMap={showMainLocationMap}
+              key={location.id}
               location={location}
-              scope={searchParams.get('scope') || ''}
-              onScopeChange={scope => {
-                const url = new URL(window.location.href);
-                if (scope) url.searchParams.set('scope', scope);
-                else url.searchParams.delete('scope');
-                url.hash = 'location-content';
-                window.history.replaceState(null, '', url);
-              }}
-              activeTab={activeTab}
-              onTabChange={handleTabChange}
-              activePolls={activePolls}
-              newsArticles={newsArticles}
-              regularArticles={regularArticles}
-              entities={entities}
-              suggestions={suggestions}
-              candidates={candidates}
-              isAuthenticated={isAuthenticated}
-              locationIdentifier={location.slug || location.id}
-              locationId={location.id}
-              canManageLocations={canManageLocations()}
-              TAB_LABELS={TAB_LABELS}
-              visibleTabs={visibleTabs}
+              polls={activePolls}
+              news={newsArticles}
+              usersCount={entities.usersCount}
+              sections={sections}
               loading={secondaryLoading}
-              electionData={{
-                locationId: location.id,
-                locationType: location.type,
-                isAuthenticated,
-                currentUserId: user?.id ?? null,
-              }}
             />
-          </div>
 
-          {isMunicipality && <details className={panelClass} key={`activity-${location.id}`}>
-            <summary className={summaryClass}>{t('track')}</summary>
-            <MunicipalActivity key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
-              locationId={location.id} refreshKey={mapRefreshKey} />
-          </details>}
+            {isMunicipality && (
+              <MunicipalActivity
+                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
+                locationId={location.id}
+                refreshKey={mapRefreshKey}
+                mapAvailable={showMainLocationMap}
+                mapOpen={mapRequested}
+                onMapToggle={() => setMunicipalMap(mapRequested ? null : 'issues')}
+              />
+            )}
 
-          {municipalContacts.length > 0 && <details className={panelClass}>
-            <summary className={summaryClass}>{tMunicipality('services')}</summary>
-            <section id="location-contacts" aria-label={tMunicipality('services')} className="scroll-mt-36 pb-4">
-              <LocationSections sections={municipalContacts} compact />
-            </section>
-          </details>}
-          {announcements.length > 0 &&
-            <details className={panelClass}>
-              <summary className={summaryClass}>{t('announcements')}</summary>
-              <div id="location-announcements" className="scroll-mt-36"><LocationSections sections={announcements} /></div>
-            </details>}
-          <details className={panelClass}>
-            <summary className={summaryClass}>{tMunicipality('discussion')}</summary>
-            <div id="location-wall" className="scroll-mt-36 pb-4">
-              <CommentsThread entityType="location" entityId={location.id} title={tMunicipality('discussion')}
-                composerPlaceholder={t('write', { name: location.name_local || location.name })} emptyMessage={t('discuss')} />
-            </div>
-          </details>
-
-          <details className={panelClass}>
-            <summary className={summaryClass}>{t('about')}</summary>
-            <div id="location-local-info" className="scroll-mt-36 space-y-4 pb-4">
-              <LocationBreadcrumb breadcrumb={breadcrumb} homeBreadcrumb={homeBreadcrumb} />
-              <LocationDetails location={location} />
-              <div id="location-roles" className="scroll-mt-24 space-y-3">
-                <LocationRoles key={location.id} locationId={location.id} heading={t('representatives')}
-                  showEmptyState={canManageLocations()} canManageLocations={canManageLocations()} onEdit={handleEdit} />
-              </div>
-              <div className="flex flex-wrap gap-x-4">
-                <Link className={actionClass} href={`/locations/${location.slug || location.id}?tab=elections#location-content`}>{t('elections')}</Link>
-                {entities.unclaimedCount > 0 && <Link className={actionClass} href={`/locations/${location.slug || location.id}?tab=unclaimed#location-content`}>{t('profiles')}</Link>}
-                <Link className={actionClass} href={`/events/new?locationId=${location.id}`}>{t('newEvent')}</Link>
-              </div>
-              {districts.length > 0 && <div>
-                <h3 className="font-semibold">{t('districts')}</h3>
-                {districts.map(place => <Link className={actionClass} key={place.id} href={`/locations/${place.slug || place.id}`}>{place.name_local || place.name}</Link>)}
-              </div>}
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
-                {location.wikipedia_url && <a href={location.wikipedia_url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Wikipedia ↗</a>}
-                {showMainLocationMap && (
-                  <Link href={`/locations/${location.slug || location.id}?map=cameras#location-map`} className="text-blue-700 hover:underline">{tMunicipality('localCameras')}</Link>
+            {/* One explorer for local activity and the area's hierarchy. */}
+            {showMainLocationMap && (
+              <div id="location-map" tabIndex={isMunicipality ? -1 : undefined} className="mb-8 scroll-mt-24" hidden={isMunicipality && !mapRequested}>
+                {isMunicipality && mapRequested && (
+                  <button type="button" className="mb-2 min-h-11 px-2 text-sm font-semibold text-blue-700 hover:underline" onClick={() => setMunicipalMap(null)}>
+                    {tMunicipality('backToList')}
+                  </button>
                 )}
-                {!showMainLocationMap && <Link href={localSections.some(s => s.type === 'webcams') ? '#location-cameras' : '/cameras'} className="text-copper">{tMunicipality('localCameras')}</Link>}
-                {!location.hasModerator && <Link href="/become-moderator" className="text-blue-700 hover:underline">Γίνε συντονιστής</Link>}
-                {location.hasModerator && <span>Συντονιστής: {location.moderatorPreview?.username || 'Διαθέσιμος'}</span>}
-              </div>
-              <details className="text-sm text-gray-500">
-                <summary className="cursor-pointer py-2">Στοιχεία περιοχής</summary>
-                {location.code && <p>Κωδικός: {location.code}</p>}
-                {location.lat != null && location.lng != null && <p>Συντεταγμένες: {location.lat}, {location.lng}</p>}
-                {location.wikipedia_data_updated_at && <p>Ενημέρωση στοιχείων: {new Date(location.wikipedia_data_updated_at).toLocaleDateString('el-GR')}</p>}
-              </details>
-              {secondaryLoading ? (
-                <SkeletonLoader type="card" count={2} />
-              ) : (
-                <>
-                  {localSections.some(section => section.type === 'webcams') && (
-                    <div id="location-cameras" className="scroll-mt-36">
-                      <LocationSections sections={localSections.filter(section => section.type === 'webcams')} />
+                {(!isMunicipality || mapRequested) && <LocationMapExplorer
+                    key={location.id}
+                    panel={mapPanel || 'issues'}
+                    onPanelChange={handleMapPanelChange}
+                    location={location}
+                    childLocations={children}
+                    breadcrumb={breadcrumb}
+                    summaryCounts={mapSummaryCounts}
+                    pendingIssuePin={mapIssuePin}
+                    onMapClick={isAuthenticated ? handleMapIssueMapClick : undefined}
+                    isAuthenticated={isAuthenticated}
+                    reporting={isReportingMapIssue}
+                    refreshKey={mapRefreshKey}
+                    onReportingChange={(value) => { setIsReportingMapIssue(value); if (!value) setMapIssuePin(null); }}
+                    reportForm={
+                  <form
+                    onSubmit={handleSubmitMapIssue}
+                    className="space-y-4"
+                  >
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Τοπικό ζήτημα</p>
+                      <h3 className="mt-1 text-base font-semibold text-gray-900">
+                        {mapIssuePin ? 'Το σημείο επιλέχθηκε' : 'Επίλεξε σημείο στον χάρτη'}
+                      </h3>
                     </div>
-                  )}
-                  <LocationSections sections={localSections.filter(section => section.type !== 'webcams')} />
-                </>
-              )}
-              <LocationContributionPrompt location={location} />
-            </div>
-          </details>
 
-          {location?.type === 'country' && fundingLoaded && (
-            <div className="mb-6">
-              <CountryFundingBanner
-                funding={fundingData}
-                locationName={location.name_local || location.name}
-                hasContent={hasContent}
+                    <label className="block">
+                      <span className="text-sm font-medium text-gray-700">Τύπος</span>
+                      <select
+                        value={mapIssueForm.mapIssueType}
+                        onChange={(event) => handleMapIssueTypeChange(event.target.value)}
+                        className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        disabled={!isAuthenticated || isSubmittingMapIssue}
+                      >
+                        {MAP_ISSUE_TYPES.map((issueType) => (
+                          <option key={issueType.value} value={issueType.value}>
+                            {({ pothole: 'Λακκούβα', neglected_building: 'Εγκαταλελειμμένο κτίριο', broken_lighting: 'Βλάβη φωτισμού', sidewalk_access: 'Πρόσβαση πεζοδρομίου', trash: 'Απορρίμματα', unsafe_crossing: 'Επικίνδυνη διάβαση', flooding: 'Πλημμύρα', illegal_dumping: 'Παράνομη απόρριψη', graffiti_vandalism: 'Βανδαλισμός', abandoned_vehicle: 'Εγκαταλελειμμένο όχημα', noise: 'Θόρυβος', other: 'Άλλο' })[issueType.value] || issueType.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block">
+                      <span className="text-sm font-medium text-gray-700">Τίτλος</span>
+                      <input
+                        type="text"
+                        value={mapIssueForm.title}
+                        onChange={(event) => setMapIssueForm((prev) => ({ ...prev, title: event.target.value }))}
+                        placeholder="Σπασμένο πεζοδρόμιο στον κεντρικό δρόμο"
+                        className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        disabled={!isAuthenticated || isSubmittingMapIssue}
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="text-sm font-medium text-gray-700">Περιγραφή</span>
+                      <textarea
+                        value={mapIssueForm.body}
+                        onChange={(event) => setMapIssueForm((prev) => ({ ...prev, body: event.target.value }))}
+                        rows={4}
+                        placeholder="Πρόσθεσε όσα χρειάζεται να γνωρίζει η περιοχή."
+                        className="mt-1 block w-full resize-none rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        disabled={!isAuthenticated || isSubmittingMapIssue}
+                      />
+                    </label>
+
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={mapIssueForm.hideCreator}
+                        onChange={(event) => setMapIssueForm((prev) => ({ ...prev, hideCreator: event.target.checked }))}
+                        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        disabled={!isAuthenticated || isSubmittingMapIssue}
+                      />
+                      Ανώνυμη δημοσίευση
+                    </label>
+
+                    {isAuthenticated && <SuggestionPhotos photos={mapIssueForm.photos} onChange={photos => setMapIssueForm(prev => ({ ...prev, photos }))} onBusyChange={setUploadingIssuePhoto} disabled={isSubmittingMapIssue} />}
+                    <NearbySuggestions lat={mapIssuePin?.lat} lng={mapIssuePin?.lng} />
+                    {mapIssuePin && (
+                      <p className="rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                        {Number(mapIssuePin.lat).toFixed(5)}, {Number(mapIssuePin.lng).toFixed(5)}
+                      </p>
+                    )}
+
+                    {isAuthenticated ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={isSubmittingMapIssue || uploadingIssuePhoto || !mapIssuePin}
+                          className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                        >
+                          {isSubmittingMapIssue ? 'Δημοσίευση…' : 'Δημοσίευση ζητήματος'}
+                        </button>
+                        {mapIssuePin && (
+                          <button
+                            type="button"
+                            onClick={() => setMapIssuePin(null)}
+                            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                            disabled={isSubmittingMapIssue}
+                          >
+                            Καθαρισμός
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <LoginLink className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700">
+                        Συνδέσου για δημοσίευση
+                      </LoginLink>
+                    )}
+                  </form>
+                    }
+                />}
+              </div>
+            )}
+
+            {isMunicipality && (
+              <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-4 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
+                {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
+                  ? <LocationSections sections={municipalContacts} compact />
+                  : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
+                {roleSection}
+              </section>
+            )}
+            {isMunicipality && announcements.length > 0 && (
+              <div id="location-announcements" className="mb-6 scroll-mt-24">
+                <LocationSections sections={announcements} />
+              </div>
+            )}
+
+            {/* Tabbed content — participation-first placement */}
+            <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
+              <h2 className="text-lg font-semibold text-gray-900">{isMunicipality ? tMunicipality('participation') : 'Συμμετοχή και δραστηριότητα'}</h2>
+              <LocationTabs
+                location={location}
+                scope={searchParams.get('scope') || ''}
+                onScopeChange={scope => {
+                  const url = new URL(window.location.href);
+                  if (scope) url.searchParams.set('scope', scope);
+                  else url.searchParams.delete('scope');
+                  url.hash = 'location-content';
+                  window.history.replaceState(null, '', url);
+                }}
+                activeTab={resolvedActiveTab}
+                onTabChange={handleTabChange}
+                activePolls={activePolls}
+                newsArticles={newsArticles}
+                regularArticles={regularArticles}
+                entities={entities}
+                suggestions={suggestions}
+                candidates={candidates}
+                isAuthenticated={isAuthenticated}
+                locationIdentifier={location.slug || location.id}
+                locationId={location.id}
+                canManageLocations={canManageLocations()}
+                TAB_LABELS={TAB_LABELS}
+                visibleTabs={visibleTabs}
+                loading={secondaryLoading}
+                electionData={{
+                  locationId: location.id,
+                  locationType: location.type,
+                  isAuthenticated,
+                  currentUserId: user?.id ?? null,
+                }}
               />
             </div>
-          )}
-        </>}
+
+            <div id="location-wall" className="mb-8 scroll-mt-36 bg-white rounded-lg shadow-sm p-6">
+              <CommentsThread
+                entityType="location"
+                entityId={location.id}
+                title={isMunicipality ? tMunicipality('discussion') : 'Συζήτηση'}
+                composerPlaceholder={`Γράψε για ${location.name_local || location.name}…`}
+                emptyMessage="Ξεκίνα μια συζήτηση για την περιοχή."
+              />
+            </div>
+
+            {!isMunicipality && <div className="mb-8">{roleSection}</div>}
+
+            {(
+              <div id="location-local-info" className="mb-8 space-y-3 scroll-mt-36">
+                <h2 className="text-lg font-semibold text-gray-900">Τοπικές πληροφορίες</h2>
+                {isMunicipality && children.length > 0 && hierarchyNavigation}
+                <LocationContributionPrompt location={location} />
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
+                  {location.wikipedia_url && <a href={location.wikipedia_url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Wikipedia ↗</a>}
+                  {isMunicipality && showMainLocationMap && (
+                    <Link href={`/locations/${location.slug || location.id}?map=cameras#location-map`} className="text-blue-700 hover:underline">{tMunicipality('localCameras')}</Link>
+                  )}
+                  {!isMunicipality && showMainLocationMap && <a href="#location-map" className="text-blue-700 hover:underline">Χάρτης περιοχής</a>}
+                  {!location.hasModerator && <Link href="/become-moderator" className="text-blue-700 hover:underline">Γίνε συντονιστής</Link>}
+                  {location.hasModerator && <span>Συντονιστής: {location.moderatorPreview?.username || 'Διαθέσιμος'}</span>}
+                </div>
+                <details className="text-sm text-gray-500">
+                  <summary className="cursor-pointer py-2">Στοιχεία περιοχής</summary>
+                  {location.code && <p>Κωδικός: {location.code}</p>}
+                  {location.lat != null && location.lng != null && <p>Συντεταγμένες: {location.lat}, {location.lng}</p>}
+                  {location.wikipedia_data_updated_at && <p>Ενημέρωση στοιχείων: {new Date(location.wikipedia_data_updated_at).toLocaleDateString('el-GR')}</p>}
+                </details>
+                {secondaryLoading ? (
+                  <SkeletonLoader type="card" count={2} />
+                ) : (
+                  <>
+                    {localSections.some(section => section.type === 'webcams') && (
+                      <div id="location-cameras" className="scroll-mt-36">
+                        <LocationSections sections={localSections.filter(section => section.type === 'webcams')} />
+                      </div>
+                    )}
+                    <LocationSections sections={localSections.filter(section => section.type !== 'webcams')} />
+                  </>
+                )}
+              </div>
+            )}
+
+            {location?.type === 'country' && fundingLoaded && (
+              <div className="mb-6">
+                <CountryFundingBanner
+                  funding={fundingData}
+                  locationName={location.name_local || location.name}
+                  hasContent={hasContent}
+                />
+              </div>
+            )}
+
+            {!showMainLocationMap && <LocationChildrenExplorer
+              location={location}
+              parent={location.parent}
+              siblings={siblings}
+              children={children}
+              loading={secondaryLoading}
+              hideChildrenList
+            />}
+
+          </>
+        )}
       </div>
     </div>
   );

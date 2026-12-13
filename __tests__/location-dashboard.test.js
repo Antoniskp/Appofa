@@ -13,26 +13,26 @@ describe('Location dashboard', () => {
   const props = { location: { id: 3, slug: 'town' } };
   beforeEach(() => { jest.clearAllMocks(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
-  test('combines notices, polls and agenda with links to the full calendar', async () => {
+  test('loads a location-scoped agenda and only links to published cameras', async () => {
     calendarAPI.list.mockResolvedValue({ success: true, data: [{ id: 'event:1', title: 'Town meeting', start: '2026-10-25T10:00:00Z', timezone: 'Europe/Athens', href: '/events/1' }] });
-    await act(async () => root.render(React.createElement(Dashboard, { ...props,
-      polls: [{id: 5, title: 'Community vote', status: 'active'}],
-      sections: [{ type: 'announcements', isPublished: true, content: { items: [{title: 'Notice'}, {title: 'Old', endsAt: '2020-01-01'}] } }],
-    })));
+    await act(async () => root.render(React.createElement(Dashboard, { ...props, sections: [{ type: 'webcams', isPublished: false, content: { webcams: [{}] } }] })));
     expect(calendarAPI.list).toHaveBeenCalledWith(expect.objectContaining({ locationId: 3, view: 'public', period: 'upcoming' }));
     expect(container.querySelector('a[href="/events/1"]')).toBeTruthy();
-    expect(container.querySelector('a[href="#location-announcements"]').textContent).toBe('Notice');
-    expect(container.textContent).not.toContain('Old');
-    expect(container.querySelector('a[href^="/polls/5-"]')).toBeTruthy();
-    expect(container.querySelector('a[href="/locations/town?tab=events#location-content"]')).toBeTruthy();
+    expect(container.querySelector('a[href="#location-cameras"]')).toBeNull();
+    expect(container.querySelector('a[href="/cameras"]')).toBeTruthy();
+    await act(async () => root.render(React.createElement(Dashboard, { ...props, sections: [{ type: 'webcams', isPublished: true, content: { webcams: [{}] } }] })));
+    expect(container.querySelector('a[href="#location-cameras"]')).toBeTruthy();
+    await act(async () => root.render(React.createElement(Dashboard, { ...props, loading: true, sections: [{ type: 'webcams', isPublished: true, content: { webcams: [{}] } }] })));
+    expect(container.querySelector('a[href="#location-cameras"]')).toBeNull();
+    expect(container.querySelector('a[href="/cameras"]')).toBeTruthy();
   });
   test('shows a recoverable error instead of a false empty state', async () => {
     calendarAPI.list.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce({ success: true, data: [] });
     await act(async () => root.render(React.createElement(Dashboard, props)));
     expect(container.textContent).toContain('Το ημερολόγιο δεν είναι διαθέσιμο');
-    expect(container.textContent).not.toContain('πρώτη πρόταση');
+    expect(container.querySelector('a[href="/events/new?locationId=3"]')).toBeNull();
     await act(async () => container.querySelector('button').click());
-    expect(container.textContent).toContain('πρώτη πρόταση');
+    expect(container.querySelector('a[href="/events/new?locationId=3"]')).toBeTruthy();
   });
   test('ignores late calendar responses from a previous location', async () => {
     let finishOld;
@@ -41,6 +41,6 @@ describe('Location dashboard', () => {
     await act(async () => root.render(React.createElement(Dashboard, { location: { id: 4, slug: 'other' } })));
     await act(async () => finishOld({ success: true, data: [{ id: 'old', title: 'Wrong town', href: '/events/8', start: '2026-10-25' }] }));
     expect(container.textContent).not.toContain('Wrong town');
-    expect(container.textContent).toContain('πρώτη πρόταση');
+    expect(container.querySelector('a[href="/events/new?locationId=4"]')).toBeTruthy();
   });
 });

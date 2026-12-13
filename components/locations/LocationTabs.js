@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
-import LocationDashboard from './LocationDashboard';
-import { useTranslations } from 'next-intl';
+import LocationActionSummary from '@/components/locations/LocationActionSummary';
 import ProposalUpdate from './ProposalUpdate';
 import { activityScopeLabel, locationArticleLabel } from '@/lib/utils/locationActivity';
 import CalendarView from '@/components/calendar/CalendarView';
@@ -128,9 +127,7 @@ export default function LocationTabs({
   visibleTabs,
   loading,
   electionData,
-  sections,
 }) {
-  const t = useTranslations('placePage');
   const [selectedTab, setSelectedTab] = useState(activeTab);
   useEffect(() => setSelectedTab(activeTab), [activeTab]);
   const changeTab = (tab) => {
@@ -170,33 +167,68 @@ export default function LocationTabs({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border px-4 py-3 sm:px-6">
-        <h2 className="text-lg font-semibold text-charcoal">{t('updates')}</h2>
-        <select aria-label={t('choose')} value={selectedTab} onChange={event => changeTab(event.target.value)}
-          className={`min-h-11 max-w-full rounded-xl border border-brand-border bg-white px-3 text-base font-medium text-charcoal ${selectedTab === 'recent' ? 'w-36' : ''}`}>
-          {tabs.map(tab => <option key={tab} value={tab}>{TAB_LABELS[tab]}</option>)}
-        </select>
+      {/* Tab bar */}
+      <div
+        className="flex border-b border-gray-200 overflow-x-auto"
+        role="tablist"
+        aria-label="Δραστηριότητα περιοχής"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab}
+            role="tab"
+            tabIndex={selectedTab === tab ? 0 : -1}
+            aria-selected={selectedTab === tab}
+            aria-controls={`tabpanel-${tab}`}
+            id={`tab-${tab}`}
+            onClick={() => changeTab(tab)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                changeTab(tab);
+              }
+              if (e.key === 'ArrowRight') {
+                const next = tabs[(tabs.indexOf(tab) + 1) % tabs.length];
+                changeTab(next);
+                document.getElementById(`tab-${next}`)?.focus();
+              }
+              if (e.key === 'ArrowLeft') {
+                const prev = tabs[(tabs.indexOf(tab) - 1 + tabs.length) % tabs.length];
+                changeTab(prev);
+                document.getElementById(`tab-${prev}`)?.focus();
+              }
+            }}
+            className={`flex-shrink-0 px-5 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              selectedTab === tab
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            {TAB_LABELS[tab]}
+          </button>
+        ))}
       </div>
 
       {/* Tab panels */}
-      <div className="px-4 py-2 sm:px-6 sm:py-4">
+      <div className="p-4 sm:p-6">
         {!loading && areas.size > 1 && (
-          <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-medium">{t('area')}
-            <select value={selectedScope} onChange={event => onScopeChange(event.target.value)} className="min-h-11 max-w-full rounded-lg border bg-white px-3 py-2 text-base">
-              <option value="">{t('allAreas')}</option>
+          <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-medium">Περιοχή
+            <select value={selectedScope} onChange={event => onScopeChange(event.target.value)} className="rounded-lg border bg-white px-3 py-2">
+              <option value="">Όλες οι περιοχές</option>
               {[...areas].sort((a, b) => a[1].localeCompare(b[1], 'el')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
         )}
         {selectedTab === 'recent' && (
-          <div id="tabpanel-recent" role="region" aria-label={TAB_LABELS.recent}>
-            <LocationDashboard key={selectedScope} sections={sections} scoped={Boolean(selectedScope && selectedScope !== String(location?.id))} location={location} polls={activePolls} suggestions={suggestions} news={newsArticles} articles={regularArticles} loading={loading} />
+          <div id="tabpanel-recent" role="tabpanel" aria-labelledby="tab-recent">
+            <LocationActionSummary location={location} polls={activePolls} suggestions={suggestions} news={newsArticles} articles={regularArticles} loading={loading} embedded />
           </div>
         )}
         {/* Polls tab */}
         <div
           id="tabpanel-polls"
-          role="region" aria-label={TAB_LABELS.polls}
+          role="tabpanel"
+          aria-labelledby="tab-polls"
           hidden={selectedTab !== 'polls'}
         >
           {loading ? (
@@ -245,7 +277,8 @@ export default function LocationTabs({
         {/* News tab */}
         <div
           id="tabpanel-news"
-          role="region" aria-label={TAB_LABELS.news}
+          role="tabpanel"
+          aria-labelledby="tab-news"
           hidden={selectedTab !== 'news'}
         >
           {loading ? (
@@ -286,7 +319,8 @@ export default function LocationTabs({
         {/* Articles tab */}
         <div
           id="tabpanel-articles"
-          role="region" aria-label={TAB_LABELS.articles}
+          role="tabpanel"
+          aria-labelledby="tab-articles"
           hidden={selectedTab !== 'articles'}
         >
           {loading ? (
@@ -327,7 +361,8 @@ export default function LocationTabs({
         {/* Users tab */}
         <div
           id="tabpanel-users"
-          role="region" aria-label={TAB_LABELS.users}
+          role="tabpanel"
+          aria-labelledby="tab-users"
           hidden={selectedTab !== 'users'}
         >
           {loading ? (
@@ -369,7 +404,8 @@ export default function LocationTabs({
         {/* Unclaimed persons tab */}
         <div
           id="tabpanel-unclaimed"
-          role="region" aria-label={TAB_LABELS.unclaimed}
+          role="tabpanel"
+          aria-labelledby="tab-unclaimed"
           hidden={selectedTab !== 'unclaimed'}
         >
           {loading ? (
@@ -429,7 +465,8 @@ export default function LocationTabs({
         {/* Candidate registrations tab */}
         <div
           id="tabpanel-candidates"
-          role="region" aria-label={TAB_LABELS.candidates}
+          role="tabpanel"
+          aria-labelledby="tab-candidates"
           hidden={selectedTab !== 'candidates'}
         >
           <LocationCandidatesTab
@@ -442,7 +479,8 @@ export default function LocationTabs({
         {/* Suggestions tab */}
         <div
           id="tabpanel-suggestions"
-          role="region" aria-label={TAB_LABELS.suggestions}
+          role="tabpanel"
+          aria-labelledby="tab-suggestions"
           hidden={selectedTab !== 'suggestions'}
         >
           {loading ? (
@@ -490,10 +528,11 @@ export default function LocationTabs({
           )}
         </div>
 
-        {selectedTab === 'events' && <div id="tabpanel-events" role="region" aria-label={TAB_LABELS.events}><CalendarView locationId={locationId} /></div>}{/* Elections tab */}
+        {selectedTab === 'events' && <div id="tabpanel-events" role="tabpanel" aria-labelledby="tab-events"><CalendarView locationId={locationId} /></div>}{/* Elections tab */}
         <div
           id="tabpanel-elections"
-          role="region" aria-label={TAB_LABELS.elections}
+          role="tabpanel"
+          aria-labelledby="tab-elections"
           hidden={selectedTab !== 'elections'}
         >
           {selectedTab === 'elections' && electionData && (

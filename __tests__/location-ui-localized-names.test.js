@@ -31,7 +31,6 @@ jest.mock('@/components/LocationSections', () => {
 });
 
 const LocationHeader = require('../components/locations/LocationHeader').default;
-const { LocationDetails } = require('../components/locations/LocationHeader');
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
 
 const renderComponent = async (Component, props) => {
@@ -58,17 +57,13 @@ describe('Location UI localized names', () => {
       imageError: false, setImageError: jest.fn(), canManageLocations: () => true, onEdit,
     });
     expect(container.querySelector('h1').textContent).toBe('Αθήνα');
-    expect(container.querySelector('a[href*="/improve"]')).toBeNull();
-    expect(container.querySelector('a[href*="/creators"]')).toBeNull();
+    expect(container.textContent).toContain('Δήμος');
     expect(container.querySelectorAll('a[href^="/suggestions/new"]')).toHaveLength(1);
     expect(container.querySelector('a[href="/suggestions/new?locationId=101"]')).toBeTruthy();
-    const details = await renderComponent(LocationDetails, { location: { id: 101, slug: 'athens', type: 'municipality' } });
-    expect(details.container.textContent).toContain('Δήμος');
-    expect(details.container.querySelector('a[href="/locations/athens/improve"]').textContent).toContain('Βελτίωσε αυτή τη σελίδα');
-    expect(details.container.querySelector('a[href="/creators?locationId=101"]').textContent).toBe('Δημιουργοί TikTok');
+    expect(container.querySelector('a[href="/locations/athens/improve"]').textContent).toContain('Βελτίωσε αυτή τη σελίδα');
+    expect(container.querySelector('a[href="/creators?locationId=101"]').textContent).toBe('Δημιουργοί TikTok');
     await act(async () => container.querySelector('button[aria-label="Επεξεργασία τοποθεσίας"]').click());
     expect(onEdit).toHaveBeenCalledTimes(1);
-    await act(async () => details.root.unmount());
     await act(async () => root.unmount());
   });
 
@@ -112,7 +107,7 @@ describe('Location UI localized names', () => {
     const share = jest.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'share', { configurable: true, value: share });
     try {
-      const { container, root } = await renderComponent(LocationDetails, {
+      const { container, root } = await renderComponent(LocationHeader, {
         location: { id: 1, type: 'country', code: 'GR', name: 'Ελλάδα', population: 10432481 },
         imageError: false, canManageLocations: () => false,
       });

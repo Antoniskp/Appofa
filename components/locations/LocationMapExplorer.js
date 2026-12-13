@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import LocationMap from './LocationMap';
 import { geoAPI, locationSectionAPI, suggestionAPI } from '@/lib/api';
 import { MAP_ISSUE_TYPES, MAP_ISSUE_TYPE_COLORS } from '@/lib/constants/mapIssues';
@@ -28,7 +28,7 @@ function safeCameraUrl(url) {
 }
 
 export default function LocationMapExplorer({ location, childLocations = EMPTY, breadcrumb = EMPTY, summaryCounts,
-  onReport, refreshKey = 0,
+  pendingIssuePin, reporting = false, onReportingChange, onMapClick, reportForm, isAuthenticated, refreshKey = 0,
   panel, onPanelChange }) {
   const t = useTranslations('mapExplorer');
   const cameraText = useTranslations('cameras');
@@ -54,7 +54,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const activePanel = panel === undefined ? localPanel : (['areas', 'cameras'].includes(panel) ? panel : 'issues');
   const setActivePanel = onPanelChange || setLocalPanel;
   const [expanded, setExpanded] = useState(false);
-  const [sheetHeight, setSheetHeight] = useState(248);
+  const [sheetHeight, setSheetHeight] = useState(reporting ? 400 : 248);
   const [addressState, setAddressState] = useState({ results: null, loading: false, error: false });
   const markerControls = useRef(null);
   const areaControls = useRef(null);
@@ -214,8 +214,8 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={resetView} className="map-control" aria-label={t('reset')} title={t('reset')}><ArrowPathIcon className="h-4 w-4" /></button>
             <button ref={expandButton} type="button" onClick={() => setExpanded(value => !value)} className="map-control" aria-pressed={expanded} aria-label={expanded ? t('collapse') : t('expand')} title={expanded ? t('collapse') : t('expand')}><ArrowsPointingOutIcon className="h-4 w-4" /></button>
-            <button type="button" onClick={onReport} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700">
-              <PlusIcon className="h-4 w-4" /><span className="sr-only sm:not-sr-only">{t('report')}</span>
+            <button type="button" onClick={() => { onReportingChange?.(!reporting); setPage(1); setSheetHeight(400); }} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700" aria-pressed={reporting}>
+              {reporting ? <XMarkIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}<span className="hidden sm:inline">{reporting ? t('cancelReport') : t('report')}</span><span className="sr-only sm:hidden">{reporting ? t('cancelReport') : t('report')}</span>
             </button>
           </div>
         </div>
@@ -242,14 +242,15 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
       <div className={`map-explorer-body relative min-h-0 ${expanded ? 'flex-1' : 'h-[640px] md:h-[580px]'}`} style={{ '--sheet-height': `${sheetHeight}px` }}>
         <div className="map-explorer-canvas absolute inset-0 md:right-[360px]">
           <LocationMap location={location} childLocations={childLocations} mapIssues={issues} mapCameras={matchingCameras} summaryCounts={summaryCounts}
-            selectedIssueId={selectedIssue?.id} selectedChildId={selectedChild?.id}
+            pendingIssuePin={pendingIssuePin} selectedIssueId={selectedIssue?.id} selectedChildId={selectedChild?.id}
             selectedCameraId={selectedCamera?.id}
             onMarkerHover={highlight} onMarkerClick={selectMarker} onMarkersReady={markersReady} onAreaLayersReady={areasReady}
             onViewportChange={setViewport} focusTarget={focusTarget} viewResetKey={viewResetKey} tileMode={tileMode}
-            showFullscreenControl={false}
-            issueLabels={issueLabels} mapLabel={t('mapLabel', { name: location.name_local || location.name })} className="h-full w-full" />
+            onMapClick={reporting && isAuthenticated ? onMapClick : undefined} showFullscreenControl={false}
+            issueLabels={issueLabels} mapLabel={t('mapLabel', { name: location.name_local || location.name })} className={`h-full w-full ${reporting ? 'map-picking' : ''}`} />
           <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex flex-col items-center gap-2">
-            {hasMoved && <button type="button" onClick={() => { updateFilters({ bounds: viewport }); setSearchedViewport(JSON.stringify(viewport)); }} className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-border bg-white px-4 text-xs font-semibold text-charcoal shadow-md"><MagnifyingGlassIcon className="h-4 w-4" />{t('searchArea')}</button>}
+            {reporting && <p role="status" className="rounded-xl border border-copper/20 bg-white/95 px-4 py-2 text-center text-sm font-medium text-copper shadow-sm">{pendingIssuePin ? t('movePin') : t('pickPoint')}</p>}
+            {!reporting && hasMoved && <button type="button" onClick={() => { updateFilters({ bounds: viewport }); setSearchedViewport(JSON.stringify(viewport)); }} className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-border bg-white px-4 text-xs font-semibold text-charcoal shadow-md"><MagnifyingGlassIcon className="h-4 w-4" />{t('searchArea')}</button>}
             {filters.bounds && <button type="button" onClick={() => { updateFilters({ bounds: null }); setSearchedViewport(null); }} className="pointer-events-auto rounded-full bg-white/95 px-3 py-1 text-xs text-copper shadow-sm">{t('wholeArea')} ×</button>}
           </div>
           <div className="map-layer-switch absolute bottom-6 left-3 z-[450] flex rounded-lg border border-brand-border bg-white/95 p-1 shadow-sm" aria-label={t('background')}>
@@ -257,13 +258,17 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
           </div>
         </div>
 
-        <aside className="map-results absolute inset-x-0 bottom-0 z-[500] flex flex-col border-t border-brand-border bg-white md:inset-y-0 md:left-auto md:w-[360px] md:border-l md:border-t-0" style={{ '--sheet-height': `${sheetHeight}px` }} aria-label={t('results')}>
+        <aside className="map-results absolute inset-x-0 bottom-0 z-[500] flex flex-col border-t border-brand-border bg-white md:inset-y-0 md:left-auto md:w-[360px] md:border-l md:border-t-0" style={{ '--sheet-height': `${sheetHeight}px` }} aria-label={reporting ? t('report') : t('results')}>
           <button type="button" className="flex h-7 shrink-0 touch-none items-center justify-center md:hidden" aria-label={t('resizeResults')} aria-expanded={sheetHeight > 120}
             onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); sheetDrag.current = { y: event.clientY, height: sheetHeight, moved: false }; }}
             onPointerMove={event => { if (!sheetDrag.current) return; const delta = sheetDrag.current.y - event.clientY; if (Math.abs(delta) > 5) sheetDrag.current.moved = true; setSheetHeight(Math.max(96, Math.min(480, sheetDrag.current.height + delta))); }}
             onPointerUp={() => { if (sheetDrag.current && !sheetDrag.current.moved) setSheetHeight(value => value > 120 ? 96 : 360); sheetDrag.current = null; }}
             onPointerCancel={() => { sheetDrag.current = null; }}
             onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSheetHeight(value => value > 120 ? 96 : 360); } }}><span className="h-1 w-10 rounded-full bg-gray-300" /></button>
+          {reporting ? <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="mb-4 flex items-center justify-between gap-2"><h3 className="font-semibold text-charcoal">{t('report')}</h3><button type="button" onClick={() => onReportingChange?.(false)} aria-label={t('cancelReport')} className="map-control"><XMarkIcon className="h-4 w-4" /></button></div>
+            {pendingIssuePin || !isAuthenticated ? reportForm : <div className="rounded-xl border border-dashed border-copper/30 bg-ivory p-5 text-center"><MapPinIcon className="mx-auto mb-3 h-8 w-8 text-copper" /><p className="text-sm font-medium text-charcoal">{t('pickPoint')}</p><p className="mt-2 text-xs text-gray-500">{t('reportHint')}</p></div>}
+          </div> : <>
             <div className="flex shrink-0 gap-1 border-b border-brand-border px-4 pb-2 pt-3" role="tablist" aria-label={t('results')}>
               {['issues', 'cameras', 'areas'].map(panel => <button key={panel} id={`map-tab-${panel}`} role="tab" aria-selected={activePanel === panel} aria-controls={`map-panel-${panel}`} onClick={() => { setActivePanel(panel); setSheetHeight(320); }} className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${activePanel === panel ? 'bg-ivory text-copper' : 'text-gray-500 hover:bg-gray-50'}`}>{t(panel)} <span className="ml-1 text-gray-400">{panel === 'issues' ? total : panel === 'cameras' ? matchingCameras.length : matchingChildren.length}</span></button>)}
             </div>
@@ -318,6 +323,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
                 </article>)}
               </div>}
             </div>
+          </>}
         </aside>
       </div>
       <footer className="hidden shrink-0 items-center justify-between gap-3 border-t border-brand-border bg-ivory/40 px-5 py-2 text-[10px] text-gray-500 md:flex"><span>{t('footerHint')}</span><span>{location.name_local || location.name}</span></footer>

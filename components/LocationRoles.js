@@ -18,7 +18,6 @@ function getAssignmentsLabel(count) {
  */
 export default function LocationRoles({
   locationId,
-  heading = 'Αξιωματούχοι Τοποθεσίας',
   compact = false,
   showEmptyState = false,
   canManageLocations = false,
@@ -125,7 +124,7 @@ export default function LocationRoles({
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-gray-900">{heading}</h3>
+        <h3 className="text-base font-semibold text-gray-900">Αξιωματούχοι Τοποθεσίας</h3>
         <span className="text-xs font-medium text-gray-500">{getAssignmentsLabel(flattenedRoles.length)}</span>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
