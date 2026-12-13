@@ -4,7 +4,7 @@ import { StaticPageLayout } from '@/components/layout';
 
 const pagePath = '/citizen-help/job-search';
 const title = 'Αναζήτηση εργασίας';
-const description = 'Πλατφόρμες αγγελιών εργασίας στην Ελλάδα και την Ευρώπη, υπηρεσίες ΔΥΠΑ και προκηρύξεις ΑΣΕΠ.';
+const description = 'Αγγελίες εργασίας στην Ελλάδα και την Ευρώπη, τηλεργασία, πρακτική άσκηση, εποχικές θέσεις, υπηρεσίες ΔΥΠΑ και προκηρύξεις ΑΣΕΠ.';
 
 export const metadata = {
   title,
@@ -25,7 +25,7 @@ const sections = [
       },
       {
         name: 'Skywalker.gr',
-        href: 'https://www.skywalker.gr/el',
+        href: 'https://www.skywalker.gr/el/theseis-ergasias-ellada',
         description: 'Αγγελίες πλήρους ή μερικής απασχόλησης και πρακτικής άσκησης.',
       },
       {
@@ -35,8 +35,90 @@ const sections = [
       },
       {
         name: 'Χρυσή Ευκαιρία (xe.gr)',
-        href: 'https://www.xe.gr/',
-        description: 'Επιλέξτε «Εργασία» στην αρχική σελίδα για αγγελίες ανά ειδικότητα και περιοχή.',
+        href: 'https://www.xe.gr/εργασία/εύρεση-εργασίας',
+        description: 'Τοπικές αγγελίες για καταστήματα, τεχνικά επαγγέλματα και υπηρεσίες.',
+      },
+      {
+        name: 'Jobily',
+        href: 'https://jobily.gr/jobs/aggelies-ergasias/',
+        description: 'Φιλτράρετε θέσεις ανά περιοχή, ειδικότητα και τρόπο εργασίας.',
+      },
+      {
+        name: 'WhereWeWork',
+        href: 'https://www.wherewework.gr/el/theseis-ergasias',
+        description: 'Δείτε αγγελίες μαζί με αξιολογήσεις εργοδοτών και πληροφορίες για μισθούς.',
+      },
+      {
+        name: 'linq (πρώην CollegeLink)',
+        href: 'https://app.linq.co/el/job-board',
+        description: 'Αναζητήστε πρακτική άσκηση ή την πρώτη σας δουλειά ανά κλάδο.',
+      },
+      {
+        name: 'Jobseeker.gr',
+        href: 'https://www.jobseeker.gr/',
+        description: 'Αγγελίες για μόνιμη και εποχική εργασία στην Ελλάδα και το εξωτερικό.',
+      },
+    ],
+  },
+  {
+    id: 'public-services',
+    title: 'Δημόσιες υπηρεσίες και προκηρύξεις',
+    platforms: [
+      {
+        name: 'ΔΥΠΑ',
+        href: 'https://www.dypa.gov.gr/anazitisi-thesis-ergasias',
+        description: 'Αναζήτηση θέσεων και υπηρεσίες εύρεσης εργασίας της Δημόσιας Υπηρεσίας Απασχόλησης.',
+      },
+      {
+        name: 'ΔΥΠΑ – Hot Jobs',
+        href: 'https://www2.dypa.gov.gr/hotjobs',
+        description: 'Αναζητήστε αγγελίες επιχειρήσεων με φίλτρα για περιοχή και επίπεδο εκπαίδευσης.',
+      },
+      {
+        name: 'ΑΣΕΠ',
+        href: 'https://info.asep.gr/positions',
+        description: 'Επίσημες προκηρύξεις για μόνιμο και ορισμένου χρόνου προσωπικό στο Δημόσιο.',
+      },
+      {
+        name: 'Άτλας',
+        href: 'https://atlas.grnet.gr/practice-offers.html',
+        description: 'Θέσεις πρακτικής άσκησης για φοιτητές ΑΕΙ. Συνδεθείτε με τον ιδρυματικό σας λογαριασμό.',
+      },
+      {
+        name: 'EURES μέσω Europass',
+        href: 'https://europass.europa.eu/el/find-jobs',
+        description: 'Αναζητήστε θέσεις σε ευρωπαϊκές χώρες με λέξεις-κλειδιά και τόπο εργασίας.',
+      },
+      {
+        name: 'EU Careers',
+        href: 'https://eu-careers.europa.eu/el',
+        description: 'Διαγωνισμοί και ευκαιρίες απασχόλησης στα θεσμικά όργανα της Ευρωπαϊκής Ένωσης.',
+      },
+    ],
+  },
+  {
+    id: 'recruitment',
+    title: 'Εταιρείες στελέχωσης',
+    platforms: [
+      {
+        name: 'Randstad Ελλάδας',
+        href: 'https://www.randstad.gr/theseis-ergasias/',
+        description: 'Θέσεις ανά περιφέρεια και κλάδο, από πωλήσεις έως μηχανική και πληροφορική.',
+      },
+      {
+        name: 'ManpowerGroup Ελλάδας',
+        href: 'https://www.manpower.gr/el/anazetese-ergasias',
+        description: 'Αναζητήστε θέσεις σε επιχειρήσεις που προσλαμβάνουν μέσω της Manpower.',
+      },
+      {
+        name: 'Adecco Ελλάδας',
+        href: 'https://www.adecco.com/el-gr/ypopsifioi/theseis-ergasias',
+        description: 'Δείτε διαθέσιμες θέσεις και ορίστε ειδοποιήσεις για νέες αγγελίες.',
+      },
+      {
+        name: 'iTechScope',
+        href: 'https://www.itechscope.com/',
+        description: 'Θέσεις για προγραμματιστές, μηχανικούς και τεχνικούς υποστήριξης.',
       },
     ],
   },
@@ -59,26 +141,192 @@ const sections = [
         href: 'https://gr.jooble.org/',
         description: 'Συγκεντρώνει αγγελίες από διαφορετικές πηγές και τις εμφανίζει ανά πόλη και ειδικότητα.',
       },
+      {
+        name: 'Jobs by Workable',
+        href: 'https://jobs.workable.com/',
+        description: 'Βρείτε αγγελίες εταιρειών που δέχονται αιτήσεις μέσω Workable.',
+      },
+      {
+        name: 'HiringCafe',
+        href: 'https://hiringcafe.com/jobs',
+        description: 'Αναζητήστε θέσεις ανά χώρα, ειδικότητα και εύρος αποδοχών.',
+      },
+      {
+        name: 'Welcome to the Jungle',
+        href: 'https://www.welcometothejungle.com/en/jobs',
+        description: 'Δείτε θέσεις εργασίας και γνωρίστε τις ομάδες των εταιρειών που προσλαμβάνουν.',
+      },
     ],
   },
   {
-    id: 'public-services',
-    title: 'Δημόσιες υπηρεσίες και προκηρύξεις',
+    id: 'remote',
+    title: 'Τηλεργασία',
+    note: 'Πριν κάνετε αίτηση, ελέγξτε αν ο εργοδότης δέχεται υποψηφίους που εργάζονται από την Ελλάδα και ποια ζώνη ώρας απαιτεί.',
     platforms: [
       {
-        name: 'ΔΥΠΑ',
-        href: 'https://www.dypa.gov.gr/anazitisi-thesis-ergasias',
-        description: 'Αναζήτηση θέσεων και υπηρεσίες εύρεσης εργασίας της Δημόσιας Υπηρεσίας Απασχόλησης.',
+        name: 'Working Nomads',
+        href: 'https://www.workingnomads.com/remote-greece-jobs',
+        description: 'Θέσεις για εργασία από την Ελλάδα σε πωλήσεις, υποστήριξη, τεχνολογία και άλλους κλάδους.',
       },
       {
-        name: 'ΑΣΕΠ',
-        href: 'https://info.asep.gr/positions',
-        description: 'Επίσημες προκηρύξεις για μόνιμο και ορισμένου χρόνου προσωπικό στο Δημόσιο.',
+        name: 'Himalayas',
+        href: 'https://himalayas.app/jobs/countries/greece',
+        description: 'Αγγελίες για υποψηφίους στην Ελλάδα με πληροφορίες για απαιτούμενη εμπειρία και δεξιότητες.',
       },
       {
-        name: 'EURES',
-        href: 'https://eures.europa.eu/',
-        description: 'Ευρωπαϊκή πύλη με θέσεις εργασίας ανά χώρα και πληροφορίες για εργασία στο εξωτερικό.',
+        name: 'WorkRemotely.eu',
+        href: 'https://workremotely.eu/remote-jobs/greece',
+        description: 'Θέσεις εξ αποστάσεως για κατοίκους Ελλάδας, με επιλογές ανά γλώσσα εργασίας.',
+      },
+      {
+        name: 'Jobgether',
+        href: 'https://jobgether.com/remote-jobs/greece',
+        description: 'Δείτε εξ αποστάσεως θέσεις με επιλεγμένη χώρα την Ελλάδα.',
+      },
+      {
+        name: 'EU Remote Jobs',
+        href: 'https://euremotejobs.com/',
+        description: 'Θέσεις πλήρους απασχόλησης και έργα για συνεργάτες σε ευρωπαϊκές ζώνες ώρας.',
+      },
+      {
+        name: 'We Work Remotely',
+        href: 'https://weworkremotely.com/',
+        description: 'Αναζητήστε αγγελίες με ένδειξη «Anywhere in the World» ή με την Ελλάδα στις επιλέξιμες χώρες.',
+      },
+      {
+        name: 'Remotive',
+        href: 'https://remotive.com/remote-jobs',
+        description: 'Αναζήτηση ανά ειδικότητα, από σχεδιασμό και μάρκετινγκ έως εξυπηρέτηση πελατών.',
+      },
+      {
+        name: 'Remote',
+        href: 'https://remote.com/jobs',
+        description: 'Βρείτε διεθνείς θέσεις τηλεργασίας με βάση την ειδικότητα και την τοποθεσία σας.',
+      },
+    ],
+  },
+  {
+    id: 'technology',
+    title: 'Τεχνολογία, startups και έρευνα',
+    platforms: [
+      {
+        name: 'Wellfound',
+        href: 'https://wellfound.com/location/greece',
+        description: 'Θέσεις σε νεοφυείς επιχειρήσεις με τοποθεσία την Ελλάδα.',
+      },
+      {
+        name: 'Y Combinator',
+        href: 'https://www.ycombinator.com/jobs/location/europe',
+        description: 'Θέσεις σε ευρωπαϊκές νεοφυείς επιχειρήσεις, από ανάπτυξη λογισμικού έως πωλήσεις.',
+      },
+      {
+        name: 'WordPress Jobs',
+        href: 'https://jobs.wordpress.net/',
+        description: 'Θέσεις και έργα για κατασκευή, σχεδιασμό και υποστήριξη ιστοτόπων WordPress.',
+      },
+      {
+        name: 'EURAXESS',
+        href: 'https://euraxess.ec.europa.eu/jobs/search',
+        description: 'Ερευνητικές θέσεις, διδακτορικά και υποτροφίες ανά επιστημονικό πεδίο και χώρα.',
+      },
+    ],
+  },
+  {
+    id: 'tourism',
+    title: 'Τουρισμός και εστίαση',
+    platforms: [
+      {
+        name: 'JOBmatch by ΔΥΠΑ',
+        href: 'https://jobmatch.dypa.gov.gr/',
+        description: 'Βρείτε προσωρινή ή μόνιμη δουλειά στον τουρισμό και την εστίαση με βάση την περιοχή και το ωράριο.',
+      },
+      {
+        name: 'Hosco',
+        href: 'https://www.hosco.com/en/jobs',
+        description: 'Θέσεις εργασίας και πρακτικής άσκησης σε ξενοδοχεία και εστιατόρια.',
+      },
+      {
+        name: 'Job Trust',
+        href: 'https://jobtrust.gr/en/jobs',
+        description: 'Εποχική εργασία σε ξενοδοχεία και τουριστικά θέρετρα στην Ελλάδα.',
+      },
+      {
+        name: 'HotelTechJobs',
+        href: 'https://hoteltechjobs.com/',
+        description: 'Θέσεις σε εταιρείες που αναπτύσσουν και υποστηρίζουν λογισμικό για ξενοδοχεία.',
+      },
+    ],
+  },
+  {
+    id: 'maritime',
+    title: 'Ναυτιλία και σκάφη αναψυχής',
+    platforms: [
+      {
+        name: 'Γραφείο Ευρέσεως Ναυτικής Εργασίας (ΓΕΝΕ)',
+        href: 'https://generg.gr/prosferomenes-theseis-ergasias/',
+        description: 'Δείτε ποιες ειδικότητες ζητούν οι πλοιοκτήτριες εταιρείες, τον τύπο του πλοίου και τα στοιχεία επικοινωνίας.',
+      },
+      {
+        name: 'Skipper & Crew Greece',
+        href: 'https://skipperandcrew.gr/el/crew/',
+        description: 'Αγγελίες στην Ελλάδα για κυβερνήτες, πληρώματα και προσωπικό βάσης σκαφών.',
+      },
+      {
+        name: 'Crew HQ',
+        href: 'https://www.crewhq.me/jobs',
+        description: 'Αναζητήστε θέσεις σε θαλαμηγούς ανά τμήμα και ειδικότητα.',
+      },
+      {
+        name: 'Yacrew',
+        href: 'https://www.yacrew.com/browse/',
+        description: 'Θέσεις σε σκάφη αναψυχής για προσωπικό καταστρώματος, μηχανής και φιλοξενίας.',
+      },
+      {
+        name: 'Faststream',
+        href: 'https://www.faststream.com/disciplines/shipping-jobs-maritime-jobs',
+        description: 'Θέσεις στη στεριά για διαχείριση πλοίων, ναυλώσεις και τεχνικές υπηρεσίες.',
+      },
+      {
+        name: 'Spinnaker',
+        href: 'https://spinnaker-global.com/jobseekers/',
+        description: 'Εμπορικές, διοικητικές και τεχνικές θέσεις σε ναυτιλιακές εταιρείες.',
+      },
+    ],
+  },
+  {
+    id: 'freelance',
+    title: 'Ανεξάρτητη εργασία και έργα AI',
+    note: 'Ελέγξτε τη διάρκεια του έργου, τον τρόπο πληρωμής και τυχόν προμήθειες της πλατφόρμας.',
+    platforms: [
+      {
+        name: 'Upwork',
+        href: 'https://www.upwork.com/freelance-jobs/',
+        description: 'Βρείτε έργα με ωριαία ή συμφωνημένη αμοιβή και υποβάλετε πρόταση στον πελάτη.',
+      },
+      {
+        name: 'Freelancer',
+        href: 'https://www.freelancer.com/jobs/',
+        description: 'Αναθέσεις έργων και διαγωνισμοί για σχεδιασμό, προγραμματισμό, συγγραφή και άλλες ειδικότητες.',
+      },
+      {
+        name: 'PeoplePerHour',
+        href: 'https://www.peopleperhour.com/freelance-jobs',
+        description: 'Αναζητήστε έργα για μετάφραση, δημιουργία περιεχομένου και ψηφιακές υπηρεσίες.',
+      },
+      {
+        name: 'TELUS Digital AI Community',
+        href: 'https://www.telusdigital.com/careers/ai-community',
+        description: 'Έργα αξιολόγησης αποτελεσμάτων αναζήτησης και ψηφιακού περιεχομένου ανά γλώσσα και χώρα.',
+      },
+      {
+        name: 'Outlier',
+        href: 'https://app.outlier.ai/opportunities',
+        description: 'Εργασίες εκπαίδευσης μοντέλων τεχνητής νοημοσύνης, όπως η αξιολόγηση απαντήσεων.',
+      },
+      {
+        name: 'Alignerr',
+        href: 'https://www.alignerr.com/jobs',
+        description: 'Έργα τεχνητής νοημοσύνης για ειδικούς στον προγραμματισμό, τις θετικές επιστήμες και την επεξεργασία ήχου.',
       },
     ],
   },
@@ -96,13 +344,14 @@ export default function JobSearchPage() {
       }
     >
       <p className="text-lg leading-relaxed text-gray-700">
-        Αναζητήστε αγγελίες με βάση την ειδικότητα και την περιοχή σας.
-        Για προκηρύξεις του Δημοσίου, συμβουλευτείτε το ΑΣΕΠ. Για εργασία σε άλλη ευρωπαϊκή χώρα, ξεκινήστε από το EURES.
+        Για θέσεις κοντά σας, αναζητήστε την ειδικότητά σας μαζί με την πόλη ή το νησί σας.
+        Στις διεθνείς πλατφόρμες, δοκιμάστε και τον αγγλικό τίτλο της θέσης με τοποθεσία «Greece».
       </p>
 
-      {sections.map(({ id, title: sectionTitle, platforms }) => (
+      {sections.map(({ id, title: sectionTitle, note, platforms }) => (
         <section key={id} aria-labelledby={id}>
           <h2 id={id} className="mb-4 text-2xl font-semibold">{sectionTitle}</h2>
+          {note && <p className="mb-4 text-gray-700">{note}</p>}
           <ul className="grid gap-3 sm:grid-cols-2">
             {platforms.map(({ name, href, description: platformDescription }) => (
               <li key={href}>
