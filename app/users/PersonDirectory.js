@@ -32,7 +32,7 @@ const specific = {
   business: { org: 'Επιχείρηση', subject: 'Κλάδος' },
 };
 function Portrait({ person }) {
-  return <UserAvatar user={{ ...person, username: person.name, avatar: person.photo }} size="h-14 w-14" textSize="text-lg" />;
+  return <UserAvatar user={{ ...person, username: person.name, avatar: person.photo }} size="h-14 w-14" textSize="text-lg" expandable />;
 }
 
 function Comparison({ people, remove }) {
@@ -226,9 +226,9 @@ export default function PersonDirectory() {
             const first = p.first;
             return (
               <article key={p.id} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300">
-                <Link className="group flex flex-1 items-start gap-3 [overflow-wrap:anywhere]" href={p.href} prefetch={false}>
+                <div className="flex flex-1 items-start gap-3 [overflow-wrap:anywhere]">
                   <Portrait person={p} />
-                  <div className="min-w-0">
+                  <Link className="group min-w-0 flex-1" href={p.href} prefetch={false} aria-label={p.name}>
                     <h2 className="font-semibold group-hover:text-blue-700">{p.name}</h2>
                     {p.username && <p className="text-sm text-slate-500">@{p.username}</p>}
                     {first && <p className="mt-1 text-sm font-medium text-blue-800">{roleTitle(first)}</p>}
@@ -236,8 +236,8 @@ export default function PersonDirectory() {
                     <p className="mt-1 text-sm text-slate-600">{[...p.parties, !first?.area && p.location, first?.subject].filter(Boolean).join(' · ')}</p>
                     {p.expertise.length > 0 && <p className="mt-1 text-xs text-indigo-700">{p.expertise.slice(0, 2).join(' · ')}</p>}
                     {p.bio && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{p.bio}</p>}
-                  </div>
-                </Link>
+                  </Link>
+                </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
                   <details className="min-w-0 flex-1">
                     <summary className="cursor-pointer font-medium text-blue-700">Σύντομο προφίλ</summary>

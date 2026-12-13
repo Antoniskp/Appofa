@@ -72,10 +72,6 @@ test('uploaded avatar previews before selection and opens larger on profile page
 });
 
 test('guests can enlarge a public person portrait from the directory and profile', async ({ page }) => {
-  const profile = { id: 501, slug: 'public-person', firstNameNative: 'Public', lastNameNative: 'Person', claimStatus: 'unclaimed', photo: avatar };
-  await page.route('**/api/persons?*', route => route.fulfill({ json: { success: true, data: { profiles: [profile] } } }));
-  await page.route('**/api/persons/public-person', route => route.fulfill({ json: { success: true, data: { profile } } }));
-
   await page.goto('/users');
   const label = 'View larger photo of Public Person';
   const openPhoto = page.getByRole('button', { name: label });

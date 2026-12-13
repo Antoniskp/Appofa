@@ -91,6 +91,11 @@ async function start() {
     { title: 'Συμφωνείτε με τις φορολογικές και κοινωνικές ρυθμίσεις για εισόδημα, αποταμίευση και επενδύσεις;', category: 'Οικονομία / Φορολογία', sourceStatus: 'Κατατέθηκε — στοιχεία επίσημης πηγής', simplified: 'Πρόταση αλλαγών στη φορολογία εισοδήματος, την αποταμίευση και τις επενδύσεις.' },
     { title: 'Συμφωνείτε με το προηγούμενο προσχέδιο προϋπολογισμού;', category: 'Οικονομία', status: 'closed', simplified: 'Προηγούμενο προσχέδιο προϋπολογισμού.' },
   ].map((topic) => ({ sourceType: 'parliament', visibility: 'public', creatorId: author.id, ...topic })));
+  await User.create({
+    slug: 'public-person', firstNameNative: 'Public', lastNameNative: 'Person',
+    claimStatus: 'unclaimed', profileVisibility: 'public', photo: '/uploads/profiles/photo-viewer-test.webp',
+    bio: 'A public profile with a portrait.',
+  });
   const testApp = express();
   testApp.get(photoUrl, (_req, res) => res.type('image/webp').send(articlePhoto));
   testApp.use(app);
