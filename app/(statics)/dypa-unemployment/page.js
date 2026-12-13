@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function DypaUnemploymentPage() {
   return (
-    <StaticPageLayout title="ΔΥΠΑ — Επίδομα Ανεργίας & Υπηρεσίες Απασχόλησης" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="ΔΥΠΑ — Επίδομα Ανεργίας & Υπηρεσίες Απασχόλησης"
+      summary="Δείτε πώς γίνεται η εγγραφή στη ΔΥΠΑ και πού υποβάλλεται η αίτηση επιδόματος."
+      shortcuts={[
+        { id: 'benefit', label: 'Επίδομα' },
+        { id: 'registration', label: 'Εγγραφή' },
+        { id: 'training', label: 'Κατάρτιση' },
+      ]}
+      source={{
+        label: 'Αίτηση επιδόματος ανεργίας',
+        href: 'https://www.gov.gr/el/services/1001289/aitese-epidomatos-anergias',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η ΔΥΠΑ (Δημόσια Υπηρεσία Απασχόλησης), πρώην ΟΑΕΔ, είναι ο κύριος φορέας για την
@@ -33,7 +45,7 @@ export default function DypaUnemploymentPage() {
         </p>
       </section>
 
-      <section>
+      <section id="benefit" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Επίδομα Ανεργίας</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -76,7 +88,7 @@ export default function DypaUnemploymentPage() {
         </div>
       </section>
 
-      <section>
+      <section id="registration" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Εγγραφή στη ΔΥΠΑ</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -105,7 +117,7 @@ export default function DypaUnemploymentPage() {
         </div>
       </section>
 
-      <section>
+      <section id="training" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Προγράμματα Κατάρτισης</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -209,6 +221,6 @@ export default function DypaUnemploymentPage() {
           επιδόματος, επισκεφθείτε το dypa.gov.gr ή το ΚΠΑ2 της περιοχής σας.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

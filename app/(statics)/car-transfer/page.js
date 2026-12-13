@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function CarTransferPage() {
   return (
-    <StaticPageLayout title="Αγορά & Μεταβίβαση Αυτοκινήτου στην Ελλάδα" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Αγορά & Μεταβίβαση Αυτοκινήτου στην Ελλάδα"
+      summary="Ελέγξτε αν μπορείτε να μεταβιβάσετε το όχημα ηλεκτρονικά και δείτε τι χρειάζεται κάθε πλευρά."
+      shortcuts={[
+        { id: 'steps', label: 'Διαδικασία' },
+        { id: 'documents', label: 'Δικαιολογητικά' },
+        { id: 'fees', label: 'Κόστος' },
+      ]}
+      source={{
+        label: 'Μεταβίβαση ΙΧ',
+        href: 'https://www.gov.gr/el/services/1001737/metabibase-okhematos-idiotikes-khreses-ikh',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η αγορά ή μεταβίβαση αυτοκινήτου στην Ελλάδα περιλαμβάνει συγκεκριμένα βήματα, έγγραφα και
@@ -50,7 +62,7 @@ export default function CarTransferPage() {
       </section>
 
       {/* Section: Step-by-step guide */}
-      <section>
+      <section id="steps" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Βήματα Μεταβίβασης (Μεταξύ Ιδιωτών)</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -101,7 +113,7 @@ export default function CarTransferPage() {
       </section>
 
       {/* Section: Required documents */}
-      <section>
+      <section id="documents" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Απαιτούμενα Δικαιολογητικά</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -129,7 +141,7 @@ export default function CarTransferPage() {
       </section>
 
       {/* Section: Costs and taxes */}
-      <section>
+      <section id="fees" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κόστη, Τέλη & Φόροι</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -355,6 +367,6 @@ export default function CarTransferPage() {
           ιστοσελίδες που αναφέρονται παραπάνω.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

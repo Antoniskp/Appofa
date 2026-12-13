@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function StartBusinessPage() {
   return (
-    <StaticPageLayout title="Έναρξη Επιχείρησης στην Ελλάδα — Οδηγός Βήμα-Βήμα" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Έναρξη Επιχείρησης στην Ελλάδα — Οδηγός Βήμα-Βήμα"
+      summary="Συγκρίνετε τις νομικές μορφές και ελέγξτε τα βήματα και το κόστος ίδρυσης."
+      shortcuts={[
+        { id: 'types', label: 'Νομικές μορφές' },
+        { id: 'steps', label: 'Διαδικασία' },
+        { id: 'fees', label: 'Κόστος' },
+      ]}
+      source={{
+        label: 'Σύσταση επιχείρησης',
+        href: 'https://www.gov.gr/el/services/1000999/sustase-epikheireses',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η ίδρυση επιχείρησης στην Ελλάδα έχει απλοποιηθεί σημαντικά τα τελευταία χρόνια. Σε αυτόν
@@ -33,7 +45,7 @@ export default function StartBusinessPage() {
         </p>
       </section>
 
-      <section>
+      <section id="types" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Νομικές Μορφές Επιχείρησης</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -75,7 +87,7 @@ export default function StartBusinessPage() {
         </div>
       </section>
 
-      <section>
+      <section id="steps" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Βήματα Ίδρυσης (ΙΚΕ/ΕΠΕ)</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -125,7 +137,7 @@ export default function StartBusinessPage() {
         </div>
       </section>
 
-      <section>
+      <section id="fees" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κόστη Ίδρυσης</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -261,6 +273,6 @@ export default function StartBusinessPage() {
           συμβουλευτείτε λογιστή ή δικηγόρο.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

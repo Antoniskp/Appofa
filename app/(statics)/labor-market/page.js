@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function LaborMarketPage() {
   return (
-    <StaticPageLayout title="Αγορά Εργασίας — Εργασιακά Δικαιώματα στην Ελλάδα" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Αγορά Εργασίας — Εργασιακά Δικαιώματα στην Ελλάδα"
+      summary="Δείτε τα στοιχεία της εργασίας σας στο myErgani και διαβάστε για αποδοχές, ωράριο και άδειες."
+      shortcuts={[
+        { id: 'pay', label: 'Αποδοχές' },
+        { id: 'hours', label: 'Ωράριο' },
+        { id: 'leave', label: 'Άδειες' },
+      ]}
+      source={{
+        label: 'Ενημέρωση εργαζομένων (myErgani)',
+        href: 'https://www.gov.gr/el/services/1001001/enemerose-ergazomenon-myergani',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η εργατική νομοθεσία στην Ελλάδα καθορίζει τα δικαιώματα και τις υποχρεώσεις εργαζομένων
@@ -33,7 +45,7 @@ export default function LaborMarketPage() {
         </p>
       </section>
 
-      <section>
+      <section id="pay" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κατώτατος Μισθός & Αποδοχές</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -60,7 +72,7 @@ export default function LaborMarketPage() {
         </div>
       </section>
 
-      <section>
+      <section id="hours" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Ωράριο Εργασίας</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -87,7 +99,7 @@ export default function LaborMarketPage() {
         </div>
       </section>
 
-      <section>
+      <section id="leave" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Άδεια & Απουσίες</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -262,6 +274,6 @@ export default function LaborMarketPage() {
           απευθυνθείτε σε δικηγόρο εργατολόγο ή στον ΣΕΠΕ (Σώμα Επιθεώρησης Εργασίας).
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

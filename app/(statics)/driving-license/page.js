@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function DrivingLicensePage() {
   return (
-    <StaticPageLayout title="Δίπλωμα Οδήγησης — Πώς Βγάζεις & Ανανεώνεις στην Ελλάδα" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Δίπλωμα Οδήγησης — Πώς Βγάζεις & Ανανεώνεις στην Ελλάδα"
+      summary="Βρείτε τα βήματα για το πρώτο δίπλωμα ή προχωρήστε στην υπηρεσία ανανέωσης."
+      shortcuts={[
+        { id: 'steps', label: 'Απόκτηση' },
+        { id: 'fees', label: 'Κόστος' },
+        { id: 'renewal', label: 'Ανανέωση' },
+      ]}
+      source={{
+        label: 'Ανανέωση άδειας οδήγησης',
+        href: 'https://www.gov.gr/el/services/1001747/ananeose-adeias-odegeses',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η απόκτηση διπλώματος οδήγησης στην Ελλάδα απαιτεί τήρηση συγκεκριμένων βημάτων ανά
@@ -85,7 +97,7 @@ export default function DrivingLicensePage() {
         </div>
       </section>
 
-      <section>
+      <section id="steps" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Βήματα Απόκτησης (Β Κατηγορία)</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -137,7 +149,7 @@ export default function DrivingLicensePage() {
         </div>
       </section>
 
-      <section>
+      <section id="fees" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κόστη</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -180,7 +192,7 @@ export default function DrivingLicensePage() {
         </p>
       </section>
 
-      <section>
+      <section id="renewal" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Ανανέωση Διπλώματος</h2>
         <div className="space-y-4">
           <div className="grid md:grid-cols-2 gap-6">
@@ -260,6 +272,6 @@ export default function DrivingLicensePage() {
           απευθυνθείτε στη Διεύθυνση Μεταφορών της περιοχής σας ή στο gov.gr.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

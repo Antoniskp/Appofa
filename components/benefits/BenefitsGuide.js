@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { CalendarDaysIcon, ArrowTopRightOnSquareIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { benefits, groups, checkedOn } from '@/lib/benefits/catalog';
 import { eventToICalendar } from '@/lib/calendar/ical';
+import { normalizeGreek as normalize } from '@/lib/normalizeGreek';
 
 const formatDate = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('el-GR', { dateStyle: 'long', timeZone: 'UTC' });
-const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('el').replaceAll('ς', 'σ');
 const kinds = { cash: 'Χρηματική παροχή', voucher: 'Voucher / ψηφιακή κάρτα', service: 'Έκπτωση / υπηρεσία' };
 
 function downloadReminder(item, date, occurrence) {

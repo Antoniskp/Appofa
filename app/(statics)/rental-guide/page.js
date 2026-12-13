@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function RentalGuidePage() {
   return (
-    <StaticPageLayout title="Ενοίκιο & Μισθωτήριο — Οδηγός για Ενοικιαστές & Ιδιοκτήτες" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Ενοίκιο & Μισθωτήριο — Οδηγός για Ενοικιαστές & Ιδιοκτήτες"
+      summary="Δείτε τι περιλαμβάνει ένα μισθωτήριο και ανοίξτε την εφαρμογή της ΑΑΔΕ για δήλωση ή αποδοχή."
+      shortcuts={[
+        { id: 'lease', label: 'Μισθωτήριο' },
+        { id: 'tenant', label: 'Ενοικιαστής' },
+        { id: 'owner', label: 'Ιδιοκτήτης' },
+      ]}
+      source={{
+        label: 'Μισθωτήρια ακινήτων',
+        href: 'https://www.aade.gr/polites/eisodima/misthotiria-akiniton',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η σύναψη και δήλωση μισθωτηρίου συμβολαίου αποτελεί υποχρέωση τόσο για τον ιδιοκτήτη
@@ -33,7 +45,7 @@ export default function RentalGuidePage() {
         </p>
       </section>
 
-      <section>
+      <section id="lease" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Σύνταξη Μισθωτηρίου</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -97,7 +109,7 @@ export default function RentalGuidePage() {
         </div>
       </section>
 
-      <section>
+      <section id="tenant" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Δικαιώματα Ενοικιαστή</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -131,7 +143,7 @@ export default function RentalGuidePage() {
         </div>
       </section>
 
-      <section>
+      <section id="owner" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Δικαιώματα Ιδιοκτήτη</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -246,6 +258,6 @@ export default function RentalGuidePage() {
           απευθυνθείτε σε δικηγόρο ή σε αρμόδιο φοροτεχνικό.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

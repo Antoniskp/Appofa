@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import {
   ScaleIcon,
   TruckIcon,
@@ -17,8 +16,9 @@ import {
   CurrencyEuroIcon,
   MagnifyingGlassIcon,
   MapIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline';
-import { StaticPageLayout } from '@/components/layout';
+import CitizenDirectory from './CitizenDirectory';
 import { civicToolsPath } from '../education/digital-tools/tools';
 
 export const metadata = {
@@ -29,112 +29,92 @@ export const metadata = {
 
 const categories = [
   {
-    title: '🤝 Επιδόματα & κοινωνική στήριξη',
+    id: 'benefits',
+    title: 'Επιδόματα & κοινωνική στήριξη',
     pages: [
-      { href: '/citizen-help/benefits', label: 'Επιδόματα', description: 'Δικαιούχοι, ποσά, αιτήσεις και προθεσμίες ανά παροχή', Icon: CurrencyEuroIcon },
-      { href: '/calendar?category=benefits', label: 'Ημερολόγιο επιδομάτων', description: 'Επιβεβαιωμένες προθεσμίες αιτήσεων και ημερομηνίες παροχών', Icon: CalculatorIcon },
+      { href: '/citizen-help/benefits', keywords: 'επίδομα παιδιού στέγαση θέρμανση ενοίκιο ΟΠΕΚΑ Α21 αναπηρία', label: 'Επιδόματα', description: 'Δικαιούχοι, ποσά, αιτήσεις και προθεσμίες ανά παροχή', Icon: CurrencyEuroIcon },
+      { href: '/calendar?category=benefits', label: 'Ημερολόγιο επιδομάτων', description: 'Επιβεβαιωμένες προθεσμίες αιτήσεων και ημερομηνίες παροχών', Icon: CalendarDaysIcon },
     ],
   },
   {
-    title: '🔍 Διαφάνεια & Λογοδοσία',
+    id: 'transparency',
+    title: 'Διαφάνεια & Λογοδοσία',
     pages: [
       { href: civicToolsPath, label: 'Εργαλεία διαφάνειας', description: 'MizAI, OpenCouncil, Vouliwatch, Διαύγεια — δείτε πώς αποφασίζει και ξοδεύει το Δημόσιο', Icon: MagnifyingGlassIcon },
       { href: '/citizen-help/public-officials-salaries', label: 'Αμοιβές Αξιωματούχων', description: 'Μισθοί και αντιμισθίες αιρετών και αξιωματούχων', Icon: CurrencyEuroIcon },
     ],
   },
   {
-    title: '🛒 Δικαιώματα & Προστασία',
+    id: 'rights',
+    title: 'Δικαιώματα & Προστασία',
     pages: [
-      { href: '/consumer-rights', label: 'Δικαιώματα Καταναλωτή', description: 'Γνωρίστε τα δικαιώματά σας στις αγορές', Icon: ScaleIcon },
+      { href: '/consumer-rights', keywords: 'εγγύηση επιστροφή καταγγελία υπαναχώρηση', label: 'Δικαιώματα Καταναλωτή', description: 'Γνωρίστε τα δικαιώματά σας στις αγορές', Icon: ScaleIcon },
     ],
   },
   {
-    title: '💼 Εργασία & Ασφάλιση',
+    id: 'work',
+    title: 'Εργασία & Ασφάλιση',
     pages: [
-      { href: '/citizen-help/job-search', label: 'Αναζήτηση εργασίας', description: 'Αγγελίες στην Ελλάδα και την Ευρώπη, ΔΥΠΑ και προκηρύξεις ΑΣΕΠ', Icon: MagnifyingGlassIcon },
-      { href: '/dypa-unemployment', label: 'ΔΥΠΑ - Ανεργία', description: 'Επίδομα ανεργίας και υπηρεσίες ΔΥΠΑ', Icon: BriefcaseIcon },
-      { href: '/health-insurance', label: 'Ασφάλιση Υγείας', description: 'ΕΦΚΑ και κάλυψη υγείας', Icon: HeartIcon },
-      { href: '/labor-market', label: 'Αγορά Εργασίας', description: 'Δικαιώματα εργαζομένων και εργοδοτών', Icon: UsersIcon },
+      { href: '/citizen-help/job-search', keywords: 'δουλειά θέσεις προκήρυξη τηλεργασία', label: 'Αναζήτηση εργασίας', description: 'Αγγελίες στην Ελλάδα και την Ευρώπη, ΔΥΠΑ και προκηρύξεις ΑΣΕΠ', Icon: MagnifyingGlassIcon },
+      { href: '/dypa-unemployment', keywords: 'ΟΑΕΔ άνεργος εγγραφή κατάρτιση', label: 'ΔΥΠΑ - Ανεργία', description: 'Επίδομα ανεργίας και υπηρεσίες ΔΥΠΑ', Icon: BriefcaseIcon },
+      { href: '/health-insurance', keywords: 'ΕΟΠΥΥ γιατρός ασφαλιστική ικανότητα περίθαλψη', label: 'Ασφάλιση Υγείας', description: 'ΕΦΚΑ και κάλυψη υγείας', Icon: HeartIcon },
+      { href: '/labor-market', keywords: 'μισθός άδεια απόλυση ΕΡΓΑΝΗ', label: 'Αγορά Εργασίας', description: 'Δικαιώματα εργαζομένων και εργοδοτών', Icon: UsersIcon },
     ],
   },
   {
-    title: '🏛️ Δημόσιες Υπηρεσίες',
+    id: 'services',
+    title: 'Δημόσιες Υπηρεσίες',
     pages: [
-      { href: '/kep-services', label: 'Υπηρεσίες ΚΕΠ', description: 'Τι μπορείτε να κάνετε στο ΚΕΠ', Icon: BuildingLibraryIcon },
-      { href: '/digital-services', label: 'Ψηφιακές Υπηρεσίες', description: 'gov.gr και ψηφιακές δημόσιες υπηρεσίες', Icon: ComputerDesktopIcon },
+      { href: '/kep-services', keywords: 'πιστοποιητικά έγγραφα ραντεβού', label: 'Υπηρεσίες ΚΕΠ', description: 'Τι μπορείτε να κάνετε στο ΚΕΠ', Icon: BuildingLibraryIcon },
+      { href: '/digital-services', keywords: 'πιστοποιητικό γέννησης ένσημα myAADE', label: 'Ψηφιακές Υπηρεσίες', description: 'gov.gr και ψηφιακές δημόσιες υπηρεσίες', Icon: ComputerDesktopIcon },
     ],
   },
   {
-    title: '🚗 Μεταφορά & Μεταβιβάσεις',
+    id: 'transport',
+    title: 'Μεταφορά & Μεταβιβάσεις',
     pages: [
-      { href: '/driving-license', label: 'Δίπλωμα Οδήγησης', description: 'Οδηγός για απόκτηση & ανανέωση διπλώματος', Icon: TruckIcon },
-      { href: '/car-transfer', label: 'Μεταβίβαση Αυτοκινήτου', description: 'Διαδικασία αλλαγής κυριότητας οχήματος', Icon: WrenchIcon },
+      { href: '/driving-license', keywords: 'άδεια οδήγησης', label: 'Δίπλωμα Οδήγησης', description: 'Οδηγός για απόκτηση & ανανέωση διπλώματος', Icon: TruckIcon },
+      { href: '/car-transfer', keywords: 'αυτοκίνητο ΙΧ ΚΤΕΟ τέλη', label: 'Μεταβίβαση Αυτοκινήτου', description: 'Διαδικασία αλλαγής κυριότητας οχήματος', Icon: WrenchIcon },
       { href: '/boat-transfer', label: 'Μεταβίβαση Σκάφους', description: 'Διαδικασία μεταβίβασης σκάφους', Icon: GlobeAltIcon },
     ],
   },
   {
-    title: '🏠 Ακίνητα',
+    id: 'housing',
+    title: 'Ακίνητα',
     pages: [
-      { href: '/rental-guide', label: 'Οδηγός Ενοικίασης', description: 'Συμβόλαια, δικαιώματα ενοικιαστών', Icon: HomeIcon },
+      { href: '/rental-guide', keywords: 'ενοίκιο μισθωτήριο μίσθωση ΑΑΔΕ', label: 'Οδηγός Ενοικίασης', description: 'Συμβόλαια, δικαιώματα ενοικιαστών', Icon: HomeIcon },
       { href: '/property-transfer', label: 'Μεταβίβαση Ακινήτου', description: 'Βήματα για αγορά και μεταβίβαση', Icon: BuildingOfficeIcon },
       { href: '/digital-services/ktimatologio', label: 'Ελληνικό Κτηματολόγιο', description: 'Χάρτης, δήλωση ακινήτου και πιστοποιητικά', Icon: MapIcon },
       { href: '/digital-services/pleistiriasmoi', label: 'Ηλεκτρονικοί πλειστηριασμοί', description: 'Αναζήτηση και οδηγίες συμμετοχής στο eAuction', Icon: ScaleIcon },
     ],
   },
   {
-    title: '💰 Φορολογία & Οικονομία',
+    id: 'tax',
+    title: 'Φορολογία & Οικονομία',
     pages: [
-      { href: '/taxation-guide', label: 'Φορολογικός Οδηγός', description: 'Δηλώσεις, φόροι και ΑΑΔΕ', Icon: CalculatorIcon },
-      { href: '/price-comparison', label: 'Σύγκριση Τιμών', description: 'Εργαλεία σύγκρισης τιμών αγοράς', Icon: ChartBarIcon },
-      { href: '/economy', label: 'Οικονομία', description: 'Οικονομικές ειδήσεις και αναλύσεις', Icon: CurrencyEuroIcon },
+      { href: '/taxation-guide', keywords: 'Ε1 Ε2 Ε3 ΕΝΦΙΑ φορολογική δήλωση', label: 'Φορολογικός Οδηγός', description: 'Δηλώσεις, φόροι και ΑΑΔΕ', Icon: CalculatorIcon },
+      { href: '/price-comparison', keywords: 'ρεύμα ενέργεια τηλεφωνία', label: 'Σύγκριση Τιμών', description: 'Εργαλεία σύγκρισης τιμών αγοράς', Icon: ChartBarIcon },
+      { href: '/economy', label: 'Οικονομία', description: 'Οικονομικοί δείκτες για την Ελλάδα και την Ευρώπη', Icon: CurrencyEuroIcon },
     ],
   },
   {
-    title: '🚀 Επιχειρηματικότητα',
+    id: 'business',
+    title: 'Επιχειρηματικότητα',
     pages: [
-      { href: '/start-business', label: 'Έναρξη Επιχείρησης', description: 'Πώς να ξεκινήσετε τη δική σας επιχείρηση', Icon: RocketLaunchIcon },
+      { href: '/start-business', keywords: 'εταιρεία σύσταση ΓΕΜΗ', label: 'Έναρξη Επιχείρησης', description: 'Πώς να ξεκινήσετε τη δική σας επιχείρηση', Icon: RocketLaunchIcon },
     ],
   },
 ];
 
 export default function CitizenHelpPage() {
-  return (
-    <StaticPageLayout
-      title="Βοήθεια Πολίτη"
-      maxWidth="max-w-5xl"
-      showHelpfulLinks={false}
-    >
-      <p className="text-lg text-gray-700 -mt-6">
-        Βρείτε πού να αναζητήσετε εργασία, πώς να κάνετε αίτηση για επιδόματα και ποιες δημόσιες
-        υπηρεσίες μπορείτε να χρησιμοποιήσετε για τις καθημερινές σας υποθέσεις.
-      </p>
+  // Pass rendered icons so search doesn't need the icon library or tool catalog.
+  const groups = categories.map(({ pages, ...category }) => ({
+    ...category,
+    pages: pages.map(({ Icon, ...page }) => ({
+      ...page,
+      icon: <Icon aria-hidden="true" className="h-5 w-5" />,
+    })),
+  }));
 
-      <div className="space-y-10">
-        {categories.map(({ title, pages }) => (
-          <section key={title}>
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">{title}</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {pages.map(({ href, label, description, Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-start gap-3 p-4 rounded-lg border border-gray-200 bg-white hover:border-blue-300 hover:shadow-md transition-all group"
-                >
-                  <span className="mt-0.5 flex-shrink-0 p-2 rounded-md bg-blue-50 text-blue-600 group-hover:bg-blue-100 transition-colors">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block font-semibold text-blue-900 group-hover:text-blue-700 transition-colors">
-                      {label}
-                    </span>
-                    <span className="block text-sm text-gray-600 mt-0.5">{description}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-    </StaticPageLayout>
-  );
+  return <CitizenDirectory categories={groups} />;
 }

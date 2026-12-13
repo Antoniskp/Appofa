@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 import { getEconomyMetrics } from '@/lib/economyMetrics';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
@@ -210,7 +209,7 @@ export default async function EconomyPage() {
   const metrics = await getEconomyMetrics();
 
   return (
-    <StaticPageLayout title="Οικονομία" maxWidth="max-w-5xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide title="Οικονομία" maxWidth="max-w-5xl">
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η οικονομία δεν χρειάζεται να είναι μια σειρά από δύσκολους όρους. Παρακάτω θα βρεις τους βασικούς δείκτες
@@ -299,6 +298,6 @@ export default async function EconomyPage() {
           στατιστικές αρχές, ειδικά όταν σημειώνονται ως προσωρινές ή εκτιμήσεις.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

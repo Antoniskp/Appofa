@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function KepServicesPage() {
   return (
-    <StaticPageLayout title="Υπηρεσίες ΚΕΠ — Τι Κάνω στο ΚΕΠ" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Υπηρεσίες ΚΕΠ — Τι Κάνω στο ΚΕΠ"
+      summary="Αναζητήστε το ΚΕΠ που σας εξυπηρετεί και ελέγξτε ποια έγγραφα θα χρειαστείτε."
+      shortcuts={[
+        { id: 'services', label: 'Υπηρεσίες' },
+        { id: 'documents', label: 'Έγγραφα' },
+        { id: 'online', label: 'Online επιλογές' },
+      ]}
+      source={{
+        label: 'Κέντρα Εξυπηρέτησης Πολιτών',
+        href: 'https://www.kep.gov.gr/',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Τα Κέντρα Εξυπηρέτησης Πολιτών (ΚΕΠ) είναι η πρώτη γραμμή εξυπηρέτησης του Ελληνικού
@@ -51,7 +63,7 @@ export default function KepServicesPage() {
         </div>
       </section>
 
-      <section>
+      <section id="services" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κατηγορίες Υπηρεσιών</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -109,7 +121,7 @@ export default function KepServicesPage() {
         </div>
       </section>
 
-      <section>
+      <section id="documents" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Απαιτούμενα Έγγραφα</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -135,7 +147,7 @@ export default function KepServicesPage() {
         </div>
       </section>
 
-      <section>
+      <section id="online" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Online Εναλλακτικές</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -215,6 +227,6 @@ export default function KepServicesPage() {
           kep.gov.gr ή τηλεφωνήστε στο ΚΕΠ του δήμου σας.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

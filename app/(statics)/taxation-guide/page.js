@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function TaxationGuidePage() {
   return (
-    <StaticPageLayout title="Φορολογία Πολίτη — Οδηγός για τη Φορολογική Δήλωση" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Φορολογία Πολίτη — Οδηγός για τη Φορολογική Δήλωση"
+      summary="Ανοίξτε την εφαρμογή της ΑΑΔΕ για τη δήλωση εισοδήματος ή δείτε τις ενότητες του οδηγού."
+      shortcuts={[
+        { id: 'income', label: 'Δήλωση Ε1' },
+        { id: 'rates', label: 'Κλίμακες' },
+        { id: 'enfia', label: 'ΕΝΦΙΑ' },
+      ]}
+      source={{
+        label: 'Δήλωση Ε1, Ε2, Ε3',
+        href: 'https://www.aade.gr/dilosi-forologias-eisodimatos-fp-e1-e2-e3',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Κάθε χρόνο εκατομμύρια Έλληνες πολίτες υποβάλλουν φορολογική δήλωση μέσω TAXISnet. Σε αυτόν τον
@@ -33,7 +45,7 @@ export default function TaxationGuidePage() {
         </p>
       </section>
 
-      <section>
+      <section id="income" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Φορολογική Δήλωση (Ε1) — Βήμα-Βήμα</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -73,7 +85,7 @@ export default function TaxationGuidePage() {
         </div>
       </section>
 
-      <section>
+      <section id="rates" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Φορολογικές Κλίμακες Εισοδήματος</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -151,7 +163,7 @@ export default function TaxationGuidePage() {
         </div>
       </section>
 
-      <section>
+      <section id="enfia" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">ΕΝΦΙΑ — Ενιαίος Φόρος Ιδιοκτησίας Ακινήτων</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -233,6 +245,6 @@ export default function TaxationGuidePage() {
           νέα νομοθεσία. Για εξειδικευμένες ερωτήσεις, απευθυνθείτε σε φοροτεχνικό ή στην ΑΑΔΕ.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

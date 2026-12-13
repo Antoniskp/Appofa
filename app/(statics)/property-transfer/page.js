@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,10 +24,19 @@ export const metadata = {
 
 export default function PropertyTransferPage() {
   return (
-    <StaticPageLayout
+    <CitizenGuide
       title="Αγορά & Μεταβίβαση Ακινήτου στην Ελλάδα"
-      maxWidth="max-w-4xl"
-      breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}
+      summary="Δείτε τα βήματα της αγοραπωλησίας και ανοίξτε την υπηρεσία για τον ψηφιακό φάκελο μεταβίβασης."
+      shortcuts={[
+        { id: 'steps', label: 'Διαδικασία' },
+        { id: 'documents', label: 'Δικαιολογητικά' },
+        { id: 'fees', label: 'Κόστος' },
+      ]}
+      source={{
+        label: 'Μεταβίβαση ακινήτου',
+        href: 'https://www.gov.gr/el/services/1001530/metavivasi',
+        linkCheckedOn: '2026-12-13',
+      }}
     >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
@@ -56,7 +65,7 @@ export default function PropertyTransferPage() {
       </section>
 
       {/* Section: Step-by-step guide */}
-      <section>
+      <section id="steps" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Βήματα Αγοραπωλησίας Ακινήτου</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -118,7 +127,7 @@ export default function PropertyTransferPage() {
       </section>
 
       {/* Section: Required Documents */}
-      <section>
+      <section id="documents" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Απαιτούμενα Δικαιολογητικά</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-gray-50 rounded-lg p-4">
@@ -192,7 +201,7 @@ export default function PropertyTransferPage() {
       </section>
 
       {/* Section: Costs & Taxes */}
-      <section>
+      <section id="fees" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Κόστη, Τέλη & Φόροι</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border-collapse">
@@ -432,6 +441,6 @@ export default function PropertyTransferPage() {
           </p>
         </div>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

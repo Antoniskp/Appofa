@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function ConsumerRightsPage() {
   return (
-    <StaticPageLayout title="Καταναλωτικά Δικαιώματα στην Ελλάδα" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="Καταναλωτικά Δικαιώματα στην Ελλάδα"
+      summary="Ελέγξτε τι ισχύει για την αγορά σας και πού μπορείτε να υποβάλετε καταγγελία."
+      shortcuts={[
+        { id: 'returns', label: 'Υπαναχώρηση' },
+        { id: 'warranty', label: 'Εγγύηση' },
+        { id: 'complaints', label: 'Παράπονα' },
+      ]}
+      source={{
+        label: 'Καταγγελία καταναλωτή',
+        href: 'https://www.gov.gr/el/services/1001930/kataggelia-katanalote',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Ως καταναλωτής στην Ελλάδα προστατεύεστε από μια σειρά νόμων που διασφαλίζουν δίκαιες
@@ -33,7 +45,7 @@ export default function ConsumerRightsPage() {
         </p>
       </section>
 
-      <section>
+      <section id="returns" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Δικαίωμα Υπαναχώρησης (14 Ημέρες)</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -64,7 +76,7 @@ export default function ConsumerRightsPage() {
         </div>
       </section>
 
-      <section>
+      <section id="warranty" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Εγγύηση Προϊόντων</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -129,7 +141,7 @@ export default function ConsumerRightsPage() {
         </div>
       </section>
 
-      <section>
+      <section id="complaints" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Παράπονα & Επίλυση Διαφορών</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -269,6 +281,6 @@ export default function ConsumerRightsPage() {
           απευθυνθείτε σε δικηγόρο ή στον Συνήγορο Καταναλωτή.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

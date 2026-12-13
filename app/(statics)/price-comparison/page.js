@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +24,7 @@ export const metadata = {
 
 export default function PriceComparisonPage() {
   return (
-    <StaticPageLayout title="Σύγκριση Τιμών" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide title="Σύγκριση Τιμών" maxWidth="max-w-4xl">
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Η αύξηση των τιμών καταναλωτικών αγαθών αποτελεί κεντρικό ζήτημα για τα ελληνικά νοικοκυριά.
@@ -123,6 +123,6 @@ export default function PriceComparisonPage() {
           ψηφοφορίες, βοήθα άλλα μέλη της κοινότητας να διαχειριστούν καλύτερα τον προϋπολογισμό τους.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }

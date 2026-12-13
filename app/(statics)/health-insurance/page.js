@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import CitizenGuide from '@/components/layout/CitizenGuide';
 
 const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
 
@@ -24,7 +23,20 @@ export const metadata = {
 
 export default function HealthInsurancePage() {
   return (
-    <StaticPageLayout title="ΕΟΠΥΥ & Ασφάλιση Υγείας — Δικαιώματα Ασφαλισμένου" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
+    <CitizenGuide
+      title="ΕΟΠΥΥ & Ασφάλιση Υγείας — Δικαιώματα Ασφαλισμένου"
+      summary="Ελέγξτε την ασφαλιστική σας ικανότητα και βρείτε πληροφορίες για γιατρούς και εξετάσεις."
+      shortcuts={[
+        { id: 'coverage', label: 'Κάλυψη' },
+        { id: 'doctor', label: 'Γιατρός' },
+        { id: 'exams', label: 'Εξετάσεις' },
+      ]}
+      source={{
+        label: 'Ασφαλιστική ικανότητα',
+        href: 'https://www.gov.gr/el/services/1001376/asphalistike-ikanoteta',
+        linkCheckedOn: '2026-12-13',
+      }}
+    >
       <section>
         <p className="text-xl text-gray-700 leading-relaxed">
           Ο ΕΟΠΥΥ (Εθνικός Οργανισμός Παροχής Υπηρεσιών Υγείας) είναι ο κύριος ασφαλιστικός φορέας
@@ -33,7 +45,7 @@ export default function HealthInsurancePage() {
         </p>
       </section>
 
-      <section>
+      <section id="coverage" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Ποιος Δικαιούται Κάλυψη</h2>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
@@ -67,7 +79,7 @@ export default function HealthInsurancePage() {
         </div>
       </section>
 
-      <section>
+      <section id="doctor" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Προσωπικός Γιατρός</h2>
         <div className="space-y-4">
           <p className="text-gray-700">
@@ -96,7 +108,7 @@ export default function HealthInsurancePage() {
         </div>
       </section>
 
-      <section>
+      <section id="exams" className="scroll-mt-14">
         <h2 className="text-2xl font-semibold mb-3">Παραπεμπτικά & Εξετάσεις</h2>
         <div className="space-y-4">
           <div className="border-l-4 border-indigo-500 pl-4">
@@ -227,6 +239,6 @@ export default function HealthInsurancePage() {
           δικαιώματά σας, επισκεφθείτε το eopyy.gov.gr ή απευθυνθείτε στον προσωπικό σας γιατρό.
         </p>
       </section>
-    </StaticPageLayout>
+    </CitizenGuide>
   );
 }
