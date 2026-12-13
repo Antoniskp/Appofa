@@ -31,12 +31,16 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(dashboard.getByRole('link', { name: 'Improve our local park' }).locator('..').locator('time')).toBeVisible();
   await expect(activity.getByRole('link', { name: 'Broken light on Oak Street' })).toBeVisible();
   await expect(activity.getByRole('button', { name: 'Needs a response' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
+  const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
+  await expect(explorer).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View on map', exact: true })).toHaveAttribute('href', '#location-map');
   await page.getByRole('link', { name: 'Contact the municipality' }).click();
   await expect(page).toHaveURL(/#location-contacts$/);
   await expect(page.getByRole('region', { name: 'Municipality and services' }).getByRole('link', { name: '+302100000000' })).toHaveAttribute('href', 'tel:+302100000000');
   await page.screenshot({ path: testInfo.outputPath('location-dashboard.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await activity.getByRole('button', { name: 'Hide map' }).click();
+  await expect(explorer).toHaveCount(0);
   await activity.getByRole('button', { name: 'View on map' }).click();
   await expect(page).toHaveURL(/\?map=issues#location-map$/);
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toBeVisible();

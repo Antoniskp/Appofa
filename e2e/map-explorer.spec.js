@@ -6,11 +6,30 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
 });
 
+test('map explorer opens automatically for Ithaca with coordinates and no boundary', async ({ page }, testInfo) => {
+  await page.route('**/api/locations/ithaca', async route => {
+    const response = await route.fetch({ url: new URL('/api/locations/test-municipality', route.request().url()).href });
+    const json = await response.json();
+    await route.fulfill({ response, json: { ...json, location: {
+      ...json.location, slug: 'ithaca', name: 'Ithaca', name_local: 'Ιθάκη', lat: '38.36670000', lng: '20.71670000',
+      boundary_geojson: null, children: [],
+    } } });
+  });
+  await page.goto('/locations/ithaca');
+  const map = page.getByRole('region', { name: 'Map of Ιθάκη' });
+  await expect(map).toBeVisible();
+  await expect(map.locator('.leaflet-map-pane')).toBeAttached();
+  await expect(page).toHaveURL(/\/locations\/ithaca$/);
+  expect((await map.boundingBox()).y).toBeLessThan((await page.locator('#location-issues').boundingBox()).y);
+  // Tile servers may be unreachable in offline CI. Keep the test independent of them.
+  await map.locator('.leaflet-tile-loaded').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  await page.locator('#location-map').screenshot({ path: testInfo.outputPath('ithaca-map.png'), scale: 'css', animations: 'disabled' });
+});
+
 test('map explorer links cards and pins, filters without moving the map, and resizes on mobile', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/locations/test-municipality');
-  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
   await explorer.scrollIntoViewIfNeeded();
@@ -68,7 +87,6 @@ test('map explorer gates reporting and searches an address only on explicit subm
     return route.fulfill({ json: { success: true, data: [{ label: 'Oak Street, Test Municipality', lat: 37.985, lng: 23.724 }] } });
   });
   await page.goto('/locations/test-municipality');
-  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
   const search = explorer.getByRole('searchbox', { name: 'Search issues, areas or a street' });

@@ -121,7 +121,7 @@ export default function LocationDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const mapPanel = searchParams.get('map');
-  const mapRequested = mapPanel !== null;
+  const municipalMapOpen = mapPanel !== 'list';
   const { error: toastError, success: toastSuccess } = useToast();
   const { user, loading: authLoading } = useAuth();
   const { canManageLocations } = usePermissions();
@@ -164,13 +164,13 @@ export default function LocationDetailPage() {
     const url = new URL(window.location.href);
     if (panel) url.searchParams.set('map', panel);
     else {
-      url.searchParams.delete('map');
+      url.searchParams.set('map', 'list');
       setIsReportingMapIssue(false);
       setMapIssuePin(null);
     }
     url.hash = panel ? 'location-map' : 'location-issues';
     const target = url.hash.slice(1);
-    if (Boolean(panel) !== mapRequested) mapNavigationTarget.current = target;
+    if (Boolean(panel) !== municipalMapOpen) mapNavigationTarget.current = target;
     else {
       document.getElementById(target)?.scrollIntoView();
       document.getElementById(target)?.focus({ preventScroll: true });
@@ -585,7 +585,7 @@ export default function LocationDetailPage() {
   useEffect(() => {
     if (loading || secondaryLoading || !location) return;
     const section = window.location.hash.slice(1);
-    if (location.type === 'municipality' && section === 'location-map' && !mapRequested) {
+    if (location.type === 'municipality' && section === 'location-map' && !municipalMapOpen) {
       const url = new URL(window.location.href);
       url.searchParams.set('map', 'issues');
       window.history.replaceState(null, '', url);
@@ -599,7 +599,7 @@ export default function LocationDetailPage() {
         mapNavigationTarget.current = null;
       }
     }
-  }, [loading, secondaryLoading, location, mapRequested]);
+  }, [loading, secondaryLoading, location, municipalMapOpen]);
 
   if (loading) {
     return (
@@ -715,6 +715,7 @@ export default function LocationDetailPage() {
     ? mergedBodySections.filter(section => !['official_links', 'contacts', 'announcements'].includes(section.type))
     : mergedBodySections;
   const pageNavItems = isMunicipality ? [
+    ...(showMainLocationMap && municipalMapOpen ? [{ href: '#location-map', label: tMunicipality('showMap') }] : []),
     { href: '#location-issues', label: tMunicipality('activity') },
     { href: '#location-content', label: tMunicipality('participation') },
     { href: '#location-wall', label: tMunicipality('discussion') },
@@ -813,26 +814,15 @@ export default function LocationDetailPage() {
               loading={secondaryLoading}
             />
 
-            {isMunicipality && (
-              <MunicipalActivity
-                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
-                locationId={location.id}
-                refreshKey={mapRefreshKey}
-                mapAvailable={showMainLocationMap}
-                mapOpen={mapRequested}
-                onMapToggle={() => setMunicipalMap(mapRequested ? null : 'issues')}
-              />
-            )}
-
             {/* One explorer for local activity and the area's hierarchy. */}
             {showMainLocationMap && (
-              <div id="location-map" tabIndex={isMunicipality ? -1 : undefined} className="mb-8 scroll-mt-24" hidden={isMunicipality && !mapRequested}>
-                {isMunicipality && mapRequested && (
+              <div id="location-map" tabIndex={isMunicipality ? -1 : undefined} className="mb-8 scroll-mt-24" hidden={isMunicipality && !municipalMapOpen}>
+                {isMunicipality && municipalMapOpen && (
                   <button type="button" className="mb-2 min-h-11 px-2 text-sm font-semibold text-blue-700 hover:underline" onClick={() => setMunicipalMap(null)}>
                     {tMunicipality('backToList')}
                   </button>
                 )}
-                {(!isMunicipality || mapRequested) && <LocationMapExplorer
+                {(!isMunicipality || municipalMapOpen) && <LocationMapExplorer
                     key={location.id}
                     panel={mapPanel || 'issues'}
                     onPanelChange={handleMapPanelChange}
@@ -946,6 +936,17 @@ export default function LocationDetailPage() {
                     }
                 />}
               </div>
+            )}
+
+            {isMunicipality && (
+              <MunicipalActivity
+                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
+                locationId={location.id}
+                refreshKey={mapRefreshKey}
+                mapAvailable={showMainLocationMap}
+                mapOpen={municipalMapOpen}
+                onMapToggle={() => setMunicipalMap(municipalMapOpen ? null : 'issues')}
+              />
             )}
 
             {isMunicipality && (
