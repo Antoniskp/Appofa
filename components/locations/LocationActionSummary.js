@@ -1,42 +1,75 @@
-import LocationActivityImage from '@/components/locations/LocationActivityImage';
+import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { CalendarDaysIcon, MegaphoneIcon, NewspaperIcon, ChatBubbleLeftRightIcon, HandRaisedIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import ProposalUpdate from './ProposalUpdate';
 import { activityScopeLabel, locationArticleLabel } from '@/lib/utils/locationActivity';
 import { idSlug } from '@/lib/utils/slugify';
 
-export default function LocationActionSummary({ location, polls = [], suggestions = [], news = [], articles = [], loading, embedded = false }) {
-  const recent = (a, b) => (Date.parse(b.activityAt || b.createdAt) || 0) - (Date.parse(a.activityAt || a.createdAt) || 0);
-  const votes = polls.filter(p => ['active', 'open'].includes(p.status)).sort(recent).slice(0, 2).map(p => ({ ...p, kind: 'Ανοιχτή ψηφοφορία', href: '/polls/' + idSlug(p.id, p.title), excerpt: p.description }));
-  const editorial = articles.map(p => ({ ...p, kind: locationArticleLabel(p.type), href: '/articles/' + idSlug(p.id, p.title), excerpt: p.summary })).sort(recent);
-  const updates = [
-    ...suggestions.map(p => ({ ...p, kind: 'Πρόταση', href: '/suggestions/' + p.id, excerpt: p.body, activityAt: p.progress?.history?.at(-1)?.at || p.createdAt })),
-    ...news.map(p => ({ ...p, kind: 'Είδηση', href: '/news/' + idSlug(p.id, p.title), excerpt: p.summary })),
-    ...editorial,
-  ].sort(recent);
-  // Reserve a place for each category so busy proposal feeds do not hide editorial content.
-  const featured = [updates.find(item => item.kind === 'Είδηση'), editorial[0], updates.find(item => item.kind === 'Πρόταση')].filter(Boolean);
-  const selected = [...votes.slice(0, 1), ...featured];
-  const selectedLinks = new Set(selected.map(item => item.href));
-  const items = [...selected, ...[...votes, ...updates].filter(item => !selectedLinks.has(item.href))].slice(0, 4);
+export default function LocationActionSummary({ location, polls = [], suggestions = [], news = [], articles = [],
+  notices = [], events = [], loading, pending, unavailable, embedded = false }) {
+  const t = useTranslations('placePage');
+  const locale = useLocale();
+  const [limit, setLimit] = useState(6);
+  const recent = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
+  // A deadline can arrive through the calendar as well as the linked polls.
+  const byPollId = new Map(polls.map(poll => [String(poll.id), poll]));
+  for (const entry of events) {
+    if (entry.source === 'poll-deadline' && !byPollId.has(String(entry.sourceId))) {
+      byPollId.set(String(entry.sourceId), { ...entry, id: entry.sourceId, deadline: entry.start, status: 'active' });
+    }
+  }
+  const votes = [...byPollId.values()].filter(p => ['active', 'open'].includes(p.status)
+    && (!p.deadline || Date.parse(p.deadline) > Date.now())).map(p => ({
+    ...p, kind: t('vote'), href: '/polls/' + idSlug(p.id, p.title), icon: HandRaisedIcon, at: p.deadline || p.createdAt,
+  })).sort((a, b) => (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity) || recent(a, b));
+  const editorial = articles.map(p => ({ ...p, kind: locationArticleLabel(p.type), href: '/articles/' + idSlug(p.id, p.title), icon: NewspaperIcon, at: p.createdAt })).sort(recent);
+  const stories = news.map(p => ({ ...p, kind: t('story'), href: '/news/' + idSlug(p.id, p.title), icon: NewspaperIcon, at: p.createdAt })).sort(recent);
+  const proposals = suggestions.map(p => ({
+    ...p, kind: p.type === 'problem' ? t('problem') : t('proposal'), href: '/suggestions/' + p.id,
+    proposal: true, icon: ChatBubbleLeftRightIcon, at: p.progress?.history?.at(-1)?.at || p.createdAt,
+  })).sort(recent);
+  const agenda = events.filter(event => event.source !== 'poll-deadline' && event.href).slice(0, 3).map(event => ({
+    ...event, title: event.titles?.[locale] || event.title, kind: t('event'), icon: CalendarDaysIcon, at: event.start,
+  }));
+  const announcements = notices.map((notice, index) => ({
+    ...notice, kind: t('notice'), icon: MegaphoneIcon, href: '#location-announcements', at: notice.startsAt, key: 'notice-' + index,
+  }));
+  // Feature each category, keeping upcoming dates in calendar order.
+  const updates = [stories, editorial, proposals];
+  const items = [
+    ...[announcements, votes, agenda, ...updates].flatMap(group => group.slice(0, 1)),
+    ...updates.flatMap(group => group.slice(1)).sort(recent),
+    ...announcements.slice(1), ...votes.slice(1), ...agenda.slice(1),
+  ];
   return (
-    <section id={embedded ? undefined : "location-overview"} className={embedded ? undefined : "mb-8 scroll-mt-36"}>
-      {!embedded && <h2 className="text-lg font-semibold text-gray-950">Τι συμβαίνει εδώ;</h2>}
-      {loading ? <p role="status" className="py-6 text-sm text-gray-500">Φόρτωση δραστηριότητας…</p> : items.length ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {items.map(item => <article key={item.href} className="group relative rounded-xl border border-gray-100 bg-white overflow-hidden transition hover:border-blue-200 hover:bg-blue-50/50">
-            {(item.kind !== 'Πρόταση' || item.photos?.some((photo) => photo?.url)) && (
-              <LocationActivityImage item={item} poll={item.kind === 'Ανοιχτή ψηφοφορία'} />
-            )}
-            <div className="p-4">
-            <p className="text-xs text-gray-500">{[item.kind, activityScopeLabel(item.location || location), item.createdAt && !Number.isNaN(Date.parse(item.createdAt)) && new Date(item.createdAt).toLocaleDateString('el-GR')].filter(Boolean).join(' · ')}</p>
-            <h3 className="mt-1 font-semibold text-gray-900 group-hover:text-blue-700"><Link className="after:absolute after:inset-0" href={item.href}>{item.title}</Link></h3>
-            {item.kind === 'Πρόταση' && <ProposalUpdate proposal={item} />}
-            {item.excerpt && <p className="mt-1 text-sm text-gray-600 line-clamp-2">{item.excerpt}</p>}
-            {item.kind === 'Ανοιχτή ψηφοφορία' && <span className="mt-2 inline-block text-sm font-semibold text-blue-700">Δες την ψηφοφορία →</span>}
-            </div>
-          </article>)}
-        </div>
-      ) : <p className="mt-3 text-sm leading-6 text-gray-600">Δεν υπάρχει ακόμη πρόσφατη δραστηριότητα. Μπορείς να ξεκινήσεις την πρώτη πρόταση για την περιοχή ή να γνωρίσεις τους εκπροσώπους και τις τοπικές πληροφορίες παρακάτω.</p>}
+    <section id={embedded ? undefined : 'location-overview'} aria-label={t('updates')}>
+      {loading || (!items.length && pending) ? <p role="status" className="py-5 text-gray-600">{t('loading')}</p>
+        : items.length ? <>
+          <div className="divide-y divide-brand-border">
+            {items.slice(0, limit).map(item => {
+              const Icon = item.icon;
+              const scope = activityScopeLabel(item.location);
+              return <article key={item.key || item.id + ':' + item.href} className="flex items-start gap-3 py-4">
+                <span className="rounded-xl bg-ivory p-2 text-copper"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-gray-600">
+                    {[item.kind, scope && item.location?.id !== location?.id ? scope : null].filter(Boolean).join(' · ')}
+                    {Number.isFinite(Date.parse(item.at)) && <> · <time dateTime={item.at}>{item.deadline && t('until') + ' '}{new Date(item.at).toLocaleDateString(locale, {
+                      day: 'numeric', month: 'short', timeZone: item.allDay ? 'UTC' : item.timezone,
+                      ...(item.start && !item.allDay ? { hour: '2-digit', minute: '2-digit' } : {}),
+                    })}</time></>}
+                  </p>
+                  <h3 className="mt-1 break-words font-semibold text-charcoal">{item.href.startsWith('#')
+                    ? <a className="hover:text-copper hover:underline" href={item.href}>{item.title}</a>
+                    : <Link className="hover:text-copper hover:underline" href={item.href}>{item.title}</Link>}</h3>
+                  {item.proposal && <ProposalUpdate proposal={item} />}
+                </div>
+              </article>;
+            })}
+          </div>
+          {items.length > limit && <button className="mr-5 min-h-11 text-sm font-semibold text-copper" onClick={() => setLimit(limit + 6)}>{t('more')}</button>}
+        </> : !unavailable && <p className="py-4 text-gray-600">{t('empty')}</p>}
     </section>
   );
 }

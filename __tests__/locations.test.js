@@ -68,6 +68,18 @@ describe('Location API Tests', () => {
       expect(Array.isArray(response.body.locations)).toBe(true);
     });
 
+    it('returns a paged place directory with local parent names and no map data', async () => {
+      const area = await Location.create({ name: 'Directory region', type: 'prefecture', name_local: 'Αττική', slug: 'directory-region' });
+      await Location.create({ name: 'Directory town', type: 'municipality', slug: 'directory-town', parent_id: area.id });
+      const { body } = await request(app).get('/api/locations').query({ view: 'directory', parent_id: area.id, limit: 1 }).expect(200);
+      expect(body.pagination).toMatchObject({ total: 1, limit: 1, offset: 0 });
+      expect(body.locations[0].parent.name_local).toBe('Αττική');
+      expect(body.locations[0]).not.toHaveProperty('boundary_geojson');
+      expect(body.locations[0]).not.toHaveProperty('moderatorPreview');
+      await Location.destroy({ where: { slug: 'directory-town' } });
+      await area.destroy();
+    });
+
     it('should sort locations by most users with name as tie-breaker', async () => {
       const [alpha, beta, gamma] = await Promise.all([
         Location.create({ name: 'Alpha Users', slug: 'alpha-users', type: 'prefecture' }),

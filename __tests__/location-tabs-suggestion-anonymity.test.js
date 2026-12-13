@@ -186,13 +186,14 @@ test('single-level navigation preserves direct tab links and proposal location c
     TAB_LABELS: { polls: 'Ψηφοφορίες', suggestions: 'Προτάσεις', news: 'Ειδήσεις', articles: 'Άρθρα', users: 'Μέλη' },
   };
   await act(async () => root.render(React.createElement(LocationTabs, props)));
-  expect([...container.querySelectorAll('[role="tab"]')].map(el => el.textContent)).toEqual(['Ψηφοφορίες', 'Προτάσεις', 'Ειδήσεις', 'Άρθρα', 'Μέλη']);
+  expect([...container.querySelectorAll('select option')].map(el => el.textContent)).toEqual(['Ψηφοφορίες', 'Προτάσεις', 'Ειδήσεις', 'Άρθρα', 'Μέλη']);
   expect(container.querySelector('[role=group]')).toBeNull();
-  await act(async () => container.querySelector('#tab-suggestions').click());
+  const select = container.querySelector('select');
+  await act(async () => { select.value = 'suggestions'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(onTabChange).toHaveBeenCalledWith('suggestions');
   await act(async () => root.render(React.createElement(LocationTabs, { ...props, activeTab: 'suggestions' })));
   expect(container.querySelector('#tabpanel-suggestions a').getAttribute('href')).toBe('/suggestions/new?locationId=101');
-  expect(container.querySelector('#tab-suggestions').getAttribute('tabindex')).toBe('0');
+  expect(select.value).toBe('suggestions');
   await act(async () => root.unmount());
   container.remove();
 });
@@ -212,14 +213,16 @@ test('single-level navigation preserves direct tab links and proposal location c
     visibleTabs: ['recent', 'suggestions'], TAB_LABELS: { recent: 'Πρόσφατα', suggestions: 'Προτάσεις' },
   };
   await act(async () => root.render(React.createElement(LocationTabs, props)));
-  expect(container.querySelectorAll('[role=tabpanel]:not([hidden])')).toHaveLength(1);
+  expect(container.querySelectorAll('[id^=tabpanel-]:not([hidden])')).toHaveLength(1);
   expect(container.querySelector('#tabpanel-recent').textContent).toContain('Local proposal');
-  await act(async () => container.querySelector('#tab-recent').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+  const select = container.querySelector('select');
+  select.focus();
+  await act(async () => { select.value = 'suggestions'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(onTabChange).toHaveBeenCalledWith('suggestions');
-  expect(document.activeElement.id).toBe('tab-suggestions');
+  expect(document.activeElement).toBe(select);
   await act(async () => root.render(React.createElement(LocationTabs, { ...props, activeTab: 'suggestions' })));
   expect(container.querySelector('#tabpanel-recent')).toBeNull();
-  expect(container.querySelectorAll('[role=tabpanel]:not([hidden])')).toHaveLength(1);
+  expect(container.querySelectorAll('[id^=tabpanel-]:not([hidden])')).toHaveLength(1);
   await act(async () => root.unmount());
   container.remove();
 });

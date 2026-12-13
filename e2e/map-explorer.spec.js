@@ -82,21 +82,30 @@ test('map explorer gates reporting and searches an address only on explicit subm
   await map.click({ position: { x: 130, y: 180 } });
   await expect(explorer.locator('textarea')).toHaveCount(0);
   await explorer.getByRole('button', { name: 'Report an issue', exact: true }).click();
-  await expect(explorer.getByText('Select a point on the map', { exact: true }).first()).toBeVisible();
-  await map.click({ position: { x: 130, y: 180 } });
-  await expect(explorer.locator('textarea')).toBeVisible();
+  const report = page.getByRole('region', { name: 'Report an issue', exact: true });
+  await expect(report.getByText('Select a point on the map', { exact: true })).toBeVisible();
+  await expect(report.getByLabel('Issue status')).toHaveCount(0);
+  await report.getByRole('region', { name: 'Map of Test Municipality' }).click({ position: { x: 130, y: 180 } });
+  await report.getByRole('button', { name: 'Continue', exact: true }).click();
   const reportTitle = `A new map report for the neighbourhood ${testInfo.project.name}`;
-  await explorer.getByLabel('Τίτλος', { exact: true }).fill(reportTitle);
-  await explorer.getByLabel('Περιγραφή', { exact: true }).fill('Please repair this damaged section of the pavement.');
+  await report.getByLabel('Title', { exact: true }).fill(reportTitle);
+  await report.getByLabel('Description', { exact: true }).fill('Please repair this damaged section of the pavement.');
+  await report.getByRole('button', { name: 'Review report' }).click();
+  await expect(report.getByText(reportTitle)).toBeVisible();
+  await report.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(report.getByLabel('Title', { exact: true })).toHaveValue(reportTitle);
+  await report.getByRole('button', { name: 'Review report' }).click();
   const posted = page.waitForResponse(response => /\/api\/suggestions$/.test(response.url()) && response.request().method() === 'POST');
-  await explorer.getByRole('button', { name: 'Δημοσίευση ζητήματος', exact: true }).click();
+  await report.getByRole('button', { name: 'Publish report', exact: true }).click();
   expect((await posted).status()).toBe(201);
   await expect(explorer.getByRole('heading', { name: reportTitle })).toBeVisible();
-  await expect(explorer.getByRole('button', { name: 'Report an issue', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(explorer.getByRole('button', { name: 'Report an issue', exact: true })).toBeVisible();
 });
 
 test('map explorer combines parent areas and descendant issues in a single map', async ({ page }) => {
   await page.goto('/locations/attica');
+  await expect(page.locator('#location-map')).toHaveCount(0);
+  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer).toHaveCount(1);
   await expect(page.locator('#location-children-explorer')).toHaveCount(0);
@@ -111,6 +120,8 @@ test('map explorer shows local cameras alongside issues and links camera pins to
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/locations/attica');
+  await expect(page.locator('#location-map')).toHaveCount(0);
+  await page.getByRole('button', { name: 'View on map', exact: true }).click();
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   const map = explorer.getByRole('region', { name: 'Map of Attica' });
   await expect(map.locator('.map-camera-marker')).toHaveCount(2);

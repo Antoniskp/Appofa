@@ -10,6 +10,7 @@ test.beforeEach(async ({ context }) => {
 
 test('guest draft survives sign-in, is reviewed, and appears on the location page', async ({ page, browser }, testInfo) => {
   await page.goto('/locations/test-municipality');
+  await page.locator('summary').filter({ hasText: 'About the area' }).click();
   await page.getByRole('link', { name: t.improve, exact: true }).click();
   const cookieDismiss = page.getByRole('button', { name: 'Reject Non-Essential', exact: true });
   if (await cookieDismiss.isVisible()) await cookieDismiss.click();
@@ -58,7 +59,7 @@ test('guest draft survives sign-in, is reviewed, and appears on the location pag
   } finally { await adminContext.close(); }
 
   await page.goto('/locations/test-municipality');
-  await page.getByText('Γνώρισε την περιοχή', { exact: true }).click();
+  await page.locator('summary').filter({ hasText: 'About the area' }).click();
   await expect(page.getByText(description, { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('location-contribution.png'), fullPage: true });
 });

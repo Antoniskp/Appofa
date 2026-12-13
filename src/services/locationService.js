@@ -362,6 +362,21 @@ const getLocations = async (queryParams) => {
     const parsedOffset = parseInt(offset, 10);
     let locations;
 
+    // The place picker only needs names and hierarchy, never polygons or user profiles.
+    if (queryParams.view === 'directory') {
+      const size = Math.min(Math.max(parsedLimit || 100, 1), 500);
+      const start = Math.max(parsedOffset || 0, 0);
+      const { count, rows } = await Location.findAndCountAll({
+        where: whereClause,
+        attributes: ['id', 'slug', 'name', 'name_local', 'type', 'parent_id'],
+        include: [{ model: Location, as: 'parent', attributes: ['id', 'name', 'name_local'] }],
+        order: [['id', 'ASC']],
+        limit: size,
+        offset: start,
+      });
+      return { success: true, locations: rows, pagination: { total: count, limit: size, offset: start } };
+    }
+
     if (shouldIncludeUserCounts) {
       const whereConditions = [];
       const replacements = { limit: parsedLimit, offset: parsedOffset };
