@@ -4,7 +4,8 @@
     "domains": ["politics-government"],
     "roles": {
       "party_leader": "Αρχηγός κόμματος", "parliamentary": "Βουλευτής", "minister": "Υπουργός",
-      "deputy_minister": "Υφυπουργός", "mep": "Ευρωβουλευτής", "prime_minister": "Πρωθυπουργός",
+      "alternate_minister": "Αναπληρωτής Υπουργός", "deputy_minister": "Υφυπουργός",
+      "mep": "Ευρωβουλευτής", "prime_minister": "Πρωθυπουργός",
       "head_of_state": "Πρόεδρος Δημοκρατίας", "parliament_speaker": "Πρόεδρος Βουλής",
       "parliamentary_candidate": "Υποψήφιος βουλευτής", "politician": "Πολιτικός"
     }

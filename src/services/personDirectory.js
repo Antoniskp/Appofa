@@ -19,10 +19,16 @@ const bySlug = new Map(roster.flatMap(row => [row.profileSlug, row.previousProfi
 const districts = new Map(electoralDistricts.map(d => [d.id, d.name]));
 districts.set('district-state', 'Επικρατείας');
 const roles = new Map();
+const rolesByLabel = new Map();
+const normalizeTitle = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const professions = new Map();
 const expertise = new Map(expertiseTags.map(tag => [tag.id, tag.label]));
 for (const [group, { roles: titles }] of Object.entries(groups)) {
-  for (const [key, label] of Object.entries(titles)) roles.set(key, { key, group, label });
+  for (const [key, label] of Object.entries(titles)) {
+    const role = { key, group, label };
+    roles.set(key, role);
+    rolesByLabel.set(normalizeTitle(label), role);
+  }
 }
 for (const domain of domains) {
   const group = Object.keys(groups).find(key => groups[key].domains?.includes(domain.id)) || 'other';
@@ -90,7 +96,7 @@ async function institutionalRoles(ids) {
     }),
     OrganizationRole.findAll({
       where: { [Op.or]: [{ personId: ids }, { userId: ids }], isCurrent: true },
-      attributes: ['personId', 'userId', 'title'],
+      attributes: ['personId', 'userId', 'title', 'category'],
       include: [{ model: Organization, as: 'organization', where: { isPublic: true }, attributes: ['name', 'type'] }],
     }),
   ]);
@@ -104,14 +110,17 @@ async function institutionalRoles(ids) {
       ...role, title: position.title, area: place(position.jurisdiction), start: since, status: 'current',
     });
   }
-  for (const { personId, userId, title, organization } of organizations) {
+  for (const { personId, userId, title, category, organization } of organizations) {
     const isParty = organization.type === 'party';
-    const normalized = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-    let role;
-    if (isParty && /^(προεδρος|αρχηγος|ηγετης|leader|president|party leader)( κομματος)?$/.test(normalized)) role = roles.get('party_leader');
-    if (organization.type === 'university' && /^(καθηγητης|καθηγητρια|professor)$/.test(normalized)) role = roles.get('professor');
+    const normalized = normalizeTitle(title);
+    // Only directory roles can group assignments. Broad categories like leadership stay descriptive.
+    let role = rolesByLabel.get(normalizeTitle(category || '')) || rolesByLabel.get(normalized);
+    if (!role && isParty && /^(προεδρος|αρχηγος|ηγετης|leader|president|party leader)( κομματος)?$/.test(normalized)) role = roles.get('party_leader');
+    if (!role && organization.type === 'university' && /^(καθηγητης|καθηγητρια|professor)$/.test(normalized)) role = roles.get('professor');
+    const titleKey = 'org-' + normalized;
     result.get(personId || userId)?.push({
-      ...(role || { group: isParty ? 'politics' : 'other', label: title, key: 'org-' + normalized }),
+      ...(role || { group: isParty ? 'politics' : 'other', label: title, key: titleKey }),
+      ...(role && { titleKey }),
       title, organization: organization.name, status: 'current',
     });
   }
@@ -206,14 +215,14 @@ async function getDirectory(query = {}, viewer = null) {
       roles: publicRoles(p, assignments.get(p.id)),
     };
   });
-  const { results, filters } = filterDirectory(profiles, params);
+  const { results, filters, selectedRole } = filterDirectory(profiles, params);
   const totalPages = Math.ceil(results.length / limit);
   const page = Math.max(1, Math.min(Number.parseInt(params.get('page'), 10) || 1, totalPages));
   return {
     profiles: results.slice((page - 1) * limit, page * limit).map(({ person, matching }) => {
       return { ...person, first: matching.find(r => r.status === 'current') || matching[0] };
     }),
-    filters, total: results.length, totalPages, page,
+    filters, selectedRole, total: results.length, totalPages, page,
   };
 }
 

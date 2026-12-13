@@ -14,6 +14,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { organizationAPI, personAPI } from '@/lib/api';
 import organizationContentConfig from '@/config/organizationContent.json';
+import { categories } from '@/lib/personDirectory';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useAuth } from '@/lib/auth-context';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
@@ -33,6 +34,7 @@ const OFFICIAL_POST_TABS = ['tab_official_posts'];
 const OFFICIAL_POST_ORG_TYPES = ['party', 'institution'];
 const MANAGEABLE_ROLES = ['admin', 'moderator', 'member'];
 const ORG_VISIBILITY_OPTIONS = organizationContentConfig.visibilities;
+const directoryRoleLabels = categories.flatMap(([, group]) => Object.values(group.roles)).sort((a, b) => a.localeCompare(b, 'el'));
 const ORG_SUGGESTION_TYPES = organizationContentConfig.suggestionTypes;
 const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
 const ROLE_TEMPLATES = {
@@ -833,14 +835,21 @@ export default function OrganizationProfilePage({ params }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1">{t('role_category')}</label>
+                        <label htmlFor="role-category" className="block text-xs font-medium text-gray-700 mb-1">{t('role_category')}</label>
                         <input
+                          id="role-category"
+                          list="directory-roles"
+                          aria-describedby="role-category-help"
                           type="text"
                           value={roleForm.category}
                           onChange={(e) => setRoleForm((f) => ({ ...f, category: e.target.value }))}
                           className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
                           maxLength={100}
                         />
+                        <datalist id="directory-roles">
+                          {directoryRoleLabels.map(label => <option key={label} value={label} />)}
+                        </datalist>
+                        <p id="role-category-help" className="mt-1 text-xs text-gray-600">{t('role_category_help')}</p>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-gray-700 mb-1">{t('role_sort_order')}</label>

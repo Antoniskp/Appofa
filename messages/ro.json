@@ -2154,6 +2154,7 @@
     "roles_vacant": "Neocupat",
     "role_title": "Titlul poziției",
     "role_category": "Categorie",
+    "role_category_help": "Alegeți un rol pentru gruparea persoanelor în director sau introduceți o altă categorie. Titlul complet rămâne vizibil.",
     "role_description": "Descriere",
     "role_assigned_user": "Utilizator atribuit",
     "role_assigned_person": "Persoană atribuită",

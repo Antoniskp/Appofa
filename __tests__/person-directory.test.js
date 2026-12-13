@@ -53,6 +53,7 @@ afterAll(() => sequelize.close());
 test('directory only returns public summaries and merges institutional records', async () => {
   const { body } = await request(app).get(url).expect(200);
   expect(body.data.total).toBe(5);
+  expect(body.data.filters).not.toHaveProperty('status');
   const byHref = href => body.data.profiles.find(p => p.href === href);
   const first = byHref('/persons/' + person.slug);
   const local = byHref('/persons/local');
@@ -87,6 +88,42 @@ test('same-tenure filters, Greek search, topic and unknown dates', async () => {
   expect(await search('role=parliamentary&status=current')).toEqual([]);
   expect(await search('role=parliamentary&year=2024')).toEqual([]);
   expect(await search('category=media')).toEqual(['media']);
+});
+
+test('organization categories group official titles without losing portfolios or old links', async () => {
+  const ministry = await Organization.create({
+    type: 'organization', name: 'Υπουργείο Δοκιμής', slug: 'test-ministry', createdByUserId: person.id,
+  });
+  const local = await User.findOne({ where: { slug: 'local' } });
+  const positions = [
+    [person.id, 'Αναπληρώτρια Υπουργός', 'Αναπληρωτής Υπουργός'],
+    [local.id, 'Αναπληρωτής Υπουργός (αθλητισμός)', 'ΑΝΑΠΛΗΡΩΤΗΣ ΥΠΟΥΡΓΟΣ'],
+    [local.id, 'Υφυπουργός (ενέργεια)', 'Υφυπουργός'],
+    [local.id, 'Υπουργός', null],
+    [person.id, 'Ειδική σύμβουλος', 'Ηγεσία'],
+  ];
+  try {
+    await OrganizationRole.bulkCreate(positions.map(([personId, title, category]) => ({
+      personId, organizationId: ministry.id, title, category,
+    })));
+    const data = await getDirectory({ role: 'org-αναπληρωτρια υπουργος' });
+    expect(data.selectedRole).toBe('alternate_minister');
+    expect(data.profiles.map(p => p.first.title).sort()).toEqual(positions.slice(0, 2).map(p => p[1]).sort());
+    expect(data.filters.role.filter(([, label]) => label.includes('Υπουργ'))).toEqual([
+      ['alternate_minister', 'Αναπληρωτής Υπουργός'], ['minister', 'Υπουργός'],
+    ]);
+    expect(data.filters.role).toContainEqual(['deputy_minister', 'Υφυπουργός']);
+    expect(data.filters.role).toContainEqual(['org-ειδικη συμβουλος', 'Ειδική σύμβουλος']);
+    const portfolio = await getDirectory({ category: 'politics', role: 'alternate_minister', search: 'αθλητισμος' });
+    expect(portfolio.profiles.map(p => p.href)).toEqual(['/persons/local']);
+    const ministers = await getDirectory({ role: 'org-υπουργος' });
+    expect(ministers.total).toBe(2);
+    expect((await getDirectory({ role: 'deputy_minister', org: ministry.name })).total).toBe(1);
+    await OrganizationRole.update({ category: null }, { where: { organizationId: ministry.id, personId: person.id } });
+    expect((await getDirectory({ role: 'alternate_minister' })).total).toBe(1);
+  } finally {
+    await ministry.destroy();
+  }
 });
 
 test('history appears on profiles and only moderators can change it', async () => {

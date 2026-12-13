@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -23,7 +23,7 @@ const icons = {
 };
 const labels = {
   role: 'Ιδιότητα', org: 'Φορέας', area: 'Περιοχή', party: 'Κόμμα', subject: 'Θέμα',
-  expertise: 'Εξειδίκευση', status: 'Κατάσταση', year: 'Έτος θητείας',
+  expertise: 'Εξειδίκευση', year: 'Έτος θητείας',
 };
 const specific = {
   politics: { area: 'Περιφέρεια / περιοχή', org: 'Υπουργείο ή φορέας' },
@@ -48,25 +48,27 @@ export default function PersonDirectory() {
   const [expanded, setExpanded] = useState(false);
   const [locationPath, setLocationPath] = useState([]);
   useEffect(() => { setText(search); }, [search]);
-  useEffect(() => {
-    if (text === search) return;
-    const timer = setTimeout(() => change('search', text), 250);
-    return () => clearTimeout(timer);
-  }, [text, search]);
 
   const { data, loading, error, refetch } = useAsyncData(async () => {
     if (authLoading) return null;
-    const response = await authAPI.getDirectory(Object.fromEntries(params));
-    return { ...response.data, viewer: user?.id };
+    const request = Object.fromEntries(params);
+    // Old bookmarks must not silently restrict the directory by tenure status.
+    delete request.status;
+    const response = await authAPI.getDirectory(request);
+    return { ...response.data, viewer: user?.id, requestedRole: request.role };
   }, [query, authLoading, user?.id]);
   const ready = !authLoading && data?.viewer === user?.id;
   const { profiles = [], filters = {}, total = 0, page = 1, totalPages = 0 } = ready ? data || {} : {};
+  const visibleFilters = Object.entries(filters).filter(([key]) => Object.hasOwn(labels, key));
+  const resolvedRole = data?.requestedRole === params.get('role') && data?.selectedRole;
   const activeFilters = Object.keys(labels).filter(key => key !== 'role' && params.has(key)).length;
 
-  function change(key, value) {
+  const change = useCallback((key, value) => {
     const next = new URLSearchParams(window.location.search);
     next.delete('page');
     next.delete('compare');
+    next.delete('status');
+    if (resolvedRole) next.set('role', resolvedRole);
     if (key === 'search') next.delete('q');
     if (key === 'category' || key === 'role' || key === 'clear') {
       for (const id of Object.keys(labels)) next.delete(id);
@@ -84,7 +86,13 @@ export default function PersonDirectory() {
     if (key === 'search') window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
     if (key === 'page') start.current?.scrollIntoView({ block: 'start' });
-  }
+  }, [resolvedRole]);
+
+  useEffect(() => {
+    if (text === search) return;
+    const timer = setTimeout(() => change('search', text), 250);
+    return () => clearTimeout(timer);
+  }, [text, search, change]);
 
   return (
     <div className="text-slate-900">
@@ -130,8 +138,8 @@ export default function PersonDirectory() {
           })}
         </div>
         <div id="people-filters" className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-4">
-          {Object.entries(filters).map(([key, values]) => {
-            const value = params.get(key) || '';
+          {visibleFilters.map(([key, values]) => {
+            const value = (key === 'role' && resolvedRole) || params.get(key) || '';
             if (!values.length && !value) return null;
             const options = values.map(v => Array.isArray(v) ? v : [v, v]);
             return (
@@ -147,7 +155,7 @@ export default function PersonDirectory() {
             );
           })}
         </div>
-        {Object.keys(filters).some(key => key !== 'role' && filters[key].length) && (
+        {visibleFilters.some(([key, values]) => key !== 'role' && values.length) && (
           <button type="button" className="mt-2 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-blue-700 sm:hidden"
             aria-controls="people-filters" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             <AdjustmentsHorizontalIcon className="h-4 w-4" />

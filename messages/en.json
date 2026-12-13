@@ -2154,6 +2154,7 @@
     "roles_vacant": "Vacant",
     "role_title": "Position title",
     "role_category": "Category",
+    "role_category_help": "Choose a role to group people in the directory or enter a custom category. The full title stays visible.",
     "role_description": "Description",
     "role_assigned_user": "Assigned user",
     "role_assigned_person": "Assigned person",

@@ -1,7 +1,6 @@
 'use strict';
 
 const groups = require('../data/personRoles.json');
-const statusLabels = { current: 'Ενεργές', former: 'Παλαιότερες', unknown: 'Χωρίς χρονολόγηση' };
 
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
 const unique = list => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el'));
@@ -19,7 +18,7 @@ const organization = r => r.organization || (r.key === 'minister' ? r.title : ''
 function filterDirectory(profiles, params) {
   const get = key => params.get(key) || '';
   const group = get('category');
-  const role = get('role');
+  const requestedRole = get('role');
   const status = get('status');
   const year = get('year');
   const area = get('area');
@@ -27,8 +26,11 @@ function filterDirectory(profiles, params) {
   const subject = get('subject');
   const terms = normalize(get('search') || get('q')).trim().split(/\s+/).filter(Boolean);
   const matchesGroup = r => !group || group === r.group;
-  const matchesRole = r => matchesGroup(r) && (!role || r.key === role);
   const roles = profiles.flatMap(p => p.roles.filter(matchesGroup));
+  // Resolve links created before an organization title joined a directory role.
+  const aliases = new Set(roles.filter(r => requestedRole && r.titleKey === requestedRole).map(r => r.key));
+  const role = aliases.size === 1 && !roles.some(r => r.key === requestedRole) ? [...aliases][0] : requestedRole;
+  const matchesRole = r => matchesGroup(r) && (!role || r.key === role);
   const relevant = roles.filter(matchesRole);
   const scope = profiles.filter(p => (!role && !group) || p.roles.some(matchesRole));
   const areas = unique([...relevant.map(r => r.area), ...(!group && !role ? profiles.map(p => p.location) : [])]);
@@ -47,7 +49,6 @@ function filterDirectory(profiles, params) {
     area: areas,
     subject: unique(relevant.map(r => r.subject)),
     expertise: unique(scope.flatMap(p => p.expertise)),
-    status: Object.entries(statusLabels).filter(([id]) => relevant.some(r => r.status === id)),
     year: [...years].sort((a, b) => b - a).map(String),
   };
   const results = [];
@@ -68,7 +69,7 @@ function filterDirectory(profiles, params) {
     results.push({ person: p, matching });
   }
   results.sort((a, b) => a.person.name.localeCompare(b.person.name, 'el') || a.person.id - b.person.id);
-  return { results, filters };
+  return { results, filters, selectedRole: role };
 }
 
 module.exports = { filterDirectory };
