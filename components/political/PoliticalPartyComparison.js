@@ -38,6 +38,8 @@ function PartyLogo({ party }) {
 
 export default function PoliticalPartyComparison({ parties }) {
   const tCommon = useTranslations('common');
+  const t = useTranslations('organizations');
+  const [claimSlug, setClaimSlug] = useState('');
   const format = useFormatter();
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -97,7 +99,21 @@ export default function PoliticalPartyComparison({ parties }) {
           </label>
         </div>
 
-        <p aria-live="polite" className="text-sm text-gray-600">Κόμματα: <strong>{filteredParties.length}</strong></p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <p aria-live="polite" className="text-sm text-gray-600">Κόμματα: <strong>{filteredParties.length}</strong></p>
+          <details className="min-w-0 max-w-xl rounded-xl bg-ivory px-4 py-2 text-sm sm:ml-auto">
+            <summary className="cursor-pointer font-semibold text-blue-700">{t('party_claim')}</summary>
+            <p className="my-3 leading-relaxed text-stone-700">{t('party_intro')}</p>
+            <div className="flex flex-wrap gap-2 pb-2">
+              <select aria-label={t('party_select')} value={claimSlug} onChange={event => setClaimSlug(event.target.value)}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2">
+                <option value="">{t('party_select')}</option>
+                {parties.map(party => <option key={party.id} value={party.slug}>{party.name}</option>)}
+              </select>
+              {claimSlug && <Link className="btn-primary" href={`/organizations/${claimSlug}/claim`}>{t('party_start')}</Link>}
+            </div>
+          </details>
+        </div>
       </section>
       {filteredParties.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-gray-600">Δεν βρέθηκαν κόμματα με αυτά τα φίλτρα.</p> :
         <section aria-label="Κάρτες κομμάτων" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

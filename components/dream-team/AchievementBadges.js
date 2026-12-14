@@ -29,7 +29,7 @@ export const ACHIEVEMENT_BADGES = [
     id: 'full_cabinet',
     label: 'Πλήρες Υπουργικό',
     emoji: '🏛️',
-    description: 'Συμπληρώσατε και τις 22 θέσεις',
+    description: 'Συμπληρώσατε όλες τις θέσεις',
     condition: (stats) => stats.hasFullCabinet,
   },
   {

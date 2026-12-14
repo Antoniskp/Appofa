@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getFormationProgress } from '@/lib/utils/formationProgress';
 import Image from 'next/image';
 import { UserCircleIcon, HeartIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolid } from '@heroicons/react/24/solid';
@@ -59,7 +60,7 @@ export default function FormationOfTheWeek({ onLike, onCompare }) {
   const topPicks = TOP_SLUGS
     .map((slug) => picks.find((p) => p.positionSlug === slug))
     .filter(Boolean);
-  const filledCount = picks.filter((p) => p.candidateUserId || p.personName).length;
+  const { filledCount, total } = getFormationProgress(picks);
 
   const handleLike = (e) => {
     e.stopPropagation();
@@ -118,7 +119,7 @@ export default function FormationOfTheWeek({ onLike, onCompare }) {
                   <span className="font-semibold text-gray-700">{formation.likeCount || 0}</span> likes
                 </span>
                 <span>
-                  🏛️ <span className="font-semibold text-gray-700">{filledCount}</span>/22 θέσεις
+                  🏛️ <span className="font-semibold text-gray-700">{filledCount}</span>/{total} θέσεις
                 </span>
               </div>
 

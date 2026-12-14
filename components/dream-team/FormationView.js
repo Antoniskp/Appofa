@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { UserCircleIcon, ArrowLeftIcon, ShareIcon, HeartIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolid } from '@heroicons/react/24/solid';
 import positionsData from '@/config/governmentPositions.json';
+import { getFormationProgress } from '@/lib/utils/formationProgress';
 import ShareModal from './ShareModal';
 
 const FORMATION_CATEGORIES = [
@@ -80,7 +81,7 @@ export default function FormationView({ formation, onBack, showToast, onLike, on
   picks.forEach((p) => {
     picksMap[p.positionSlug || p.slug] = p;
   });
-  const filledCount = picks.filter((p) => p.candidateUserId || p.personName).length;
+  const { filledCount, total, percentage } = getFormationProgress(picks);
 
   return (
     <div className="space-y-6">
@@ -172,13 +173,13 @@ export default function FormationView({ formation, onBack, showToast, onLike, on
         {/* Progress */}
         <div className="mt-4">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs text-gray-500">{filledCount}/{ALL_POSITIONS.length} θέσεις</span>
-            <span className="text-xs text-gray-400">{Math.round((filledCount / ALL_POSITIONS.length) * 100)}%</span>
+            <span className="text-xs text-gray-500">{filledCount}/{total} θέσεις</span>
+            <span className="text-xs text-gray-400">{Math.round(percentage)}%</span>
           </div>
           <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className="h-full bg-blue-500 rounded-full"
-              style={{ width: `${(filledCount / ALL_POSITIONS.length) * 100}%` }}
+              style={{ width: `${percentage}%` }}
             />
           </div>
         </div>

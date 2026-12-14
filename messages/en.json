@@ -1,4 +1,149 @@
 {
+  "platformGuide": {
+    "guide": "Platform guide",
+    "title": "How Appofasi works",
+    "intro": "Find out what’s happening, propose solutions and take part in decisions that affect your area.",
+    "polls": "Browse polls",
+    "suggest": "Submit a proposal",
+    "area": "Explore your area",
+    "journey": "Five steps to getting involved",
+    "steps": {
+      "read": "Read the news",
+      "propose": "Propose",
+      "discuss": "Discuss",
+      "vote": "Vote",
+      "follow": "Follow progress"
+    },
+    "search": "What do you want to learn?",
+    "clear": "Clear search",
+    "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
+    "empty": "Try a different search term",
+    "showAll": "Show all sections",
+    "sectionsLabel": "Sections",
+    "sections": {
+      "start": "Getting started",
+      "participate": "Participation",
+      "discover": "Explore the platform",
+      "team": "Join the team",
+      "trust": "Transparency and trust",
+      "developers": "For developers",
+      "help": "Rules and support"
+    },
+    "pages": {
+      "instructions": {
+        "title": "User guide",
+        "description": "Create an account and learn the basics."
+      },
+      "install": {
+        "title": "Install on your phone",
+        "description": "Add Appofasi to your home screen."
+      },
+      "faq": {
+        "title": "Frequently asked questions",
+        "description": "Get answers about your account and participation."
+      },
+      "voting": {
+        "title": "Voting and privacy",
+        "description": "Learn who can vote and what hiding your name means."
+      },
+      "ideas": {
+        "title": "Proposals and discussion",
+        "description": "Explore community ideas and join the conversation."
+      },
+      "badges": {
+        "title": "Badges and achievements",
+        "description": "See how taking part earns you badges."
+      },
+      "features": {
+        "title": "Features",
+        "description": "See what you can do on Appofasi."
+      },
+      "modules": {
+        "title": "Site directory",
+        "description": "Find the pages and tools you need."
+      },
+      "flows": {
+        "title": "Step-by-step guides",
+        "description": "From signing up to publishing an article."
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "description": "Compare what each account role can do."
+      },
+      "objects": {
+        "title": "Content and connections",
+        "description": "How articles, people, polls and places fit together."
+      },
+      "map": {
+        "title": "Interactive map",
+        "description": "Explore local issues and polls by area."
+      },
+      "contribute": {
+        "title": "Ways to contribute",
+        "description": "Find out how you can help the community."
+      },
+      "moderate": {
+        "title": "Become a moderator",
+        "description": "Learn what it takes to moderate a local community."
+      },
+      "report": {
+        "title": "Journalists and editors",
+        "description": "Read the guidelines and learn how to apply."
+      },
+      "about": {
+        "title": "About us",
+        "description": "Meet the team behind Appofasi."
+      },
+      "mission": {
+        "title": "Our mission",
+        "description": "Learn what we aim to change through participation."
+      },
+      "transparency": {
+        "title": "Transparency policy",
+        "description": "Read our commitments to openness."
+      },
+      "responsibilities": {
+        "title": "Responsibilities",
+        "description": "See who makes decisions and who is accountable."
+      },
+      "security": {
+        "title": "Security",
+        "description": "How we protect your account and data."
+      },
+      "cost": {
+        "title": "Costs and hours",
+        "description": "See estimates for development and maintenance."
+      },
+      "technology": {
+        "title": "Technologies",
+        "description": "Discover the tools and libraries behind the app."
+      },
+      "github": {
+        "title": "GitHub files",
+        "description": "Find code for categories, colours and translations."
+      },
+      "releases": {
+        "title": "Release guidelines",
+        "description": "How we test and deploy code changes."
+      },
+      "rules": {
+        "title": "Community rules",
+        "description": "Read the guidelines for posts and comments."
+      },
+      "privacy": {
+        "title": "Privacy policy",
+        "description": "Learn how we handle your personal data."
+      },
+      "terms": {
+        "title": "Terms of use",
+        "description": "Read the terms for using the platform."
+      },
+      "contact": {
+        "title": "Contact us",
+        "description": "Ask a question or get help from the team."
+      }
+    }
+  },
   "tiktokCreators": {
     "title": "TikTok creators",
     "liveMap": "Live map",
@@ -1907,6 +2052,38 @@
   "organizations": {
     "tab_positions": "Positions & proposals",
     "profile_people": "People",
+    "party_claim": "Represent this party?",
+    "party_select": "Choose a party",
+    "party_start": "Start request",
+    "party_revoke": "Revoke publishing access",
+    "party_revoke_confirm": "Revoke party publishing access for @{user}? Membership will remain active.",
+    "party_revoked": "Publishing access revoked.",
+    "party_intro": "Manage the profile for free, publish official policies and introduce your proposed cabinet. Provide your role, official email and evidence of your mandate. A reviewer will verify your authority with the party.",
+    "party_review_confirm": "Have you independently confirmed this person’s authority through a known official contact for {party}? Approval grants publishing access.",
+    "party_rejected": "Your request was declined. You can apply again with additional evidence.",
+    "party_approved": "You are authorised to publish on behalf of this party.",
+    "tab_dashboard": "Manage party",
+    "party_details": "Public party details",
+    "party_save": "Save public details",
+    "party_feedback": "Suggest an improvement to Appofa",
+    "tab_cabinet": "Proposed government",
+    "cabinet_hint": "The party proposes these names for Greece’s next government. A proposal does not imply acceptance or appointment.",
+    "cabinet_loading": "Loading proposed government…",
+    "cabinet_empty": "The party has not published a proposed government yet.",
+    "cabinet_unavailable": "The list of ministries is unavailable.",
+    "cabinet_edit": "Edit proposed government",
+    "cabinet_resume": "Continue private draft",
+    "cabinet_count": "{count} of {total} offices with a proposal",
+    "cabinet_date": "Published by the party on {date}",
+    "cabinet_draft": "Only approved representatives can see drafts. Leave unannounced offices blank.",
+    "cabinet_name": "Full name",
+    "cabinet_vacant": "Not announced",
+    "cabinet_confirm": "Publish this proposed government with {count} names? It will replace the current public list.",
+    "cabinet_save": "Save draft",
+    "cabinet_publish": "Publish proposal",
+    "cabinet_saved": "Draft saved privately. The public view is unchanged.",
+    "cabinet_published": "Proposed government published.",
+    "cabinet_conflict": "Another representative saved changes. Copy your edits and reload the page.",
     "profile_positions": "Positions",
     "profile_more": "More",
     "profile_membership": "Membership",
@@ -2438,7 +2615,8 @@
     "instructions_page_061": "Δημιουργία και επεξεργασία δικών τους άρθρων",
     "instructions_page_062": "Συμμετοχή σε ψηφοφορίες",
     "instructions_page_063": "Διαχείριση σχολίων και αλληλεπιδράσεων (moderation)",
-    "instructions_page_064": "\n                Σημείωση: Οι Moderators δεν μπορούν να διαγράψουν άρθρα άλλων χρηστών.\n              ",
+    "moderatorArticleEdit": "Edit other users’ articles in areas they moderate",
+    "instructions_page_064": "Only for articles linked to their assigned area or one of its subareas.",
     "instructions_page_065": "✏️",
     "instructions_page_066": "Editor (Συντάκτης)",
     "instructions_page_067": "Δημιουργία και επεξεργασία άρθρων.",

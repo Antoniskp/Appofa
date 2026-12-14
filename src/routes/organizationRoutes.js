@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const organizationController = require('../controllers/organizationController');
+const cabinet = require('../controllers/partyCabinetController');
 const authMiddleware = require('../middleware/auth');
 const optionalAuthMiddleware = require('../middleware/optionalAuth');
 const csrfProtection = require('../middleware/csrfProtection');
@@ -13,6 +14,9 @@ router.get('/claims', apiLimiter, authMiddleware, checkRole('admin', 'moderator'
 router.post('/claims/:claimId/approve', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.approveClaim);
 router.post('/claims/:claimId/reject', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.rejectClaim);
 router.get('/:id/members/pending', apiLimiter, authMiddleware, organizationController.getPendingMembers);
+router.get('/:id/cabinet', apiLimiter, optionalAuthMiddleware, cabinet.read);
+router.put('/:id/cabinet', apiLimiter, authMiddleware, csrfProtection, cabinet.save);
+router.delete('/:id/representatives/:userId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.revokeRepresentative);
 router.get('/:id/members', optionalAuthMiddleware, apiLimiter, organizationController.getMembers);
 router.get('/:id/polls', optionalAuthMiddleware, apiLimiter, organizationController.getOrgPolls);
 router.post('/:id/polls', apiLimiter, authMiddleware, csrfProtection, organizationController.createOrgPoll);

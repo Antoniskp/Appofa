@@ -9,6 +9,7 @@ const {
   OrganizationClaimRequest,
   OrganizationAnalytics,
   OrganizationRole,
+  GovernmentPosition,
   PollOption,
   Notification,
 } = require('../src/models');
@@ -302,6 +303,89 @@ describe('Organizations API', () => {
     expect(filteredList.status).toBe(200);
     const ids = filteredList.body.data.organizations.map((organization) => organization.id);
     expect(ids).toContain(partyId);
+  });
+
+  it('separates party authority from membership, protects drafts and revokes publishing on demotion', async () => {
+    const party = await Organization.create({
+      name: 'Cabinet party', slug: 'cabinet-party', type: 'party', createdByUserId: adminUser.id, isVerified: true,
+    });
+    const base = '/api/organizations/' + party.id;
+    const cabinet = base + '/cabinet';
+    const manager = withCsrf(viewerUser.id, viewerToken, 'csrf-party-rep');
+    const reviewer = withCsrf(adminUser.id, adminToken, 'csrf-party-reviewer');
+    const other = withCsrf(secondViewerUser.id, secondViewerToken, 'csrf-party-other');
+    await OrganizationMember.create({ organizationId: party.id, userId: viewerUser.id, role: 'admin' });
+    const details = { description: 'Our policies', website: 'https://example.org/programme' };
+    await request(app).put(base).set(manager).send(details).expect(403);
+    await request(app).get(cabinet + '?edit=true').set(manager).expect(403);
+    const proof = { supportingStatement: 'I am mandated by the party leadership to represent this party.' };
+    await request(app).post(base + '/claim').set(manager).send(proof).expect(400);
+    const claim = await request(app).post(base + '/claim').set(manager)
+      .send({ ...proof, roleTitle: 'Secretary', contactEmail: 'info@example.org' }).expect(201);
+    const approve = '/api/organizations/claims/' + claim.body.data.claim.id + '/approve';
+    await request(app).post(approve).set(reviewer).send({}).expect(403);
+    await request(app).post(approve).set(reviewer).send({ authorityConfirmed: true }).expect(200);
+    const profile = await request(app).get('/api/organizations/' + party.slug).set(manager).expect(200);
+    expect(profile.body.data.organization.partyAccess).toEqual({ representative: true, claimStatus: 'approved' });
+    await request(app).put(base).set(manager).send({ name: 'Another party' }).expect(403);
+    await request(app).put(base).set(manager).send({ website: 'javascript:bad()' }).expect(400);
+    await request(app).put(base).set(manager).send(details).expect(200);
+    await request(app).post(base + '/roles').set(manager).send({ title: 'Party secretary', userId: viewerUser.id }).expect(201);
+    await GovernmentPosition.create({ slug: 'test-ministry', title: 'Test ministry', positionTypeKey: 'minister', countryCode: 'GR' });
+    const pick = { slug: 'test-ministry', name: 'Proposed minister' };
+    const draft = { picks: [pick], baseId: null, publish: false };
+    await request(app).put(cabinet).set(other).send(draft).expect(403);
+    await request(app).put(cabinet).set(reviewer).send(draft).expect(403);
+    await request(app).put(cabinet).set(manager).send({ ...draft, picks: [{ ...pick, slug: 'unknown' }] }).expect(400);
+    const saved = await request(app).put(cabinet).set(manager).send(draft).expect(200);
+    expect((await request(app).get(cabinet)).body.data.published).toBeNull();
+    await request(app).get(cabinet + '?edit=true').set(other).expect(403);
+    await request(app).put(cabinet).set(manager).send(draft).expect(409);
+    const published = await request(app).put(cabinet).set(manager)
+      .send({ ...draft, publish: true, baseId: saved.body.data.id }).expect(200);
+    await request(app).put(cabinet).set(manager).send({
+      baseId: published.body.data.id, picks: [{ ...pick, name: 'Private replacement' }], publish: false,
+    }).expect(200);
+    const visible = await request(app).get(cabinet).expect(200);
+    expect(visible.body.data.published.picks).toEqual([pick]);
+    expect(visible.body.data.current).toBeUndefined();
+    expect(visible.body.data.published.authorId).toBeUndefined();
+    const privateView = await request(app).get(cabinet + '?edit=true').set(manager).expect(200);
+    expect(privateView.body.data.current.picks[0].name).toBe('Private replacement');
+    for (const role of ['member', 'admin']) {
+      await request(app).patch(base + '/members/' + viewerUser.id + '/role').set(reviewer).send({ role }).expect(200);
+      await request(app).get(cabinet + '?edit=true').set(manager).expect(403);
+    }
+    await party.update({ isPublic: false });
+    await request(app).get(cabinet).expect(404);
+  });
+
+  it('requires an independent reviewer and lets staff revoke an owner mandate without deleting the membership', async () => {
+    const party = await Organization.create({
+      name: 'Owner party', slug: 'owner-party', type: 'party', createdByUserId: viewerUser.id,
+    });
+    const base = '/api/organizations/' + party.id;
+    const owner = withCsrf(viewerUser.id, viewerToken, 'csrf-party-owner');
+    const reviewer = withCsrf(adminUser.id, adminToken, 'csrf-party-admin');
+    await OrganizationMember.create({ organizationId: party.id, userId: viewerUser.id, role: 'owner' });
+    const proof = { roleTitle: 'President', contactEmail: 'info@example.org', supportingStatement: 'I am mandated to represent this party.' };
+    const self = await request(app).post(base + '/claim').set(reviewer).send(proof).expect(201);
+    await request(app).post('/api/organizations/claims/' + self.body.data.claim.id + '/approve')
+      .set(reviewer).send({ authorityConfirmed: true }).expect(403);
+    const claim = await request(app).post(base + '/claim').set(owner).send(proof).expect(201);
+    await request(app).post('/api/organizations/claims/' + claim.body.data.claim.id + '/approve')
+      .set(reviewer).send({ authorityConfirmed: true }).expect(200);
+    await request(app).get(base + '/cabinet?edit=true').set(owner).expect(200);
+    const staffList = await request(app).get(base + '/members').set(reviewer).expect(200);
+    expect(staffList.body.data.members[0].partyRepresentative).toBe(true);
+    const publicList = await request(app).get(base + '/members').expect(200);
+    expect(publicList.body.data.members[0].partyClaimId).toBeUndefined();
+    const revoke = base + '/representatives/' + viewerUser.id;
+    await request(app).delete(revoke).set(owner).expect(403);
+    await request(app).delete(revoke).set(reviewer).expect(200);
+    await request(app).get(base + '/cabinet?edit=true').set(owner).expect(403);
+    expect(await OrganizationMember.findOne({ where: { organizationId: party.id, userId: viewerUser.id } }))
+      .toMatchObject({ role: 'owner', status: 'active', partyClaimId: null });
   });
 
   it('supports organization claim submission, approval, and rejection', async () => {

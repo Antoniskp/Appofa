@@ -7,6 +7,7 @@ import { dreamTeamAPI } from '@/lib/api/dreamTeamAPI.js';
 import PersonSearch from './PersonSearch';
 import ShareModal from './ShareModal';
 import positionsData from '@/config/governmentPositions.json';
+import { getFormationProgress } from '@/lib/utils/formationProgress';
 
 const FORMATION_CATEGORIES = [
   { id: 'serious', label: 'Σοβαρή', emoji: '🎯', color: 'bg-blue-100 text-blue-700' },
@@ -23,7 +24,6 @@ const MINISTER_CATEGORIES = [
 ];
 
 const ALL_POSITIONS = positionsData.positions;
-const TOTAL = ALL_POSITIONS.length;
 
 const TOP_POSITIONS = ALL_POSITIONS.filter(
   (p) => p.positionTypeKey !== 'minister',
@@ -90,9 +90,7 @@ export default function FormationBuilder({ formation, onSave, onBack, showToast,
 
   const [saving, setSaving] = useState(false);
 
-  const filledCount = Object.values(picks).filter(
-    (p) => p && (p.candidateUserId || p.personName),
-  ).length;
+  const { filledCount, total, percentage, isComplete } = getFormationProgress(Object.values(picks));
 
   const handlePickSelect = useCallback((slug, person) => {
     if (!person) {
@@ -426,16 +424,16 @@ export default function FormationBuilder({ formation, onSave, onBack, showToast,
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <div className="mb-3">
           <p className="text-sm font-semibold text-gray-800">
-            {filledCount}/{TOTAL} θέσεις συμπληρώθηκαν
+            {filledCount}/{total} θέσεις συμπληρώθηκαν
           </p>
           <p className="text-xs text-gray-400 mt-0.5">
-            {TOTAL - filledCount === 0 ? '🎉 Η σύνθεση είναι πλήρης!' : `${TOTAL - filledCount} θέσεις απομένουν`}
+            {isComplete ? '🎉 Η σύνθεση είναι πλήρης!' : `${total - filledCount} θέσεις απομένουν`}
           </p>
         </div>
         <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
           <div
             className="h-full bg-blue-500 rounded-full transition-all"
-            style={{ width: `${(filledCount / TOTAL) * 100}%` }}
+            style={{ width: `${percentage}%` }}
           />
         </div>
       </div>

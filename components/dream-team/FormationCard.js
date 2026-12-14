@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { UserCircleIcon, PencilIcon, TrashIcon, ShareIcon, HeartIcon, LockClosedIcon, GlobeAltIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolid } from '@heroicons/react/24/solid';
+import { getFormationProgress } from '@/lib/utils/formationProgress';
 import ShareModal from './ShareModal';
 
 export const FORMATION_CATEGORIES = [
@@ -11,8 +12,6 @@ export const FORMATION_CATEGORIES = [
   { id: 'fun', label: 'Αστεία', emoji: '😂', color: 'bg-amber-100 text-amber-700' },
   { id: 'custom', label: 'Προσαρμοσμένη', emoji: '🎨', color: 'bg-purple-100 text-purple-700' },
 ];
-
-const TOTAL_POSITIONS = 22;
 
 /**
  * FormationCard — preview card for a single formation.
@@ -36,7 +35,7 @@ export default function FormationCard({ formation, onEdit, onDelete, onLike, onC
 
   const category = FORMATION_CATEGORIES.find((c) => c.id === formation.category) || FORMATION_CATEGORIES[2];
   const picks = formation.picks || [];
-  const filledCount = picks.filter((p) => p.candidateUserId || p.personName).length;
+  const { filledCount, total, percentage } = getFormationProgress(picks);
 
   // Top 3 preview: PM, President, Speaker (by positionTypeKey)
   const topSlugs = ['prothypoyrgos', 'proedros-dimokratias', 'proedros-voulis'];
@@ -114,13 +113,13 @@ export default function FormationCard({ formation, onEdit, onDelete, onLike, onC
         {/* Progress */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs text-gray-500">{filledCount}/{TOTAL_POSITIONS} θέσεις</span>
-            <span className="text-xs text-gray-400">{Math.round((filledCount / TOTAL_POSITIONS) * 100)}%</span>
+            <span className="text-xs text-gray-500">{filledCount}/{total} θέσεις</span>
+            <span className="text-xs text-gray-400">{Math.round(percentage)}%</span>
           </div>
           <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className="h-full bg-blue-500 rounded-full transition-all"
-              style={{ width: `${(filledCount / TOTAL_POSITIONS) * 100}%` }}
+              style={{ width: `${percentage}%` }}
             />
           </div>
         </div>

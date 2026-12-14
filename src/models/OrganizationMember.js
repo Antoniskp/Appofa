@@ -33,6 +33,12 @@ const OrganizationMember = sequelize.define('OrganizationMember', {
     type: DataTypes.STRING(255),
     allowNull: true,
   },
+  partyClaimId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'OrganizationClaimRequests', key: 'id' },
+    onDelete: 'SET NULL',
+  },
   invitedByUserId: {
     type: DataTypes.INTEGER,
     allowNull: true,

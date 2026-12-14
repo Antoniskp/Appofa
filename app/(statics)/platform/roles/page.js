@@ -38,10 +38,10 @@ const tableRows = [
   { capability: 'Περιήγηση δημόσιου περιεχομένου', viewer: true,  editor: true,  moderator: true,  admin: true  },
   { capability: 'Ψηφοφορία σε δημοσκοπήσεις',      viewer: true,  editor: true,  moderator: true,  admin: true  },
   { capability: 'Αποθήκευση bookmarks',              viewer: true,  editor: true,  moderator: true,  admin: true  },
-  { capability: 'Δημιουργία personal/articles',      viewer: false, editor: true,  moderator: false, admin: true  },
-  { capability: 'Υποβολή news για έγκριση',          viewer: false, editor: true,  moderator: false, admin: true  },
-  { capability: 'Δημιουργία δημοσκοπήσεων',         viewer: false, editor: true,  moderator: false, admin: true  },
-  { capability: 'Διαχείριση ιδίου περιεχομένου',    viewer: false, editor: true,  moderator: false, admin: true  },
+  { capability: 'Δημιουργία άρθρου',                viewer: true,  editor: true,  moderator: true,  admin: true  },
+  { capability: 'Υποβολή είδησης για έγκριση',      viewer: true,  editor: true,  moderator: true,  admin: true  },
+  { capability: 'Δημιουργία ψηφοφορίας',            viewer: true,  editor: true,  moderator: true,  admin: true  },
+  { capability: 'Επεξεργασία και διαγραφή δικών μου άρθρων', viewer: true, editor: true, moderator: true, admin: true },
   { capability: 'Έγκριση / απόρριψη ειδήσεων',      viewer: false, editor: false, moderator: true,  admin: true  },
   { capability: 'Διαχείριση τοποθεσιών',            viewer: false, editor: false, moderator: true,  admin: true  },
   { capability: 'Πρόταση βελτίωσης σελίδας τοποθεσίας', viewer: true, editor: true, moderator: true, admin: true },
@@ -69,8 +69,10 @@ const roleCards = [
     },
     permissions: [
       'Περιήγηση & ανάγνωση όλου του δημόσιου περιεχομένου',
-      'Ψηφοφορία σε δημοσκοπήσεις',
-      'Αποθήκευση bookmarks',
+      'Δημιουργία, επεξεργασία και διαγραφή δικών σου άρθρων',
+      'Υποβολή ειδήσεων για έγκριση',
+      'Δημιουργία και συμμετοχή σε ψηφοφορίες',
+      'Αποθήκευση σελιδοδεικτών',
       'Σχολιασμός (εφόσον ενεργοποιηθεί)',
     ],
   },
@@ -89,10 +91,7 @@ const roleCards = [
     },
     permissions: [
       'Όλα τα δικαιώματα του Viewer',
-      'Δημιουργία personal & educational άρθρων',
-      'Υποβολή ειδήσεων για έγκριση από admin/moderator',
-      'Δημιουργία & διαχείριση δημοσκοπήσεων',
-      'Επεξεργασία / διαγραφή ιδίου περιεχομένου',
+      'Επεξεργασία άρθρων άλλων χρηστών',
     ],
   },
   {
@@ -110,6 +109,7 @@ const roleCards = [
     },
     permissions: [
       'Όλα τα δικαιώματα του Viewer',
+      'Επεξεργασία και διαγραφή άρθρων άλλων χρηστών στις περιοχές ευθύνης σου',
       'Έγκριση / απόρριψη ειδήσεων',
       'Διαχείριση τοποθεσιών',
       'Πρόσβαση στο admin dashboard (περιορισμένη)',
@@ -236,13 +236,9 @@ export default function RolesPage() {
             🗺️ Εύρος Εξουσίας Moderator
           </h2>
           <p className="text-gray-700 text-sm leading-relaxed">
-            Ο ρόλος <strong>Moderator</strong> ανατίθεται ανά τοποθεσία μέσω του πίνακα{' '}
-            <code className="bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded text-xs font-mono">UserLocationRole</code>.
-            Κάθε moderator έχει εξουσία ακριβώς στην τοποθεσία για την οποία ανατέθηκε — δεν
-            κληρονομεί δικαιώματα σε παιδικές τοποθεσίες. Η ανάθεση γίνεται μόνο αν η τοποθεσία
-            είναι πρόγονος ή ίδια με το{' '}
-            <code className="bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded text-xs font-mono">homeLocationId</code>{' '}
-            του χρήστη.
+            Ο ρόλος του συντονιστή ανατίθεται ανά τοποθεσία. Ο συντονιστής μπορεί να
+            επεξεργάζεται και να διαγράφει άρθρα άλλων χρηστών μόνο όταν αυτά συνδέονται
+            με την περιοχή που του έχει ανατεθεί ή με υποπεριοχές της.
           </p>
         </div>
       </section>

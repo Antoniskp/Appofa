@@ -45,6 +45,33 @@ describe('party membership', () => {
     expect(container.querySelector('a[href^="/positions?"]')).not.toBeNull();
   });
 
+  test('the directory opens the correct representative form while the profile offers a separate membership action', async () => {
+    await act(async () => root.render(createElement(Comparison, { parties: [mockParty] })));
+    const select = container.querySelector('select[aria-label="party_select"]');
+    await act(async () => {
+      select.value = mockParty.slug;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(container.querySelector('details a').getAttribute('href')).toBe('/organizations/test-party/claim');
+  });
+
+  test('approved representatives can open the management dashboard and find feedback and cabinet tools', async () => {
+    mockUser = { id: 2 };
+    mockParty.partyAccess = { representative: true, claimStatus: 'approved' };
+    try {
+      const params = Promise.resolve({ slug: mockParty.slug });
+      await act(async () => root.render(createElement(Profile, { params })));
+      container.querySelector('#organization-sections').scrollIntoView = jest.fn();
+      expect(container.querySelector('a[href$="/claim"]')).toBeNull();
+      await act(async () => Array.from(container.querySelectorAll('header button')).find(el => el.textContent === 'tab_dashboard').click());
+      expect(container.querySelector('textarea[name="description"]').value).toBe(mockParty.description);
+      expect(container.querySelector('a[href="/feedback"]')).not.toBeNull();
+      expect(container.querySelector('section').textContent).toContain('tab_cabinet');
+    } finally {
+      delete mockParty.partyAccess;
+    }
+  });
+
   test.each([[null, 'login_to_manage_membership'], [{ id: 2 }, 'join']])(
     'the profile shortcut opens the membership controls for %j',
     async (user, action) => {

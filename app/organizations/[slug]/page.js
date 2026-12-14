@@ -27,6 +27,8 @@ import SuggestionCard from '@/components/SuggestionCard';
 import SearchInput from '@/components/ui/SearchInput';
 import { positionAPI } from '@/lib/api/positions';
 import PositionsPanel from '@/components/positions/PositionsPanel';
+import PartyDashboard from '@/components/organization/PartyDashboard';
+import PartyCabinet from '@/components/organization/PartyCabinet';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
 const BASE_TABS = ['tab_roles', 'tab_positions', 'tab_info', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
@@ -88,7 +90,7 @@ export default function OrganizationProfilePage({ params }) {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => BASE_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tab_roles');
+  const [selectedTab, setActiveTab] = useState(() => searchParams.get('tab') || 'tab_roles');
   const [actionLoading, setActionLoading] = useState(false);
   const [memberActionError, setMemberActionError] = useState('');
   const [memberActionSuccess, setMemberActionSuccess] = useState('');
@@ -127,12 +129,12 @@ export default function OrganizationProfilePage({ params }) {
   const [roleActionSuccess, setRoleActionSuccess] = useState('');
   const [showHistoricalRoles, setShowHistoricalRoles] = useState(false);
 
-  const { data: organization, loading, error } = useAsyncData(
+  const { data: organization, loading, error, setData: setOrganization, refetch: refetchOrganization } = useAsyncData(
     async () => {
       const res = await organizationAPI.getBySlug(slug);
       return res?.data?.organization || null;
     },
-    [slug],
+    [slug, user?.id],
     { initialData: null }
   );
 
@@ -149,7 +151,7 @@ export default function OrganizationProfilePage({ params }) {
       const res = await organizationAPI.getMembers(organization.id);
       return { members: res?.data?.members || [] };
     },
-    [organization?.id],
+    [organization?.id, user?.id],
     { initialData: { members: [] } }
   );
 
@@ -189,13 +191,16 @@ export default function OrganizationProfilePage({ params }) {
     return members.find((member) => member.userId === user.id) || null;
   }, [members, user?.id]);
 
+  const party = organization?.type === 'party';
+  const representative = Boolean(user && party && organization.partyAccess?.representative);
   const canManageMembers = useMemo(() => {
     if (!user) return false;
     if (['admin', 'moderator'].includes(user.role)) return true;
+    if (party) return representative;
     return members.some(
       (member) => member.userId === user.id && member.status === 'active' && ['owner', 'admin'].includes(member.role)
     );
-  }, [members, user]);
+  }, [members, user, party, representative]);
   const isActiveMember = myMembership?.status === 'active';
 
   const { data: pendingData, loading: pendingLoading, refetch: refetchPending } = useAsyncData(
@@ -260,11 +265,15 @@ export default function OrganizationProfilePage({ params }) {
   const canSeeAnalytics = canManageMembers;
   const tabs = useMemo(
     () => {
-      const tabKeys = supportsOfficialPosts ? [...BASE_TABS, ...OFFICIAL_POST_TABS] : BASE_TABS;
+      const tabKeys = [...BASE_TABS];
+      if (supportsOfficialPosts) tabKeys.push(...OFFICIAL_POST_TABS);
+      if (party && organization.isPublic) tabKeys.push('tab_cabinet');
+      if (representative) tabKeys.push('tab_dashboard');
       return tabKeys.filter((tab) => tab !== 'tab_analytics' || canSeeAnalytics);
     },
-    [canSeeAnalytics, supportsOfficialPosts]
+    [canSeeAnalytics, supportsOfficialPosts, party, organization?.isPublic, representative]
   );
+  const activeTab = tabs.includes(selectedTab) ? selectedTab : 'tab_roles';
   const canCreateOfficialPosts = canManageMembers;
 
   const {
@@ -332,24 +341,12 @@ export default function OrganizationProfilePage({ params }) {
     });
   }, [members]);
 
-  useEffect(() => {
-    if (!supportsOfficialPosts && activeTab === 'tab_official_posts') {
-      setActiveTab('tab_info');
-    }
-  }, [activeTab, supportsOfficialPosts]);
-
-  useEffect(() => {
-    if (!canSeeAnalytics && activeTab === 'tab_analytics') {
-      setActiveTab('tab_info');
-    }
-  }, [activeTab, canSeeAnalytics]);
-
   const roleLabel = (role) => t(`role_${role}`);
   const statusLabel = (status) => t(`status_${status}`);
   const canEdit = user && ['admin', 'moderator'].includes(user.role);
   const canLeave = myMembership?.status === 'active' && myMembership?.role !== 'owner';
-  const canClaimOrganization = Boolean(user) && !canManageMembers;
-  const claimSubmitted = searchParams.get('claim') === 'submitted';
+  const claimSubmitted = party ? organization.partyAccess?.claimStatus === 'pending' : searchParams.get('claim') === 'submitted';
+  const canClaimOrganization = party ? !representative && !claimSubmitted : Boolean(user) && !canManageMembers;
   const hasMapPin = organization?.latitude != null && organization?.longitude != null;
   const activeMemberCount = members.filter((member) => member.status === 'active').length;
   const [summaryVersion, refreshSummary] = useState(0);
@@ -380,7 +377,7 @@ export default function OrganizationProfilePage({ params }) {
     try {
       await action();
       setMemberActionSuccess(successMessage);
-      await Promise.all([refetchMembers(), refetchPending()]);
+      await Promise.all([refetchMembers(), refetchPending(), party && refetchOrganization()]);
     } catch (actionError) {
       setMemberActionError(actionError?.message || t('member_action_failed'));
     } finally {
@@ -689,8 +686,15 @@ export default function OrganizationProfilePage({ params }) {
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             {contentActionError && <AlertMessage message={contentActionError} />}
             {contentActionSuccess && <AlertMessage tone="success" message={contentActionSuccess} />}
-            {!['tab_roles', 'tab_positions', 'tab_info'].includes(activeTab) && (
+            {!['tab_roles', 'tab_positions', 'tab_info', 'tab_cabinet', 'tab_dashboard'].includes(activeTab) && (
               <h2 className="mb-4 text-xl font-semibold">{t(activeTab)}</h2>
+            )}
+            {activeTab === 'tab_dashboard' && (
+              <PartyDashboard organization={organization} openSection={openSection}
+                onSaved={updated => setOrganization(previous => ({ ...previous, ...updated }))} />
+            )}
+            {activeTab === 'tab_cabinet' && (
+              <PartyCabinet key={organization.id + '-' + representative} organizationId={organization.id} canEdit={representative} />
             )}
             {activeTab === 'tab_positions' && stats && (
               <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-600">
@@ -1124,6 +1128,16 @@ export default function OrganizationProfilePage({ params }) {
                           </div>
                         </div>
 
+                        {party && canEdit && member.partyRepresentative && (
+                          <button type="button" className="btn-secondary text-xs text-red-700" disabled={actionLoading}
+                            onClick={() => {
+                              if (window.confirm(t('party_revoke_confirm', { user: member.user.username }))) {
+                                runMemberAction(() => organizationAPI.revokeRepresentative(organization.id, member.userId), t('party_revoked'));
+                              }
+                            }}>
+                            {t('party_revoke')}
+                          </button>
+                        )}
                         {canManageMembers && member.role !== 'owner' && (
                           <div className="flex flex-wrap items-center gap-2">
                             {member.status === 'pending' && (

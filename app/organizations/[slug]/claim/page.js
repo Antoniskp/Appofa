@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import OrgAvatar from '@/components/organization/OrgAvatar';
 import { useRouter } from 'next/navigation';
@@ -31,14 +31,14 @@ export default function ClaimOrganizationPage({ params }) {
       const res = await organizationAPI.getBySlug(slug);
       return res?.data?.organization || null;
     },
-    [slug],
+    [slug, user?.id],
     { initialData: null }
   );
 
-  if (!authLoading && !user) {
-    router.replace(`/login?redirect=/organizations/${slug}/claim`);
-    return null;
-  }
+  useEffect(() => {
+    if (!authLoading && !user) router.replace(`/login?next=${encodeURIComponent('/organizations/' + slug + '/claim')}`);
+  }, [authLoading, user, router, slug]);
+  if (!authLoading && !user) return null;
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -84,6 +84,9 @@ export default function ClaimOrganizationPage({ params }) {
     );
   }
 
+  const party = organization.type === 'party';
+  const pending = organization.partyAccess?.claimStatus === 'pending';
+  const representative = organization.partyAccess?.representative;
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="app-container mx-auto max-w-2xl">
@@ -92,8 +95,8 @@ export default function ClaimOrganizationPage({ params }) {
         </Link>
 
         <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-bold text-gray-900">{t('claim_title')}</h1>
-          <p className="mt-1 text-sm text-gray-600">{t('claim_subtitle')}</p>
+          <h1 className="text-xl font-bold text-gray-900">{t(party ? 'party_claim' : 'claim_title')}</h1>
+          <p className="mt-1 text-sm text-gray-600">{t(party ? 'party_intro' : 'claim_subtitle')}</p>
 
           <div className="mt-5 flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
             <OrgAvatar org={organization} size="h-12 w-12" fallback={
@@ -107,13 +110,16 @@ export default function ClaimOrganizationPage({ params }) {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {pending || representative ? (
+            <p role="status" className="mt-4">{t(representative ? 'party_approved' : 'claim_submitted_notice')}</p>
+          ) : <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium text-gray-700">
                 {t('claim_role_title')}
                 <input
                   type="text"
                   value={form.roleTitle}
+                  required={party}
                   onChange={(event) => updateField('roleTitle', event.target.value)}
                   placeholder={t('claim_role_placeholder')}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -125,6 +131,8 @@ export default function ClaimOrganizationPage({ params }) {
                 <input
                   type="email"
                   value={form.contactEmail}
+                  required={party}
+                  maxLength={255}
                   onChange={(event) => updateField('contactEmail', event.target.value)}
                   placeholder="name@example.org"
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -164,7 +172,7 @@ export default function ClaimOrganizationPage({ params }) {
             >
               {submitting ? t('claim_submitting') : t('claim_submit')}
             </button>
-          </form>
+          </form>}
         </div>
       </div>
     </div>

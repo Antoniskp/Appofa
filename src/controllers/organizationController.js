@@ -18,8 +18,8 @@ const {
 const organizationService = require('../services/organizationService');
 const pollAttachments = require('../services/pollAttachmentService');
 const { notifyOrgInvite, notifyOrgJoinApproved, notifyOrgMemberRemoved } = require('../services/notificationService');
-const { normalizeRequiredText, normalizeEnum, normalizeOptionalText } = require('../utils/validators');
-const { isActiveMember, isOrgAdmin } = require('../utils/organizationUtils');
+const { normalizeRequiredText, normalizeEnum, normalizeOptionalText, normalizeEmail, normalizePublicHttpUrl } = require('../utils/validators');
+const { isActiveMember, isOrgAdmin, isRepresentative } = require('../utils/organizationUtils');
 const { shouldHideSuggestionAuthor } = require('../utils/suggestionAuthorVisibility');
 const { randomUUID } = require('crypto');
 const organizationContentConfig = require('../../config/organizationContent.json');
@@ -377,6 +377,17 @@ const organizationController = {
         return res.status(404).json({ success: false, message: 'Organization not found.' });
       }
 
+      if (organization.type === 'party' && req.user) {
+        res.set('Cache-Control', 'private, no-store');
+        const [representative, claim] = await Promise.all([
+          isRepresentative(organization, req.user.id),
+          OrganizationClaimRequest.findOne({
+            where: { organizationId: organization.id, userId: req.user.id },
+            attributes: ['status'], order: [['id', 'DESC']],
+          }),
+        ]);
+        organization.setDataValue('partyAccess', { representative, claimStatus: claim?.status || null });
+      }
       return res.status(200).json({ success: true, data: { organization } });
     } catch (error) {
       console.error('organizationController.getOrganizationBySlug error:', error);
@@ -588,18 +599,44 @@ const organizationController = {
         return res.status(404).json({ success: false, message: 'Organization not found.' });
       }
 
-      const canManage = await hasOrganizationManageAccess(organization.id, req.user);
+      const unverifiedCreator = organization.type === 'party' && !organization.isVerified
+        && organization.createdByUserId === req.user.id
+        && await OrganizationMember.findOne({
+          where: { organizationId: organization.id, userId: req.user.id, role: 'owner', status: 'active', partyClaimId: null },
+          attributes: ['id'],
+        });
+      const canManage = unverifiedCreator || await hasOrganizationManageAccess(organization.id, req.user);
       if (!canManage) {
         return res.status(403).json({ success: false, message: 'You do not have permission to update this organization.' });
       }
 
       const updates = {};
       const allowedFields = ['description', 'logo', 'website', 'contactEmail'];
-      allowedFields.forEach((field) => {
-        if (req.body[field] !== undefined) {
-          updates[field] = req.body[field] || null;
+      if (!['admin', 'moderator'].includes(req.user.role) && (organization.type === 'party' || req.body.type === 'party')) {
+        const permitted = [...allowedFields, 'address'];
+        if (req.body.type === organization.type) permitted.push('type');
+        if (Object.keys(req.body).some(field => !permitted.includes(field))) {
+          return res.status(403).json({ success: false, message: 'Party identity and visibility are managed by platform staff.' });
         }
-      });
+        for (const field of allowedFields) {
+          if (req.body[field] === undefined) continue;
+          const max = field === 'description' ? 20000 : field === 'contactEmail' ? 255 : 500;
+          const parsed = normalizeOptionalPlainText(req.body[field], field, max);
+          if (parsed.error) return res.status(400).json({ success: false, message: parsed.error });
+          let result = parsed;
+          if (parsed.value && field === 'contactEmail') result = normalizeEmail(parsed.value);
+          if (parsed.value && (field === 'website' || field === 'logo')) {
+            const localLogo = field === 'logo' && parsed.value.startsWith('/') && !parsed.value.startsWith('//') && !parsed.value.includes('\\');
+            result = normalizePublicHttpUrl(parsed.value, field, localLogo);
+          }
+          if (result.error) return res.status(400).json({ success: false, message: result.error });
+          updates[field] = result.value;
+        }
+      } else {
+        for (const field of allowedFields) {
+          if (req.body[field] !== undefined) updates[field] = req.body[field] || null;
+        }
+      }
 
       if (req.body.address !== undefined) {
         const addressResult = normalizeOptionalPlainText(req.body.address, 'Address', 500);
@@ -718,7 +755,7 @@ const organizationController = {
         return res.status(400).json({ success: false, message: 'Invalid organization id.' });
       }
 
-      const organization = await requireOrganizationById(organizationId, ['id', 'name', 'slug', 'isVerified']);
+      const organization = await requireOrganizationById(organizationId, ['id', 'name', 'slug', 'type', 'isVerified']);
       if (!organization) {
         return res.status(404).json({ success: false, message: 'Organization not found.' });
       }
@@ -739,7 +776,7 @@ const organizationController = {
           role: { [Op.in]: ['owner', 'admin'] },
         },
       });
-      if (existingMembership) {
+      if (existingMembership && (organization.type !== 'party' || (organization.isVerified && existingMembership.partyClaimId))) {
         return res.status(409).json({ success: false, message: 'You already manage this organization.' });
       }
 
@@ -774,6 +811,11 @@ const organizationController = {
         return res.status(400).json({ success: false, message: websiteResult.error });
       }
 
+      if (organization.type === 'party' && (!roleTitleResult.value || normalizeEmail(contactEmailResult.value).error)) {
+        return res.status(400).json({ success: false, message: 'Provide your party role and a valid official contact email.' });
+      }
+      const proof = normalizePublicHttpUrl(websiteResult.value, 'Website', false);
+      if (proof.error) return res.status(400).json({ success: false, message: proof.error });
       const claim = await OrganizationClaimRequest.create({
         organizationId,
         userId: req.user.id,
@@ -845,7 +887,7 @@ const organizationController = {
         return res.status(400).json({ success: false, message: 'Invalid claim id.' });
       }
 
-      const claim = await OrganizationClaimRequest.findByPk(claimId, { transaction });
+      const claim = await OrganizationClaimRequest.findByPk(claimId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!claim) {
         await transaction.rollback();
         return res.status(404).json({ success: false, message: 'Organization claim not found.' });
@@ -866,6 +908,11 @@ const organizationController = {
         return res.status(404).json({ success: false, message: 'Claim organization or user not found.' });
       }
 
+      const party = organization.type === 'party';
+      if (party && (claim.userId === req.user.id || req.body?.authorityConfirmed !== true)) {
+        await transaction.rollback();
+        return res.status(403).json({ success: false, message: 'A different reviewer must verify the party mandate independently.' });
+      }
       await organization.update({ isVerified: true }, { transaction });
 
       const [membership] = await OrganizationMember.findOrCreate({
@@ -883,8 +930,9 @@ const organizationController = {
         transaction,
       });
 
-      if (membership.role !== 'owner' || membership.status !== 'active') {
+      if (party || membership.role !== 'owner' || membership.status !== 'active') {
         await membership.update({
+          ...(party ? { partyClaimId: claim.id } : {}),
           role: membership.role === 'owner' ? 'owner' : 'admin',
           status: 'active',
           invitedByUserId: membership.invitedByUserId || req.user.id,
@@ -935,12 +983,13 @@ const organizationController = {
         return res.status(400).json({ success: false, message: reviewNotesResult.error });
       }
 
-      await claim.update({
+      const [rejected] = await OrganizationClaimRequest.update({
         status: 'rejected',
         reviewedByUserId: req.user.id,
         reviewedAt: new Date(),
         reviewNotes: reviewNotesResult.value ?? null,
-      });
+      }, { where: { id: claim.id, status: 'pending' } });
+      if (!rejected) return res.status(409).json({ success: false, message: 'Claim already reviewed.' });
 
       const updatedClaim = await OrganizationClaimRequest.findByPk(claim.id, {
         include: [
@@ -953,6 +1002,22 @@ const organizationController = {
     } catch (error) {
       console.error('organizationController.rejectClaim error:', error);
       return res.status(500).json({ success: false, message: 'Failed to reject organization claim.' });
+    }
+  },
+
+  revokeRepresentative: async (req, res) => {
+    try {
+      const organizationId = parsePositiveInt(req.params.id);
+      const userId = parsePositiveInt(req.params.userId);
+      if (!organizationId || !userId) return res.status(400).json({ success: false, message: 'Invalid party or user.' });
+      const [changed] = await OrganizationMember.update({ partyClaimId: null }, {
+        where: { organizationId, userId, partyClaimId: { [Op.ne]: null } },
+      });
+      if (!changed) return res.status(404).json({ success: false, message: 'Representative not found.' });
+      return res.json({ success: true, data: { revoked: true } });
+    } catch (error) {
+      console.error('Unable to revoke representative:', error);
+      return res.status(500).json({ success: false, message: 'Unable to revoke representative.' });
     }
   },
 
@@ -997,7 +1062,9 @@ const organizationController = {
         }
       }
 
+      const staff = ['admin', 'moderator'].includes(req.user?.role);
       const members = await OrganizationMember.findAll({
+        attributes: { exclude: staff ? ['inviteToken'] : ['partyClaimId', 'inviteToken'] },
         where: {
           organizationId: organization.id,
           status: {
@@ -1014,6 +1081,13 @@ const organizationController = {
         order: [['createdAt', 'ASC']],
       });
 
+      if (staff) {
+        res.set('Cache-Control', 'private, no-store');
+        for (const member of members) {
+          member.setDataValue('partyRepresentative', !!member.partyClaimId);
+          member.setDataValue('partyClaimId', undefined);
+        }
+      }
       return res.status(200).json({ success: true, data: { members } });
     } catch (error) {
       console.error('organizationController.getMembers error:', error);
@@ -1264,7 +1338,7 @@ const organizationController = {
         return res.status(403).json({ success: false, message: 'Owner role cannot be modified.' });
       }
 
-      await membership.update({ role: nextRole });
+      await membership.update({ role: nextRole, ...(nextRole !== 'admin' ? { partyClaimId: null } : {}) });
       return res.status(200).json({ success: true, data: { membership } });
     } catch (error) {
       console.error('organizationController.updateMemberRole error:', error);

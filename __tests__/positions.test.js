@@ -27,7 +27,8 @@ describe('Organization positions workflow', () => {
   const publish = revisionId => service.mutateRevision(revisionId, { sourcesVerified: true }, owner, 'publish');
   beforeAll(async () => {
     await sequelize.sync({ force: true });
-    owner = await User.create({ username: 'position-owner', role: 'viewer' });
+    // Independent reporting on parties is maintained by platform staff.
+    owner = await User.create({ username: 'position-owner', role: 'moderator' });
     viewer = await User.create({ username: 'position-viewer', role: 'viewer' });
     admin = await User.create({ username: 'position-admin', role: 'admin' });
     category = await PolicyCategory.create({ name: 'Housing', slug: 'housing' });
@@ -134,12 +135,26 @@ describe('Organization positions workflow', () => {
     expect(await PositionSource.count({ where: { revisionId: created.revisionId, reviewStatus: 'verified' } })).toBe(1);
   });
 
-  test('official attribution requires organization membership even for platform administrators', async () => {
+  test('only an approved party representative can publish official positions, even for verified parties', async () => {
+    const source = await service.create(org.id, input(), owner);
+    await publish(source.revisionId);
+    await org.update({ isVerified: true });
     await expect(service.create(org.id, input({ attribution: 'official' }), admin)).rejects.toMatchObject({ status: 403 });
-    const created = await service.create(org.id, input({ attribution: 'official' }), owner);
+    await expect(service.create(org.id, input({ attribution: 'official' }), owner)).rejects.toMatchObject({ status: 403 });
+    const claim = await request(app).post('/api/organizations/' + org.id + '/claim').set(headers(viewer)).send({
+      roleTitle: 'Secretary', contactEmail: 'contact@example.org', supportingStatement: 'I am authorised by the party committee.',
+    }).expect(201);
+    await request(app).post('/api/organizations/claims/' + claim.body.data.claim.id + '/approve')
+      .set(headers(admin)).send({ authorityConfirmed: true }).expect(200);
+    const created = await service.create(org.id, input({ attribution: 'official' }), viewer);
     await expect(service.mutateRevision(created.revisionId, { sourcesVerified: true }, admin, 'publish')).rejects.toMatchObject({ status: 403 });
-    await publish(created.revisionId);
+    await service.mutateRevision(created.revisionId, { sourcesVerified: true }, viewer, 'publish');
     expect((await PositionRevision.findByPk(created.revisionId)).attribution).toBe('official');
+    await expect(service.revise(source.positionId, input({ attribution: 'official' }), viewer)).rejects.toMatchObject({ status: 403 });
+    await expect(service.changeStatus(source.positionId, 'withdrawn', viewer)).rejects.toMatchObject({ status: 403 });
+    expect((await service.list({ organizationId: org.id, manage: 'true' }, viewer)).positions.map(row => row.id)).toEqual([created.revisionId]);
+    await org.update({ isVerified: false });
+    await expect(service.changeStatus(created.positionId, 'withdrawn', viewer)).rejects.toMatchObject({ status: 403 });
   });
 
   test('private organization positions never leak through global lists or direct history', async () => {

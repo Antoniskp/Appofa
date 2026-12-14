@@ -3,10 +3,10 @@
 const { Op, literal } = require('sequelize');
 const { createHash } = require('crypto');
 const {
-  sequelize, Organization, OrganizationMember, PolicyCategory, OrganizationPosition,
+  sequelize, Organization, PolicyCategory, OrganizationPosition,
   PositionRevision, PositionSource, PositionTopic, PositionVote, Topic,
 } = require('../models');
-const { isOrgAdmin, isActiveMember } = require('../utils/organizationUtils');
+const { isRepresentative, isActiveMember } = require('../utils/organizationUtils');
 
 function fail(status, message) {
   const error = new Error(message);
@@ -22,14 +22,12 @@ const staff = user => !!user && ['admin', 'moderator'].includes(user.role);
 async function access(organizationId, user, manage = false, transaction) {
   const organization = await Organization.findByPk(id(organizationId), { transaction });
   if (!organization) fail(404, 'Organization not found.');
-  const canManage = !!user && await isOrgAdmin(organization.id, user.id, user.role);
+  const canPublishOfficial = await isRepresentative(organization, user?.id, transaction);
+  const canManage = staff(user) || canPublishOfficial;
   if (!organization.isPublic && !canManage && !await isActiveMember(organization.id, user?.id)) fail(404, 'Organization not found.');
   if (manage && !canManage) fail(403, 'Organization management permission required.');
-  const canPublishOfficial = !!user && !!await OrganizationMember.findOne({
-    where: { organizationId: organization.id, userId: user.id, status: 'active', role: { [Op.in]: ['owner', 'admin'] } },
-    transaction,
-  });
-  return { organization, canManage, canPublishOfficial, canReview: canManage };
+  const officialOnly = organization.type === 'party' && !staff(user);
+  return { organization, canManage, canPublishOfficial, officialOnly, canReview: canManage };
 }
 function requiredText(value, max, min = 1) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) fail(400, 'Invalid text length.');
@@ -53,6 +51,7 @@ function sourceDate(value) {
 function content(input, permissions) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'Provide a position object.');
   const attribution = input.attribution || 'sourced';
+  if (permissions.officialOnly && attribution !== 'official') fail(403, 'Party representatives can only author official positions.');
   if (!['official', 'sourced', 'community'].includes(attribution)) fail(400, 'Invalid attribution.');
   if (attribution === 'official' && !permissions.canPublishOfficial) fail(403, 'Only organization representatives can author official positions.');
   if (!Array.isArray(input.sources) || input.sources.length > 10) fail(400, 'Provide up to ten sources.');
@@ -95,7 +94,7 @@ async function metadata(organizationId, user) {
     Topic.findAll({ where: { status: 'active' }, attributes: ['id', 'name', 'slug'], order: [['name', 'ASC']] }),
     organizationId ? [] : Organization.findAll({ where: { isPublic: true }, attributes: ['id', 'name', 'slug', 'type', 'logo'], order: [['name', 'ASC']] }),
   ]);
-  return { categories, topics, organizations, canManage: !!permissions.canManage, canPublishOfficial: !!permissions.canPublishOfficial };
+  return { categories, topics, organizations, canManage: !!permissions.canManage, canPublishOfficial: !!permissions.canPublishOfficial, officialOnly: !!permissions.officialOnly };
 }
 
 // Fixed SQL expressions only: user input is passed through Sequelize's where clauses.
@@ -152,12 +151,13 @@ async function list(query, user) {
   const publisherSlug = query.organization ? requiredText(query.organization, 255) : null;
   const manage = query.manage === 'true';
   if (manage && !organizationId) fail(400, 'Select an organization to manage.');
-  if (organizationId) await access(organizationId, user, manage);
+  const permissions = organizationId && await access(organizationId, user, manage);
   const positionWhere = manage ? {} : { status: 'active' };
   if (query.positionId) positionWhere.id = id(query.positionId);
   if (organizationId) positionWhere.organizationId = organizationId;
   if (query.categoryId) positionWhere.categoryId = id(query.categoryId);
   const revisionWhere = { status: manage ? { [Op.in]: ['draft', 'in_review', 'rejected', 'published'] } : 'published' };
+  if (manage && permissions.officialOnly) revisionWhere.attribution = 'official';
   if (!manage && user && query.voteView && query.voteView !== 'all') {
     if (!['unanswered', 'agree', 'disagree', 'unsure'].includes(query.voteView)) fail(400, 'Invalid vote view.');
     const valueClause = query.voteView === 'unanswered' ? '' : query.voteView === 'agree' ? ' AND pv.value = 1' : query.voteView === 'unsure' ? ' AND pv.value = 2' : ' AND pv.value = -1';
@@ -255,6 +255,12 @@ async function lockedPosition(positionId, user, transaction, manage = true) {
   const position = await OrganizationPosition.findByPk(id(positionId), { transaction, lock: transaction.LOCK.UPDATE });
   if (!position) fail(404, 'Position not found.');
   const permissions = await access(position.organizationId, user, manage, transaction);
+  if (manage && permissions.officialOnly) {
+    const independent = await PositionRevision.findOne({
+      attributes: ['id'], where: { positionId: position.id, attribution: { [Op.ne]: 'official' } }, transaction,
+    });
+    if (independent) fail(403, 'Independently sourced positions are managed by platform staff.');
+  }
   return { position, permissions };
 }
 async function revise(positionId, input, user) {

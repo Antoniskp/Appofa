@@ -123,8 +123,13 @@ export default function OrganizationProfileHeader({
               </Link>
             )}
           </div>
-          {(showMembership || canEdit || canClaim) && (
+          {(showMembership || canEdit || canClaim || tabs.includes('tab_dashboard')) && (
             <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:max-w-[40%]">
+              {tabs.includes('tab_dashboard') && (
+                <button type="button" className="btn-primary text-sm" onClick={() => openSection('tab_dashboard')}>
+                  <PencilSquareIcon className="h-4 w-4" />{t('tab_dashboard')}
+                </button>
+              )}
               {showMembership && (
                 <button type="button" onClick={() => openSection('tab_members')}
                   aria-label={party ? t('party_membership_for', { party: organization.name }) : undefined}
@@ -139,13 +144,23 @@ export default function OrganizationProfileHeader({
               )}
               {canClaim && (
                 <Link href={`/organizations/${organization.slug}/claim`} className="inline-flex min-h-10 items-center justify-center gap-1 text-sm text-blue-700 hover:underline">
-                  <CheckBadgeIcon className="h-4 w-4 shrink-0" />{t('claim_organization')}
+                  <CheckBadgeIcon className="h-4 w-4 shrink-0" />{t(party ? 'party_claim' : 'claim_organization')}
                 </Link>
               )}
             </div>
           )}
         </div>
         {claimSubmitted && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{t('claim_submitted_notice')}</p>}
+        {party && organization.partyAccess?.claimStatus === 'rejected' && canClaim && (
+          <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('party_rejected')}</p>
+        )}
+        {tabs.includes('tab_cabinet') && (
+          <button type="button" onClick={() => openSection('tab_cabinet')} aria-pressed={activeTab === 'tab_cabinet'}
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-brand-border px-4 py-3 text-left text-sm font-semibold text-blue-700 hover:bg-ivory aria-pressed:bg-ivory">
+            <BuildingLibraryIcon className="h-5 w-5 shrink-0" />
+            <span className="flex-1">{t('tab_cabinet')}</span><span aria-hidden="true">→</span>
+          </button>
+        )}
         <div className="grid grid-cols-[repeat(3,1fr)_minmax(5rem,1fr)] divide-x divide-brand-border rounded-xl bg-ivory py-2">
           {metrics.map(([tab, label, fullLabel, value]) => (
             <button type="button" key={tab} onClick={() => openSection(tab)}

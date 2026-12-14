@@ -132,12 +132,11 @@ export default async function InstructionsPage() {
                   <p className="font-semibold text-gray-800 mb-2">{tStatic("instructions_page_050")}</p>
                   <ul className="list-disc pl-6 text-gray-700 space-y-1 text-sm">
                     <li>{tStatic("instructions_page_052")}</li>
-                    <li>{tStatic("instructions_page_060")}</li>
+                    <li>{tStatic("moderatorArticleEdit")}</li>
                     <li>{tStatic("instructions_page_061")}</li>
                     <li>{tStatic("instructions_page_062")}</li>
                     <li>{tStatic("instructions_page_063")}</li>
                   </ul>
-                  <p className="text-sm text-gray-600 italic mt-2">{tStatic("instructions_page_064")}</p>
                 </div>
               </div>
     
@@ -215,7 +214,7 @@ export default async function InstructionsPage() {
                       <td className="border border-gray-300 px-4 py-2">{tStatic("instructions_page_090")}</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_091")}</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}</td>
-                      <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}</td>
+                      <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}*</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}</td>
                     </tr>
                     <tr className="bg-gray-50">
@@ -229,7 +228,7 @@ export default async function InstructionsPage() {
                       <td className="border border-gray-300 px-4 py-2">{tStatic("instructions_page_093")}</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_091")}</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_091")}</td>
-                      <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_091")}</td>
+                      <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}*</td>
                       <td className="border border-gray-300 px-4 py-2 text-center">{tStatic("instructions_page_088")}</td>
                     </tr>
                     <tr className="bg-gray-50">
@@ -256,6 +255,7 @@ export default async function InstructionsPage() {
                   </tbody>
                 </table>
               </div>
+              <p className="mt-2 text-sm text-gray-600">* {tStatic("instructions_page_064")}</p>
             </div>
     
             {/* News Approval Workflow */}

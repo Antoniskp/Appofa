@@ -19,6 +19,7 @@ const { PROFILE_VISIBILITY } = require('../utils/profileVisibility');
 const badgeService = require('../services/badgeService');
 const { allCountries } = require(path.join(__dirname, '../../config/countries/index.js'));
 const { resolveUserDreamTeamCountryCode } = require('../utils/userCountryCode');
+const { getFormationProgress } = require('../../lib/utils/formationProgress');
 
 // National position slugs that are managed from the Location (Greece) page.
 // Editing holders for these positions via Dream Team admin is blocked.
@@ -1352,12 +1353,11 @@ const dreamTeamController = {
 
       const formationCount = formations.length;
       const totalLikes = formations.reduce((sum, f) => sum + (f.likeCount || 0), 0);
-      const hasFullCabinet = formations.some((f) => {
-        const filledPicks = (f.picks || []).filter(
-          (p) => p.candidateUserId || p.personName,
-        );
-        return filledPicks.length >= 22;
-      });
+      const progress = formations.map((f) => getFormationProgress(f.picks));
+      const hasFullCabinet = progress.some((p) => p.isComplete);
+      const avgCompletion = formationCount === 0 ? 0 : Math.round(
+        progress.reduce((sum, p) => sum + p.percentage, 0) / formationCount,
+      );
       const hasPublicFormation = formations.some((f) => f.isPublic);
       const hasShared = formations.some((f) => f.shareSlug);
 
@@ -1385,13 +1385,6 @@ const dreamTeamController = {
         const betterCount = betterUsersResult[0]?.count ?? 0;
         rank = betterCount + 1;
       }
-
-      const avgCompletion = formationCount === 0 ? 0 : Math.round(
-        formations.reduce((sum, f) => {
-          const filled = (f.picks || []).filter((p) => p.candidateUserId || p.personName).length;
-          return sum + (filled / 22) * 100;
-        }, 0) / formationCount,
-      );
 
       return res.json({
         success: true,

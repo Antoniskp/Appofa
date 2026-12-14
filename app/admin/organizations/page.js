@@ -247,9 +247,11 @@ export default function AdminOrganizationsPage() {
   };
 
   const handleApproveClaim = async (claim) => {
+    const party = claim.organization?.type === 'party';
+    if (party && !window.confirm(t('party_review_confirm', { party: claim.organization.name }))) return;
     setClaimProcessingId(claim.id);
     try {
-      await organizationAPI.approveClaim(claim.id);
+      await organizationAPI.approveClaim(claim.id, party ? { authorityConfirmed: true } : {});
       setFeedback({ tone: 'success', message: t('claim_approved_success') });
       await Promise.all([refetch(), refetchClaims()]);
     } catch (claimError) {
@@ -322,7 +324,7 @@ export default function AdminOrganizationsPage() {
                         {t('claimed_by')}: <Link href={`/users/${claim.user?.username}`} className="text-blue-600 hover:underline">@{claim.user?.username}</Link>
                         {claim.roleTitle && <span> · {claim.roleTitle}</span>}
                       </p>
-                      <p className="mt-2 line-clamp-2 text-sm text-gray-700">{claim.supportingStatement}</p>
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-700">{claim.supportingStatement}</p>
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
                         {claim.contactEmail && <span>{claim.contactEmail}</span>}
                         {claim.website && (

@@ -10,6 +10,8 @@ const {
   GovernmentPosition,
   GovernmentCurrentHolder,
   DreamTeamVote,
+  Formation,
+  FormationPick,
 } = require('../../models');
 const authRoutes = require('../../routes/authRoutes');
 const dreamTeamRoutes = require('../../routes/dreamTeamRoutes');
@@ -138,6 +140,25 @@ describe('Dream Team API Tests', () => {
 
   afterAll(async () => {
     await sequelize.close();
+  });
+
+  it('requires every editor position for full completion and the cabinet badge', async () => {
+    const { positions } = require('../../../config/governmentPositions.json');
+    const getStats = () => request(app).get('/api/dream-team/formations/my-stats')
+      .set(withToken(userToken)).expect(200);
+    const team = await Formation.create({ userId, name: 'Progress test' });
+    const picks = positions.map(({ slug }, i) => ({
+      formationId: team.id, positionSlug: slug, personName: `Person ${i}`,
+    }));
+    await FormationPick.bulkCreate(picks.slice(1));
+    expect((await getStats()).body.data).toMatchObject({
+      avgCompletion: Math.round(((positions.length - 1) / positions.length) * 100),
+      hasFullCabinet: false,
+    });
+
+    await FormationPick.create(picks[0]);
+    expect((await getStats()).body.data).toMatchObject({ avgCompletion: 100, hasFullCabinet: true });
+    await team.destroy();
   });
 
   // ── GET /api/dream-team/positions ────────────────────────────────────────

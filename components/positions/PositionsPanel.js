@@ -118,7 +118,7 @@ function PositionEditor({ editing, metadata, onSave, onCancel, busy, t, category
     categoryId: String(editing.row.position.categoryId),
     topicIds: editing.row.position.topics.map(topic => topic.id),
     sources: editing.row.sources.map(source => ({ ...source, sourcePublishedAt: source.sourcePublishedAt?.slice(0, 10) || '' })),
-  } : blankForm());
+  } : { ...blankForm(), attribution: metadata.officialOnly ? 'official' : 'sourced' });
   const set = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
   const setSource = (index, field, value) => set('sources', form.sources.map((source, sourceIndex) => sourceIndex === index ? { ...source, [field]: value } : source));
   return <form onSubmit={event => { event.preventDefault(); onSave(form); }} className="space-y-5 rounded-xl border border-blue-200 bg-blue-50/40 p-4 sm:p-6">
@@ -129,7 +129,7 @@ function PositionEditor({ editing, metadata, onSave, onCancel, busy, t, category
     <label className="block text-sm font-medium">{t('explanation_label')}<textarea maxLength={2000} rows={3} className={inputClass} value={form.explanation} onChange={event => set('explanation', event.target.value)} /></label>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-sm font-medium">{t('category')}<select required disabled={!!editing.row} className={inputClass + ' mt-1'} value={form.categoryId} onChange={event => set('categoryId', event.target.value)}><option value="">{t('choose_category')}</option>{metadata.categories.map(category => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}</select></label>
-      <label className="block text-sm font-medium">{t('attribution')}<select className={inputClass + ' mt-1'} value={form.attribution} onChange={event => set('attribution', event.target.value)}><option value="sourced">{t('sourced')}</option><option value="community">{t('community')}</option>{(metadata.canPublishOfficial || form.attribution === 'official') && <option value="official" disabled={!metadata.canPublishOfficial}>{t('official')}</option>}</select></label>
+      <label className="block text-sm font-medium">{t('attribution')}<select disabled={metadata.officialOnly} className={inputClass + ' mt-1'} value={form.attribution} onChange={event => set('attribution', event.target.value)}><option value="sourced">{t('sourced')}</option><option value="community">{t('community')}</option>{(metadata.canPublishOfficial || form.attribution === 'official') && <option value="official" disabled={!metadata.canPublishOfficial}>{t('official')}</option>}</select></label>
     </div>
     {!editing.row && <fieldset><legend className="mb-2 text-sm font-medium">{t('topics')}</legend><div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto rounded-lg border bg-white p-3">
       {metadata.topics.length ? metadata.topics.map(topic => <label key={topic.id} className="inline-flex items-center gap-2 rounded-full bg-gray-50 px-3 py-1.5 text-sm"><input type="checkbox" checked={form.topicIds.includes(topic.id)} onChange={event => set('topicIds', event.target.checked ? [...form.topicIds, topic.id] : form.topicIds.filter(value => value !== topic.id))} />{topic.name}</label>) : <p className="text-sm text-gray-500">{t('no_topics')}</p>}
