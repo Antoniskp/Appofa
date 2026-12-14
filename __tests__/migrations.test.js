@@ -71,6 +71,22 @@ describe('Database Migrations', () => {
     });
   });
 
+  test('organization finances migrate and roll back with a unique daily debt balance', async () => {
+    const file = '20261215000000-create-organization-finance-entries.js';
+    const table = 'OrganizationFinanceEntries';
+    await queryInterface.createTable('Organizations', { id: { type: Sequelize.INTEGER, primaryKey: true } });
+    await queryInterface.bulkInsert('Organizations', [{ id: 1 }]);
+    await runMigration(file);
+    const entry = {
+      organizationId: 1, kind: 'debt', amountCents: 0, date: '2026-12-14',
+      description: 'Debt paid off', createdAt: new Date(), updatedAt: new Date(),
+    };
+    await queryInterface.bulkInsert(table, [entry, { ...entry, kind: 'income' }]);
+    await expect(queryInterface.bulkInsert(table, [entry])).rejects.toThrow(Sequelize.UniqueConstraintError);
+    await rollbackMigration(file);
+    expect(await queryInterface.showAllTables()).not.toContain(table);
+  });
+
   describe('001-create-locations-table', () => {
     test('should create Locations table with all columns', async () => {
       await runMigration('001-create-locations-table.js');

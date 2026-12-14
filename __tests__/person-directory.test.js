@@ -90,6 +90,48 @@ test('same-tenure filters, Greek search, topic and unknown dates', async () => {
   expect(await search('category=media')).toEqual(['media']);
 });
 
+test('options count distinct people and intersect repeated values on a single appointment', async () => {
+  const { body } = await request(app).get(url).query({ role: ['minister', 'mayor'] }).expect(200);
+  expect(body.data.total).toBe(2);
+  expect(body.data.counts.role).toMatchObject({ mayor: 2, minister: 1 });
+  expect(body.data.counts.party).toEqual({ 'Δοκιμή': 1 });
+  expect(body.data.counts.category).toMatchObject({ local: 2, politics: 1 });
+  const one = await getDirectory({ role: ['minister', 'mayor'], year: ['2020', '2022'], area: 'Πάτρα' });
+  expect(one.total).toBe(1);
+  expect(one.profiles[0].first.key).toBe('mayor');
+  expect(one.counts.role).toEqual({ mayor: 1 });
+  expect(one.counts.org).toEqual({});
+  expect((await getDirectory({ category: ['local', 'politics'], search: 'ΜΑΡΚΟΥ' })).counts.category)
+    .toEqual({ local: 1, politics: 1 });
+});
+
+test('jurisdiction and residence roll up independently and never double-count a person', async () => {
+  const country = await Location.create({ name: 'Test country', slug: 'test-country', type: 'country' });
+  const region = await Location.create({ name: 'Test region', slug: 'test-region', type: 'prefecture', parent_id: country.id });
+  const cities = await Promise.all(['One', 'Two'].map(name =>
+    Location.create({ name, slug: 'town-' + name, type: 'municipality', parent_id: region.id })));
+  const member = await User.findOne({ where: { username: 'member' } });
+  const local = await User.findOne({ where: { slug: 'local' } });
+  try {
+    await member.update({ homeLocationId: cities[0].id });
+    await LocationRole.bulkCreate(cities.map(city => ({ userId: local.id, roleKey: 'mayor', locationId: city.id })));
+    const data = await getDirectory({ area: 'loc:' + country.id });
+    expect(data.profiles.map(p => p.id)).toEqual([local.id]);
+    expect(data.counts.area['loc:' + region.id]).toBe(1);
+    expect(data.counts.area['loc:' + cities[1].id]).toBe(1);
+    expect(data.locations.find(l => l.id === cities[0].id).parent).toBe(region.id);
+    expect((await getDirectory({ area: cities.map(c => 'loc:' + c.id) })).total).toBe(1);
+    expect((await getDirectory({ area: cities[0].name })).profiles[0].id).toBe(local.id);
+    const residents = await getDirectory({ location: String(region.id) });
+    expect(residents.profiles.map(p => p.id)).toEqual([member.id]);
+    expect(residents.counts.area).toEqual({});
+    expect((await getDirectory({ area: 'loc:' + region.id, location: String(country.id) })).total).toBe(0);
+  } finally {
+    await member.update({ homeLocationId: null });
+    await country.destroy();
+  }
+});
+
 test('organization categories group official titles without losing portfolios or old links', async () => {
   const ministry = await Organization.create({
     type: 'organization', name: 'Υπουργείο Δοκιμής', slug: 'test-ministry', createdByUserId: person.id,
@@ -159,6 +201,7 @@ test('filters before paginating across pages', async () => {
   const first = await getDirectory({ category: 'science' });
   const second = await getDirectory({ category: 'science', page: '2' });
   expect(first.totalPages).toBe(2);
+  expect(first.counts.role.professor).toBe(20);
   expect(first.profiles).toHaveLength(18);
   expect(second.profiles.map(p => p.username)).toEqual(['academic-18', 'academic-19']);
   expect(second.profiles.map(p => p.id)).not.toContain(first.profiles[0].id);

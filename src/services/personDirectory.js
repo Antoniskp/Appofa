@@ -2,7 +2,6 @@
 
 const { Op } = require('sequelize');
 const { getDiscoverableVisibilities } = require('../utils/profileVisibility');
-const { getDescendantLocationIds } = require('../utils/locationUtils');
 const { filterDirectory } = require('../utils/directoryFilters');
 const {
   User, Location, LocationRole, UserPoliticalAffiliation, OrganizationRole,
@@ -84,14 +83,14 @@ async function institutionalRoles(ids) {
   const [local, government, organizations] = await Promise.all([
     LocationRole.findAll({
       where: { userId: ids, isActive: true }, attributes: ['userId', 'roleKey'],
-      include: [{ model: Location, as: 'location', attributes: ['name', 'name_local'] }],
+      include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'name_local'] }],
     }),
     GovernmentCurrentHolder.findAll({
       where: { userId: ids, isActive: true }, attributes: ['userId', 'since'],
       include: [{
         model: GovernmentPosition, as: 'position', where: { isActive: true },
         attributes: ['title', 'positionTypeKey'],
-        include: [{ model: Location, as: 'jurisdiction', attributes: ['name', 'name_local'] }],
+        include: [{ model: Location, as: 'jurisdiction', attributes: ['id', 'name', 'name_local'] }],
       }],
     }),
     OrganizationRole.findAll({
@@ -102,12 +101,13 @@ async function institutionalRoles(ids) {
   ]);
   for (const { userId, roleKey, location } of local) {
     const key = roleKey === 'parliamentarian' ? 'parliamentary' : roleKey === 'president' ? 'head_of_state' : roleKey;
-    if (roles.has(key)) result.get(userId).push({ ...roles.get(key), area: place(location), status: 'current' });
+    if (roles.has(key)) result.get(userId).push({ ...roles.get(key), area: place(location), areaId: location?.id, status: 'current' });
   }
   for (const { userId, position, since } of government) {
     const role = roles.get(position.positionTypeKey);
     if (role) result.get(userId).push({
-      ...role, title: position.title, area: place(position.jurisdiction), start: since, status: 'current',
+      ...role, title: position.title, area: place(position.jurisdiction), areaId: position.jurisdiction?.id,
+      start: since, status: 'current',
     });
   }
   for (const { personId, userId, title, category, organization } of organizations) {
@@ -138,11 +138,12 @@ function publicRoles(profile, assignments) {
   const rosterEntry = bySlug.get(profile.slug);
   const district = districts.get(districtIds[rosterEntry?.electoralDistrictSlug]) || place(profile.constituency);
   for (const assignment of assignments) {
-    if (!result.some(r => r.key === assignment.key && r.status === 'current' &&
+    const existing = result.find(r => r.key === assignment.key && r.status === 'current' &&
       (!assignment.organization || assignment.organization === r.organization) &&
-      (!assignment.area || assignment.area === r.area) && (!assignment.title || assignment.title === r.title))) {
-      result.push(assignment);
-    }
+      (!assignment.area || assignment.area === r.area) && (!assignment.title || assignment.title === r.title) &&
+      (!r.areaId || !assignment.areaId || assignment.areaId === r.areaId));
+    if (!existing) result.push(assignment);
+    else if (assignment.areaId) existing.areaId = assignment.areaId;
   }
   function fallback(role, area) {
     if (role && !result.some(r => r.key === role.key)) result.push({ ...role, area, status: 'unknown' });
@@ -161,15 +162,46 @@ function publicRoles(profile, assignments) {
   }));
 }
 
+// Only fetch branches represented in the visible directory, in batches by depth.
+async function directoryLocations(profiles) {
+  const locations = new Map();
+  let ids = new Set(profiles.flatMap(p => [p.homeId, ...p.roles.map(r => r.areaId)]).filter(Boolean));
+  const slugs = [...new Set(profiles.map(p => p.districtSlug).filter(Boolean))];
+  if (slugs.length) {
+    const districts = await Location.findAll({ where: { slug: slugs }, attributes: ['id', 'slug'], raw: true });
+    const byDistrict = new Map(districts.map(d => [d.slug, d.id]));
+    for (const p of profiles) {
+      for (const r of p.roles) {
+        if (r.key === 'parliamentary' && !r.source && !r.areaId && byDistrict.has(p.districtSlug)) {
+          r.areaId = byDistrict.get(p.districtSlug);
+          ids.add(r.areaId);
+        }
+      }
+    }
+  }
+  while (ids.size) {
+    const rows = await Location.findAll({
+      where: { id: [...ids] }, attributes: ['id', 'name', 'name_local', 'parent_id', 'type'], raw: true,
+    });
+    for (const row of rows) locations.set(row.id, {
+      id: row.id, label: place(row), parent: row.parent_id, type: row.type,
+    });
+    ids = new Set(rows.map(row => row.parent_id).filter(id => id && !locations.has(id)));
+  }
+  return locations;
+}
+
 async function getDirectory(query = {}, viewer = null) {
-  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => typeof value === 'string'));
+  const params = new URLSearchParams();
+  for (const [key, values] of Object.entries(query)) {
+    for (const value of [].concat(values)) {
+      if (typeof value === 'string' && value) params.append(key, value);
+    }
+  }
   const limit = 18;
   const visible = getDiscoverableVisibilities(Boolean(viewer));
-  const location = Number(params.get('location'));
   const rows = await User.findAll({
     where: {
-      ...(Number.isSafeInteger(location) && location > 0 && location <= 2147483647 ?
-        { homeLocationId: await getDescendantLocationIds(location, true) } : {}),
       [Op.or]: [
         { claimStatus: null, username: { [Op.ne]: null }, profileVisibility: visible },
         { claimStatus: { [Op.ne]: null }, slug: { [Op.ne]: null }, profileVisibility: visible },
@@ -183,7 +215,7 @@ async function getDirectory(query = {}, viewer = null) {
       'photo', 'avatar', 'avatarUrl', 'bio', 'position', 'politicalPositions', 'professions', 'expertiseArea', 'personHistory',
     ],
     include: [
-      ...['homeLocation', 'constituency'].map(as => ({ model: Location, as, attributes: ['name', 'name_local'] })),
+      ...['homeLocation', 'constituency'].map(as => ({ model: Location, as, attributes: ['id', 'name', 'name_local'] })),
       {
         model: UserPoliticalAffiliation, as: 'politicalAffiliations', separate: true, attributes: ['userId'],
         include: [{ model: Organization, as: 'organization', attributes: ['name'], where: { type: 'party', isPublic: true } }],
@@ -205,6 +237,13 @@ async function getDirectory(query = {}, viewer = null) {
     const english = [p.firstNameEn, p.lastNameEn].filter(Boolean).join(' ');
     const account = p.claimStatus === 'claimed' ? accounts.get(p.claimedByUserId) : null;
     const username = p.claimStatus ? account?.username : p.username;
+    const districtSlug = bySlug.get(p.slug)?.electoralDistrictSlug;
+    const roles = publicRoles(p, assignments.get(p.id));
+    for (const role of roles) {
+      if (!districtSlug && role.key === 'parliamentary' && !role.source && !role.areaId) {
+        role.areaId = p.constituency?.id;
+      }
+    }
     return {
       id: p.id, username, name: name || english || p.nickname || username || p.slug, english, nickname: p.nickname,
       href: p.claimStatus ? '/persons/' + encodeURIComponent(p.slug) : '/users/' + encodeURIComponent(username),
@@ -212,17 +251,21 @@ async function getDirectory(query = {}, viewer = null) {
       photo: p.photo || p.avatar || p.avatarUrl, bio: p.bio?.slice(0, 320), location: place(p.homeLocation),
       parties: p.politicalAffiliations.map(a => a.organization.name),
       expertise: (p.expertiseArea || []).map(id => expertise.get(id) || id),
-      roles: publicRoles(p, assignments.get(p.id)),
+      roles, homeId: p.homeLocation?.id, districtSlug,
     };
   });
-  const { results, filters, selectedRole } = filterDirectory(profiles, params);
+  const locations = await directoryLocations(profiles);
+  const { results, ...facets } = filterDirectory(profiles, params, locations);
   const totalPages = Math.ceil(results.length / limit);
   const page = Math.max(1, Math.min(Number.parseInt(params.get('page'), 10) || 1, totalPages));
   return {
     profiles: results.slice((page - 1) * limit, page * limit).map(({ person, matching }) => {
-      return { ...person, first: matching.find(r => r.status === 'current') || matching[0] };
+      const summary = { ...person, first: matching.find(r => r.status === 'current') || matching[0] };
+      delete summary.homeId;
+      delete summary.districtSlug;
+      return summary;
     }),
-    filters, selectedRole, total: results.length, totalPages, page,
+    ...facets, locations: [...locations.values()], total: results.length, totalPages, page,
   };
 }
 

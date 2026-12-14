@@ -64,6 +64,7 @@ const OrganizationMember = require('./OrganizationMember');
 const OrganizationRole = require('./OrganizationRole');
 const OrganizationClaimRequest = require('./OrganizationClaimRequest');
 const PartyCabinet = require('./PartyCabinet');
+const OrganizationFinanceEntry = require('./OrganizationFinanceEntry');
 const OrganizationAnalytics = require('./OrganizationAnalytics');
 const UserPoliticalAffiliation = require('./UserPoliticalAffiliation');
 const NewsletterSubscriber = require('./NewsletterSubscriber');
@@ -713,6 +714,7 @@ module.exports = {
   OrganizationRole,
   OrganizationClaimRequest,
   PartyCabinet,
+  OrganizationFinanceEntry,
   OrganizationAnalytics,
   UserPoliticalAffiliation,
   NewsletterSubscriber,

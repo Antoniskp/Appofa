@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const organizationController = require('../controllers/organizationController');
 const cabinet = require('../controllers/partyCabinetController');
+const finances = require('../controllers/organizationFinanceController');
 const authMiddleware = require('../middleware/auth');
 const optionalAuthMiddleware = require('../middleware/optionalAuth');
 const csrfProtection = require('../middleware/csrfProtection');
@@ -16,6 +17,10 @@ router.post('/claims/:claimId/reject', apiLimiter, authMiddleware, checkRole('ad
 router.get('/:id/members/pending', apiLimiter, authMiddleware, organizationController.getPendingMembers);
 router.get('/:id/cabinet', apiLimiter, optionalAuthMiddleware, cabinet.read);
 router.put('/:id/cabinet', apiLimiter, authMiddleware, csrfProtection, cabinet.save);
+router.get('/:id/finances', apiLimiter, optionalAuthMiddleware, finances.list);
+router.post('/:id/finances', apiLimiter, authMiddleware, csrfProtection, finances.create);
+router.put('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, finances.update);
+router.delete('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, finances.remove);
 router.delete('/:id/representatives/:userId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.revokeRepresentative);
 router.get('/:id/members', optionalAuthMiddleware, apiLimiter, organizationController.getMembers);
 router.get('/:id/polls', optionalAuthMiddleware, apiLimiter, organizationController.getOrgPolls);

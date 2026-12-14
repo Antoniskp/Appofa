@@ -19,7 +19,8 @@ test('a saved link selects the grouped role and discards the retired status filt
   const oldRole = 'org-αναπληρωτρια υπουργος';
   window.history.replaceState(null, '', '/users?' + new URLSearchParams({ role: oldRole, status: 'current' }));
   authAPI.getDirectory.mockResolvedValue({ data: {
-    selectedRole: 'alternate_minister',
+    selectedRoles: ['alternate_minister'],
+    counts: { role: { alternate_minister: 1 }, org: { 'Υπουργείο Υγείας': 1 } },
     filters: {
       role: [['alternate_minister', 'Αναπληρωτής Υπουργός']],
       org: ['Υπουργείο Υγείας'],
@@ -30,18 +31,54 @@ test('a saved link selects the grouped role and discards the retired status filt
   const root = createRoot(container);
   try {
     await act(async () => root.render(React.createElement(PersonDirectory)));
-    expect(authAPI.getDirectory).toHaveBeenCalledWith({ role: oldRole });
-    const selects = container.querySelectorAll('#people-filters select');
-    expect(selects).toHaveLength(2);
-    expect(selects[0].value).toBe('alternate_minister');
-    expect(selects[0].options).toHaveLength(2);
-    await act(async () => {
-      selects[1].value = 'Υπουργείο Υγείας';
-      selects[1].dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    expect([...authAPI.getDirectory.mock.calls[0][0]]).toEqual([['role', oldRole]]);
+    const button = name => Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes(name));
+    expect(button('Αναπληρωτής Υπουργός')).toBeTruthy();
+    expect(container.textContent).not.toContain('Ενεργές');
+    await act(async () => button('Περισσότερα φίλτρα').click());
+    await act(async () => button('Φορέας').click());
+    await act(async () => container.querySelector('input[type="checkbox"]').click());
     expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
       role: 'alternate_minister', org: 'Υπουργείο Υγείας',
     });
+  } finally {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', '/');
+  }
+});
+test('selects sibling areas, removes one chip and switches views without refetching', async () => {
+  window.history.replaceState(null, '', '/users?page=2');
+  authAPI.getDirectory.mockClear();
+  authAPI.getDirectory.mockResolvedValue({ data: {
+    filters: { area: ['loc:1', 'loc:2', 'loc:3'] },
+    counts: { area: { 'loc:1': 2, 'loc:2': 1, 'loc:3': 1 } },
+    locations: [
+      { id: 1, label: 'Αττική' }, { id: 2, label: 'Αθήνα', parent: 1 }, { id: 3, label: 'Πειραιάς', parent: 1 },
+    ],
+    profiles: [{ name: 'Δοκιμή', href: '/users/test', id: 1, expertise: [], parties: [] }],
+  } });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = () => act(async () => root.render(React.createElement(PersonDirectory)));
+  async function click(selector) {
+    await act(async () => container.querySelector(selector).click());
+    await render();
+  }
+  try {
+    await render();
+    expect(container.querySelector('table').textContent).toContain('Δοκιμή');
+    await click('[aria-label="Κάρτες"]');
+    expect(container.querySelector('article')).toBeTruthy();
+    expect(authAPI.getDirectory).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toContain('page=2');
+    await click('#people-filters button:nth-child(3)');
+    await click('[aria-label="Υποπεριοχές · Αττική"]');
+    await click('#directory-options label input');
+    await click('#directory-options input[type=checkbox]:not(:checked)');
+    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:2'], ['area', 'loc:3']]);
+    expect(window.location.search).not.toContain('page');
+    await click('[aria-label="Αφαίρεση · Περιοχή αρμοδιότητας · Αθήνα"]');
+    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:3']]);
   } finally {
     await act(async () => root.unmount());
     window.history.replaceState(null, '', '/');

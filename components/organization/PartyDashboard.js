@@ -18,7 +18,7 @@ export default function PartyDashboard({ organization, openSection, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const sections = ['tab_roles', 'tab_positions', ...(organization.isPublic ? ['tab_cabinet'] : []), 'tab_analytics'];
+  const sections = ['tab_roles', 'tab_positions', ...(organization.isPublic ? ['tab_cabinet'] : []), 'tab_finances', 'tab_analytics'];
 
   async function save(event) {
     event.preventDefault();

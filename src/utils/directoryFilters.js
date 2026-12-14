@@ -3,7 +3,6 @@
 const groups = require('../data/personRoles.json');
 
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
-const unique = list => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el'));
 
 function searchText(p) {
   return normalize([
@@ -15,61 +14,96 @@ function searchText(p) {
 // Government records identify ministries by the title of the office.
 const organization = r => r.organization || (r.key === 'minister' ? r.title : '');
 
-function filterDirectory(profiles, params) {
-  const get = key => params.get(key) || '';
-  const group = get('category');
-  const requestedRole = get('role');
-  const status = get('status');
-  const year = get('year');
-  const area = get('area');
-  const org = get('org');
-  const subject = get('subject');
-  const terms = normalize(get('search') || get('q')).trim().split(/\s+/).filter(Boolean);
-  const matchesGroup = r => !group || group === r.group;
-  const roles = profiles.flatMap(p => p.roles.filter(matchesGroup));
-  // Resolve links created before an organization title joined a directory role.
-  const aliases = new Set(roles.filter(r => requestedRole && r.titleKey === requestedRole).map(r => r.key));
-  const role = aliases.size === 1 && !roles.some(r => r.key === requestedRole) ? [...aliases][0] : requestedRole;
-  const matchesRole = r => matchesGroup(r) && (!role || r.key === role);
-  const relevant = roles.filter(matchesRole);
-  const scope = profiles.filter(p => (!role && !group) || p.roles.some(matchesRole));
-  const areas = unique([...relevant.map(r => r.area), ...(!group && !role ? profiles.map(p => p.location) : [])]);
-  const options = new Map(roles.map(r => [r.key, r.label]));
-  const years = new Set();
-  const currentYear = new Date().getFullYear();
-  for (const r of relevant) {
-    if (!r.start) continue;
-    const last = Number(r.end?.slice(0, 4)) || currentYear;
-    for (let y = Number(r.start.slice(0, 4)); y <= last; y++) years.add(y);
+function yearsOfService(role) {
+  if (!role.start) return [];
+  const years = [];
+  const last = Number(role.end?.slice(0, 4)) || new Date().getFullYear();
+  for (let y = Number(role.start.slice(0, 4)); y <= last; y++) years.push(String(y));
+  return years;
+}
+
+function locationPath(id, locations, prefix = '') {
+  const values = new Set();
+  while (id && locations.has(id) && !values.has(prefix + id)) {
+    values.add(prefix + id);
+    id = locations.get(id).parent;
   }
-  const filters = {
-    role: [...options].sort((a, b) => a[1].localeCompare(b[1], 'el')),
-    org: unique(relevant.map(organization)),
-    party: unique(scope.flatMap(p => p.parties)),
-    area: areas,
-    subject: unique(relevant.map(r => r.subject)),
-    expertise: unique(scope.flatMap(p => p.expertise)),
-    year: [...years].sort((a, b) => b - a).map(String),
-  };
+  return [...values];
+}
+
+function resolveRoles(roles, requested) {
+  // Keep old links to individual organization titles working after regrouping.
+  return [...new Set(requested.map(key => {
+    if (roles.some(r => r.key === key)) return key;
+    const aliases = new Set(roles.filter(r => r.titleKey === key).map(r => r.key));
+    return aliases.size === 1 ? [...aliases][0] : key;
+  }))];
+}
+
+function filterDirectory(profiles, params, locations = new Map()) {
+  const terms = normalize(params.get('search') || params.get('q') || '').trim().split(/\s+/).filter(Boolean);
+  const keys = ['category', 'role', 'org', 'area', 'party', 'subject', 'expertise', 'year', 'location'];
+  const selected = Object.fromEntries(keys.map(key => [key, new Set(params.getAll(key))]));
+  const roles = profiles.flatMap(p => p.roles).filter(r => !selected.category.size || selected.category.has(r.group));
+  const selectedRoles = resolveRoles(roles, [...selected.role]);
+  selected.role = new Set(selectedRoles);
+  const active = keys.filter(key => selected[key].size);
+  const counts = Object.fromEntries(keys.map(key => [key, new Map()]));
+  const status = params.get('status');
   const results = [];
-  for (const p of scope) {
-    if (get('party') && !p.parties.includes(get('party'))) continue;
-    if (get('expertise') && !p.expertise.includes(get('expertise'))) continue;
+
+  for (const person of profiles) {
     if (terms.length) {
-      const text = searchText(p);
+      const text = searchText(person);
       if (!terms.every(term => text.includes(term))) continue;
     }
-    // Keep filters on one tenure: a former mayor who is now an MP is not a current mayor.
-    const homeMatch = !group && !role && !org && !subject && !status && !year && area && p.location === area;
-    const matching = p.roles.filter(r => matchesRole(r) &&
-      (!status || r.status === status) && (!org || organization(r) === org) &&
-      (!subject || r.subject === subject) && (!area || r.area === area || homeMatch) &&
-      (!year || (r.start && r.start.slice(0, 4) <= year && (!r.end || r.end.slice(0, 4) >= year))));
-    if (!matching.length && !homeMatch && (group || role || area || org || subject || year || status)) continue;
-    results.push({ person: p, matching });
+    const personal = {
+      party: person.parties, expertise: person.expertise, location: locationPath(person.homeId, locations),
+    };
+    const seen = new Map();
+    const matching = [];
+    let found = false;
+    // A profile without appointments can still match name, residence and expertise.
+    for (const r of person.roles.length ? person.roles : [null]) {
+      if (status && r?.status !== status) continue;
+      const path = locationPath(r?.areaId, locations, 'loc:');
+      const values = {
+        ...personal,
+        category: [r?.group], role: [r?.key], org: [r && organization(r)], subject: [r?.subject],
+        area: path.length ? path : [r?.area], year: r ? yearsOfService(r) : [],
+      };
+      // Alternatives within one field, intersections across fields on the SAME appointment.
+      const misses = active.filter(key => !values[key].some(value => selected[key].has(value))
+        && !(key === 'area' && r?.area && selected.area.has(r.area)));
+      if (misses.length > 1) continue;
+      if (!misses.length) {
+        found = true;
+        if (r) matching.push(r);
+      }
+      // Each option counts people satisfying every other field, once per person.
+      for (const key of misses.length ? misses : keys) {
+        if (!seen.has(key)) seen.set(key, new Set());
+        for (const value of values[key]) {
+          if (!value || seen.get(key).has(value)) continue;
+          seen.get(key).add(value);
+          counts[key].set(value, (counts[key].get(value) || 0) + 1);
+        }
+      }
+    }
+    if (found) results.push({ person, matching });
   }
+
+  const filters = Object.fromEntries(keys.map(key => [
+    key, [...counts[key].keys()].sort((a, b) => a.localeCompare(b, 'el')),
+  ]));
+  const labels = new Map(roles.map(r => [r.key, r.label]));
+  filters.role = [...labels].sort((a, b) => a[1].localeCompare(b[1], 'el'));
+  filters.year.reverse();
   results.sort((a, b) => a.person.name.localeCompare(b.person.name, 'el') || a.person.id - b.person.id);
-  return { results, filters, selectedRole: role };
+  return {
+    results, filters, selectedRole: selectedRoles[0] || '', selectedRoles,
+    counts: Object.fromEntries(keys.map(key => [key, Object.fromEntries(counts[key])])),
+  };
 }
 
 module.exports = { filterDirectory };

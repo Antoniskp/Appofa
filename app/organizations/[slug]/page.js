@@ -29,6 +29,7 @@ import { positionAPI } from '@/lib/api/positions';
 import PositionsPanel from '@/components/positions/PositionsPanel';
 import PartyDashboard from '@/components/organization/PartyDashboard';
 import PartyCabinet from '@/components/organization/PartyCabinet';
+import OrganizationFinances from '@/components/organization/OrganizationFinances';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
 const BASE_TABS = ['tab_roles', 'tab_positions', 'tab_info', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
@@ -266,12 +267,13 @@ export default function OrganizationProfilePage({ params }) {
   const tabs = useMemo(
     () => {
       const tabKeys = [...BASE_TABS];
+      if (organization?.isPublic || canManageMembers) tabKeys.push('tab_finances');
       if (supportsOfficialPosts) tabKeys.push(...OFFICIAL_POST_TABS);
       if (party && organization.isPublic) tabKeys.push('tab_cabinet');
       if (representative) tabKeys.push('tab_dashboard');
       return tabKeys.filter((tab) => tab !== 'tab_analytics' || canSeeAnalytics);
     },
-    [canSeeAnalytics, supportsOfficialPosts, party, organization?.isPublic, representative]
+    [canSeeAnalytics, canManageMembers, supportsOfficialPosts, party, organization?.isPublic, representative]
   );
   const activeTab = tabs.includes(selectedTab) ? selectedTab : 'tab_roles';
   const canCreateOfficialPosts = canManageMembers;
@@ -686,7 +688,7 @@ export default function OrganizationProfilePage({ params }) {
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             {contentActionError && <AlertMessage message={contentActionError} />}
             {contentActionSuccess && <AlertMessage tone="success" message={contentActionSuccess} />}
-            {!['tab_roles', 'tab_positions', 'tab_info', 'tab_cabinet', 'tab_dashboard'].includes(activeTab) && (
+            {!['tab_roles', 'tab_positions', 'tab_info', 'tab_cabinet', 'tab_dashboard', 'tab_finances'].includes(activeTab) && (
               <h2 className="mb-4 text-xl font-semibold">{t(activeTab)}</h2>
             )}
             {activeTab === 'tab_dashboard' && (
@@ -695,6 +697,9 @@ export default function OrganizationProfilePage({ params }) {
             )}
             {activeTab === 'tab_cabinet' && (
               <PartyCabinet key={organization.id + '-' + representative} organizationId={organization.id} canEdit={representative} />
+            )}
+            {activeTab === 'tab_finances' && (
+              <OrganizationFinances key={organization.id + '-' + user?.id} organization={organization} />
             )}
             {activeTab === 'tab_positions' && stats && (
               <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-600">

@@ -67,6 +67,7 @@ describe('party membership', () => {
       expect(container.querySelector('textarea[name="description"]').value).toBe(mockParty.description);
       expect(container.querySelector('a[href="/feedback"]')).not.toBeNull();
       expect(container.querySelector('section').textContent).toContain('tab_cabinet');
+      expect(container.querySelector('section').textContent).toContain('tab_finances');
     } finally {
       delete mockParty.partyAccess;
     }
@@ -113,6 +114,7 @@ describe('party membership', () => {
     const menu = nav.querySelector('details');
     expect(menu.textContent).not.toContain('tab_analytics');
     expect(menu.textContent).toContain('tab_official_posts');
+    expect(menu.textContent).toContain('tab_finances');
     await act(async () => menu.querySelector('summary').click());
     expect(menu.open).toBe(true);
     await act(async () => Array.from(menu.querySelectorAll('button')).find(el => el.textContent === 'tab_polls').click());

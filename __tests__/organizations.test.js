@@ -88,6 +88,76 @@ describe('Organizations API', () => {
     await sequelize.close();
   });
 
+  it('keeps financial entries private by default and scopes changes to their organization and version', async () => {
+    const org = await Organization.create({
+      name: 'Project', slug: 'finance-project', type: 'organization', createdByUserId: viewerUser.id,
+    });
+    await OrganizationMember.create({ organizationId: org.id, userId: viewerUser.id, role: 'owner' });
+    await OrganizationMember.create({ organizationId: org.id, userId: secondViewerUser.id, role: 'member' });
+    const other = await Organization.create({
+      name: 'Other project', slug: 'other-project', type: 'company', createdByUserId: adminUser.id,
+    });
+    const base = '/api/organizations/' + org.id + '/finances';
+    const owner = withCsrf(viewerUser.id, viewerToken, 'csrf-finance-owner');
+    const member = withCsrf(secondViewerUser.id, secondViewerToken, 'csrf-finance-member');
+    const admin = withCsrf(adminUser.id, adminToken, 'csrf-finance-admin');
+    const income = { date: '2026-03-01', kind: 'income', amountCents: 0, description: 'No revenue yet' };
+    await request(app).post(base).send(income).expect(401);
+    await request(app).post(base).set(member).send(income).expect(403);
+    await request(app).post(base).set('Cookie', owner.Cookie).send(income).expect(403);
+    const created = await request(app).post(base).set(owner).send(income).expect(201);
+    const entry = created.body.data.entry;
+    expect(entry).toMatchObject({ ...income, published: false, version: 0 });
+    const url = base + '/' + entry.id;
+    const expense = { ...income, kind: 'expense', description: 'Hosting', amountCents: 1099, published: true };
+    await request(app).post(base).set(owner).send(expense).expect(201);
+    for (const headers of [{}, member]) {
+      const { body } = await request(app).get(base).set(headers).expect(200).expect('Cache-Control', /no-store/);
+      expect(body.data.canManage).toBe(false);
+      expect(body.data.entries).toEqual([expect.objectContaining(expense)]);
+      expect(body.data.entries[0].authorId).toBeUndefined();
+    }
+    expect((await request(app).get(base).set(owner)).body.data.entries).toHaveLength(2);
+    await request(app).put(url).set(member).send(entry).expect(403);
+    const wrongOrg = '/api/organizations/' + other.id + '/finances/' + entry.id;
+    await request(app).put(wrongOrg).set(admin).send(entry).expect(404);
+    await request(app).delete(wrongOrg).set(admin).send(entry).expect(404);
+    const changed = await request(app).put(url).set(owner).send({ ...entry, published: true }).expect(200);
+    expect(changed.body.data.entry.version).toBe(1);
+    expect((await request(app).get(base)).body.data.entries).toHaveLength(2);
+    await request(app).put(url).set(owner).send(entry).expect(409);
+    await request(app).delete(url).set(owner).send({ version: 0 }).expect(409);
+    await org.update({ isPublic: false });
+    await request(app).get(base).expect(403);
+    await request(app).get(base).set(member).expect(403);
+    await request(app).post(base).set(owner).send(expense).expect(400);
+    await request(app).delete(url).set(owner).send({ version: 1 }).expect(200);
+    expect((await request(app).get(base).set(owner)).body.data.entries).toHaveLength(1);
+  });
+
+  it('allows staff to document party finances and enforces a single total debt per date', async () => {
+    const party = await Organization.create({
+      name: 'Finance Party', slug: 'finance-party', type: 'party', createdByUserId: viewerUser.id,
+    });
+    await OrganizationMember.create({ organizationId: party.id, userId: viewerUser.id, role: 'owner' });
+    const base = '/api/organizations/' + party.id + '/finances';
+    const admin = withCsrf(adminUser.id, adminToken, 'csrf-finance-staff');
+    const debt = { kind: 'debt', date: '2025-12-31', amountCents: 40000000001, description: 'Outstanding loans',
+      sourceUrl: 'https://example.org/report', published: true };
+    await request(app).post(base).set(withCsrf(viewerUser.id, viewerToken, 'csrf-finance-party')).send(debt).expect(403);
+    for (const invalid of [{ amountCents: -1 }, { amountCents: 0.1 }, { amountCents: null }, { date: '2025-02-29' },
+      { kind: 'unknown' }, { description: '  ' }, { sourceUrl: 'javascript:alert(1)' }, { published: 'true' }]) {
+      await request(app).post(base).set(admin).send({ ...debt, ...invalid }).expect(400);
+    }
+    await request(app).post(base).set(admin).send(debt).expect(201);
+    const duplicate = await request(app).post(base).set(admin).send(debt).expect(409);
+    expect(duplicate.body.code).toBe('DUPLICATE_DEBT');
+    const funding = { ...debt, kind: 'stateFunding', amountCents: 234567, description: 'State grant' };
+    await request(app).post(base).set(admin).send(funding).expect(201);
+    const { body } = await request(app).get(base).expect(200);
+    expect(body.data.entries).toEqual([expect.objectContaining(funding), expect.objectContaining(debt)]);
+  });
+
   it('creates organizations with unique slugs and owner membership', async () => {
     const createOne = await request(app)
       .post('/api/organizations')
@@ -327,6 +397,7 @@ describe('Organizations API', () => {
     await request(app).post(approve).set(reviewer).send({ authorityConfirmed: true }).expect(200);
     const profile = await request(app).get('/api/organizations/' + party.slug).set(manager).expect(200);
     expect(profile.body.data.organization.partyAccess).toEqual({ representative: true, claimStatus: 'approved' });
+    expect((await request(app).get(base + '/finances').set(manager)).body.data.canManage).toBe(true);
     await request(app).put(base).set(manager).send({ name: 'Another party' }).expect(403);
     await request(app).put(base).set(manager).send({ website: 'javascript:bad()' }).expect(400);
     await request(app).put(base).set(manager).send(details).expect(200);
@@ -354,6 +425,7 @@ describe('Organizations API', () => {
     expect(privateView.body.data.current.picks[0].name).toBe('Private replacement');
     for (const role of ['member', 'admin']) {
       await request(app).patch(base + '/members/' + viewerUser.id + '/role').set(reviewer).send({ role }).expect(200);
+      expect((await request(app).get(base + '/finances').set(manager)).body.data.canManage).toBe(false);
       await request(app).get(cabinet + '?edit=true').set(manager).expect(403);
     }
     await party.update({ isPublic: false });
