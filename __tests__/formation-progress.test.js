@@ -21,6 +21,24 @@ it.each([
   expect(html).toContain('width:100%');
 });
 
+it('links portraits to profiles and distinguishes missing photos from empty positions', () => {
+  const formation = {
+    name: 'Team',
+    picks: [
+      { ...picks[0], profileSlug: 'public-member', photo: 'https://example.org/member.jpg' },
+      { ...picks[1], profileUsername: 'member', avatar: '/uploads/member.jpg' },
+      { ...picks[2], personName: 'Μαρία Πέτρου' },
+    ],
+  };
+  const html = renderToStaticMarkup(React.createElement(FormationView, { formation }));
+  expect(html).toContain('href="/persons/public-member"');
+  expect(html).toContain('src="https://example.org/member.jpg"');
+  expect(html).toContain('href="/users/member"');
+  expect(html).toContain('src="/uploads/member.jpg"');
+  expect(html).toContain('>ΜΠ<');
+  expect(html).toContain('Κενή θέση');
+});
+
 it('counts only distinct configured positions with a candidate or name', () => {
   const progress = getFormationProgress([
     ...picks.slice(2),

@@ -125,7 +125,7 @@ export default function FormationBuilder({ formation, onSave, onBack, showToast,
         positionSlug: slug,
         candidateUserId: person.id,
         personName: displayName,
-        photo: null,
+        photo: person.displayPhoto || person.photo || null,
         avatar: person.avatar || null,
       },
     }));

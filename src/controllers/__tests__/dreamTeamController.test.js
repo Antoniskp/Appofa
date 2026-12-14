@@ -142,6 +142,35 @@ describe('Dream Team API Tests', () => {
     await sequelize.close();
   });
 
+  it('resolves public portraits for existing teams without revealing restricted profiles', async () => {
+    const person = await User.create({
+      slug: 'public-member', claimStatus: 'unclaimed', profileVisibility: 'public',
+      photo: 'https://example.org/current.jpg', firstNameNative: 'Μαρία',
+    });
+    const hidden = await User.create({
+      username: 'private-member', profileVisibility: 'hidden', avatar: '/uploads/private.jpg',
+    });
+    const team = await Formation.create({ userId, name: 'Portrait test', isPublic: true, shareSlug: 'portraits' });
+    await FormationPick.bulkCreate([
+      { formationId: team.id, positionSlug: 'prothypoyrgos', candidateUserId: person.id },
+      { formationId: team.id, positionSlug: 'proedros-voulis', candidateUserId: hidden.id, personName: 'Saved name', avatar: '/uploads/private.jpg' },
+      { formationId: team.id, positionSlug: 'proedros-dimokratias', personName: 'Legacy', photo: '/uploads/legacy.jpg' },
+    ]);
+
+    const res = await request(app).get('/api/dream-team/formations/share/portraits').expect(200);
+    expect(res.body.data.picks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ profileSlug: person.slug, personName: 'Μαρία', photo: person.photo }),
+      expect.objectContaining({ personName: 'Saved name', profileUsername: null, photo: null, avatar: null }),
+      expect.objectContaining({ personName: 'Legacy', photo: '/uploads/legacy.jpg' }),
+    ]));
+    const list = await request(app).get('/api/dream-team/formations/public?limit=1').expect(200);
+    expect(list.body.data[0].picks).toHaveLength(3);
+    expect(list.body.data[0].picks).toContainEqual(expect.objectContaining({ photo: person.photo }));
+    await team.destroy();
+    await person.destroy();
+    await hidden.destroy();
+  });
+
   it('requires every editor position for full completion and the cabinet badge', async () => {
     const { positions } = require('../../../config/governmentPositions.json');
     const getStats = () => request(app).get('/api/dream-team/formations/my-stats')

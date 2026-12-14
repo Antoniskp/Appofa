@@ -38,6 +38,37 @@ async function generateShareSlug() {
   return crypto.randomBytes(16).toString('hex');
 }
 
+// Resolve existing picks by ID in the formation query, including profiles that
+// gained a portrait after the team was saved. Keep unlinked picks in the result.
+function formationIncludes() {
+  return [
+    {
+      model: FormationPick, as: 'picks', separate: true,
+      include: [{
+        model: User, as: 'candidateUser', required: false,
+        where: { profileVisibility: PROFILE_VISIBILITY.PUBLIC },
+        attributes: ['id', 'slug', 'username', 'firstNameNative', 'lastNameNative', 'photo', 'avatar', 'avatarUrl'],
+      }],
+    },
+    { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
+  ];
+}
+
+function serializePick(pick) {
+  const profile = pick.candidateUser;
+  const name = profile && [profile.firstNameNative, profile.lastNameNative].filter(Boolean).join(' ');
+  const canShowPhoto = !pick.candidateUserId || !!profile;
+  return {
+    positionSlug: pick.positionSlug,
+    candidateUserId: pick.candidateUserId,
+    personName: pick.personName || name || profile?.username || null,
+    profileSlug: profile?.slug || null,
+    profileUsername: profile?.username || null,
+    photo: canShowPhoto ? profile?.photo || pick.photo || null : null,
+    avatar: canShowPhoto ? profile?.avatar || profile?.avatarUrl || pick.avatar || null : null,
+  };
+}
+
 const dreamTeamController = {
   // GET /api/dream-team/current-holders
   getCurrentHolders: async (req, res) => {
@@ -747,13 +778,7 @@ const dreamTeamController = {
   // likedFormationIds: a Set<number> of formation IDs liked by the requesting user,
   // or null/undefined when the user is unauthenticated.
   _serializeFormation: async (formation, likedFormationIds) => {
-    const picks = (formation.picks || []).map((p) => ({
-      positionSlug: p.positionSlug,
-      candidateUserId: p.candidateUserId,
-      personName: p.personName,
-      photo: p.photo,
-      avatar: p.avatar,
-    }));
+    const picks = (formation.picks || []).map(serializePick);
 
     const likedByMe = likedFormationIds?.has(formation.id) ?? false;
 
@@ -775,6 +800,7 @@ const dreamTeamController = {
 
     return {
       id: formation.id,
+      userId: formation.userId,
       name: formation.name,
       description: formation.description,
       category: formation.category,
@@ -814,10 +840,7 @@ const dreamTeamController = {
       const userId = req.user.id;
       const formations = await Formation.findAll({
         where: { userId },
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
         order: [['updatedAt', 'DESC']],
       });
 
@@ -859,10 +882,7 @@ const dreamTeamController = {
       });
 
       const full = await Formation.findByPk(formation.id, {
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
       });
 
       const likedSet = await dreamTeamController._getLikedSet([full.id], userId);
@@ -880,10 +900,7 @@ const dreamTeamController = {
     try {
       const requestUserId = req.user?.id;
       const formation = await Formation.findByPk(req.params.id, {
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
       });
 
       if (!formation) {
@@ -933,10 +950,7 @@ const dreamTeamController = {
       });
 
       const full = await Formation.findByPk(formation.id, {
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
       });
 
       const likedSet = await dreamTeamController._getLikedSet([full.id], userId);
@@ -1022,10 +1036,7 @@ const dreamTeamController = {
       await formation.update({ updatedAt: new Date() });
 
       const full = await Formation.findByPk(formation.id, {
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
       });
 
       const likedSet = await dreamTeamController._getLikedSet([full.id], userId);
@@ -1073,10 +1084,7 @@ const dreamTeamController = {
       const { count, rows } = await Formation.findAndCountAll({
         where,
         attributes,
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
         order,
         limit: parseInt(limit, 10),
         offset,
@@ -1147,10 +1155,7 @@ const dreamTeamController = {
       const requestUserId = req.user?.id;
       const formation = await Formation.findOne({
         where: { shareSlug: req.params.slug },
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
       });
 
       if (!formation) {
@@ -1236,10 +1241,7 @@ const dreamTeamController = {
           createdAt: { [Op.gte]: sevenDaysAgo },
           likeCount: { [Op.gt]: 0 },
         },
-        include: [
-          { model: FormationPick, as: 'picks' },
-          { model: User, as: 'author', attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar'] },
-        ],
+        include: formationIncludes(),
         order: [['likeCount', 'DESC'], ['createdAt', 'DESC']],
       });
 

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, use } from 'react';
 import { dreamTeamAPI } from '@/lib/api/dreamTeamAPI.js';
 import { useAuth } from '@/lib/auth-context';
 import FormationView from '@/components/dream-team/FormationView';
-import SkeletonPositionCard from '@/components/dream-team/SkeletonPositionCard';
+import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 export default function SharedFormationPage({ params }) {
   const { slug } = use(params);
@@ -64,7 +64,7 @@ export default function SharedFormationPage({ params }) {
   const isOwner = user && formation && user.id === formation.userId;
 
   return (
-    <div className="bg-gray-50 min-h-screen py-8">
+    <div className="min-h-screen bg-ivory pb-14 pt-5 sm:pt-7">
       <div className="app-container">
         {/* Toast */}
         {toast && (
@@ -79,20 +79,22 @@ export default function SharedFormationPage({ params }) {
         )}
 
         {/* Back link */}
-        <div className="mb-6">
+        <div className="mb-5">
           <a
-            href="/dream-team"
-            className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 transition-colors"
+            href={isOwner ? '/dream-team/gr?tab=formations' : '/dream-team/gr?tab=explore'}
+            className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 hover:text-copper"
           >
-            ← Πίσω στο Dream Team
+            <ArrowLeftIcon className="h-4 w-4" /> Πίσω στο Dream Team
           </a>
         </div>
 
         {loading ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[...Array(6)].map((_, i) => (
-                <SkeletonPositionCard key={i} />
+          <div role="status" className="space-y-6 motion-safe:animate-pulse">
+            <span className="sr-only">Φόρτωση σύνθεσης</span>
+            <div className="h-32 rounded-2xl bg-sand" />
+            <div className="grid gap-4 md:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-28 rounded-2xl bg-white md:h-64" />
               ))}
             </div>
           </div>
