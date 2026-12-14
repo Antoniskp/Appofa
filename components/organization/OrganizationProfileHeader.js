@@ -145,9 +145,6 @@ export default function OrganizationProfileHeader({
             </div>
           )}
         </div>
-        {organization.description && activeTab !== 'tab_info' && (
-          <p className="line-clamp-2 max-w-prose text-sm leading-relaxed text-stone-600 [overflow-wrap:anywhere] sm:text-base">{organization.description}</p>
-        )}
         {claimSubmitted && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{t('claim_submitted_notice')}</p>}
         <div className="grid grid-cols-[repeat(3,1fr)_minmax(5rem,1fr)] divide-x divide-brand-border rounded-xl bg-ivory py-2">
           {metrics.map(([tab, label, fullLabel, value]) => (

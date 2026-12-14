@@ -7,6 +7,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const mockParty = {
   id: 1, type: 'party', name: 'Test Party', slug: 'test-party', isPublic: true,
   logo: '/party-logo.png',
+  description: 'Party history\nPolitical identity\nFounding members',
 };
 let mockUser;
 jest.mock('next/navigation', () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
@@ -58,6 +59,20 @@ describe('party membership', () => {
       expect(Array.from(container.querySelectorAll('a,button'), el => el.textContent)).toContain(action);
     }
   );
+
+  test('the complete description appears only in the information tab', async () => {
+    mockUser = null;
+    const params = Promise.resolve({ slug: mockParty.slug });
+    await act(async () => root.render(createElement(Profile, { params })));
+    expect(container.textContent).not.toContain(mockParty.description);
+
+    container.querySelector('#organization-sections').scrollIntoView = jest.fn();
+    const info = Array.from(container.querySelectorAll('nav button')).find(el => el.textContent === 'tab_info');
+    await act(async () => info.click());
+    const description = container.querySelector('h2 + p');
+    expect(description.textContent).toBe(mockParty.description);
+    expect(description.className).not.toContain('line-clamp');
+  });
 
   test('profile counts open sections and the secondary menu respects visitor permissions', async () => {
     mockUser = null;
