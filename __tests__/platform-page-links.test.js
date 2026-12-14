@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, HTMLInputElement */
 
 const React = require('react');
 const { act } = React;
@@ -7,12 +8,13 @@ const { renderToStaticMarkup } = require('react-dom/server');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock('next/link', () => {
-  return function MockLink({ href, children, className }) {
-    return React.createElement('a', { href, className }, children);
+  return function MockLink({ href, children, className, id }) {
+    return React.createElement('a', { href, className, id }, children);
   };
 });
 
 const PlatformPage = require('../app/(statics)/platform/page').default;
+const FeaturesPage = require('../app/(statics)/platform/features/page').default;
 const RolesPage = require('../app/(statics)/platform/roles/page').default;
 
 describe('/platform links', () => {
@@ -43,6 +45,50 @@ describe('/platform links', () => {
     for (const label of ['Δημιουργία άρθρου', 'Επεξεργασία και διαγραφή δικών μου άρθρων']) {
       const row = Array.from(page.querySelectorAll('tbody tr')).find(tr => tr.cells[0].textContent === label);
       expect(Array.from(row.cells).slice(1).map(td => td.textContent)).toEqual(Array(4).fill('✅'));
+    }
+  });
+});
+
+describe('/platform/features', () => {
+  test('links to current tools and keeps the original eight section targets', () => {
+    const page = document.createElement('div');
+    page.innerHTML = renderToStaticMarkup(React.createElement(FeaturesPage));
+    expect(Array.from(page.querySelectorAll('header a'), a => a.getAttribute('href')))
+      .toEqual(['/platform', '/suggestions/new', '/map']);
+    const targets = Array.from({ length: 8 }, (_, i) => {
+      const target = page.querySelector('#reading-section-' + (i + 1));
+      return (target.closest('a') || target.querySelector('a')).getAttribute('href');
+    });
+    expect(targets).toEqual([
+      '/news', '/polls', '/locations', '/worthy-citizens', '/videos', '/bookmarks',
+      '/platform/roles', '/platform/security',
+    ]);
+    expect(page.textContent).not.toContain('items.');
+  });
+
+  test('the desktop and mobile controls share a filter and can show all features again', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    try {
+      act(() => root.render(React.createElement(FeaturesPage)));
+      const links = () => Array.from(container.querySelectorAll('section a'), a => a.getAttribute('href'));
+      const all = links();
+      const select = container.querySelector('select');
+      const button = label => Array.from(container.querySelectorAll('button')).find(b => b.textContent === label);
+      act(() => button('Συμμετοχή').click());
+      expect(select.value).toBe('participation');
+      expect(links()).toEqual(['/suggestions', '/polls', '/progress', '/civic-questions']);
+      act(() => {
+        select.value = 'personal';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(button('Ο λογαριασμός μου').getAttribute('aria-pressed')).toBe('true');
+      expect(links()).toEqual(['/following', '/bookmarks', '/my-votes']);
+      act(() => button('Όλες').click());
+      expect(links()).toEqual(all);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
     }
   });
 });

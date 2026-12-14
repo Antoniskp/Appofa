@@ -1,4 +1,82 @@
 {
+  "platformFeatures": {
+    "title": "What you can do on Appofasi",
+    "intro": "Find out what’s happening in your area, suggest a solution and follow its progress after the vote.",
+    "map": "Open the map",
+    "guides": "Useful guides",
+    "filter": "Feature category",
+    "count": "{count, plural, one {# feature} other {# features}}",
+    "signIn": "Sign-in required",
+    "categories": {
+      "all": "All",
+      "participation": "Participation",
+      "information": "Information",
+      "community": "Community",
+      "personal": "My account"
+    },
+    "items": {
+      "suggestions": {
+        "title": "Proposals",
+        "description": "See what your neighbours are proposing and discuss possible solutions with them."
+      },
+      "polls": {
+        "title": "Polls",
+        "description": "Check who can vote and have your say. Poll results are advisory."
+      },
+      "progress": {
+        "title": "Proposal progress",
+        "description": "Read responses from the organisations involved and see updates on implementation."
+      },
+      "parliament": {
+        "title": "Parliament topics",
+        "description": "Compare arguments for and against proposals under discussion in Parliament."
+      },
+      "news": {
+        "title": "News",
+        "description": "Catch up on the latest news from your area or explore a topic you care about."
+      },
+      "articles": {
+        "title": "Articles",
+        "description": "Read perspectives from the community or write an article of your own."
+      },
+      "videos": {
+        "title": "Videos",
+        "description": "Watch videos that members of the community share from YouTube and TikTok."
+      },
+      "calendar": {
+        "title": "Calendar",
+        "description": "Find events by date and follow locations or categories that interest you."
+      },
+      "locations": {
+        "title": "Locations",
+        "description": "Find your municipality and explore local news, proposals and polls."
+      },
+      "people": {
+        "title": "People",
+        "description": "Search the directory by name, role or topic and explore individual profiles."
+      },
+      "organizations": {
+        "title": "Organisations",
+        "description": "Look up associations, public bodies and other organisations and explore their profiles."
+      },
+      "recognition": {
+        "title": "Community recognition",
+        "description": "See which members others have endorsed for working together or for their local ties."
+      },
+      "following": {
+        "title": "Topics you follow",
+        "description": "Catch up on changes to the proposals and polls you follow."
+      },
+      "bookmarks": {
+        "title": "Bookmarks",
+        "description": "Return to the articles and polls you’ve saved for later."
+      },
+      "votes": {
+        "title": "My votes",
+        "description": "Revisit polls you took part in and check the available results."
+      }
+    }
+  },
   "platformGuide": {
     "guide": "Platform guide",
     "title": "How Appofasi works",

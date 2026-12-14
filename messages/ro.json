@@ -1,4 +1,82 @@
 {
+  "platformFeatures": {
+    "title": "Ce poți face pe Appofasi",
+    "intro": "Află noutățile din zona ta, propune soluții și urmărește evoluția lor după vot.",
+    "map": "Deschide harta",
+    "guides": "Ghiduri utile",
+    "filter": "Categorie de funcționalități",
+    "count": "{count, plural, one {# funcționalitate} few {# funcționalități} other {# de funcționalități}}",
+    "signIn": "Necesită autentificare",
+    "categories": {
+      "all": "Toate",
+      "participation": "Participare",
+      "information": "Informații",
+      "community": "Comunitate",
+      "personal": "Contul meu"
+    },
+    "items": {
+      "suggestions": {
+        "title": "Propuneri",
+        "description": "Vezi ce propun vecinii tăi și discută cu ei despre posibile soluții."
+      },
+      "polls": {
+        "title": "Sondaje",
+        "description": "Vezi cine poate vota și spune-ți părerea. Rezultatele au caracter consultativ."
+      },
+      "progress": {
+        "title": "Evoluția propunerilor",
+        "description": "Citește răspunsurile instituțiilor implicate și urmărește stadiul implementării."
+      },
+      "parliament": {
+        "title": "Teme parlamentare",
+        "description": "Compară argumentele pro și contra pentru subiectele dezbătute în Parlament."
+      },
+      "news": {
+        "title": "Știri",
+        "description": "Citește cele mai recente știri din zona ta sau despre un subiect care te interesează."
+      },
+      "articles": {
+        "title": "Articole",
+        "description": "Citește opiniile membrilor comunității sau scrie propriul articol."
+      },
+      "videos": {
+        "title": "Videoclipuri",
+        "description": "Urmărește videoclipurile de pe YouTube și TikTok distribuite de membrii comunității."
+      },
+      "calendar": {
+        "title": "Calendar",
+        "description": "Caută evenimente după dată și urmărește locuri sau categorii de interes."
+      },
+      "locations": {
+        "title": "Locații",
+        "description": "Găsește localitatea ta și descoperă știrile, propunerile și voturile locale."
+      },
+      "people": {
+        "title": "Persoane",
+        "description": "Caută persoane după nume, funcție sau subiectul care te interesează."
+      },
+      "organizations": {
+        "title": "Organizații",
+        "description": "Găsește asociații, instituții și alte organizații și consultă profilurile lor."
+      },
+      "recognition": {
+        "title": "Recunoaștere în comunitate",
+        "description": "Vezi ce membri au primit confirmări pentru colaborări sau legături cu zona lor."
+      },
+      "following": {
+        "title": "Subiecte urmărite",
+        "description": "Vezi ce s-a schimbat în propunerile și voturile pe care le urmărești."
+      },
+      "bookmarks": {
+        "title": "Elemente salvate",
+        "description": "Regăsește articolele și voturile pe care le-ai salvat pentru mai târziu."
+      },
+      "votes": {
+        "title": "Voturile mele",
+        "description": "Revino la voturile la care ai participat și consultă rezultatele disponibile."
+      }
+    }
+  },
   "platformGuide": {
     "guide": "Ghidul platformei",
     "title": "Cum funcționează Appofasi",
