@@ -1,7 +1,7 @@
 {
   "platformFeatures": {
     "title": "Ce poți face pe Appofasi",
-    "intro": "Află noutățile din zona ta, propune soluții și urmărește evoluția lor după vot.",
+    "intro": "Alcătuiește guvernul ideal, compară pozițiile partidelor sau propune o schimbare în zona ta și urmărește ce se întâmplă mai departe.",
     "map": "Deschide harta",
     "guides": "Ghiduri utile",
     "filter": "Categorie de funcționalități",
@@ -9,12 +9,31 @@
     "signIn": "Necesită autentificare",
     "categories": {
       "all": "Toate",
+      "politics": "Politică",
       "participation": "Participare",
       "information": "Informații",
       "community": "Comunitate",
       "personal": "Contul meu"
     },
     "items": {
+      "dreamTeam": {
+        "title": "Dream Team · Guvernul ideal",
+        "start": "Pe cine ai alege la conducerea Ministerului Sănătății? Autentifică-te și caută funcția în guvernul țării tale.",
+        "explore": "Votează persoana preferată pentru fiecare funcție și vezi cine a primit cele mai multe voturi.",
+        "result": "În fila „Οι Συνθέσεις μου” (Echipele mele), creează un nou guvern și trimite linkul prietenilor."
+      },
+      "parties": {
+        "title": "Partide politice",
+        "start": "Caută un partid din Grecia după nume sau filtrează lista după ideologie.",
+        "explore": "Deschide profilul partidului pentru a vedea parlamentarii și componența guvernului propus, dacă a fost publicată.",
+        "result": "Ca să te alături grupului partidului pe Appofasi, autentifică-te, deschide fila „Membri” și alege „Alătură-te organizației”."
+      },
+      "partyPositions": {
+        "title": "Pozițiile partidelor",
+        "start": "Apasă pe „Compară” și alege din filtre o categorie, de exemplu „Locuințe”.",
+        "explore": "Selectează până la 3 partide pentru a le compara propunerile și a verifica sursele.",
+        "result": "Autentifică-te și spune dacă ești de acord sau nu cu fiecare propunere. În profil vezi cu câte poziții ale fiecărui partid ești de acord."
+      },
       "suggestions": {
         "title": "Propuneri",
         "description": "Vezi ce propun vecinii tăi și discută cu ei despre posibile soluții."

@@ -1,7 +1,7 @@
 {
   "platformFeatures": {
     "title": "What you can do on Appofasi",
-    "intro": "Find out what’s happening in your area, suggest a solution and follow its progress after the vote.",
+    "intro": "Build your ideal government, compare party positions or propose a change in your area and track what happens next.",
     "map": "Open the map",
     "guides": "Useful guides",
     "filter": "Feature category",
@@ -9,12 +9,31 @@
     "signIn": "Sign-in required",
     "categories": {
       "all": "All",
+      "politics": "Politics",
       "participation": "Participation",
       "information": "Information",
       "community": "Community",
       "personal": "My account"
     },
     "items": {
+      "dreamTeam": {
+        "title": "Dream Team · Ideal government",
+        "start": "Who would you pick as health minister? Sign in and find the role in your country’s government.",
+        "explore": "Vote for your preferred person for each role and see who got the most votes.",
+        "result": "Create a new cabinet under “Οι Συνθέσεις μου” (My teams) and share it with a link."
+      },
+      "parties": {
+        "title": "Political parties",
+        "start": "Find a Greek party by name or filter the list by ideology.",
+        "explore": "Open its profile to see its MPs and any proposed cabinet the party has published.",
+        "result": "To join the party’s group on Appofasi, sign in, open “Members” and select “Join organization”."
+      },
+      "partyPositions": {
+        "title": "Party positions",
+        "start": "Select “Compare” and choose a category such as “Housing” in the filters.",
+        "explore": "Pick up to 3 parties to compare their proposals and check the sources.",
+        "result": "Sign in to agree or disagree with each proposal. Your profile shows how many positions you agree with for each party."
+      },
       "suggestions": {
         "title": "Proposals",
         "description": "See what your neighbours are proposing and discuss possible solutions with them."

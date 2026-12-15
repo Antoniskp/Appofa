@@ -75,6 +75,16 @@ describe('/platform/features', () => {
       const all = links();
       const select = container.querySelector('select');
       const button = label => Array.from(container.querySelectorAll('button')).find(b => b.textContent === label);
+      const politics = ['/dream-team', '/elections/political-parties', '/positions'];
+      expect(all.slice(0, 3)).toEqual(politics);
+      act(() => button('Πολιτική').click());
+      expect(select.value).toBe('politics');
+      expect(links()).toEqual(politics);
+      for (const href of politics) {
+        const steps = container.querySelectorAll(`a[href="${href}"] ol li`);
+        expect(steps).toHaveLength(3);
+        for (const step of steps) expect(step.textContent.trim()).not.toBe('');
+      }
       act(() => button('Συμμετοχή').click());
       expect(select.value).toBe('participation');
       expect(links()).toEqual(['/suggestions', '/polls', '/progress', '/civic-questions']);
