@@ -44,7 +44,7 @@ export default function LocationStep({ onContinue, showSignupStep = false }) {
         <h2 id="onboarding-location-heading" className="text-xl font-bold text-gray-900">{t('title')}</h2>
         <p className="mt-2 text-sm leading-6 text-gray-600">{t('description')}</p>
       </div>
-      <CascadingLocationSelector value={locationId} onChange={setLocationId} disabled={saving} allowClear={false} />
+      <CascadingLocationSelector value={locationId} onChange={setLocationId} disabled={saving} allowClear={false} suggestNearby />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={abroad} disabled={saving} onChange={(e) => setAbroad(e.target.checked)} />{t('abroad')}</label>
       {abroad && <p className="text-sm text-gray-600">{t('abroadHelp')}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

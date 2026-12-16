@@ -597,6 +597,16 @@ const getLocations = async (queryParams) => {
   }
 };
 
+// Only return municipalities selectable in the country → prefecture → municipality form.
+const getMunicipalityCenters = () => Location.findAll({
+  attributes: ['id', 'name', 'name_local', 'lat', 'lng'],
+  where: { type: 'municipality', lat: { [Op.ne]: null }, lng: { [Op.ne]: null } },
+  include: [{
+    model: Location, as: 'parent', attributes: ['name', 'name_local'], where: { type: 'prefecture' },
+    include: [{ model: Location, as: 'parent', attributes: [], where: { type: 'country' } }],
+  }],
+});
+
 /**
  * Get a single location by ID or slug.
  * @param {string} id - numeric ID or slug string
@@ -1517,6 +1527,7 @@ const removeMunicipalityDistrictMapping = async (mappingId) => {
 
 module.exports = {
   createLocation,
+  getMunicipalityCenters,
   getLocations,
   getLocation,
   updateLocation,

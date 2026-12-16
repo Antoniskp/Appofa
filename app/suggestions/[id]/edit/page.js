@@ -319,7 +319,8 @@ export default function EditSuggestionPage() {
               />
             </div>
 
-            <SuggestionPinEditor form={form} excludeId={suggestionId} onChange={patch => setForm(prev => ({ ...prev, ...patch }))} />
+            <SuggestionPinEditor form={form} excludeId={suggestionId} onLocationChange={handleLocationChange} disabled={submitting}
+              onChange={patch => setForm(prev => ({ ...prev, ...patch }))} />
             <SuggestionPhotos photos={form.photos} onChange={photos => setForm(prev => ({ ...prev, photos }))} onBusyChange={setUploadingPhoto} disabled={submitting || uploadingPhoto} />
 
             <RecipientSelector locationId={form.locationId} value={form.recipientKey} currentRecipient={form.recipient}

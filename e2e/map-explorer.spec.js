@@ -78,6 +78,48 @@ test('map explorer links cards and pins, filters without moving the map, and res
   expect(errors).toEqual([]);
 });
 
+test('map explorer uses device location for a movable report pin', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.98456, longitude: 23.72567, accuracy: 10 });
+  const login = await page.request.post('/api/auth/login', { data: { email: 'contributor@example.test', password: 'TestPassword123!' } });
+  expect(login.ok()).toBe(true);
+  await page.goto('/locations/test-municipality');
+  const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
+  await explorer.getByRole('button', { name: 'Report an issue', exact: true }).click();
+  await expect(explorer.locator('textarea')).toHaveCount(0);
+  const nearby = page.waitForRequest(request => request.url().includes('/api/suggestions/nearby?'));
+  await explorer.getByRole('button', { name: 'Use my location' }).click();
+  expect(new URL((await nearby).url()).searchParams.get('lat')).toBe('37.98456');
+  await expect(explorer.getByText('37.98456, 23.72567')).toBeVisible();
+  await expect(explorer.getByText(/Estimated accuracy within 10 m/)).toBeVisible();
+  await explorer.screenshot({ path: testInfo.outputPath('device-pin.png') });
+  const map = explorer.getByRole('region', { name: 'Map of Test Municipality' });
+  await map.click({ position: { x: 90, y: 120 } });
+  await expect(explorer.getByText('37.98456, 23.72567')).toHaveCount(0);
+  await expect(explorer.getByText(/Estimated accuracy/)).toHaveCount(0);
+  await expect(explorer.locator('textarea')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('map explorer device location starts a new problem without a saved area', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.98456, longitude: 23.72567, accuracy: 10 });
+  const login = await page.request.post('/api/auth/login', { data: { email: 'contributor@example.test', password: 'TestPassword123!' } });
+  expect(login.ok()).toBe(true);
+  await page.goto('/suggestions/new?type=problem');
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  const nearby = page.waitForRequest(request => request.url().includes('/api/suggestions/nearby?'));
+  await page.getByRole('button', { name: /Test Municipality/ }).click();
+  expect(new URL((await nearby).url()).searchParams.get('lng')).toBe('23.72567');
+  await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
+  await expect.poll(() => page.locator('.leaflet-marker-icon').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText(/Estimated accuracy within 10 m/)).toBeVisible();
+  await expect(page.locator('select[id$="-city"]')).toHaveValue('3');
+  await page.getByRole('button', { name: 'Αφαίρεση σημείου' }).click();
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0);
+  await expect(page.locator('select[id$="-city"]')).toHaveValue('3');
+});
+
 test('map explorer gates reporting and searches an address only on explicit submission', async ({ page }, testInfo) => {
   const login = await page.request.post('/api/auth/login', { data: { email: 'contributor@example.test', password: 'TestPassword123!' } });
   expect(login.ok()).toBe(true);

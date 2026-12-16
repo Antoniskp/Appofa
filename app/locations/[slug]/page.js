@@ -834,6 +834,7 @@ export default function LocationDetailPage() {
                     onMapClick={isAuthenticated ? handleMapIssueMapClick : undefined}
                     isAuthenticated={isAuthenticated}
                     reporting={isReportingMapIssue}
+                    submitting={isSubmittingMapIssue}
                     refreshKey={mapRefreshKey}
                     onReportingChange={(value) => { setIsReportingMapIssue(value); if (!value) setMapIssuePin(null); }}
                     reportForm={

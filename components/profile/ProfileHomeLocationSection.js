@@ -67,6 +67,7 @@ export default function ProfileHomeLocationSection({
         <CascadingLocationSelector
           value={homeLocationId}
           onChange={onLocationChange}
+          suggestNearby={isOpen}
           placeholder="Select your home location"
           allowClear={true}
         />

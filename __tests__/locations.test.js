@@ -59,6 +59,19 @@ describe('Location API Tests', () => {
   });
 
   describe('GET /api/locations', () => {
+    it('returns only selectable municipality centers without heavy location details', async () => {
+      const country = await Location.create({ name: 'Center Country', slug: 'center-country', type: 'country' });
+      const region = await Location.create({ name: 'Center Region', slug: 'center-region', type: 'prefecture', parent_id: country.id });
+      const town = await Location.create({ name: 'Center Town', slug: 'center-town', type: 'municipality', parent_id: region.id, lat: 38, lng: 23 });
+      await Location.create({ name: 'Missing point', slug: 'missing-point', type: 'municipality', parent_id: region.id });
+      await Location.create({ name: 'Orphan', slug: 'orphan', type: 'municipality', lat: 38, lng: 23 });
+      const { body } = await request(app).get('/api/locations/municipality-centers').expect(200);
+      expect(body.locations).toEqual([{
+        id: town.id, name: town.name, name_local: null, lat: 38, lng: 23,
+        parent: { name: region.name, name_local: null },
+      }]);
+    });
+
     it('should list locations without authentication', async () => {
       const response = await request(app)
         .get('/api/locations')

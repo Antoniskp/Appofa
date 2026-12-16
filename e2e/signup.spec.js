@@ -70,6 +70,26 @@ test('signup validates fields, confirms account creation and skips to the homepa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('signup suggests municipalities from device location and waits for confirmation', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.98456, longitude: 23.72567, accuracy: 50 });
+  await page.goto('/register');
+  await createAccount(page, 'nearby');
+  const step = page.getByRole('region', { name: en.locationOnboarding.title, exact: true });
+  const lookup = page.waitForRequest(request => request.url().includes('/api/locations/municipality-centers'));
+  await step.getByRole('button', { name: en.currentLocation.use }).click();
+  expect(new URL((await lookup).url()).search).toBe('');
+  const choice = step.getByRole('button', { name: /Test Municipality/ });
+  await expect(choice).toBeVisible();
+  await expect(step.getByRole('button', { name: en.locationOnboarding.saveLocation })).toHaveCount(0);
+  await step.screenshot({ path: testInfo.outputPath('nearby-areas.png') });
+  await choice.click();
+  await expect(step.getByRole('combobox', { name: en.common.location_selector.label_city })).toHaveValue('3');
+  expect((await (await page.request.get('/api/auth/profile')).json()).data.user.homeLocationId).toBeFalsy();
+  await step.getByRole('button', { name: en.locationOnboarding.saveLocation }).click();
+  await expect(page).toHaveURL(HOME_LOCATION_URL);
+});
+
 test('password sign-in keeps the form open while correcting credentials', async ({ page }) => {
   await page.goto('/login');
   const form = await openPasswordForm(page, en.auth.use_password_instead);

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { locationAPI } from '@/lib/api';
+import CurrentLocation from './CurrentLocation';
 
 // Helper function to format location name with local name
 const formatLocationName = (location) => {
@@ -20,6 +21,7 @@ export default function CascadingLocationSelector({
   placeholder,
   className = '',
   allowClear = true,
+  suggestNearby = false,
   disabled = false
 }) {
   const t = useTranslations('common');
@@ -32,28 +34,58 @@ export default function CascadingLocationSelector({
   const [selectedPrefecture, setSelectedPrefecture] = useState(null);
   const [selectedMunicipality, setSelectedMunicipality] = useState(null);
   
-  const [loading, setLoading] = useState(false);
+  const [fetching, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const loadSelectedLocationRef = useRef(null);
+  const [resolving, setResolving] = useState(false);
+  const loading = fetching || resolving;
 
   // Load countries on mount
   useEffect(() => {
     fetchCountries();
   }, []);
 
-  // Load selected location if value is provided
+  // Restore an external selection (saved home, nearby choice or linked area).
+  // The detail endpoint already includes its parents. Fetch both option lists together.
   useEffect(() => {
-    if (value && value !== selectedMunicipality?.id && value !== selectedPrefecture?.id && value !== selectedCountry?.id) {
-      loadSelectedLocationRef.current?.(value);
-    } else if (!value) {
-      // Clear all selections
+    if (!value) {
+      setResolving(false);
       setSelectedCountry(null);
       setSelectedPrefecture(null);
       setSelectedMunicipality(null);
       setPrefectures([]);
       setMunicipalities([]);
+      return;
     }
-  }, [value, selectedMunicipality, selectedPrefecture, selectedCountry]);
+    if (value === selectedMunicipality?.id || value === selectedPrefecture?.id || value === selectedCountry?.id) return;
+    let active = true;
+    async function restore() {
+      setResolving(true);
+      setError('');
+      try {
+        const { location } = await locationAPI.getById(value);
+        if (!active || !location) return;
+        const town = location.type === 'municipality' ? location : null;
+        const region = town?.parent || (location.type === 'prefecture' ? location : null);
+        const country = region?.parent || (['country', 'international'].includes(location.type) ? location : null);
+        const [regions, towns] = await Promise.all([
+          country?.type === 'country' && locationAPI.getAll({ type: 'prefecture', parent_id: country.id }),
+          region && locationAPI.getAll({ type: 'municipality', parent_id: region.id }),
+        ]);
+        if (!active) return;
+        setSelectedMunicipality(town);
+        setSelectedPrefecture(region);
+        setSelectedCountry(country);
+        setPrefectures(regions?.locations || []);
+        setMunicipalities(towns?.locations || []);
+      } catch (err) {
+        if (active) setError(err.message || 'Failed to load selected location');
+      } finally {
+        if (active) setResolving(false);
+      }
+    }
+    restore();
+    return () => { active = false; };
+  }, [value, selectedMunicipality?.id, selectedPrefecture?.id, selectedCountry?.id]);
 
   const fetchCountries = async () => {
     setLoading(true);
@@ -106,58 +138,6 @@ export default function CascadingLocationSelector({
       setLoading(false);
     }
   };
-
-  const loadSelectedLocation = async (locationId) => {
-    try {
-      const response = await locationAPI.getById(locationId);
-      if (response.success) {
-        const location = response.location;
-        
-        // Determine what type of location this is and set up the chain
-        if (location.type === 'municipality') {
-          // Load the full chain: country -> prefecture -> municipality
-          setSelectedMunicipality(location);
-          
-          if (location.parent_id) {
-            const prefectureResponse = await locationAPI.getById(location.parent_id);
-            if (prefectureResponse.success) {
-              const prefecture = prefectureResponse.location;
-              setSelectedPrefecture(prefecture);
-              
-              if (prefecture.parent_id) {
-                const countryResponse = await locationAPI.getById(prefecture.parent_id);
-                if (countryResponse.success) {
-                  const country = countryResponse.location;
-                  setSelectedCountry(country);
-                  
-                  // Load prefectures and municipalities
-                  await fetchPrefectures(country.id);
-                  await fetchMunicipalities(prefecture.id);
-                }
-              }
-            }
-          }
-        } else if (location.type === 'prefecture') {
-          setSelectedPrefecture(location);
-          
-          if (location.parent_id) {
-            const countryResponse = await locationAPI.getById(location.parent_id);
-            if (countryResponse.success) {
-              const country = countryResponse.location;
-              setSelectedCountry(country);
-              await fetchPrefectures(country.id);
-            }
-          }
-        } else if (location.type === 'country' || location.type === 'international') {
-          // For both country and international types, just set the selected country
-          setSelectedCountry(location);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load selected location:', err);
-    }
-  };
-  loadSelectedLocationRef.current = loadSelectedLocation;
 
   const handleCountryChange = (e) => {
     const countryValue = e.target.value;
@@ -245,6 +225,8 @@ export default function CascadingLocationSelector({
 
   return (
     <div className={`space-y-3 ${className}`}>
+      {suggestNearby && <CurrentLocation locationId={value} mode="area" disabled={disabled || loading}
+        onSelect={({ locationId }) => onChange(locationId)} />}
       {error && (
         <div role="alert" className="text-sm text-red-600">{error}</div>
       )}
@@ -259,7 +241,7 @@ export default function CascadingLocationSelector({
             id={`${id}-country`}
             value={selectedCountry?.id || ''}
             onChange={handleCountryChange}
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            className="min-w-0 flex-1 px-4 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             disabled={disabled || loading}
           >
             <option value="">{placeholder || t('location_selector.select_country')}</option>

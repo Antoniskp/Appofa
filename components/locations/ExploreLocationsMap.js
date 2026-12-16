@@ -9,6 +9,7 @@ import { locationAPI } from '@/lib/api/locations';
 import { hasMapPoint, mapGeometryBounds, normalizeMapBoundary } from '@/lib/map-utils';
 import { MAP_LAYERS, mapLayerHref } from '@/lib/map-layers';
 import HomeElectoralMap from './HomeElectoralMap';
+import CurrentLocation from '@/components/ui/CurrentLocation';
 import { MapExplorerLayout, MapExplorerLoading, MapExplorerToolbar } from './MapExplorerLayout';
 
 const Canvas = dynamic(() => import('./HomeMapCanvas'), { ssr: false, loading: MapExplorerLoading });
@@ -243,6 +244,10 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
             <div className="flex flex-wrap gap-2">
               <Link href={areaHref} className="inline-flex min-h-11 items-center rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-brand-hover">{t('exploreArea')} →</Link>
               {homeLocationId && <button type="button" onClick={() => chooseArea(homeLocationId)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-copper/30 px-3 text-xs font-semibold text-copper"><MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('myArea')}</button>}
+              <CurrentLocation key={rootId} mode="browse" onSelect={point => {
+                updateArea(null);
+                setFocusTarget({ ...point, zoom: 15 });
+              }} />
               {LAYER_LINKS[layer] && <Link href={LAYER_LINKS[layer]} className="inline-flex min-h-11 items-center rounded-lg border border-copper/30 px-3 text-xs font-semibold text-copper hover:bg-ivory">{t(`browse.${layer}`)} →</Link>}
             </div>
             <p className="mt-3 text-xs leading-relaxed text-gray-600">{t(layer === 'events' ? 'eventScopeHint' : 'scopeHint')}</p>

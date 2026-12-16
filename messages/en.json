@@ -4757,6 +4757,22 @@
     "name": "Your Name",
     "email": "Your Email"
   },
+  "currentLocation": {
+    "use": "Use my location",
+    "nearMe": "Near me",
+    "locating": "Finding your location…",
+    "areaHint": "Find nearby municipalities on this device. Only the area you choose is saved.",
+    "pinHint": "Check the area and move the pin if needed. The app uses the pin to find nearby reports and shows it when you publish.",
+    "accuracy": "Estimated accuracy within {meters} m. Check the pin on the map.",
+    "choose": "Which nearby municipality do you want to use?",
+    "denied": "Allow location access in your browser and device settings, or choose manually.",
+    "timeout": "Location took too long. Try again or choose manually.",
+    "unavailable": "Couldn’t find your location. Check location services or choose manually.",
+    "unsupported": "This browser can’t find your location. Choose manually.",
+    "insecure": "Open this page over HTTPS to use your location, or choose manually.",
+    "noMatch": "No nearby municipality found. Choose your area manually.",
+    "lookupFailed": "Couldn’t load nearby municipalities. Try again or choose manually."
+  },
   "locationOnboarding": {
     "title": "Choose your area (optional)",
     "description": "The area you choose helps us show you local topics, proposals, and polls. Select a country, region, or municipality from the list. You can skip this step and add or change your area later in your profile.",

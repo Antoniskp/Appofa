@@ -15,6 +15,7 @@
  *   onChange  {function}       – called with { lat: number, lng: number } on every coordinate change
  *   className {string}         – override the map container class (default: 'h-64 w-full rounded-lg overflow-hidden')
  *   defaultCenter {object}     – optional { lat, lng, zoom } for an unset point
+ *   focusTarget {object}       – a new device fix to inspect at street level
  *   hint      {string}         – optional localized instructions
  *
  * Architecture note:
@@ -27,13 +28,16 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { STANDARD_MAP_TILES } from '@/lib/map-tiles';
 import { validMapCoordinate } from '@/lib/map-utils';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import 'leaflet/dist/leaflet.css';
 
-// Same icon fix as BaseMap — webpack loses the default marker asset URLs.
+// Bundle the pin so it remains visible if the phone can't reach an external CDN.
 const PICKER_ICON = L.icon({
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  iconUrl: markerIcon.src,
+  iconRetinaUrl: markerIconRetina.src,
+  shadowUrl: markerShadow.src,
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
@@ -44,7 +48,7 @@ const PICKER_ICON = L.icon({
 const GREECE_CENTER = [38.5, 23.8];
 const GREECE_ZOOM = 6;
 
-export default function LocationPickerMap({ lat, lng, onChange, className, defaultCenter, hint }) {
+export default function LocationPickerMap({ lat, lng, onChange, className, defaultCenter, focusTarget, hint }) {
   const hasCoords =
     validMapCoordinate(lat, -90, 90) && validMapCoordinate(lng, -180, 180);
   const { lat: centerLat, lng: centerLng, zoom: centerZoom = 12 } = defaultCenter || {};
@@ -155,12 +159,13 @@ export default function LocationPickerMap({ lat, lng, onChange, className, defau
         });
         markerRef.current = marker;
       }
-      map.setView(pos, Math.max(map.getZoom(), 10));
+      const useStreetZoom = focusTarget?.lat === pos[0] && focusTarget?.lng === pos[1];
+      map.setView(pos, useStreetZoom ? 17 : Math.max(map.getZoom(), 10));
     } else if (markerRef.current) {
       markerRef.current.remove();
       markerRef.current = null;
     }
-  }, [lat, lng, hasCoords]);
+  }, [lat, lng, hasCoords, focusTarget]);
 
   return (
     <div>

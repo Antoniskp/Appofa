@@ -24,6 +24,20 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+test('homepage local map shows nearby activity using device location', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.98456, longitude: 23.72567, accuracy: 10 });
+  await page.goto('/map?layer=issues');
+  const area = page.waitForRequest(request => request.url().includes('/api/locations/map-activity?')
+    && request.url().includes('detail=true'));
+  await page.getByRole('button', { name: 'Near me', exact: true }).click();
+  const bounds = new URL((await area).url()).searchParams;
+  expect(Number(bounds.get('north'))).toBeGreaterThan(37.98456);
+  expect(Number(bounds.get('south'))).toBeLessThan(37.98456);
+  expect(Number(bounds.get('east'))).toBeGreaterThan(23.72567);
+  expect(Number(bounds.get('west'))).toBeLessThan(23.72567);
+});
+
 test('homepage local map keeps navigation menus above the map search', async ({ page }, testInfo) => {
   await page.goto('/map?layer=issues');
   const search = page.getByRole('searchbox', { name: homeMap.search, exact: true });

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import LocationMap from './LocationMap';
+import CurrentLocation from '@/components/ui/CurrentLocation';
 import { geoAPI, locationSectionAPI, suggestionAPI } from '@/lib/api';
 import { MAP_ISSUE_TYPES, MAP_ISSUE_TYPE_COLORS } from '@/lib/constants/mapIssues';
 import { MAP_ISSUE_ICON_PATHS } from '@/lib/map-marker-icons';
@@ -28,7 +29,7 @@ function safeCameraUrl(url) {
 }
 
 export default function LocationMapExplorer({ location, childLocations = EMPTY, breadcrumb = EMPTY, summaryCounts,
-  pendingIssuePin, reporting = false, onReportingChange, onMapClick, reportForm, isAuthenticated, refreshKey = 0,
+  pendingIssuePin, reporting = false, submitting = false, onReportingChange, onMapClick, reportForm, isAuthenticated, refreshKey = 0,
   panel, onPanelChange }) {
   const t = useTranslations('mapExplorer');
   const cameraText = useTranslations('cameras');
@@ -246,7 +247,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
             selectedCameraId={selectedCamera?.id}
             onMarkerHover={highlight} onMarkerClick={selectMarker} onMarkersReady={markersReady} onAreaLayersReady={areasReady}
             onViewportChange={setViewport} focusTarget={focusTarget} viewResetKey={viewResetKey} tileMode={tileMode}
-            onMapClick={reporting && isAuthenticated ? onMapClick : undefined} showFullscreenControl={false}
+            onMapClick={reporting && isAuthenticated && !submitting ? onMapClick : undefined} showFullscreenControl={false}
             issueLabels={issueLabels} mapLabel={t('mapLabel', { name: location.name_local || location.name })} className={`h-full w-full ${reporting ? 'map-picking' : ''}`} />
           <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex flex-col items-center gap-2">
             {reporting && <p role="status" className="rounded-xl border border-copper/20 bg-white/95 px-4 py-2 text-center text-sm font-medium text-copper shadow-sm">{pendingIssuePin ? t('movePin') : t('pickPoint')}</p>}
@@ -267,6 +268,13 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
             onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSheetHeight(value => value > 120 ? 96 : 360); } }}><span className="h-1 w-10 rounded-full bg-gray-300" /></button>
           {reporting ? <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <div className="mb-4 flex items-center justify-between gap-2"><h3 className="font-semibold text-charcoal">{t('report')}</h3><button type="button" onClick={() => onReportingChange?.(false)} aria-label={t('cancelReport')} className="map-control"><XMarkIcon className="h-4 w-4" /></button></div>
+            {isAuthenticated && <div className="mb-3">
+              <CurrentLocation key={location.id} mode="pin" lat={pendingIssuePin?.lat} lng={pendingIssuePin?.lng}
+                disabled={submitting} onSelect={({ lat, lng }) => {
+                  onMapClick(lat, lng);
+                  setFocusTarget({ lat, lng, zoom: 17 });
+                }} />
+            </div>}
             {pendingIssuePin || !isAuthenticated ? reportForm : <div className="rounded-xl border border-dashed border-copper/30 bg-ivory p-5 text-center"><MapPinIcon className="mx-auto mb-3 h-8 w-8 text-copper" /><p className="text-sm font-medium text-charcoal">{t('pickPoint')}</p><p className="mt-2 text-xs text-gray-500">{t('reportHint')}</p></div>}
           </div> : <>
             <div className="flex shrink-0 gap-1 border-b border-brand-border px-4 pb-2 pt-3" role="tablist" aria-label={t('results')}>

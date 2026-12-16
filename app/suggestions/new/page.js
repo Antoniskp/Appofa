@@ -292,7 +292,8 @@ export default function NewSuggestionPage() {
               />
             </div>
 
-            <SuggestionPinEditor form={form} onChange={patch => setForm(prev => ({ ...prev, ...patch }))} />
+            <SuggestionPinEditor form={form} onLocationChange={handleLocationChange} disabled={submitting}
+              onChange={patch => setForm(prev => ({ ...prev, ...patch }))} />
             <SuggestionPhotos photos={form.photos} onChange={photos => setForm(prev => ({ ...prev, photos }))} onBusyChange={setUploadingPhoto} disabled={submitting || uploadingPhoto} />
 
             <RecipientSelector locationId={form.locationId} value={form.recipientKey}

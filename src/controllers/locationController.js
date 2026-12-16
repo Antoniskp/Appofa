@@ -40,6 +40,17 @@ exports.getLocations = async (req, res) => {
   });
 };
 
+// The device ranks these public centers locally. No user coordinates are needed.
+exports.getMunicipalityCenters = async (req, res) => {
+  try {
+    const locations = await locationService.getMunicipalityCenters();
+    return res.json({ success: true, locations });
+  } catch (error) {
+    console.error('Error fetching municipality centers:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load municipalities.' });
+  }
+};
+
 // Get a single location by ID or slug with children and linked entities
 exports.getLocation = async (req, res) => {
   const result = await locationService.getLocation(req.params.id);

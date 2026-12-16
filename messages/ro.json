@@ -4393,6 +4393,22 @@
     "name": "Numele tău",
     "email": "Adresa ta de email"
   },
+  "currentLocation": {
+    "use": "Folosește locația mea",
+    "nearMe": "În apropiere",
+    "locating": "Se caută locația…",
+    "areaHint": "Localitățile din apropiere sunt căutate pe acest dispozitiv. Se salvează doar zona aleasă.",
+    "pinHint": "Verifică zona și mută marcajul dacă este nevoie. Aplicația folosește punctul pentru a găsi sesizări în apropiere și îl afișează la publicare.",
+    "accuracy": "Precizie estimată de {meters} m. Verifică punctul pe hartă.",
+    "choose": "Ce localitate din apropiere alegi?",
+    "denied": "Permite accesul la locație în setările browserului și ale dispozitivului sau alege manual.",
+    "timeout": "Localizarea a durat prea mult. Încearcă din nou sau alege manual.",
+    "unavailable": "Nu am putut determina locația. Verifică serviciile de localizare sau alege manual.",
+    "unsupported": "Acest browser nu permite localizarea. Alege manual.",
+    "insecure": "Deschide această pagină prin HTTPS pentru a folosi locația sau alege manual.",
+    "noMatch": "Nu am găsit localități în apropiere. Alege zona manual.",
+    "lookupFailed": "Nu am putut încărca localitățile din apropiere. Încearcă din nou sau alege manual."
+  },
   "locationOnboarding": {
     "title": "Alege zona ta (opțional)",
     "description": "Folosim zona pe care o alegi ca să îți arătăm subiecte, propuneri și sondaje locale. Alege din listă o țară, un județ sau o localitate. Poți sări peste acest pas și poți adăuga sau schimba zona mai târziu din profil.",
