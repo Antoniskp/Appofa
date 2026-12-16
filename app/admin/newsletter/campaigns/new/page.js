@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
+import OutreachImport, { newsletterContent } from '@/components/admin/OutreachImport';
 import NewsletterAudienceFields from '@/components/admin/NewsletterAudienceFields';
 import NewsletterPollPicker from '@/components/admin/NewsletterPollPicker';
 import NewsletterCivicQuestionPicker from '@/components/admin/NewsletterCivicQuestionPicker';
@@ -113,6 +114,9 @@ function AdminNewsletterCampaignCreateContent() {
       <div className="bg-gray-50 min-h-screen py-8">
         <div className="app-container max-w-4xl">
           <AdminHeader title="New Newsletter Campaign" subtitle="Prepare a draft, send yourself a test, then review before delivery" />
+          <OutreachImport onApply={content => setForm(prev => ({
+            ...prev, templateKey: '', previewText: '', ...newsletterContent(content),
+          }))} />
 
           <div className="mb-4">
             <Link href="/admin/newsletter/campaigns" className="text-sm text-blue-600 hover:text-blue-700">

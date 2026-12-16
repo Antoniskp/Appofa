@@ -1,4 +1,47 @@
 {
+  "aboutPage": {
+    "title": "About Appofasi",
+    "description": "Meet the people behind Appofasi, learn how it started and see how to propose solutions and vote on issues in your area.",
+    "question": "What would you",
+    "place": "change in your area?",
+    "intro": "Appofasi is a platform for civic participation. From local issues to debates in Parliament, you can follow the news, propose solutions and vote on the questions that matter to you.",
+    "area": "Find your area",
+    "guide": "How it works",
+    "story": "Why we built Appofasi",
+    "example": "Imagine a dangerous crossing outside a school. Parents know where children struggle to cross. Neighbors know when traffic is heaviest. How do you bring everyone into the same conversation?",
+    "purpose": "We built Appofasi so people who live with a problem can describe it, compare solutions and follow what happens to their proposal.",
+    "mission": "Our mission",
+    "creator": "Creator of Appofasi",
+    "name": "Antonios Panagiotopoulos",
+    "profile": "View profile",
+    "history": "The idea took shape in 2025. Development began in January 2026 and the platform opened to the public in February.",
+    "participate": "From discussion to action",
+    "news": {
+      "title": "Check the sources",
+      "body": "Compare how different outlets cover the same issue and follow the links to the original reporting for details.",
+      "action": "Read the news"
+    },
+    "ideas": {
+      "title": "Propose a solution",
+      "body": "Describe the problem, explain what you would change and compare your proposal with ideas from other residents.",
+      "action": "Explore proposals"
+    },
+    "polls": {
+      "title": "Cast your vote",
+      "body": "Vote and see the results. They reflect the views of people who took part. The sample is not representative of the wider population.",
+      "action": "Explore polls"
+    },
+    "code": "Who writes the code",
+    "all": "All contributions on GitHub",
+    "license": "The source code is public for review. Antoniskp reserves all rights.",
+    "repo": "Code on GitHub",
+    "transparency": "Transparency and methods",
+    "rules": "Community rules",
+    "join": "Want to help?",
+    "invite": "Send us a correction, try out a feature or help build Appofasi.",
+    "contribute": "Ways to contribute",
+    "contact": "Contact us"
+  },
   "platformFeatures": {
     "title": "What you can do on Appofasi",
     "intro": "Build your ideal government, compare party positions or propose a change in your area and track what happens next.",
@@ -4531,6 +4574,7 @@
     "nav": {
       "Communications": "Communications",
       "Broadcasts": "Broadcasts",
+      "Outreach": "Outreach",
       "ActivityLog": "Activity log",
       "Overview": "Overview",
       "Dashboard": "Dashboard",

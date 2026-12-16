@@ -1,4 +1,47 @@
 {
+  "aboutPage": {
+    "title": "Despre Appofasi",
+    "description": "Află cum a apărut Appofasi, cine lucrează la platformă și cum poți propune soluții și vota în chestiuni care privesc comunitatea ta.",
+    "question": "Ce ai schimba",
+    "place": "în cartierul tău?",
+    "intro": "Appofasi este o platformă de participare civică. De la problemele locale la dezbaterile din Parlament, aici poți urmări știrile, propune soluții și vota pe teme care te privesc.",
+    "area": "Găsește zona ta",
+    "guide": "Cum funcționează",
+    "story": "De ce am creat Appofasi",
+    "example": "Imaginează-ți o trecere de pietoni periculoasă în fața unei școli. Părinții știu unde le e greu copiilor să traverseze. Vecinii știu când traficul e mai intens. Cum îi aduci pe toți la aceeași discuție?",
+    "purpose": "Am creat Appofasi pentru ca oamenii care se confruntă cu o problemă să o poată descrie, să compare soluții și să urmărească ce se întâmplă cu propunerea lor.",
+    "mission": "Misiunea noastră",
+    "creator": "Creatorul Appofasi",
+    "name": "Antonios Panagiotopoulos",
+    "profile": "Vezi profilul",
+    "history": "Ideea a prins contur în 2025. Dezvoltarea a început în ianuarie 2026, iar în februarie am deschis platforma publicului.",
+    "participate": "De la discuție la acțiune",
+    "news": {
+      "title": "Verifică sursele",
+      "body": "Compară cum prezintă mai multe publicații același subiect și consultă sursele originale pentru detalii.",
+      "action": "Citește știrile"
+    },
+    "ideas": {
+      "title": "Propune o soluție",
+      "body": "Descrie problema, explică ce ai schimba și compară propunerea ta cu ideile altor locuitori.",
+      "action": "Vezi propunerile"
+    },
+    "polls": {
+      "title": "Exprimă-ți votul",
+      "body": "Votează și vezi rezultatele. Acestea reflectă opiniile participanților. Eșantionul nu este reprezentativ pentru întreaga populație.",
+      "action": "Vezi voturile"
+    },
+    "code": "Cine scrie codul",
+    "all": "Toate contribuțiile pe GitHub",
+    "license": "Codul sursă este disponibil public pentru verificare. Antoniskp își rezervă toate drepturile.",
+    "repo": "Codul pe GitHub",
+    "transparency": "Transparență și metodologie",
+    "rules": "Regulile comunității",
+    "join": "Vrei să ajuți?",
+    "invite": "Trimite-ne o corectură, testează o funcție sau ajută la dezvoltarea platformei Appofasi.",
+    "contribute": "Cum poți contribui",
+    "contact": "Contactează-ne"
+  },
   "platformFeatures": {
     "title": "Ce poți face pe Appofasi",
     "intro": "Alcătuiește guvernul ideal, compară pozițiile partidelor sau propune o schimbare în zona ta și urmărește ce se întâmplă mai departe.",
@@ -4603,6 +4646,7 @@
     "nav": {
       "Communications": "Comunicare",
       "Broadcasts": "Notificări în masă",
+      "Outreach": "Contacte și schițe",
       "ActivityLog": "Jurnal de activitate",
       "Overview": "Prezentare generală",
       "Dashboard": "Panou de control",

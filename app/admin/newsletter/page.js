@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
+import CommunicationNav from '@/components/admin/CommunicationNav';
 import { NEWSLETTER_SEGMENTS } from '@/components/admin/NewsletterAudienceFields';
 import AdminHeader from '@/components/admin/AdminHeader';
 import NewsletterUserCampaigns from '@/components/admin/NewsletterUserCampaigns';
@@ -227,6 +228,7 @@ function AdminNewsletterContent() {
       <div className="bg-gray-50 min-h-screen py-8">
         <div className="app-container max-w-7xl">
           <AdminHeader title="Newsletter & user emails" subtitle="Prepare user follow-ups, review campaigns and manage email subscribers" />
+          {canWrite && <CommunicationNav current="newsletter" />}
 
           {canWrite && (
             <div className="mb-4 flex flex-wrap items-center gap-2">

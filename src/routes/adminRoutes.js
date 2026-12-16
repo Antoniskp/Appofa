@@ -13,6 +13,8 @@ const { clearLibraryStatus } = require('../services/legalLibraryService');
 const { listAdminActivity, recordAdminActivity } = require('../services/adminActivityService');
 const { listFailedSignIns } = require('../services/failedSignInService');
 
+router.use('/outreach', apiLimiter, authMiddleware, checkRole('admin'), require('./outreachRoutes'));
+
 router.get('/activity', apiLimiter, authMiddleware, checkRole('admin'), async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   return res.json({ success: true, data: await listAdminActivity(req.query) });

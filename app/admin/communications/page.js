@@ -8,6 +8,8 @@ import Card from '@/components/ui/Card';
 import Modal from '@/components/ui/Modal';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AdminLayout from '@/components/admin/AdminLayout';
+import CommunicationNav from '@/components/admin/CommunicationNav';
+import OutreachImport from '@/components/admin/OutreachImport';
 
 function BroadcastComposer() {
   const t = useTranslations('adminWorkspace');
@@ -58,6 +60,11 @@ function BroadcastComposer() {
     <AdminLayout>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <AdminHeader title={t('nav.Broadcasts')} />
+        <CommunicationNav current="communications" />
+        <OutreachImport broadcast onApply={({ subject, body }) => {
+          setBroadcastPreview(null);
+          setBroadcastForm(form => ({ ...form, title: subject, body }));
+        }} />
       <Card className="mt-8" header={<h2 className="text-xl font-semibold flex items-center gap-2">{tAdmin('announcements')}</h2>}>
         <form onSubmit={previewBroadcast} className="space-y-4 max-w-xl">
           <div>

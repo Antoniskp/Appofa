@@ -1,364 +1,135 @@
+import { Suspense } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import StaticPageLayout from '@/components/StaticPageLayout';
+import { useTranslations } from 'next-intl';
+import {
+  ArrowRightIcon, ArrowUpRightIcon, ChartBarIcon, ChatBubbleLeftRightIcon,
+  MapPinIcon, NewspaperIcon,
+} from '@heroicons/react/24/outline';
+import UserAvatar from '@/components/user/UserAvatar';
+import { publicPageMetadata } from '@/lib/route-metadata';
+import { Contributors, ContributorList, creator, repository } from './Contributors';
 
-const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
+export const generateMetadata = publicPageMetadata('aboutPage.title', 'aboutPage.description', '/about');
 
-export const metadata = {
-  title: 'Σχετικά με εμάς',
-  description: 'Η ιστορία, το όραμα και η ομάδα πίσω από την πλατφόρμα Απόφαση',
-  openGraph: {
-    title: 'Σχετικά με εμάς - Απόφαση',
-    description: 'Η ιστορία, το όραμα και η ομάδα πίσω από την πλατφόρμα Απόφαση',
-    url: `${SITE_URL}/about`,
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Σχετικά με εμάς - Απόφαση',
-    description: 'Η ιστορία, το όραμα και η ομάδα πίσω από την πλατφόρμα Απόφαση',
-  },
-  alternates: {
-    canonical: `${SITE_URL}/about`,
-  },
-};
+const actions = [
+  ['news', '/news', NewspaperIcon],
+  ['ideas', '/suggestions', ChatBubbleLeftRightIcon],
+  ['polls', '/polls', ChartBarIcon],
+];
+
+const textLink = 'inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-600 underline-offset-4 hover:underline';
+const heading = 'text-2xl font-semibold tracking-tight sm:text-3xl';
+
+function People() {
+  const t = useTranslations('aboutPage');
+  return (
+    <aside id="reading-section-5" aria-labelledby="creator" className="min-w-0 rounded-2xl border border-brand-border bg-ivory px-5 py-5 sm:px-7 sm:py-6">
+      <h2 id="creator" className="text-sm font-semibold text-blue-600">{t('creator')}</h2>
+      <Link href="/users/Antonis" className="group mt-4 flex flex-wrap items-center gap-4">
+        <UserAvatar user={creator} size="h-20 w-20" textSize="text-2xl" />
+        <div className="min-w-0 flex-1 basis-44">
+          <h3 className="break-words text-xl font-semibold leading-snug">{t('name')}</h3>
+          <p className="mt-1 text-sm text-stone-600">@Antonis</p>
+          <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 underline-offset-4 group-hover:underline">
+            {t('profile')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+      </Link>
+      <div id="reading-section-6" className="mt-5 border-t border-brand-border pt-5">
+        <h2 className="text-base font-semibold">{t('code')}</h2>
+        <Suspense fallback={<ContributorList />}>
+          <Contributors />
+        </Suspense>
+        <a href={`${repository}/graphs/contributors`} className={textLink}>
+          {t('all')} <ArrowUpRightIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </a>
+        <p className="mt-1 text-sm leading-6 text-stone-600">{t('license')}{' '}
+          <a href={repository} className="font-semibold text-blue-600 underline underline-offset-4">{t('repo')}</a>
+        </p>
+      </div>
+    </aside>
+  );
+}
 
 export default function AboutPage() {
+  const t = useTranslations('aboutPage');
+
   return (
-    <StaticPageLayout title="Σχετικά με το Apofasi" maxWidth="max-w-4xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← Σελίδες</Link>}>
-      <section>
-        <p className="text-xl text-gray-700 mb-6 leading-relaxed">
-          Το Apofasi (Απόφαση) είναι μια πλατφόρμα που συνδυάζει ενημέρωση με πολιτική συμμετοχή, δίνοντας φωνή 
-          στους πολίτες να εκφράσουν τις απόψεις τους και να συμμετέχουν ενεργά στο δημόσιο διάλογο.
-        </p>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Η ιστορία μας</h2>
-        
-        <div className="space-y-4">
-          <p className="text-gray-700">
-            Το Apofasi ξεκίνησε από μια απλή ιδέα: να δημιουργήσουμε έναν χώρο όπου οι πολίτες μπορούν να 
-            ενημερώνονται από πολλαπλές πηγές και να εκφράζουν την άποψή τους με διαφάνεια και σεβασμό.
+    <>
+      <header className="app-container grid items-center gap-6 py-8 sm:py-12 md:grid-cols-2 lg:gap-10 lg:py-14">
+        <div>
+          <p className="flex items-center gap-3 text-sm font-semibold text-blue-600">
+            <span className="h-px w-9 bg-copper" aria-hidden="true" />{t('title')}
           </p>
-          
-          <p className="text-gray-700">
-            Σε μια εποχή όπου η πληροφορία είναι κατακερματισμένη και η κοινή γνώμη συχνά παραποιημένη, 
-            θέλαμε να προσφέρουμε μια εναλλακτική: μια πλατφόρμα που συγκεντρώνει ειδήσεις από διάφορες πηγές, 
-            επιτρέπει στους πολίτες να δημιουργούν περιεχόμενο και να συμμετέχουν σε ψηφοφορίες που δείχνουν 
-            την πραγματική διάθεση της κοινότητας.
-          </p>
+          <h1 className="mt-4 text-[clamp(2rem,9vw,3rem)] font-semibold leading-[1.13] tracking-[-0.04em] md:text-[min(4.5vw,3.75rem)]">
+            {t('question')}{' '}<span className="block text-blue-600">{t('place')}</span>
+          </h1>
+          <p className="mt-5 max-w-xl leading-7 text-stone-700 lg:text-lg lg:leading-8">{t('intro')}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 lg:mt-8 lg:gap-x-6">
+            <Link href="/locations" className="btn-primary bg-blue-600 px-3 text-sm hover:bg-blue-700 lg:px-5">
+              <MapPinIcon className="h-5 w-5" aria-hidden="true" />{t('area')}
+            </Link>
+            <Link href="/platform" className={textLink}>
+              {t('guide')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+        <Image src="/images/branding/about-square.webp" width={1536} height={1024} alt=""
+          sizes="(min-width: 1280px) 588px, (min-width: 768px) 47vw, 100vw"
+          loading="eager" className="mx-auto w-full max-w-lg md:max-w-none" />
+      </header>
 
-          <p className="text-gray-700">
-            Δημιουργήθηκε το <strong>2026</strong> με την πεποίθηση ότι η δημοκρατία ενδυναμώνεται όταν οι 
-            πολίτες έχουν πρόσβαση σε διαφανή ενημέρωση και τη δυνατότητα να εκφράζονται ελεύθερα.
-          </p>
+      <div className="border-y border-brand-border bg-white">
+        <div className="app-container grid items-center gap-7 py-9 sm:py-14 lg:grid-cols-[1.25fr_1fr] lg:gap-16 xl:gap-24">
+          <section aria-labelledby="reading-section-1">
+            <h2 id="reading-section-1" className={heading}>{t('story')}</h2>
+            <p className="mt-5 text-lg leading-8 text-stone-800">{t('example')}</p>
+            <p id="reading-section-2" className="mt-4 leading-7 text-stone-700">{t('purpose')}</p>
+            <p id="reading-section-7" className="mt-4 leading-7 text-stone-700">{t('history')}</p>
+            <Link href="/mission" className={`${textLink} mt-3`}>
+              {t('mission')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </section>
+          <People />
+        </div>
+      </div>
+
+      <section className="app-container py-9 sm:py-14" aria-labelledby="reading-section-3">
+        <h2 id="reading-section-3" className={heading}>{t('participate')}</h2>
+        <div className="mt-7 grid gap-6 md:grid-cols-3 md:gap-9">
+          {actions.map(([key, href, Icon]) => (
+            <div key={key} className="flex flex-col items-start">
+              <h3 className="flex items-center gap-3 text-xl font-semibold">
+                <Icon className="h-7 w-7 shrink-0 text-copper" aria-hidden="true" />{t(`${key}.title`)}
+              </h3>
+              <p className="mb-2 mt-3 flex-1 leading-7 text-stone-700">{t(`${key}.body`)}</p>
+              <Link href={href} className={textLink}>
+                {t(`${key}.action`)} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          ))}
+        </div>
+        <div id="reading-section-4" className="mt-5 flex flex-wrap gap-x-7 border-t border-brand-border pt-3">
+          <Link className={textLink} href="/transparency">{t('transparency')}</Link>
+          <Link className={textLink} href="/rules">{t('rules')}</Link>
         </div>
       </section>
 
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Το όραμά μας</h2>
-        
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-6 space-y-4">
-          <p className="text-gray-700 text-lg">
-            Οραματιζόμαστε μια κοινωνία όπου:
-          </p>
-          
-          <ul className="space-y-3 text-gray-700">
-            <li className="flex items-start">
-              <span className="text-indigo-600 font-bold mr-3 text-xl">✓</span>
-              <span>
-                Κάθε πολίτης έχει πρόσβαση σε πλήρη και διαφανή ενημέρωση από πολλαπλές πηγές
-              </span>
-            </li>
-            <li className="flex items-start">
-              <span className="text-indigo-600 font-bold mr-3 text-xl">✓</span>
-              <span>
-                Η κοινή γνώμη καταγράφεται με ειλικρίνεια, χωρίς χειραγώγηση και κομματικές γραμμές
-              </span>
-            </li>
-            <li className="flex items-start">
-              <span className="text-indigo-600 font-bold mr-3 text-xl">✓</span>
-              <span>
-                Οι πολίτες μπορούν να ασκούν πραγματική επιρροή στους εκπροσώπους τους
-              </span>
-            </li>
-            <li className="flex items-start">
-              <span className="text-indigo-600 font-bold mr-3 text-xl">✓</span>
-              <span>
-                Η πολιτική συζήτηση βασίζεται σε σεβασμό, δεδομένα και εποικοδομητικό διάλογο
-              </span>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Τι κάνουμε διαφορετικά</h2>
-        
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-xl font-semibold mb-2 text-indigo-700">🗞️ Συγκέντρωση ειδήσεων</h3>
-            <p className="text-gray-700">
-              Συλλέγουμε και οργανώνουμε ειδήσεις από πολλαπλές πηγές, ώστε να βλέπετε διαφορετικές οπτικές 
-              γωνίες του ίδιου θέματος σε μία οθόνη.
-            </p>
+      <div id="reading-section-8" className="app-container pb-10 sm:pb-16">
+        <section className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-[#163d40] p-6 text-white sm:p-10" aria-labelledby="reading-section-9">
+          <div className="max-w-xl">
+            <h2 id="reading-section-9" className={heading}>{t('join')}</h2>
+            <p className="mt-3 leading-7 text-ivory">{t('invite')}</p>
           </div>
-
-          <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-xl font-semibold mb-2 text-indigo-700">📊 Διαφανείς ψηφοφορίες</h3>
-            <p className="text-gray-700">
-              Οι ψηφοφορίες μας δείχνουν την πραγματική διάθεση της κοινότητας, με σαφή διευκρίνιση ότι δεν 
-              είναι επιστημονικά αντιπροσωπευτικές δημοσκοπήσεις.
-            </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/contribute" className="btn-secondary text-sm">{t('contribute')}</Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:underline">
+              {t('contact')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-
-          <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-xl font-semibold mb-2 text-indigo-700">✍️ Φωνή στους πολίτες</h3>
-            <p className="text-gray-700">
-              Δίνουμε τη δυνατότητα σε κάθε πολίτη να δημιουργήσει και να μοιραστεί το δικό του περιεχόμενο, 
-              να εκφράσει απόψεις και να συμμετάσχει στο διάλογο.
-            </p>
-          </div>
-
-          <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-xl font-semibold mb-2 text-indigo-700">🚫 Χωρίς κομματικές γραμμές</h3>
-            <p className="text-gray-700">
-              Αποφεύγουμε τα κόμματα και τις ιδεολογικές γραμμές. Πιστεύουμε ότι οι πολίτες πρέπει να 
-              καθοδηγούν τους εκπροσώπους τους, όχι το αντίστροφο.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Οι αξίες μας</h2>
-        
-        <div className="space-y-4">
-          <div className="border-l-4 border-indigo-500 pl-4">
-            <h3 className="text-xl font-semibold mb-2">Διαφάνεια</h3>
-            <p className="text-gray-700">
-              Πιστεύουμε στην πλήρη διαφάνεια. Δείχνουμε τις πηγές μας, εξηγούμε τη μεθοδολογία μας και 
-              λειτουργούμε ανοιχτά.
-            </p>
-          </div>
-
-          <div className="border-l-4 border-indigo-500 pl-4">
-            <h3 className="text-xl font-semibold mb-2">Σεβασμός</h3>
-            <p className="text-gray-700">
-              Ενθαρρύνουμε τον εποικοδομητικό διάλογο και τον σεβασμό στη διαφορετική άποψη. Η πολιτική 
-              συζήτηση μπορεί να είναι και πολιτισμένη.
-            </p>
-          </div>
-
-          <div className="border-l-4 border-indigo-500 pl-4">
-            <h3 className="text-xl font-semibold mb-2">Ανεξαρτησία</h3>
-            <p className="text-gray-700">
-              Δεν συνδεόμαστε με κανένα κόμμα, οργάνωση ή συμφέροντα. Η πλατφόρμα υπηρετεί μόνο τους πολίτες.
-            </p>
-          </div>
-
-          <div className="border-l-4 border-indigo-500 pl-4">
-            <h3 className="text-xl font-semibold mb-2">Συμμετοχή</h3>
-            <p className="text-gray-700">
-              Πιστεύουμε στην ενεργή συμμετοχή των πολιτών. Δεν είμαστε παθητικοί καταναλωτές ειδήσεων αλλά 
-              ενεργοί συμμετέχοντες στη διαμόρφωση της κοινής γνώμης.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Η ομάδα μας</h2>
-        
-        <p className="text-gray-700 mb-6">
-          Το Apofasi δημιουργήθηκε και συντηρείται από μια μικρή ομάδα αφοσιωμένων ατόμων που πιστεύουν στη 
-          δύναμη της διαφάνειας και της συμμετοχής.
-        </p>
-
-        <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-6">
-          <h3 className="text-xl font-semibold mb-3">Θέλεις να γίνεις μέλος της ομάδας;</h3>
-          <p className="text-gray-700 mb-4">
-            Αναζητούμε ανθρώπους που μοιράζονται το όραμά μας και θέλουν να συμβάλουν στην ανάπτυξη της 
-            πλατφόρμας. Είτε είστε developer, editor, designer ή απλά ενθουσιασμένοι πολίτες, υπάρχει χώρος 
-            για εσάς.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a href="/contribute" className="btn-primary">
-              Δείτε πώς μπορείτε να βοηθήσετε
-            </a>
-            <a href="/contact" className="btn-secondary">
-              Επικοινωνήστε μαζί μας
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Τεχνολογία & Διαφάνεια Κώδικα</h2>
-        
-        <p className="text-gray-700 mb-4">
-          Η πλατφόρμα είναι χτισμένη με σύγχρονες τεχνολογίες. Ο κώδικας είναι δημοσίως διαθέσιμος
-          αποκλειστικά για λόγους διαφάνειας και ελέγχου ασφαλείας — δεν πρόκειται για λογισμικό
-          ανοιχτού κώδικα (open source). Όλα τα δικαιώματα ανήκουν στον Antoniskp.
-        </p>
-
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
-          <h3 className="text-lg font-semibold mb-3">Tech Stack</h3>
-          <div className="grid md:grid-cols-2 gap-4 text-gray-700">
-            <div>
-              <p className="font-semibold">Frontend:</p>
-              <ul className="list-disc pl-6">
-                <li>Next.js (React)</li>
-                <li>Tailwind CSS</li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-semibold">Backend:</p>
-              <ul className="list-disc pl-6">
-                <li>Node.js / Express</li>
-                <li>PostgreSQL</li>
-              </ul>
-            </div>
-          </div>
-          <p className="text-gray-700 mt-4">
-            Ο κώδικας είναι διαθέσιμος στο{' '}
-            <a 
-              href="https://github.com/Antoniskp/Appofa" 
-              className="text-blue-600 hover:text-blue-800 underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              GitHub
-            </a>.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Χρονολόγιο</h2>
-        
-        <div className="space-y-6">
-          <div className="flex gap-4">
-            <div className="flex-shrink-0 w-24 font-semibold text-indigo-700">
-              Φεβ 2026
-            </div>
-            <div className="flex-grow">
-              <h3 className="font-semibold mb-1">Επίσημη έναρξη</h3>
-              <p className="text-gray-700">
-                Το Apofasi ανοίγει τις πόρτες του στο κοινό με τη δυνατότητα δημιουργίας περιεχομένου και 
-                συμμετοχής σε ψηφοφορίες.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-4">
-            <div className="flex-shrink-0 w-24 font-semibold text-indigo-700">
-              Ιαν 2026
-            </div>
-            <div className="flex-grow">
-              <h3 className="font-semibold mb-1">Ανάπτυξη πλατφόρμας</h3>
-              <p className="text-gray-700">
-                Ξεκίνησε η ανάπτυξη της πλατφόρμας με στόχο τη δημιουργία ενός ολοκληρωμένου εργαλείου 
-                ενημέρωσης και πολιτικής συμμετοχής.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-4">
-            <div className="flex-shrink-0 w-24 font-semibold text-indigo-700">
-              2025
-            </div>
-            <div className="flex-grow">
-              <h3 className="font-semibold mb-1">Η ιδέα</h3>
-              <p className="text-gray-700">
-                Γεννήθηκε η ιδέα για μια πλατφόρμα που θα συνδύαζε ενημέρωση με άμεση πολιτική συμμετοχή.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold mb-3">Το μέλλον</h2>
-        
-        <p className="text-gray-700 mb-4">
-          Έχουμε μεγάλα σχέδια για το μέλλον του Apofasi:
-        </p>
-
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">🎯</span>
-            <div>
-              <h3 className="font-semibold">Βελτιωμένη συλλογή ειδήσεων</h3>
-              <p className="text-gray-700">
-                Πιο έξυπνοι αλγόριθμοι για να συγκεντρώνουμε και να οργανώνουμε ειδήσεις από περισσότερες πηγές
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">🔐</span>
-            <div>
-              <h3 className="font-semibold">Ενισχυμένη ασφάλεια ψηφοφοριών</h3>
-              <p className="text-gray-700">
-                Blockchain-based επαλήθευση για να διασφαλίζουμε την ακεραιότητα των ψηφοφοριών
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">🪙</span>
-            <div>
-              <h3 className="font-semibold">Κρυπτονόμισμα κοινότητας</h3>
-              <p className="text-gray-700">
-                Ένα token που επιβραβεύει τη θετική συμμετοχή και ενισχύει την κοινότητα
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">🎮</span>
-            <div>
-              <h3 className="font-semibold">Gamification</h3>
-              <p className="text-gray-700">
-                Εμβλήματα, προκλήσεις και ανταμοιβές για να κάνουμε τη συμμετοχή πιο ελκυστική
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">📱</span>
-            <div>
-              <h3 className="font-semibold">Mobile εφαρμογές</h3>
-              <p className="text-gray-700">
-                Native εφαρμογές για iOS και Android για καλύτερη εμπειρία χρήσης
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-indigo-600 text-white rounded-lg p-8 text-center">
-        <h2 className="text-3xl font-bold mb-4">Γίνε μέρος της αλλαγής</h2>
-        <p className="text-xl mb-6 opacity-90">
-          Το Apofasi είναι περισσότερο από μια πλατφόρμα. Είναι μια κοινότητα πολιτών που πιστεύουν στη 
-          διαφάνεια, τη συμμετοχή και τη δημοκρατία.
-        </p>
-        <div className="flex flex-wrap justify-center gap-4">
-          <a 
-            href="/contribute" 
-            className="bg-white text-indigo-600 px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition"
-          >
-            Συνεργαστείτε μαζί μας
-          </a>
-          <a 
-            href="/contact" 
-            className="bg-indigo-700 text-white px-6 py-3 rounded-lg font-semibold hover:bg-indigo-800 transition border-2 border-white"
-          >
-            Επικοινωνήστε
-          </a>
-        </div>
-      </section>
-    </StaticPageLayout>
+        </section>
+      </div>
+    </>
   );
 }

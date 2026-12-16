@@ -70,6 +70,7 @@ export const adminNavSections = [
     label: 'Communications',
     items: [
       { href: '/admin/communications', label: 'Broadcasts', icon: ChatBubbleLeftEllipsisIcon, roles: ADMIN_ROLES },
+      { href: '/admin/outreach', label: 'Outreach', icon: IdentificationIcon, roles: ADMIN_ROLES },
       { href: '/admin/newsletter', label: 'Newsletter', icon: EnvelopeIcon, roles: STAFF_ROLES },
     ],
   },
