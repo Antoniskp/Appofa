@@ -85,12 +85,13 @@ export default function PollDetailPage({ initialPoll = null }) {
 
   // Redirect old numeric-only URLs to canonical slug URLs
   useEffect(() => {
-    if (!poll) return;
+    if (!poll || Number(poll.id) !== pollId) return;
     const canonical = idSlug(poll.id, poll.title);
-    if (params.id !== canonical) {
-      router.replace(`/polls/${canonical}`);
+    const encoded = encodeURIComponent(canonical);
+    if (params.id !== canonical && params.id !== encoded) {
+      router.replace(`/polls/${encoded}${window.location.search}${window.location.hash}`);
     }
-  }, [poll, params.id, router]);
+  }, [poll, pollId, params.id, router]);
 
   const handleVoteSuccess = () => {
     // Refresh poll data after voting

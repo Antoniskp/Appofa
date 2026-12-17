@@ -2587,6 +2587,9 @@
     "instructions_title": "Instructions",
     "rules_title": "Rules",
     "mission_title": "Mission",
+    "ai_title": "Pune inteligența artificială în slujba comunității tale",
+    "ai_invite": "Ce a decis consiliul local? Când va fi reparat drumul? Alege o întrebare și începe cercetarea cu o instrucțiune gata de copiat.",
+    "ai_open": "Vezi instrucțiunile",
     "contribute_title": "Contribute",
     "contact_title": "Contact",
     "pages": "Pages",
@@ -4243,6 +4246,7 @@
     "next": "Înainte"
   },
   "locationImprovements": {
+    "aiGuide": "Ajută cu AI",
     "improve": "Îmbunătățește această pagină",
     "together": "Construim împreună, contribuție cu contribuție",
     "invitation": "Lipsește ceva sau informația este învechită? Împărtășește ce știi. Chiar și o mică contribuție îi ajută pe toți.",

@@ -4,7 +4,7 @@ import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
 import ArticleDetailClient from './ArticleDetailClient';
 import { editorialPath } from '@/lib/utils/editorialPath';
 import { getTranslations } from 'next-intl/server';
-import { getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
+import { editorialFallbackMetadata, getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -16,10 +16,10 @@ function absoluteImageUrl(url) {
 }
 
 export async function generateMetadata({ params }) {
-  const { article, restricted } = await getEditorialArticle(params);
+  const { id, article, restricted } = await getEditorialArticle(params);
   if (!article) {
     const t = await getTranslations('articles');
-    return { title: t('single_title'), ...(restricted && { robots: { index: false, follow: true } }) };
+    return editorialFallbackMetadata('articles', id, restricted, t('single_title'));
   }
 
   const canonicalUrl = SITE_URL + editorialPath(article);

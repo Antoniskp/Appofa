@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { suggestionAPI } from '@/lib/api';
+import { formatDate } from '@/lib/utils/formatDate';
 import AlertMessage from '@/components/ui/AlertMessage';
 import SuggestionPhotos from '@/components/suggestions/SuggestionPhotos';
 
@@ -62,7 +63,7 @@ export default function ProposalProgress({ proposal, user, onUpdated }) {
         <details className="border-t pt-3">
           <summary className="cursor-pointer text-sm font-semibold">{t('history')} ({progress.history.length})</summary>
           <ol className="mt-3 space-y-3">{[...progress.history].reverse().map(event => <li key={event.revision} className="border-l-2 border-brand-border pl-3 text-sm">
-            <p className="font-semibold">{t(`stage_${event.stage}`)} · <time dateTime={event.at}>{new Date(event.at).toLocaleDateString()}</time> · {t(event.publisherRole)}</p>
+            <p className="font-semibold">{t(`stage_${event.stage}`)} · <time dateTime={event.at}>{formatDate(event.at)}</time> · {t(event.publisherRole)}</p>
             <p className="whitespace-pre-wrap">{event.note}</p>
             <SuggestionPhotos photos={event.repairPhotos || []} />
             <details className="mt-1 text-slate-600"><summary className="cursor-pointer">{t('snapshot')}</summary><dl className="space-y-1">{FIELDS.filter(key => key !== 'note').map(key => <div key={key}><dt className="font-medium">{t(key)}</dt><dd className="whitespace-pre-wrap">{event[key] || t('notSet')}</dd></div>)}</dl></details>

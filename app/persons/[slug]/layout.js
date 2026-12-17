@@ -1,6 +1,6 @@
-const SITE_URL = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://appofasi.gr';
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/images/branding/news default.png`;
+import { cache } from 'react';
+import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -18,18 +18,10 @@ function personName(profile) {
   ].filter(Boolean).join(' ') || profile?.username || 'Πρόσωπο';
 }
 
-async function fetchPerson(slug) {
-  try {
-    const res = await fetch(`${API_URL}/api/persons/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.profile || null;
-  } catch {
-    return null;
-  }
-}
+const fetchPerson = cache(async (slug) => {
+  const result = await fetchPublicMetadata(`/api/persons/${encodeURIComponent(slug)}`);
+  return result?.data?.profile || null;
+});
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -99,7 +91,7 @@ export default async function PersonLayout({ children, params }) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
       {children}

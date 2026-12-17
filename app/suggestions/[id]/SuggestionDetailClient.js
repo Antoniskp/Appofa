@@ -36,6 +36,7 @@ import IssueFollowButton from '@/components/IssueFollowButton';
 import ProposalProgress from '@/components/ProposalProgress';
 import VoteIdentitySelector from '@/components/VoteIdentitySelector';
 import { getEmbedPath } from '@/lib/utils/embed';
+import { formatDate } from '@/lib/utils/formatDate';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -173,7 +174,7 @@ function SolutionCard({ solution, user, onVote, votingId }) {
               <span>{solution.author.username}</span>
             </span>
           )}
-          <span>{new Date(solution.createdAt).toLocaleDateString('el-GR')}</span>
+          <span>{formatDate(solution.createdAt)}</span>
         </div>
         <VoteButtons
           upvotes={solution.upvotes ?? 0}
@@ -217,7 +218,7 @@ function PublicVoterList({ publicVoters }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export default function SuggestionDetailPage() {
+export default function SuggestionDetailPage({ initialSuggestion = null }) {
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
@@ -226,7 +227,7 @@ export default function SuggestionDetailPage() {
 
   const suggestionId = parseInt(params.id, 10);
 
-  const [suggestion, setSuggestion] = useState(null);
+  const [suggestion, setSuggestion] = useState(initialSuggestion);
   const [votingId, setVotingId] = useState(null);
   const [solutionBody, setSolutionBody] = useState('');
   const [submittingSolution, setSubmittingSolution] = useState(false);
@@ -243,6 +244,7 @@ export default function SuggestionDetailPage() {
   }, [suggestionId]);
 
   const { loading, error } = useAsyncData(fetchSuggestion, [suggestionId], {
+    initialLoading: !initialSuggestion,
     onSuccess: (data) => {
       setSuggestion(data);
       setSuggestionVoteIdentityVisibility(data.myVoteIdentityVisibility || 'anonymous');
@@ -358,7 +360,7 @@ export default function SuggestionDetailPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  if (loading) {
+  if (loading && !suggestion) {
     return (
       <div className="bg-gray-50 min-h-screen py-8">
         <div className="app-container max-w-3xl">
@@ -449,7 +451,7 @@ export default function SuggestionDetailPage() {
                   {suggestion.hideCreator ? tCommon('anonymous') : tCommon('unknown')}
                 </span>
               )}
-              <span>{new Date(suggestion.createdAt).toLocaleDateString('el-GR')}</span>
+              <span>{formatDate(suggestion.createdAt)}</span>
               {(isOwner || isPrivileged) && (
                 <Link
                   href={`/suggestions/${suggestion.id}/edit`}

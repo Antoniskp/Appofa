@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import { heroSettingsAPI, pollAPI } from '@/lib/api';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { idSlug } from '@/lib/utils/slugify';
 import VotingIntentionNotice from '@/components/polls/VotingIntentionNotice';
 import PollOptionLogo from '@/components/polls/PollOptionLogo';
 import VotingIntentionSummary from '@/components/polls/VotingIntentionSummary';
@@ -166,7 +167,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
           : <p className="mt-3 text-sm text-white/85">{journey('poll_requirements')}</p>
       )}
       <div className="mt-4 flex items-center justify-between gap-3">
-        <Link href={`/polls/${currentPoll.id}`} className="text-xs font-semibold text-white underline">Αποτελέσματα και λεπτομέρειες</Link>
+        <Link href={`/polls/${idSlug(currentPoll.id, currentPoll.title)}`} className="text-xs font-semibold text-white underline">Αποτελέσματα και λεπτομέρειες</Link>
         <span className="text-xs font-medium text-white/70">
           {totalVotes.toLocaleString('el-GR')} {totalVotes === 1 ? 'ψήφος' : 'ψήφοι'}
         </span>

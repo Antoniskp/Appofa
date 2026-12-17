@@ -9,6 +9,7 @@ import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import Image from 'next/image';
 import { UserCircleIcon } from '@heroicons/react/24/outline';
 import { idSlug } from '@/lib/utils/slugify';
+import { editorialPath } from '@/lib/utils/editorialPath';
 import UserRow from '@/components/user/UserRow';
 import LoginLink from '@/components/ui/LoginLink';
 import LocationElectionsTab from '@/components/locations/LocationElectionsTab';
@@ -339,7 +340,7 @@ export default function LocationTabs({
                 <FeedItem
                   key={article.id}
                   media={article}
-                  href={`/articles/${idSlug(article.id, article.title)}`}
+                  href={editorialPath(article)}
                   title={article.title}
                   excerpt={article.summary}
                   badges={[

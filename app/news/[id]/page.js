@@ -2,7 +2,7 @@ import { metaDescription } from '@/lib/utils/editorialPreview';
 import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
 import NewsDetailClient from './NewsDetailClient';
 import { editorialPath } from '@/lib/utils/editorialPath';
-import { getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
+import { editorialFallbackMetadata, getCanonicalEditorialArticle, getEditorialArticle } from '@/lib/api/editorial-server';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -14,9 +14,9 @@ function absoluteImageUrl(url) {
 }
 
 export async function generateMetadata({ params }) {
-  const { article, restricted } = await getEditorialArticle(params);
+  const { id, article, restricted } = await getEditorialArticle(params);
   if (!article) {
-    return { title: 'Είδηση', ...(restricted && { robots: { index: false, follow: true } }) };
+    return editorialFallbackMetadata('news', id, restricted, 'Είδηση');
   }
 
   const canonicalUrl = SITE_URL + editorialPath(article);

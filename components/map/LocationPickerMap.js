@@ -33,11 +33,13 @@ import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import 'leaflet/dist/leaflet.css';
 
-// Bundle the pin so it remains visible if the phone can't reach an external CDN.
+// Bundled PNGs can be URL strings (Turbopack) or Next image objects.
+const assetUrl = asset => typeof asset === 'string' ? asset : asset.src;
+
 const PICKER_ICON = L.icon({
-  iconUrl: markerIcon.src,
-  iconRetinaUrl: markerIconRetina.src,
-  shadowUrl: markerShadow.src,
+  iconUrl: assetUrl(markerIcon),
+  iconRetinaUrl: assetUrl(markerIconRetina),
+  shadowUrl: assetUrl(markerShadow),
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],

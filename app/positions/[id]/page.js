@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { pageMetadata } from '@/lib/seo';
+import { pageMetadata, SITE_URL } from '@/lib/seo';
 import PositionDetailClient from './PositionDetailClient';
 
 const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -34,11 +34,12 @@ async function getPosition(params) {
 export async function generateMetadata({ params }) {
   const { id, position } = await getPosition(params);
   if (position) {
-    return pageMetadata(position.title, position.body.trim().replace(/\s+/g, ' ').slice(0, 160), `/positions/${id}`);
+    return pageMetadata(position.title, (position.body || '').trim().replace(/\s+/g, ' ').slice(0, 160), `/positions/${id}`);
   }
   const t = await getTranslations('metadata');
   return {
     title: t('positionDetails'),
+    ...(position === undefined && { alternates: { canonical: `${SITE_URL}/positions/${id}` } }),
     ...(position === null && { robots: { index: false, follow: true } }),
   };
 }

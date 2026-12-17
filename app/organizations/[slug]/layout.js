@@ -1,6 +1,6 @@
+import { cache } from 'react';
 import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
-
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -11,18 +11,10 @@ function absoluteImageUrl(url) {
   }
 }
 
-async function fetchOrganization(slug) {
-  try {
-    const res = await fetch(`${API_URL}/api/organizations/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.organization || null;
-  } catch {
-    return null;
-  }
-}
+const fetchOrganization = cache(async (slug) => {
+  const result = await fetchPublicMetadata(`/api/organizations/${encodeURIComponent(slug)}`);
+  return result?.data?.organization || null;
+});
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;

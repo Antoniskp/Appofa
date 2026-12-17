@@ -34,6 +34,11 @@ export default async function ContributePage() {
   const tFeedback = await getTranslations('feedback');
   return (
     <StaticPageLayout title={tStatic('contribute_title')} breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← {tStatic('pages')}</Link>}>
+      <section className="rounded-2xl bg-[#163f40] p-6 text-white">
+        <h2 className="text-2xl font-semibold">{tStatic('ai_title')}</h2>
+        <p className="my-3">{tStatic('ai_invite')}</p>
+        <Link href="/contribute/ai" className="inline-block rounded-xl bg-white px-4 py-3 font-semibold text-[#163f40] hover:bg-ivory">{tStatic('ai_open')} →</Link>
+      </section>
       <section>
         <h2 className="text-2xl font-semibold mb-3">{tStatic('contribute_intro_title')}</h2>
         <p className="text-gray-700 mb-4">

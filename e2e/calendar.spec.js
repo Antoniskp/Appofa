@@ -236,7 +236,7 @@ test('moderator rejection supplies private feedback and notifies the author', as
   await expect(page).toHaveURL(/\/events\/\d+$/);
   await expect(page.getByText(t.statuses.pending, { exact: true })).toBeVisible();
   const url = page.url();
-  const adminContext = await browser.newContext({ baseURL: 'http://127.0.0.1:3101', viewport: testInfo.project.use.viewport });
+  const adminContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: testInfo.project.use.viewport });
   try {
     await prepareCalendarContext(adminContext);
     const adminPage = await adminContext.newPage();

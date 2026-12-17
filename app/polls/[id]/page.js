@@ -1,9 +1,8 @@
+import { cache } from 'react';
+import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
 import PollDetailClient from './PollDetailClient';
 import { idSlug } from '@/lib/utils/slugify';
-
-const SITE_URL = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://appofasi.gr';
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/images/branding/news default.png`;
 
 function firstOptionImage(poll) {
   if (!Array.isArray(poll?.options)) return null;
@@ -19,22 +18,12 @@ function absoluteImageUrl(url) {
   }
 }
 
-async function fetchPoll(id) {
-  try {
-    const numericId = parseInt(id, 10);
-    if (!numericId) return null;
-
-    const res = await fetch(`${API_URL}/api/polls/${numericId}`, {
-      next: { revalidate: 60 },
-    });
-
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data || null;
-  } catch {
-    return null;
-  }
-}
+const fetchPoll = cache(async (id) => {
+  const numericId = parseInt(id, 10);
+  if (!numericId) return null;
+  const result = await fetchPublicMetadata(`/api/polls/${numericId}`, { next: { revalidate: 60 } });
+  return result?.data || null;
+});
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -100,7 +89,7 @@ export default async function PollDetailPage({ params }) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
       <PollDetailClient initialPoll={poll} />

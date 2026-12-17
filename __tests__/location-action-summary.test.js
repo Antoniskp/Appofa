@@ -39,6 +39,12 @@ describe('Location activity preview', () => {
     expect(label(6)).toBe('Άρθρο');
     expect(label(7)).toBe('Ανάλυση');
   });
+  test('links straight to the video canonical instead of the article alias', async () => {
+    await act(async () => root.render(React.createElement(Summary, {
+      articles: [{ id: 94, title: 'Greek Islands', type: 'video' }],
+    })));
+    expect(container.querySelector('a[href="/videos/94-greek-islands"]')).toBeTruthy();
+  });
   test('shows one quiet-state message without zero counters or repeated actions', async () => {
     await act(async () => root.render(React.createElement(Summary)));
     expect(container.textContent).toContain('πρώτη πρόταση');

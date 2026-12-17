@@ -2587,6 +2587,9 @@
     "instructions_title": "Instructions",
     "rules_title": "Rules",
     "mission_title": "Mission",
+    "ai_title": "Put your AI to work for your community",
+    "ai_invite": "What did the council decide? When will the road be fixed? Pick a question and start researching with a ready-to-copy prompt.",
+    "ai_open": "Explore the prompts",
     "contribute_title": "Contribute",
     "contact_title": "Contact",
     "pages": "Pages",
@@ -4243,6 +4246,7 @@
     "next": "Next"
   },
   "locationImprovements": {
+    "aiGuide": "Help with your AI",
     "improve": "Improve this page",
     "together": "Built together, one contribution at a time",
     "invitation": "Something missing or outdated? Share what you know. Even a small contribution helps everyone.",

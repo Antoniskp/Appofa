@@ -3,6 +3,7 @@
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
+const { renderToStaticMarkup } = require('react-dom/server.node');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -110,6 +111,13 @@ describe('Suggestion detail author avatars', () => {
     });
     document.body.innerHTML = '';
     jest.clearAllMocks();
+  });
+
+  test('renders the public title and body without waiting for browser effects', () => {
+    useAsyncDataMock.mockReturnValue({ loading: true, error: '' });
+    container.innerHTML = renderToStaticMarkup(React.createElement(SuggestionDetailClient, { initialSuggestion: mockSuggestion }));
+    expect(container.querySelector('h1').textContent).toBe(mockSuggestion.title);
+    expect(container.textContent).toContain(mockSuggestion.body);
   });
 
   test('renders suggestion creator and solution author with UserAvatar instead of @username text', async () => {

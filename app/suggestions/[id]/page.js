@@ -1,24 +1,14 @@
 import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+import { cache } from 'react';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
 import SuggestionDetailClient from './SuggestionDetailClient';
 
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-
-async function fetchSuggestion(id) {
-  try {
-    const numericId = parseInt(id, 10);
-    if (!numericId) return null;
-
-    const res = await fetch(`${API_URL}/api/suggestions/${numericId}`, {
-      next: { revalidate: 60 },
-    });
-
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data || null;
-  } catch {
-    return null;
-  }
-}
+const fetchSuggestion = cache(async (id) => {
+  const numericId = parseInt(id, 10);
+  if (!numericId) return null;
+  const result = await fetchPublicMetadata(`/api/suggestions/${numericId}`, { next: { revalidate: 60 } });
+  return result?.data || null;
+});
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -85,7 +75,7 @@ export default async function SuggestionDetailPage({ params }) {
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
-      <SuggestionDetailClient />
+      <SuggestionDetailClient key={id} initialSuggestion={suggestion} />
     </>
   );
 }

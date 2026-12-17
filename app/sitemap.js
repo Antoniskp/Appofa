@@ -26,6 +26,7 @@ const STATIC_ROUTES = [
   { url: '/instructions', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/faq', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/contribute', priority: 0.5, changeFrequency: 'monthly' },
+  { url: '/contribute/ai', priority: 0.7, changeFrequency: 'monthly' },
   { url: '/become-moderator', priority: 0.4, changeFrequency: 'monthly' },
   { url: '/categories', priority: 0.6, changeFrequency: 'weekly' },
   { url: '/citizen-help', priority: 0.6, changeFrequency: 'monthly' },

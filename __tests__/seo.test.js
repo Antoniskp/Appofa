@@ -3,7 +3,12 @@ import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 import { generateMetadata as newsMetadata } from '@/app/news/[id]/page';
 import { generateMetadata as articleMetadata } from '@/app/articles/[id]/page';
-import { generateMetadata as suggestionMetadata } from '@/app/suggestions/[id]/page';
+import SuggestionPage, { generateMetadata as suggestionMetadata } from '@/app/suggestions/[id]/page';
+import { generateMetadata as positionMetadata } from '@/app/positions/[id]/page';
+import { generateMetadata as pollMetadata } from '@/app/polls/[id]/page';
+import { generateMetadata as personMetadata } from '@/app/persons/[slug]/layout';
+import { generateMetadata as locationMetadata } from '@/app/locations/[slug]/layout';
+import { generateMetadata as organizationMetadata } from '@/app/organizations/[slug]/layout';
 import { generateMetadata as videoMetadata } from '@/app/videos/[id]/page';
 import { newsFeedMetadata } from '@/app/news/(feed)/news-feed';
 import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
@@ -12,6 +17,8 @@ import { getCanonicalEditorialArticle } from '@/lib/api/editorial-server';
 jest.mock('@/app/news/[id]/NewsDetailClient', () => () => null);
 jest.mock('@/app/articles/[id]/ArticleDetailClient', () => () => null);
 jest.mock('@/app/suggestions/[id]/SuggestionDetailClient', () => () => null);
+jest.mock('@/app/positions/[id]/PositionDetailClient', () => () => null);
+jest.mock('@/app/polls/[id]/PollDetailClient', () => () => null);
 jest.mock('next-intl/server', () => ({ getTranslations: async () => (key) => key }));
 
 const originalFetch = global.fetch;
@@ -48,6 +55,36 @@ test('suggestion metadata resolves promised parameters', async () => {
   const result = await suggestionMetadata({ params: Promise.resolve({ id: '17' }) });
   expect(result.alternates.canonical).toBe(`${SITE_URL}/suggestions/17`);
   expect(result.title).toBe('Safer streets');
+  const page = await SuggestionPage({ params: Promise.resolve({ id: '17' }) });
+  expect(page.props.children[1].props.initialSuggestion).toMatchObject({ id: 17, body: 'More crossings' });
+});
+
+test.each([
+  ['articles', articleMetadata], ['news', newsMetadata], ['videos', videoMetadata],
+])('%s keeps the public detail canonical during an API outage', async (section, generate) => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+  const slug = '369-φόρος-στην-παραγουάη';
+  for (const id of [slug, encodeURIComponent(slug)]) {
+    const metadata = await generate({ params: Promise.resolve({ id }) });
+    expect(metadata.alternates.canonical).toBe(`${SITE_URL}/${section}/${encodeURIComponent(slug)}`);
+  }
+  for (const id of ['369', '369-%ZZ', '369-a%2Fb']) {
+    expect((await generate({ params: { id } })).alternates).toBeNull();
+  }
+});
+
+test.each([
+  [positionMetadata, { id: '106' }, '/positions/106'],
+  [pollMetadata, { id: '42-vote' }, '/polls/42-vote'],
+  [suggestionMetadata, { id: '5' }, '/suggestions/5'],
+  [locationMetadata, { slug: 'lixouri' }, '/locations/lixouri'],
+  [organizationMetadata, { slug: 'public-org' }, '/organizations/public-org'],
+  [personMetadata, { slug: 'profile' }, '/persons/profile'],
+])('keeps canonical metadata after a failed public fetch for %j %j', async (generate, params, path) => {
+  global.fetch = jest.fn().mockRejectedValue(new Error('timeout'));
+  const metadata = await generate({ params: Promise.resolve(params) });
+  expect(metadata.alternates.canonical).toBe(SITE_URL + path);
+  expect(global.fetch.mock.calls[0][1].signal).toBeDefined();
 });
 
 test('video metadata and the sitemap use the same detail URL', async () => {

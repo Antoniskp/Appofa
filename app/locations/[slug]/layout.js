@@ -1,6 +1,6 @@
-const SITE_URL = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://appofasi.gr';
-const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/images/branding/news default.png`;
+import { cache } from 'react';
+import { SITE_URL, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+import { fetchPublicMetadata } from '@/lib/route-metadata';
 
 function absoluteImageUrl(url) {
   if (!url) return DEFAULT_OG_IMAGE;
@@ -11,18 +11,10 @@ function absoluteImageUrl(url) {
   }
 }
 
-async function fetchLocation(slug) {
-  try {
-    const res = await fetch(`${API_URL}/api/locations/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.location || null;
-  } catch {
-    return null;
-  }
-}
+const fetchLocation = cache(async (slug) => {
+  const result = await fetchPublicMetadata(`/api/locations/${encodeURIComponent(slug)}`);
+  return result?.location || null;
+});
 
 function locationTitle(location, fallbackSlug) {
   if (location?.name_local && location?.name && location.name_local !== location.name) {
@@ -93,7 +85,7 @@ export default async function LocationLayout({ children, params }) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
       {children}

@@ -126,7 +126,7 @@ describe('HomeHero CTA link behavior', () => {
 
     expect(voteButton).toBeTruthy();
     expect(voteButton.closest('a')).toBeNull();
-    expect(container.querySelector('a[href="/polls/42"]').textContent).toContain('Αποτελέσματα');
+    expect(container.querySelector('a[href="/polls/42-ποιο-μοντέλο-συμμετοχής-σε-εκφράζει-περισσότερο"]').textContent).toContain('Αποτελέσματα');
 
     await act(async () => {
       voteButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
