@@ -1,16 +1,24 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { locationSource } from './LocationScope';
 import AlertMessage from '@/components/ui/AlertMessage';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslations } from 'next-intl';
+
+function localDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 
 const SOURCE_TYPES = ['parliament', 'european_commission', 'municipal_council', 'regional_council', 'other'];
 const STATUSES = ['open', 'closed', 'archived'];
 
 export default function CivicQuestionForm({
   civicQuestion = null,
+  initialLocation = null,
   onSubmit,
   onCancel,
   onDelete,
@@ -20,7 +28,7 @@ export default function CivicQuestionForm({
 }) {
   const t = useTranslations('civicQuestions');
   const { user } = useAuth();
-  const hasAutoFilledLocation = useRef(false);
+  const hasAutoFilledLocation = useRef(Boolean(initialLocation));
   const [validationError, setValidationError] = useState('');
   const [formData, setFormData] = useState({
     title: '',
@@ -28,7 +36,7 @@ export default function CivicQuestionForm({
     sourceStatus: '',
     sourceCheckedAt: '',
     originalLink: '',
-    sourceType: 'other',
+    sourceType: locationSource(initialLocation),
     sourceName: '',
     simplified: '',
     pros: '',
@@ -36,10 +44,10 @@ export default function CivicQuestionForm({
     dateAsked: '',
     deadline: '',
     status: 'open',
-    locationId: null,
+    locationId: initialLocation?.id || null,
     visibility: 'public',
     voteRestriction: 'authenticated',
-    resultsVisibility: 'always',
+    resultsVisibility: initialLocation ? 'after_deadline' : 'always',
     category: '',
     officialIdentifier: '',
     commissionRequirement: '',
@@ -60,8 +68,8 @@ export default function CivicQuestionForm({
       simplified: civicQuestion.simplified || '',
       pros: civicQuestion.pros || '',
       cons: civicQuestion.cons || '',
-      dateAsked: civicQuestion.dateAsked ? new Date(civicQuestion.dateAsked).toISOString().slice(0, 16) : '',
-      deadline: civicQuestion.deadline ? new Date(civicQuestion.deadline).toISOString().slice(0, 16) : '',
+      dateAsked: localDateTime(civicQuestion.dateAsked),
+      deadline: localDateTime(civicQuestion.deadline),
       status: civicQuestion.status || 'open',
       locationId: civicQuestion.locationId || null,
       visibility: civicQuestion.visibility || 'public',
@@ -111,8 +119,8 @@ export default function CivicQuestionForm({
     onSubmit({
       ...formData,
       sourceCheckedAt: formData.sourceCheckedAt || null,
-      dateAsked: formData.dateAsked || null,
-      deadline: formData.deadline || null,
+      dateAsked: formData.dateAsked ? new Date(formData.dateAsked).toISOString() : null,
+      deadline: formData.deadline ? new Date(formData.deadline).toISOString() : null,
       locationId: formData.locationId || null,
       originalLink: formData.originalLink || null,
       sourceName: formData.sourceName || null,
@@ -203,11 +211,13 @@ export default function CivicQuestionForm({
               <span className="text-red-500"> *</span>
             )}
           </label>
-          <CascadingLocationSelector
+          {initialLocation?.type === 'electoral_district' && formData.locationId === initialLocation.id
+            ? <p>{initialLocation.name_local || initialLocation.name}</p>
+            : <CascadingLocationSelector
             value={formData.locationId}
             onChange={(locationId) => setFormData((prev) => ({ ...prev, locationId }))}
             required={formData.visibility === 'locals_only' || formData.voteRestriction === 'locals_only'}
-          />
+          />}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

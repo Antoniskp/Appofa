@@ -114,6 +114,7 @@ function LocationPageNav({ items, label, compact = false }) {
 
 export default function LocationDetailPage() {
   const tCalendar = useTranslations('calendar');
+  const tQuestions = useTranslations('civicQuestions');
   const tMunicipality = useTranslations('municipality');
   const tNav = useTranslations('nav');
   const params = useParams();
@@ -802,6 +803,19 @@ export default function LocationDetailPage() {
             {!isMunicipality && hierarchyNavigation}
 
             <LocationPageNav items={pageNavItems} compact={isMunicipality} label={isMunicipality ? tMunicipality('navigation') : undefined} />
+
+            <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
+              <div>
+                <h2 id="location-questions" className="text-lg font-semibold text-slate-950">
+                  {tQuestions(location.type === 'country' ? 'area.parliament' : isMunicipality ? 'area.municipality' : location.type === 'prefecture' ? 'area.region' : 'list.title')}
+                </h2>
+                <p className="mt-1 max-w-xl text-sm text-slate-700">{tQuestions('area.explain')}</p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-sm font-semibold">
+                <Link href={`/civic-questions?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800">{tQuestions('area.ballot')}</Link>
+                <Link href={`/civic-questions?locationId=${location.id}&status=closed`} className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-white px-4 text-blue-800 hover:bg-blue-100">{tQuestions('area.results')}</Link>
+              </div>
+            </section>
 
             <LocationDashboard
               hasMap={showMainLocationMap}

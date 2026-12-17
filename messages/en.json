@@ -252,7 +252,7 @@
       },
       "cost": {
         "title": "Costs and hours",
-        "description": "See estimates for development and maintenance."
+        "description": "See public financial records and the estimated value of development work."
       },
       "technology": {
         "title": "Technologies",
@@ -629,8 +629,8 @@
     "notifications": "Notifications",
     "home_aria": "Appofasi home",
     "brand_alt": "Appofasi",
-    "civic_questions": "Parliament topics",
-    "civic_polls": "Parliament topics",
+    "civic_questions": "Civic questions",
+    "civic_polls": "Civic questions",
     "information": "Information",
     "participation": "Participation",
     "community": "Community",
@@ -651,7 +651,7 @@
     "bottom_nav_aria": "Main navigation",
     "bottom_participate_sheet_title": "Participate",
     "bottom_participate_vote": "Vote in polls",
-    "bottom_participate_civic": "Parliament topics",
+    "bottom_participate_civic": "Civic questions",
     "bottom_participate_ideas": "View ideas & problems",
     "bottom_participate_suggest": "Submit an idea",
     "bottom_participate_close": "Close",
@@ -1113,6 +1113,8 @@
     "close": "Close"
   },
   "articles": {
+    "voice_title": "Write in your own voice",
+    "voice_help": "What did you notice that someone who wasn’t there might miss? Tell it as you would to a neighbor. Check names, dates, numbers and quotes against the original sources.",
     "feed_search": "Search text or #tag",
     "more_categories": "More",
     "clear_search": "Clear search",
@@ -3305,8 +3307,8 @@
       "date_validation_error": "Deadline must be after Date Asked.",
       "local_location_required": "Choose a location for local-only visibility or voting.",
       "saving": "Saving...",
-      "create": "Create Parliament Topic",
-      "update": "Update Parliament Topic",
+      "create": "Create Civic Question",
+      "update": "Update Civic Question",
       "cancel": "Cancel",
       "delete": "Delete",
       "commission_requirement": "European Commission Requirement",
@@ -3350,7 +3352,7 @@
       "empty_title": "No topics found",
       "empty_description": "Try another search or view all topics, including closed and archived topics.",
       "create_action": "Add a topic",
-      "title": "Parliament topics",
+      "title": "Civic questions",
       "intro": "Read the topics, compare the arguments and share your view.",
       "advisory": "Participation is advisory and does not bind Parliament or any other institution.",
       "all": "All",
@@ -3369,15 +3371,15 @@
       "show_all": "Show all topics"
     },
     "create": {
-      "title": "Create Parliament Topic",
+      "title": "Create Civic Question",
       "description": "Add a topic with a clear question, neutral summary, arguments and an official source.",
-      "error": "Failed to create parliament topic."
+      "error": "Failed to create civic question."
     },
     "detail": {
-      "load_error": "Failed to load parliament topic.",
+      "load_error": "Failed to load civic question.",
       "not_found_title": "Civic question not found",
-      "not_found_description": "The parliament topic you requested does not exist.",
-      "back_list": "Back to Parliament topics",
+      "not_found_description": "The civic question you requested does not exist.",
+      "back_list": "Back to civic questions",
       "source_origin": "Source / Origin",
       "source": "Source",
       "source_type": "Source type",
@@ -3394,9 +3396,9 @@
       "cons": "Cons",
       "pros_empty": "No pros were provided.",
       "cons_empty": "No cons were provided.",
-      "edit": "Edit Parliament Topic",
-      "share": "Share parliament topic",
-      "share_text": "View this parliament topic on Appofasi! 🗳️",
+      "edit": "Edit Civic Question",
+      "share": "Share civic question",
+      "share_text": "View this civic question on Appofasi! 🗳️",
       "vote": "Participation question",
       "results": "Results",
       "commission_requirement": "EU Requirement",
@@ -3406,20 +3408,20 @@
       "read_source": "Read the official source",
       "participation_status": "Platform participation",
       "status_help": "Participation on this platform is separate from the stage of the official process.",
-      "editorial_note": "Summaries and arguments are written on this platform and are not an official position of Parliament. Consult the source for the full text; possible effects are not established outcomes.",
+      "editorial_note": "The author wrote the summary and arguments. Read the source for the official text.",
       "login_vote": "Log in to participate",
       "parliament_stage": "Stage in Parliament",
-      "vote_help": "Choose your position on the question above. This vote is participation on Appofasi, not an official parliamentary vote."
+      "vote_help": "Choose what you want to happen. You can change your vote until voting closes. Your vote on Appofasi is advisory."
     },
     "edit": {
-      "forbidden": "You are not allowed to edit this parliament topic.",
-      "update_error": "Failed to update parliament topic.",
-      "confirm_delete": "Delete this parliament topic?",
-      "delete_error": "Failed to delete parliament topic.",
-      "cannot_edit_title": "Cannot edit parliament topic",
-      "cannot_edit_description": "This parliament topic could not be loaded.",
-      "title": "Edit Parliament Topic",
-      "description": "Update parliament topic details and settings."
+      "forbidden": "You are not allowed to edit this civic question.",
+      "update_error": "Failed to update civic question.",
+      "confirm_delete": "Delete this civic question?",
+      "delete_error": "Failed to delete civic question.",
+      "cannot_edit_title": "Cannot edit civic question",
+      "cannot_edit_description": "This civic question could not be loaded.",
+      "title": "Edit Civic Question",
+      "description": "Update civic question details and settings."
     },
     "participation_count": "{count, plural, one {# participant} other {# participants}}",
     "vote_count": "{count, plural, one {# vote} other {# votes}}",
@@ -3449,6 +3451,21 @@
       "action": "Explore the issue",
       "participants": "{count, plural, one {# participant in the last 7 days} other {# participants in the last 7 days}}",
       "empty": "No issue is featured right now. Browse open issues below."
+    },
+    "area": {
+      "greece": "Greece",
+      "parliament": "Parliament topics",
+      "municipality": "Municipal council topics",
+      "region": "Regional council topics",
+      "explain": "Read the proposals and vote for what you want to happen. Results show the preferences of Appofasi participants.",
+      "ballot": "Open votes",
+      "results": "Results",
+      "myVote": "You voted “{choice}”.",
+      "reopen": "Request reopening",
+      "draft": "I would like voting to reopen on this question.",
+      "help": "Edit and post your request as a comment. The creator or an administrator can decide whether to reopen voting.",
+      "delayed": "Results will be available when voting closes.",
+      "manage": "Edit deadline and voting status"
     }
   },
   "candidates": {

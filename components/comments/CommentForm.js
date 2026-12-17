@@ -14,6 +14,7 @@ export default function CommentForm({
   onSuccess,
   onCancel,
   placeholder,
+  suggestion,
 }) {
   const t = useTranslations('commentThread');
   const { user } = useAuth();
@@ -56,6 +57,15 @@ export default function CommentForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+      {suggestion && !body && (
+        <div className="text-sm">
+          <button type="button" className="min-h-11 font-semibold text-blue-700 underline" onClick={event => {
+            setBody(suggestion.draft);
+            event.currentTarget.form.querySelector('textarea').focus();
+          }}>{suggestion.label}</button>
+          <p className="text-gray-600">{suggestion.help}</p>
+        </div>
+      )}
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}

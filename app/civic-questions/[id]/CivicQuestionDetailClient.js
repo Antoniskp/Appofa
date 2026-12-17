@@ -90,7 +90,10 @@ export default function CivicQuestionDetailClient() {
   const isCreator = user && civicQuestion.creatorId === user.id;
   const consultation = civicQuestion.parliamentaryConsultation;
   const canEdit = !consultation && (isCreator || user?.role === 'admin');
-  const backHref = consultation ? '/parliamentary-consultations' : '/civic-questions';
+  const areaId = civicQuestion.locationId;
+  const backHref = consultation ? '/parliamentary-consultations' : areaId
+    ? '/civic-questions?locationId=' + areaId + (getCivicQuestionLifecycleStatus(civicQuestion) === 'closed' ? '&status=closed' : '')
+    : '/civic-questions';
   const backLabel = consultation ? tConsultations('title') : t('detail.back_list');
   const lifecycleStatus = getCivicQuestionLifecycleStatus(civicQuestion);
   const participationOpen = lifecycleStatus === 'open' || lifecycleStatus === 'closing_soon';
@@ -186,7 +189,11 @@ export default function CivicQuestionDetailClient() {
 
         <div className={sectionCardClass}>
           <h2 className="text-xl font-semibold text-gray-900 mb-4">{t('detail.results')}</h2>
+          {!participationOpen && civicQuestion.myVote && <p className="mb-3 font-medium">{t('area.myVote', { choice: t('choices.' + civicQuestion.myVote) })}</p>}
           <CivicQuestionResults civicQuestion={civicQuestion} />
+          {canEdit && lifecycleStatus === 'closed' && (
+            <Link href={'/civic-questions/' + civicQuestion.id + '/edit'} className="mt-4 inline-block font-semibold text-blue-700 underline">{t('area.manage')}</Link>
+          )}
         </div>
 
         {consultation && <ConsultationDecision question={civicQuestion} user={user} votingOpen={participationOpen} onPublished={fetchQuestion} />}
@@ -213,6 +220,9 @@ export default function CivicQuestionDetailClient() {
 
         <div className={sectionCardClass}>
           <CommentsThread
+            suggestion={!consultation && !canEdit && lifecycleStatus === 'closed' ? {
+              label: t('area.reopen'), draft: t('area.draft'), help: t('area.help'),
+            } : undefined}
             entityType="civic_question"
             entityId={civicQuestion.id}
             commentsEnabled={civicQuestion.commentsEnabled !== false}

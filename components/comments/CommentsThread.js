@@ -237,7 +237,7 @@ function appendComments(current, incoming, removedIds) {
 
 function CommentThread({
   entityType, entityId, commentsEnabled = true, commentsLocked = false, authLoading, user,
-  title, composerPlaceholder, emptyMessage,
+  title, composerPlaceholder, emptyMessage, suggestion,
 }) {
   const t = useTranslations('commentThread');
   const linkedId = useSyncExternalStore(subscribeToCommentLink, getLinkedComment, () => null);
@@ -377,7 +377,7 @@ function CommentThread({
           ) : (
             <div className="mb-6">
               {canPost ? (
-                <CommentForm entityType={entityType} entityId={entityId} placeholder={composerPlaceholder || t('placeholder')}
+                <CommentForm suggestion={suggestion} entityType={entityType} entityId={entityId} placeholder={composerPlaceholder || t('placeholder')}
                   onSuccess={handleCommentAdded} />
               ) : (
                 <p className="text-sm italic text-gray-500">

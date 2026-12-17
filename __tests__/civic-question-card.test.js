@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -91,7 +92,7 @@ describe('Civic question cards', () => {
   ])('withholds restricted totals, proportions and button counts: %j', async overrides => {
     await render(overrides);
     expect(container.querySelector('[role="img"]')).toBeNull();
-    expect(container.textContent).toContain('results_unavailable');
+    expect(container.textContent).toContain(overrides.resultsVisibility === 'after_deadline' ? 'area.delayed' : 'results_unavailable');
     expect(buttons().map(button => button.textContent)).toEqual(['choices.agree', 'choices.disagree', 'card.unsure']);
     expect(container.textContent).not.toContain('participation_count:');
   });

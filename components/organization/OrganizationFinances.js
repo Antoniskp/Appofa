@@ -115,7 +115,19 @@ function Summary({ entries, money, dateLabel }) {
   </div>;
 }
 
-export default function OrganizationFinances({ organization }) {
+async function publicLedger(slug) {
+  const read = async path => {
+    const response = await fetch(path, { credentials: 'omit', cache: 'no-store' });
+    if (!response.ok) throw new Error('Public finances unavailable');
+    return (await response.json()).data;
+  };
+  const { organization } = await read('/api/organizations/' + encodeURIComponent(slug));
+  if (!organization?.isPublic) throw new Error('Public finances unavailable');
+  const { entries } = await read(`/api/organizations/${organization.id}/finances`);
+  return { entries: entries.filter(entry => entry.published === true), canManage: false };
+}
+
+export default function OrganizationFinances({ organization, publicSlug, unavailable }) {
   const t = useTranslations('organizations.finance');
   const locale = useLocale();
   const section = useRef(null);
@@ -123,10 +135,11 @@ export default function OrganizationFinances({ organization }) {
   const [year, setYear] = useState('');
   const [publicOnly, setPublicOnly] = useState(false);
   const { data, loading, error, refetch } = useAsyncData(
-    async () => (await organizationAPI.getFinances(organization.id)).data, [organization.id],
+    async () => publicSlug ? publicLedger(publicSlug) : (await organizationAPI.getFinances(organization.id)).data,
+    [organization?.id, publicSlug],
   );
   if (loading) return <p role="status">{t('loading')}</p>;
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <p role="alert">{unavailable || error}</p>;
   const { entries, canManage } = data;
   const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
@@ -150,12 +163,12 @@ export default function OrganizationFinances({ organization }) {
   }
 
   return <section ref={section} className="scroll-mt-24 space-y-4 text-sm">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    {!publicSlug && <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">{t('title')}</h2>
       {canManage && !editing && !publicOnly && <button type="button" className="btn-primary" onClick={() => open({})}>
         <PlusIcon className="h-4 w-4" />{t('add')}
       </button>}
-    </div>
+    </div>}
     {editing ? <EntryForm entry={editing} organization={organization} onClose={close} /> : <>
       {entries.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
         <select aria-label={t('year')} value={selectedYear} onChange={event => setYear(event.target.value)}

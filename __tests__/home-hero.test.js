@@ -1,5 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
-/* global document, window, MouseEvent */
+/* global document, MouseEvent */
 
 const React = require('react');
 const { act } = require('react');
@@ -79,6 +79,14 @@ describe('HomeHero CTA link behavior', () => {
     pollAPI.vote.mockReset();
     useAuth.mockReturnValue({ user: null, loading: false });
     document.body.innerHTML = '';
+  });
+
+  test.each([null, { username: 'citizen', homeLocation: { id: 1, name: 'Άρτα' } }])('links directly to the AI guide for %j', async user => {
+    useAuth.mockReturnValue({ user, loading: false });
+    const { container, root } = await renderHero();
+    const card = container.querySelector('a[href="/contribute/ai"]');
+    expect(card.textContent).toContain(require('../messages/el.json').static_pages.ai_title);
+    await act(async () => root.unmount());
   });
 
   test('renders internal CTA links without opening a new tab', async () => {

@@ -1,246 +1,124 @@
 import Link from 'next/link';
 import { StaticPageLayout } from '@/components/layout';
+import OrganizationFinances from '@/components/organization/OrganizationFinances';
+import history from './history.json';
 
-const SITE_URL = process.env.SITE_URL || 'https://appofasi.gr';
+const title = 'Οικονομικά και κόστος ανάπτυξης';
+const description = 'Οι δημόσιες οικονομικές εγγραφές της Απόφασης και μια εκτίμηση της αξίας της προσωπικής εργασίας στο Appofasi με βάση το ιστορικό του GitHub.';
+const url = `${process.env.SITE_URL || 'https://appofasi.gr'}/platform/cost`;
 
 export const metadata = {
-  title: 'Κόστος & Ώρες Ανάπτυξης',
-  description:
-    'Εκτιμώμενο κόστος ανάπτυξης και συντήρησης της πλατφόρμας Appofasi — ώρες εργασίας ανά ενότητα, ετήσιες ώρες συντήρησης και εύρος κόστους.',
-  openGraph: {
-    title: 'Κόστος & Ώρες Ανάπτυξης | Appofasi',
-    description:
-      'Εκτιμώμενο κόστος ανάπτυξης και συντήρησης της πλατφόρμας Appofasi — ώρες εργασίας ανά ενότητα, ετήσιες ώρες συντήρησης και εύρος κόστους.',
-    url: `${SITE_URL}/platform/cost`,
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Κόστος & Ώρες Ανάπτυξης | Appofasi',
-    description:
-      'Εκτιμώμενο κόστος ανάπτυξης και συντήρησης της πλατφόρμας Appofasi — ώρες εργασίας ανά ενότητα, ετήσιες ώρες συντήρησης και εύρος κόστους.',
-  },
-  alternates: {
-    canonical: `${SITE_URL}/platform/cost`,
-  },
+  title, description,
+  openGraph: { title, description, url, type: 'website' },
+  twitter: { card: 'summary', title, description },
+  alternates: { canonical: url },
 };
 
-const devHours = [
-  { module: 'Backend API (Express.js, PostgreSQL, Sequelize)', hours: '~120 ώρ.' },
-  { module: 'Αυθεντικοποίηση (JWT, ρόλοι, GitHub OAuth)', hours: '~40 ώρ.' },
-  { module: 'CRUD & ροή moderating άρθρων/ειδήσεων', hours: '~60 ώρ.' },
-  { module: 'Σύστημα ψηφοφοριών & στατιστικών (voting, charts, export)', hours: '~50 ώρ.' },
-  { module: 'Σύστημα προτάσεων & λύσεων', hours: '~30 ώρ.' },
-  { module: 'Ενσωμάτωση βίντεο (YouTube / TikTok)', hours: '~20 ώρ.' },
-  { module: 'Σύστημα μηνυμάτων', hours: '~25 ώρ.' },
-  { module: 'Ιεραρχικό σύστημα τοποθεσιών', hours: '~20 ώρ.' },
-  { module: 'Πίνακας διαχείρισης (Admin panel)', hours: '~30 ώρ.' },
-  { module: 'Next.js frontend (App Router, layouts, σελίδες)', hours: '~80 ώρ.' },
-  { module: 'SEO (sitemap, robots.txt, OpenGraph, JSON-LD)', hours: '~15 ώρ.' },
-  { module: 'Docker / Deployment / VPS setup', hours: '~20 ώρ.' },
-  { module: 'Testing (Jest, Supertest)', hours: '~20 ώρ.' },
-  { module: 'Τεκμηρίωση (Documentation)', hours: '~15 ώρ.' },
-];
-
-const maintenanceHours = [
-  { task: 'Ενημερώσεις εξαρτήσεων & ελέγχοι ασφαλείας', hoursPerMonth: '~4 ώρ.' },
-  { task: 'Διόρθωση σφαλμάτων & μικρές βελτιώσεις', hoursPerMonth: '~8 ώρ.' },
-  { task: 'Υποστήριξη moderation περιεχομένου', hoursPerMonth: '~6 ώρ.' },
-  { task: 'Παρακολούθηση υποδομής / VPS', hoursPerMonth: '~4 ώρ.' },
-  { task: 'Νέα χαρακτηριστικά (μέσος όρος)', hoursPerMonth: '~10 ώρ.' },
-];
-
-const realCosts = [
-  { category: 'GitHub Copilot (Ιαν–Μαρ 2026)', cost: '€120', note: '€40/μήνα × 3 μήνες' },
-  { category: 'GitHub Professional (ετήσιο)', cost: '€40', note: 'Εφάπαξ χρέωση' },
-  { category: 'Server / VPS (Ιαν–Μαρ 2026)', cost: '€18', note: '€6/μήνα × 3 μήνες' },
-  { category: 'Domain & ChatGPT', cost: '€100', note: 'Εφάπαξ / συνδρομή' },
-];
-
-const costs = [
-  { category: 'Αρχική ανάπτυξη (~545 ώρ.)', low: '~€16.350', high: '~€43.600' },
-  { category: 'Ετήσια συντήρηση (~384 ώρ.)', low: '~€11.520', high: '~€30.720' },
-  { category: 'VPS hosting (ανά έτος)', low: '~€120', high: '~€360' },
-  { category: 'Domain (ανά έτος)', low: '~€15', high: '~€30' },
-];
-
-const techStack = [
-  'Node.js',
-  'Express.js',
-  'PostgreSQL',
-  'Sequelize',
-  'Next.js',
-  'React',
-  'Tailwind CSS',
-  'Docker',
-  'Jest',
-  'Supertest',
-  'JWT',
-  'GitHub OAuth',
-];
+const repo = 'https://github.com/Antoniskp/Appofa';
+const date = value => new Intl.DateTimeFormat('el-GR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
+const euros = value => value.toLocaleString('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const scenarios = [30, 60, 90].map(minutes => ({
+  minutes,
+  hours: Math.round(history.elapsedSeconds / 3600 + history.sessions * minutes / 60),
+}));
+const central = scenarios[1];
+const rates = [30, 50, 80];
+const heading = 'text-xl font-semibold tracking-tight text-charcoal sm:text-2xl';
+const link = 'font-medium text-blue-800 underline underline-offset-4';
 
 export default function CostPage() {
-  const totalDevHours = 545;
-  const totalMaintenancePerMonth = 32;
-
   return (
-    <StaticPageLayout
-      title="Κόστος & Ώρες Ανάπτυξης"
-      maxWidth="max-w-4xl"
-      showHelpfulLinks={false}
-      breadcrumb={
-        <Link href="/platform" className="text-gray-500 hover:text-blue-600 transition-colors">
-          ← Πλατφόρμα
-        </Link>
-      }
-    >
-      <p className="text-lg text-gray-700 -mt-6">
-        Διαφανής παρουσίαση των εκτιμώμενων ωρών εργασίας και κόστους ανάπτυξης και συντήρησης της
-        πλατφόρμας Appofasi.
-      </p>
-
-      {/* 1. Development Hours */}
-      <section>
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">⏱️ Ώρες Ανάπτυξης</h2>
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">Ενότητα / Χαρακτηριστικό</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Εκτιμώμενες Ώρες</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {devHours.map(({ module, hours }) => (
-                <tr key={module} className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-gray-800">{module}</td>
-                  <td className="px-4 py-3 text-right font-mono text-gray-700">{hours}</td>
-                </tr>
-              ))}
-              <tr className="bg-blue-50 border-t-2 border-blue-200">
-                <td className="px-4 py-3 font-bold text-blue-900">Σύνολο</td>
-                <td className="px-4 py-3 text-right font-bold font-mono text-blue-900">~{totalDevHours} ώρ.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+    <StaticPageLayout title={title} showHelpfulLinks={false}
+      breadcrumb={<Link href="/platform" className={link}>← Πλατφόρμα</Link>}>
+      <section className="space-y-4">
+        <h2 id="finances" className={heading}>Οικονομική εικόνα</h2>
+        <p>
+          Εδώ εμφανίζονται μόνο οι δημόσιες εγγραφές του οργανισμού{' '}
+          <Link className={link} href="/organizations/apofasi?tab=tab_finances">Απόφαση</Link>.
+          Η εκτίμηση της προσωπικής εργασίας που ακολουθεί δεν προστίθεται στα έξοδα.
+        </p>
+        <OrganizationFinances publicSlug="apofasi"
+          unavailable="Δεν ήταν δυνατή η φόρτωση των εγγραφών. Μπορείτε να τις αναζητήσετε στο προφίλ του οργανισμού." />
       </section>
 
-      {/* 2. Maintenance Hours */}
-      <section>
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">🔧 Ετήσιες Ώρες Συντήρησης</h2>
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">Εργασία</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Ώρες / Μήνα</th>
+      <section className="space-y-5 border-t border-brand-border pt-8">
+        <h2 id="work" className={heading}>Προσωπική εργασία ανάπτυξης</h2>
+        <p>
+          Από {date(history.from)} έως {date(history.to)}, ο Antonis έκανε{' '}
+          <strong>{history.commits} καταχωρίσεις κώδικα (commits)</strong> σε {history.days} διαφορετικές ημέρες στο{' '}
+          <a className={link} href={repo}>GitHub</a>. Οι χρονικές σημάνσεις δείχνουν πότε καταχωρίστηκαν αλλαγές.
+          Η διάρκεια της εργασίας είναι εκτίμηση.
+        </p>
+        <div className="rounded-xl bg-slate-900 p-5 text-white sm:p-7">
+          <p className="text-sm font-medium text-slate-200">Βασικό σενάριο · {central.minutes} λεπτά πριν από το πρώτο commit κάθε περιόδου</p>
+          <dl className="mt-4 grid gap-5 tabular-nums sm:grid-cols-2">
+            <div>
+              <dt className="text-sm text-slate-200">Εκτιμώμενος χρόνος</dt>
+              <dd className="mt-1 text-3xl font-semibold">{central.hours} ώρες</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-200">Αξία εργασίας με {euros(rates[1])} ανά ώρα</dt>
+              <dd className="mt-1 text-3xl font-semibold">{euros(central.hours * rates[1])}</dd>
+            </div>
+          </dl>
+        </div>
+        <p>
+          Αν αναθέταμε ισάριθμες ώρες σε προγραμματιστή, πόσο θα κόστιζαν;
+          Ο πίνακας δείχνει πώς αλλάζει το ποσό ανάλογα με τον χρόνο και την ωριαία αμοιβή.
+          Οι τιμές είναι υποθετικές και δεν τεκμηριώνουν πληρωμή ή οφειλή.
+        </p>
+        <div className="overflow-x-auto rounded-xl border border-brand-border">
+          <table className="w-full text-right text-sm tabular-nums">
+            <caption className="sr-only">Ενδεικτικό κόστος ανά διάρκεια εργασίας και ωριαία αμοιβή</caption>
+            <thead className="bg-ivory">
+              <tr>
+                <th scope="col" className="p-2 text-left sm:p-4">Χρόνος</th>
+                {rates.map(rate => <th key={rate} scope="col" className="p-1 sm:p-4">{euros(rate)}/ώρα</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {maintenanceHours.map(({ task, hoursPerMonth }) => (
-                <tr key={task} className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-gray-800">{task}</td>
-                  <td className="px-4 py-3 text-right font-mono text-gray-700">{hoursPerMonth}</td>
+            <tbody>
+              {scenarios.map(row => (
+                <tr key={row.minutes} className={`border-t border-brand-border ${row === central ? 'bg-slate-100 font-semibold' : ''}`}>
+                  <th scope="row" className="p-2 text-left sm:p-4">
+                    {row.hours} ώρες
+                    <span className="block text-xs font-normal text-stone-600">+{row.minutes}′ ανά περίοδο</span>
+                  </th>
+                  {rates.map(rate => <td key={rate} className="whitespace-nowrap p-1 sm:p-4">{euros(row.hours * rate)}</td>)}
                 </tr>
               ))}
-              <tr className="bg-blue-50 border-t-2 border-blue-200">
-                <td className="px-4 py-3 font-bold text-blue-900">Σύνολο</td>
-                <td className="px-4 py-3 text-right font-bold font-mono text-blue-900">
-                  ~{totalMaintenancePerMonth} ώρ./μήνα (~{totalMaintenancePerMonth * 12} ώρ./έτος)
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
-      </section>
-
-      {/* 3. Real Development Costs */}
-      <section>
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">💸 Πραγματικό Κόστος Ανάπτυξης</h2>
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">Κατηγορία</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Κόστος</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Σημείωση</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {realCosts.map(({ category, cost, note }) => (
-                <tr key={category} className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-gray-800">{category}</td>
-                  <td className="px-4 py-3 text-right font-mono text-gray-700">{cost}</td>
-                  <td className="px-4 py-3 text-right text-gray-500">{note}</td>
-                </tr>
-              ))}
-              <tr className="bg-blue-50 border-t-2 border-blue-200">
-                <td className="px-4 py-3 font-bold text-blue-900">Σύνολο</td>
-                <td className="px-4 py-3 text-right font-bold font-mono text-blue-900">€278</td>
-                <td className="px-4 py-3 text-right text-blue-700">Ιαν – Μαρ 2026</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
-          💡 Η πλατφόρμα αναπτύχθηκε από <strong>ένα άτομο</strong>, με τη βοήθεια AI (GitHub Copilot,
-          ChatGPT) και συζητήσεων με φίλους και την κοινότητα. Η ιδέα ωρίμαζε για{' '}
-          <strong>15 χρόνια</strong> και η ανάπτυξη ξεκίνησε στις{' '}
-          <strong>25 Δεκεμβρίου 2025</strong> — με πολλές ώρες εργασίας κάθε μέρα.
+        <p className="border-l-4 border-slate-400 pl-4 text-base">
+          <strong>Τι αξίζει το έργο σήμερα;</strong> Τα ποσά εκφράζουν μόνο το κόστος αντικατάστασης
+          της προσωπικής εργασίας. Για αποτίμηση της πλατφόρμας θα χρειάζονταν και στοιχεία για τη χρήση,
+          τα έσοδα, τα δικαιώματα και το κόστος μελλοντικής συντήρησης.
         </p>
       </section>
 
-      {/* 4. Estimated Costs */}
-      <section>
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">💶 Εκτιμώμενο Κόστος</h2>
-        <p className="text-sm text-gray-600 mb-4">
-          Βάσει εύρους αμοιβής freelancer/agency €30–€80 ανά ώρα.
+      <section className="space-y-4 border-t border-brand-border pt-8">
+        <h2 id="method" className={heading}>Πώς υπολογίστηκαν οι ώρες</h2>
+        <ol className="list-decimal space-y-3 pl-5 text-base marker:font-semibold">
+          <li>Μετράμε μόνο commits με όνομα συντάκτη «Antonis», με βάση την ώρα του συντάκτη (UTC).
+            Εξαιρούμε συγχωνεύσεις, άλλους συντάκτες και αυτοματοποιημένους λογαριασμούς.</li>
+          <li>Κενό πάνω από {history.gapMinutes} λεπτά ξεκινά νέα περίοδο εργασίας.
+            Στις {history.sessions} περιόδους, ο χρόνος από το πρώτο έως το τελευταίο commit
+            αθροίζεται σε {(history.elapsedSeconds / 3600).toLocaleString('el-GR', { maximumFractionDigits: 1 })} ώρες.</li>
+          <li>Προσθέτουμε 30, 60 ή 90 λεπτά για την προετοιμασία πριν από το πρώτο commit κάθε περιόδου,
+            ακόμη κι αν είναι το μοναδικό. Στρογγυλοποιούμε το σύνολο στην πλησιέστερη ώρα
+            και το πολλαπλασιάζουμε με την ωριαία αμοιβή.</li>
+        </ol>
+        <p className="text-base">
+          Διαλείμματα μέσα στην ίδια περίοδο μπορεί να αυξάνουν την εκτίμηση.
+          Σχεδιασμός, δοκιμές και υποστήριξη χωρίς commit μπορεί να μένουν εκτός.
+          Το ιστορικό δεν διαχωρίζει τον χρόνο χρήσης εργαλείων τεχνητής νοημοσύνης.
         </p>
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">Κατηγορία</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Χαμηλή Εκτίμηση</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700 whitespace-nowrap">Υψηλή Εκτίμηση</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {costs.map(({ category, low, high }) => (
-                <tr key={category} className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-gray-800">{category}</td>
-                  <td className="px-4 py-3 text-right font-mono text-green-700">{low}</td>
-                  <td className="px-4 py-3 text-right font-mono text-orange-700">{high}</td>
-                </tr>
-              ))}
-              <tr className="bg-blue-50 border-t-2 border-blue-200">
-                <td className="px-4 py-3 font-bold text-blue-900">Σύνολο 1ου Έτους</td>
-                <td className="px-4 py-3 text-right font-bold font-mono text-green-800">~€28.005</td>
-                <td className="px-4 py-3 text-right font-bold font-mono text-orange-800">~€74.990</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
-          ⚠️ Οι παραπάνω τιμές είναι <strong>εκτιμήσεις</strong>. Το πραγματικό κόστος εξαρτάται από τις
-          αμοιβές του προγραμματιστή, αλλαγές στο εύρος εργασιών και επιλογές υποδομής.
+        <p className="text-sm text-stone-600">
+          Η εκτίμηση αφορά την έκδοση{' '}
+          <a className={link} href={`${repo}/commits/${history.revision}/`}>{history.revision.slice(0, 8)}</a>
+          {' '}του Antoniskp/Appofa και δεν ενημερώνεται αυτόματα.{' '}
+          <a className={link} href={`${repo}/blob/main/scripts/platform-cost.cjs`}>Κώδικας υπολογισμού</a>
         </p>
-      </section>
-
-      {/* 5. Technology Stack */}
-      <section>
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">🛠️ Τεχνολογίες</h2>
-        <div className="flex flex-wrap gap-2">
-          {techStack.map((tech) => (
-            <span
-              key={tech}
-              className="bg-white border border-gray-200 rounded-full px-4 py-1.5 text-sm text-gray-800 font-medium"
-            >
-              {tech}
-            </span>
-          ))}
-        </div>
       </section>
     </StaticPageLayout>
   );

@@ -13,7 +13,7 @@ export default function CivicQuestionResults({ civicQuestion }) {
   if (!civicQuestion?.voteCounts || !civicQuestion?.percentages) {
     return (
       <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm text-gray-600">
-        {t('results_unavailable')}
+        {t(civicQuestion?.resultsVisibility === 'after_deadline' ? 'area.delayed' : 'results_unavailable')}
       </div>
     );
   }

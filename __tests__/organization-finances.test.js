@@ -63,6 +63,27 @@ describe('Finances tab', () => {
     container.remove();
   });
 
+  test('cost page requests anonymous data and only shows published records without controls', async () => {
+    const original = globalThis.fetch;
+    const response = data => ({ ok: true, json: async () => ({ data }) });
+    globalThis.fetch = jest.fn()
+      .mockResolvedValueOnce(response({ organization }))
+      .mockResolvedValueOnce(response({ entries: [income, funding], canManage: true }));
+    try {
+      await act(async () => root.render(createElement(OrganizationFinances, { publicSlug: 'apofasi' })));
+      const options = { credentials: 'omit', cache: 'no-store' };
+      expect(globalThis.fetch.mock.calls).toEqual([
+        ['/api/organizations/apofasi', options], ['/api/organizations/7/finances', options],
+      ]);
+      expect(container.textContent).toContain('Grant');
+      expect(container.textContent).not.toContain('No revenue');
+      expect(container.querySelector('button')).toBeNull();
+      expect(container.querySelector('select').textContent).not.toContain('2026');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
   test('records zero income privately, confirms publication and deletion, and refreshes the ledger', async () => {
     await render([], true);
     await click('add');

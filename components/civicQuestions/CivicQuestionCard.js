@@ -62,7 +62,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
             {countedVotes ? <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-gray-600" aria-hidden="true">
               {choices.map(choice => <span key={choice} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${colors[choice]}`} />{choiceLabel(choice)} {Math.round(share(choice))}%</span>)}
             </div> : <p className="text-xs text-gray-500">{t('card.no_votes')}</p>}
-          </> : <p className="text-xs text-gray-500">{t('results_unavailable')}</p>}
+          </> : <p className="text-xs text-gray-500">{t(civicQuestion?.resultsVisibility === 'after_deadline' ? 'area.delayed' : 'results_unavailable')}</p>}
           {participationOpen && <CivicQuestionVoting civicQuestion={civicQuestion} onVoteSuccess={onVoteSuccess} compact disabled={!user} showCounts={hasResults} />}
           {!user && participationOpen && <LoginLink className="block text-sm font-medium text-blue-700 hover:underline">{t('detail.login_vote')}</LoginLink>}
           {user && participationOpen && civicQuestion.voteRestriction === 'locals_only' && <p className="text-xs text-gray-500">{t('card.local_voting')}</p>}

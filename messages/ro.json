@@ -252,7 +252,7 @@
       },
       "cost": {
         "title": "Costuri și ore de lucru",
-        "description": "Vezi estimările pentru dezvoltare și întreținere."
+        "description": "Vezi înregistrările financiare publice și valoarea estimată a muncii de dezvoltare."
       },
       "technology": {
         "title": "Tehnologii",
@@ -629,8 +629,8 @@
     "notifications": "Notificări",
     "home_aria": "Acasă Appofasi",
     "brand_alt": "Appofasi",
-    "civic_questions": "Teme parlamentare",
-    "civic_polls": "Teme parlamentare",
+    "civic_questions": "Întrebări civice",
+    "civic_polls": "Întrebări civice",
     "information": "Informații",
     "participation": "Participare",
     "community": "Comunitate",
@@ -651,7 +651,7 @@
     "bottom_nav_aria": "Navigare principală",
     "bottom_participate_sheet_title": "Participare",
     "bottom_participate_vote": "Votează în sondaje",
-    "bottom_participate_civic": "Teme parlamentare",
+    "bottom_participate_civic": "Întrebări civice",
     "bottom_participate_ideas": "Vezi idei și probleme",
     "bottom_participate_suggest": "Trimite o idee",
     "bottom_participate_close": "Închide",
@@ -1113,6 +1113,8 @@
     "close": "Închide"
   },
   "articles": {
+    "voice_title": "Scrie cu vocea ta",
+    "voice_help": "Ce ai observat și i-ar fi scăpat cuiva care nu a fost acolo? Povestește așa cum i-ai spune unui vecin. Verifică numele, datele, cifrele și citatele în sursele originale.",
     "feed_search": "Caută text sau #etichetă",
     "more_categories": "Mai multe",
     "clear_search": "Șterge căutarea",
@@ -3305,8 +3307,8 @@
       "date_validation_error": "Deadline must be after Date Asked.",
       "local_location_required": "Choose a location for local-only visibility or voting.",
       "saving": "Saving...",
-      "create": "Creează o temă parlamentară",
-      "update": "Actualizează tema parlamentară",
+      "create": "Creează o întrebare civică",
+      "update": "Actualizează întrebarea civică",
       "cancel": "Cancel",
       "delete": "Delete",
       "commission_requirement": "European Commission Requirement",
@@ -3350,7 +3352,7 @@
       "empty_title": "Nu au fost găsite teme",
       "empty_description": "Încearcă altă căutare sau vezi toate temele, inclusiv cele închise și arhivate.",
       "create_action": "Adaugă o temă",
-      "title": "Teme parlamentare",
+      "title": "Întrebări civice",
       "intro": "Citește temele, compară argumentele și exprimă-ți opinia.",
       "advisory": "Participarea este consultativă și nu obligă Parlamentul sau alte instituții.",
       "all": "Toate",
@@ -3369,15 +3371,15 @@
       "show_all": "Vezi toate temele"
     },
     "create": {
-      "title": "Creează o temă parlamentară",
+      "title": "Creează o întrebare civică",
       "description": "Adaugă o temă cu o întrebare clară, un rezumat neutru, argumente și o sursă oficială.",
-      "error": "Tema parlamentară nu a putut fi creată."
+      "error": "Întrebarea civică nu a putut fi creată."
     },
     "detail": {
-      "load_error": "Failed to load parliament topic.",
+      "load_error": "Failed to load civic question.",
       "not_found_title": "Civic question not found",
-      "not_found_description": "The parliament topic you requested does not exist.",
-      "back_list": "Înapoi la temele parlamentare",
+      "not_found_description": "The civic question you requested does not exist.",
+      "back_list": "Înapoi la întrebările civice",
       "source_origin": "Source / Origin",
       "source": "Source",
       "source_type": "Source type",
@@ -3394,11 +3396,11 @@
       "cons": "Cons",
       "pros_empty": "No pros were provided.",
       "cons_empty": "No cons were provided.",
-      "edit": "Edit Parliament Topic",
-      "share": "Share parliament topic",
-      "share_text": "View this parliament topic on Appofasi! 🗳️",
+      "edit": "Edit Civic Question",
+      "share": "Share civic question",
+      "share_text": "View this civic question on Appofasi! 🗳️",
       "vote": "Întrebarea pentru participare",
-      "results": "Results",
+      "results": "Rezultate",
       "commission_requirement": "EU Requirement",
       "source_status": "Etapa la sursă",
       "source_checked": "Sursă verificată",
@@ -3406,10 +3408,10 @@
       "read_source": "Consultă sursa oficială",
       "participation_status": "Participarea pe platformă",
       "status_help": "Participarea pe platformă este separată de etapa procedurii oficiale.",
-      "editorial_note": "Rezumatele și argumentele sunt redactate pe platformă și nu reprezintă poziția oficială a Parlamentului. Consultă sursa pentru textul integral; efectele posibile nu sunt rezultate certe.",
+      "editorial_note": "Rezumatul și argumentele aparțin autorului. Consultă sursa pentru textul oficial.",
       "login_vote": "Autentifică-te pentru a participa",
       "parliament_stage": "Etapa în Parlament",
-      "vote_help": "Alege poziția ta față de întrebarea de mai sus. Acesta este un vot pe Appofasi, nu un vot parlamentar oficial."
+      "vote_help": "Alege ce dorești să se întâmple. Îți poți schimba votul până la încheiere. Votul pe Appofasi este consultativ."
     },
     "edit": {
       "forbidden": "Nu ai permisiunea de a edita această temă.",
@@ -3418,8 +3420,8 @@
       "delete_error": "Tema nu a putut fi ștearsă.",
       "cannot_edit_title": "Tema nu poate fi editată",
       "cannot_edit_description": "Tema nu a putut fi încărcată.",
-      "title": "Editează tema parlamentară",
-      "description": "Actualizează detaliile și setările temei parlamentare."
+      "title": "Editează întrebarea civică",
+      "description": "Actualizează detaliile și setările întrebării civice."
     },
     "participation_count": "{count, plural, one {# participant} few {# participanți} other {# de participanți}}",
     "vote_count": "{count, plural, one {# vot} few {# voturi} other {# de voturi}}",
@@ -3449,6 +3451,21 @@
       "action": "Vezi subiectul",
       "participants": "{count, plural, one {# participant în ultimele 7 zile} few {# participanți în ultimele 7 zile} other {# de participanți în ultimele 7 zile}}",
       "empty": "Momentan nu există niciun subiect în prim-plan. Vezi mai jos subiectele deschise."
+    },
+    "area": {
+      "greece": "Grecia",
+      "parliament": "Teme parlamentare",
+      "municipality": "Temele consiliului local",
+      "region": "Temele consiliului regional",
+      "explain": "Citește propunerile și votează ce dorești să se întâmple. Rezultatele arată preferințele participanților de pe Appofasi.",
+      "ballot": "Voturi deschise",
+      "results": "Rezultate",
+      "myVote": "Ai votat „{choice}”.",
+      "reopen": "Cere redeschiderea votului",
+      "draft": "Aș dori să se redeschidă votul pentru această întrebare.",
+      "help": "Editează și publică cererea ca un comentariu. Autorul sau un administrator poate decide redeschiderea votului.",
+      "delayed": "Rezultatele vor fi disponibile după încheierea votului.",
+      "manage": "Editează termenul și starea votului"
     }
   },
   "candidates": {

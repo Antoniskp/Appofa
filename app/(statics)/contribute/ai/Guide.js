@@ -2,21 +2,26 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ClipboardDocumentIcon, ShareIcon, MapPinIcon, ChevronDownIcon, CheckIcon,
   UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon,
   BuildingLibraryIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, UserGroupIcon,
-  MapIcon, CalendarDaysIcon,
+  BookOpenIcon, FlagIcon, BugAntIcon, CodeBracketIcon, ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 import ShareModal from '@/components/ui/ShareModal';
 
-const icons = [UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon,
-  BuildingLibraryIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, UserGroupIcon, MapIcon, CalendarDaysIcon];
+const icons = [UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon, BuildingLibraryIcon];
+const nationalIcons = [ChatBubbleLeftRightIcon, CheckBadgeIcon, FlagIcon, UserGroupIcon, BookOpenIcon];
 
-function Prompt({ text, task, place }) {
+const appIcons = [BugAntIcon, LightBulbIcon, CodeBracketIcon];
+const repo = 'https://github.com/Antoniskp/Appofa';
+
+function Prompt({ text, task, place, rules = text.rules }) {
   const [status, setStatus] = useState('');
   const area = place ? `${text.area} «${place}».` : text.ask;
-  const prompt = [area, task, text.rules].join('\n\n');
+  const prompt = [place !== undefined && area, task, rules].filter(Boolean).join('\n\n');
 
   async function copy() {
     try {
@@ -44,7 +49,30 @@ function Prompt({ text, task, place }) {
   );
 }
 
+function TaskList({ tasks, symbols, text, place, rules }) {
+  return (
+    <div className="divide-y divide-stone-200 rounded-2xl border border-brand-border bg-white">
+      {tasks.map(([label, task], index) => {
+        const Icon = symbols[index];
+        return (
+          <details className="group" key={label}>
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-semibold hover:text-copper sm:px-6 [&::-webkit-details-marker]:hidden">
+              <Icon className="h-6 w-6 shrink-0 text-copper" />{label}
+              <ChevronDownIcon className="ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="px-4 pb-6 sm:pl-[60px] sm:pr-8">
+              <Prompt key={place} text={text} task={task} place={place} rules={rules} />
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Guide({ text, initialPlace, title, back, url }) {
+  const articles = useTranslations('articles');
+  const locale = useLocale();
   const [value, setValue] = useState(initialPlace);
   const [sharing, setSharing] = useState(false);
   const place = value.trim();
@@ -69,9 +97,15 @@ export default function Guide({ text, initialPlace, title, back, url }) {
         <button type="button" onClick={share} className="inline-flex items-center gap-2 py-3 hover:underline"><ShareIcon className="h-5 w-5" />{text.share}</button>
       </div>
       <div className="overflow-hidden rounded-3xl border border-brand-border bg-white">
-        <header className="bg-[#f8e9d3] bg-[url('/images/ai-town.svg')] bg-[length:auto_6rem] bg-right-bottom bg-no-repeat px-5 pb-24 pt-5 sm:bg-[length:auto_11rem] sm:px-9 sm:pb-40 sm:pt-9 lg:bg-[length:46%_auto] lg:py-12 lg:pr-[45%]">
-          <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight text-[#163f40] sm:text-4xl">{title}</h1>
-          <p className="mt-3 text-pretty text-sm leading-relaxed text-stone-800 sm:text-base">{text.intro}</p>
+        <header className="grid items-center bg-[#f8e9d3] md:grid-cols-[57%_1fr]">
+          <Image unoptimized loading="eager" src="/images/ai-community.png" width={1200} height={630} alt="" className="h-auto w-full" />
+          <div className="p-5 md:p-7">
+            <h1 className={locale === 'el' ? 'sr-only' : 'mb-3 text-2xl font-semibold leading-tight text-[#163f40]'}>{title}</h1>
+            <p className="text-pretty text-sm leading-relaxed text-stone-800 sm:text-base">{text.intro}</p>
+            <a href="/images/ai-community.png" download="appofasi.png" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
+              <ArrowDownTrayIcon className="h-5 w-5" />{text.save}
+            </a>
+          </div>
         </header>
         <section className="p-5 sm:p-9">
           <label htmlFor="guide-place" className="mb-2 block text-sm font-semibold">{text.place}</label>
@@ -85,23 +119,28 @@ export default function Guide({ text, initialPlace, title, back, url }) {
         </section>
       </div>
       <p className="my-5 border-l-4 border-copper pl-4 text-sm leading-relaxed text-stone-700">{text.safety}</p>
+      <a href="#app" className="text-sm font-semibold text-blue-700 hover:underline">{text.appTitle} · GitHub ↓</a>
       <h2 className="mb-4 mt-9 text-2xl font-semibold">{text.more}</h2>
-      <div className="divide-y divide-stone-200 rounded-2xl border border-brand-border bg-white">
-        {tasks.map(([label, task], index) => {
-          const Icon = icons[index];
-          return (
-            <details className="group" key={label}>
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-semibold hover:text-copper sm:px-6 [&::-webkit-details-marker]:hidden">
-                <Icon className="h-6 w-6 shrink-0 text-copper" />{label}
-                <ChevronDownIcon className="ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
-              </summary>
-              <div className="px-4 pb-6 sm:pl-[60px] sm:pr-8">
-                <Prompt key={place} text={text} task={task} place={place} />
-              </div>
-            </details>
-          );
-        })}
-      </div>
+      <TaskList tasks={tasks} symbols={icons} text={text} place={place} />
+      <h2 className="mb-4 mt-9 text-2xl font-semibold">{text.national}</h2>
+      <TaskList tasks={text.nationalTasks} symbols={nationalIcons} text={text} />
+      <aside className="my-7 space-y-3 rounded-2xl bg-[#f8e9d3] p-5 sm:p-7">
+        <h2 className="text-xl font-semibold text-[#163f40]">{articles('voice_title')}</h2>
+        <p>{text.voice}</p>
+        <p>{articles('voice_help')}</p>
+        <Link className="inline-block py-2 font-semibold text-blue-700 hover:underline" href="/my-news?create=1">{text.write} →</Link>
+      </aside>
+      <section id="app" className="scroll-mt-24">
+        <h2 className="mb-4 text-2xl font-semibold">{text.appTitle}</h2>
+        <TaskList tasks={text.appTasks} symbols={appIcons} text={text} rules={text.appRules} />
+        <div className="mt-3 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-700">
+          <Link className="py-3 hover:underline" href="/feedback">{text.feedback} →</Link>
+          <a className="py-3 hover:underline" href={repo}>GitHub</a>
+          <a className="py-3 hover:underline" href={repo + '/issues'}>GitHub Issues</a>
+          <a className="py-3 hover:underline" href={repo + '/blob/main/CONTRIBUTING.md'}>{text.contributing}</a>
+        </div>
+        <a className="text-sm underline underline-offset-4" href={repo + '/security/advisories/new'}>{text.security}</a>
+      </section>
       <nav className="mt-6 flex flex-wrap justify-center gap-x-6 text-sm font-semibold text-blue-700">
         <Link className="py-3 hover:underline" href="/register">{text.account}</Link>
         <Link className="py-3 hover:underline" href="/profile">{text.profile}</Link>

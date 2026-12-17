@@ -15,7 +15,14 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
       Object.defineProperty(navigator, 'share', { value: async data => { window.sharedGuide = data; } });
     });
     await page.setViewportSize({ width, height: 844 });
+    const card = page.locator('img[src="/images/ai-community.png"]');
+    await page.goto('/contribute');
+    await expect(card).toBeVisible();
+    await expect.poll(() => card.evaluate(image => image.naturalWidth)).toBe(1200);
     await page.goto('/contribute/ai?place=Καλαμάτα');
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => card.evaluate(image => image.naturalWidth)).toBe(1200);
+    await expect(page.getByRole('link', { name: text.save })).toHaveAttribute('download', 'appofasi.png');
     const area = page.getByLabel(text.place);
     await expect(area).toHaveValue('Καλαμάτα');
     const copy = page.getByRole('button', { name: text.copy, exact: true });
@@ -26,6 +33,25 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
     );
     await page.getByRole('button', { name: text.share }).click();
     expect(await page.evaluate(() => window.sharedGuide.url)).toBe('https://appofasi.gr/contribute/ai');
+    await expect(page.getByText(text.voice)).toBeVisible();
+    await expect(page.getByRole('link', { name: text.write })).toHaveAttribute('href', '/my-news?create=1');
+    for (const [label, task] of text.nationalTasks) {
+      const summary = page.getByText(label, { exact: true });
+      await summary.click();
+      await copy.last().click();
+      expect(await page.evaluate(() => window.copiedPrompt)).toBe([task, text.rules].join('\n\n'));
+      await summary.click();
+    }
+    const app = page.locator('#app');
+    await expect(app.getByRole('link', { name: text.feedback })).toHaveAttribute('href', '/feedback');
+    await expect(app.getByRole('link', { name: text.security })).toHaveAttribute('href', 'https://github.com/Antoniskp/Appofa/security/advisories/new');
+    for (const [label, task] of text.appTasks) {
+      const summary = app.getByText(label, { exact: true });
+      await summary.click();
+      await app.getByRole('button', { name: text.copy, exact: true }).click();
+      expect(await page.evaluate(() => window.copiedPrompt)).toBe([task, text.appRules].join('\n\n'));
+      await summary.click();
+    }
     await area.fill('');
     await page.evaluate(() => { window.blockCopy = true; });
     await page.getByText(text.tasks[5][0], { exact: true }).click();

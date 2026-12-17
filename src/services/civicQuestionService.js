@@ -419,6 +419,17 @@ const validateUpdatePayload = async (payload) => {
   return { value: updates };
 };
 
+const visibleVoteData = async (question, user) => {
+  const data = await attachVoteData(question, user?.id);
+  data.canViewResults = await canViewResults(question, user);
+  if (!data.canViewResults) {
+    data.voteCounts = null;
+    data.totalVotes = null;
+    data.percentages = null;
+  }
+  return data;
+};
+
 const listCivicQuestions = async (query, user) => {
   try {
     const page = Math.max(1, parsePositiveInteger(query.page) || 1);
@@ -517,7 +528,7 @@ const listCivicQuestions = async (query, user) => {
         order: [['createdAt', 'DESC']],
       });
 
-      const allEnriched = await Promise.all(allRows.map((row) => attachVoteData(row.toJSON(), user?.id || null)));
+      const allEnriched = await Promise.all(allRows.map((row) => visibleVoteData(row.toJSON(), user)));
       allEnriched.sort((a, b) => {
         if ((b.totalVotes || 0) !== (a.totalVotes || 0)) {
           return (b.totalVotes || 0) - (a.totalVotes || 0);
@@ -564,7 +575,7 @@ const listCivicQuestions = async (query, user) => {
       distinct: true,
     });
 
-    const enriched = await Promise.all(rows.map((row) => attachVoteData(row.toJSON(), user?.id || null)));
+    const enriched = await Promise.all(rows.map((row) => visibleVoteData(row.toJSON(), user)));
 
     return {
       success: true,
@@ -661,18 +672,7 @@ const getCivicQuestionById = async (id, user) => {
       return { success: false, status: 403, message: 'Access denied.' };
     }
 
-    const withVoteData = await attachVoteData(plain, user?.id || null);
-    const resultsAllowed = await canViewResults(plain, user);
-
-    if (!resultsAllowed) {
-      withVoteData.voteCounts = null;
-      withVoteData.totalVotes = null;
-      withVoteData.percentages = null;
-    }
-
-    withVoteData.canViewResults = resultsAllowed;
-
-    return { success: true, status: 200, data: withVoteData };
+    return { success: true, status: 200, data: await visibleVoteData(plain, user) };
   } catch (error) {
     console.error('Get civic question by ID error:', error);
     return { success: false, status: 500, message: 'Error fetching civic question.' };
@@ -858,7 +858,7 @@ const voteCivicQuestion = async (id, user, payload) => {
     return {
       success: true,
       status: 200,
-      data: await attachVoteData(refreshed.toJSON(), user.id),
+      data: await visibleVoteData(refreshed.toJSON(), user),
     };
   } catch (error) {
     console.error('Vote civic question error:', error);

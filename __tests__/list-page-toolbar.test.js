@@ -10,6 +10,7 @@
  * - Polls and suggestions pages import the shared toolbar
  */
 
+/* global document */
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
@@ -17,6 +18,11 @@ const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
+
+jest.mock('@/components/ui/CascadingLocationSelector', () => ({ value }) =>
+  require('react').createElement('output', null, value));
+
+jest.mock('next/navigation', () => ({ useSearchParams: jest.fn() }));
 
 jest.mock('next/link', () => {
   const React = require('react');
@@ -32,20 +38,14 @@ jest.mock('@/lib/auth-context', () => ({
 }));
 
 jest.mock('@/lib/api', () => ({
+  locationAPI: { getById: jest.fn() },
+  commentAPI: { createComment: jest.fn() },
   civicQuestionAPI: {
     getFeatured: jest.fn(),
     getCategories: jest.fn(),
     getAll: jest.fn(),
   },
 }));
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function getByText(container, text) {
-  return [...container.querySelectorAll('*')].find(
-    (el) => el.textContent.trim() === text,
-  );
-}
 
 // ── ListPageToolbar ───────────────────────────────────────────────────────────
 
@@ -391,6 +391,43 @@ describe('civic-questions page toolbar', () => {
   afterEach(async () => {
     await act(async () => { root.unmount(); });
     container.remove();
+  });
+
+  test.each([
+    ['municipality', 'municipal_council'], ['prefecture', 'regional_council'],
+    ['country', 'parliament'], ['international', 'other'],
+  ])('prefills the %s question and delays results by default', async (type, source) => {
+    const Form = require('../components/civicQuestions/CivicQuestionForm').default;
+    await act(async () => root.render(React.createElement(Form, { initialLocation: { id: 42, type } })));
+    expect(container.querySelector('output').textContent).toBe('42');
+    expect(container.querySelector('[name="sourceType"]').value).toBe(source);
+    expect(container.querySelector('[name="resultsVisibility"]').value).toBe('after_deadline');
+  });
+
+  test('reopening drafts an editable request and waits for explicit submission', async () => {
+    const CommentForm = require('../components/comments/CommentForm').default;
+    const { commentAPI } = require('@/lib/api');
+    const suggestion = { label: 'Request reopening', draft: 'Please reopen voting.', help: 'Post a comment' };
+    await act(async () => root.render(React.createElement(CommentForm, { entityType: 'civic_question', entityId: 7, suggestion })));
+    await act(async () => container.querySelector('button[type="button"]').click());
+    expect(container.querySelector('textarea').value).toBe(suggestion.draft);
+    expect(commentAPI.createComment).not.toHaveBeenCalled();
+    commentAPI.createComment.mockResolvedValue({ data: {} });
+    await act(async () => container.querySelector('button[type="submit"]').click());
+    expect(commentAPI.createComment).toHaveBeenCalledWith(expect.objectContaining({ entityId: 7, body: suggestion.draft }));
+  });
+
+  test('municipal results keep the location when switching to open votes and creating a question', async () => {
+    const { useSearchParams } = require('next/navigation');
+    useSearchParams.mockReturnValue(new URLSearchParams('locationId=42&status=closed'));
+    require('@/lib/api').locationAPI.getById.mockResolvedValue({ location: { id: 42, name: 'Town', type: 'municipality' } });
+    await act(async () => { root.render(React.createElement(CivicQuestionsPage)); });
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ locationId: 42, status: 'closed' }));
+    expect(civicQuestionAPI.getFeatured).not.toHaveBeenCalled();
+    expect(container.querySelector('a[href="/civic-questions/create?locationId=42"]')).toBeTruthy();
+    await act(async () => { container.querySelectorAll('button[aria-pressed]')[1].click(); });
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ locationId: 42, status: 'open' }));
+    useSearchParams.mockReset();
   });
 
   test('expands filters separately while keeping search, sorting, and creation available', async () => {

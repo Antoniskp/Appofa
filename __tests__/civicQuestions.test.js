@@ -84,6 +84,32 @@ describe('Civic Questions API', () => {
     await sequelize.close();
   });
 
+  test('Greece and municipality topics stay separate and council results are hidden until close', async () => {
+    const country = await Location.create({ name: 'Greece', type: 'country', slug: 'greece' });
+    const category = 'Council deadline test';
+    const common = { category, creatorId: creator.id, visibility: 'public' };
+    const council = await CivicQuestion.create({ ...common, title: 'Council proposal', sourceType: 'municipal_council',
+      locationId: localLocation.id, resultsVisibility: 'after_deadline', deadline: new Date(Date.now() + 3600000) });
+    const national = await CivicQuestion.create({ ...common, title: 'National proposal', locationId: country.id, sourceType: 'parliament' });
+    const list = async query => (await request(app).get('/api/civic-questions').query({ category, ...query }).expect(200)).body.data;
+    const greece = await list({ locationId: country.id, status: 'open', search: 'proposal' });
+    expect(greece.map(row => row.id)).toEqual([national.id]);
+    const headers = csrfHeadersFor(voterCsrf, voter.id);
+    const vote = await request(app).post('/api/civic-questions/' + council.id + '/vote')
+      .set('Cookie', ['auth_token=' + voter.token, ...headers.Cookie]).set('x-csrf-token', voterCsrf)
+      .send({ choice: 'agree' }).expect(200);
+    const hidden = { voteCounts: null, totalVotes: null, percentages: null, canViewResults: false };
+    expect(vote.body.data).toMatchObject({ ...hidden, myVote: 'agree' });
+    const local = { locationId: localLocation.id };
+    for (const sortBy of ['newest', 'most_voted']) {
+      expect(await list({ ...local, sortBy })).toMatchObject([{ ...hidden, id: council.id }]);
+    }
+    await council.update({ deadline: new Date(Date.now() - 1000) });
+    expect(await list({ ...local, status: 'closed' })).toMatchObject([{ id: council.id, voteCounts: { agree: 1 } }]);
+    await council.destroy();
+    await national.destroy();
+  });
+
   test('rejects unauthenticated creation', async () => {
     const response = await request(app)
       .post('/api/civic-questions')

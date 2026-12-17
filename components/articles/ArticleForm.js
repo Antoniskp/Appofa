@@ -597,6 +597,12 @@ export default function ArticleForm({
         </label>
       )}
 
+      {isNewsType && (
+        <aside className="rounded-xl border-l-4 border-copper bg-ivory p-4 text-sm">
+          <strong>{tArticles('voice_title')}</strong>
+          <p className="mt-1">{tArticles('voice_help')}</p>
+        </aside>
+      )}
       <FormInput
         name="content"
         type="textarea"

@@ -185,6 +185,7 @@ export default function HomeHero() {
   const t = useTranslations('democracy');
   const journey = useTranslations('signupJourney');
   const actions = useTranslations('homeActions');
+  const guide = useTranslations('static_pages');
   const { user, loading: authLoading } = useAuth();
   const area = user?.homeLocation;
   const areaKey = area?.slug || area?.id || user?.homeLocationId;
@@ -232,7 +233,7 @@ export default function HomeHero() {
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ivory/20 to-transparent pointer-events-none" />
 
         <div className={`relative app-container py-10 sm:py-12 ${areaKey ? 'md:py-12' : 'md:py-16'}`}>
-          <div className="grid gap-8 lg:items-center animate-fade-in">
+          <div className="grid animate-fade-in lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_23rem]">
 
             {/* Left – text & actions */}
             <div className="min-w-0 max-w-4xl">
@@ -255,6 +256,18 @@ export default function HomeHero() {
                 </Link>
                 {user && <Link href="/polls" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/45 bg-white/10 px-5 py-3 font-semibold text-white backdrop-blur-sm transition hover:border-white/80 hover:bg-white/15">Ψήφισε σε ένα θέμα <ArrowRightIcon className="h-4 w-4" /></Link>}
               </div>
+            </div>
+            <Link
+              href="/contribute/ai"
+              className="group mb-7 rounded-2xl bg-[#f8e9d3] bg-[url('/images/ai-town.svg')] bg-[length:auto_3.5rem] min-[380px]:bg-[length:auto_4.5rem] bg-right-bottom bg-no-repeat p-5 text-[#163f40] shadow-lg transition-shadow hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mb-0 lg:self-center lg:bg-[length:auto_9rem] lg:px-7 lg:pb-36 lg:pt-7"
+            >
+              <h2 className="max-w-md text-balance text-xl font-semibold leading-tight tracking-tight lg:text-2xl">{guide('ai_title')}</h2>
+              <p className="mt-3 hidden text-sm leading-relaxed lg:block">{guide('ai_invite')}</p>
+              <span className="mt-4 inline-flex max-w-[60%] items-center gap-2 text-sm font-semibold text-blue-700 group-hover:underline lg:max-w-none">
+                {guide('ai_open')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </span>
+            </Link>
+            <div className="min-w-0 max-w-4xl">
               {!user && <ul className="mb-6 grid max-w-3xl gap-3 text-sm leading-6 text-white/90 sm:grid-cols-3">
                 {['benefitArea', 'benefitHistory', 'benefitProposals'].map(key => <li key={key} className="border-l-2 border-sand/60 pl-3">{actions(key)}</li>)}
               </ul>}
