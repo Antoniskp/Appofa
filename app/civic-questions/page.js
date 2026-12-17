@@ -92,13 +92,13 @@ function QuestionList({ location, status }) {
   return (
     <div className="min-h-screen bg-gray-50 py-5 sm:py-8">
       <div className="app-container">
-        <header className="mb-5">
+        <header className="mb-3 sm:mb-5">
           {location && <div className="mb-2 flex flex-wrap gap-x-4 text-sm font-semibold text-blue-700">
             <Link href={'/locations/' + (location.slug || location.id)}>← {locationName}</Link>
             <Link className="underline" href="/civic-questions">{t('list.show_all')}</Link>
           </div>}
-          <h1 className="text-3xl font-bold text-gray-900">{t('list.title')}{location && ' · ' + locationName}</h1>
-          <p className="mt-2 text-base text-gray-700">{t('list.intro')}</p>
+          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{t('list.title')}{location && ' · ' + locationName}</h1>
+          <p className="mt-2 hidden text-base text-gray-700 sm:block">{t('list.intro')}</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm leading-relaxed">
             <p className="text-gray-600">{t('list.advisory')}</p>
             {!location && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
@@ -107,6 +107,7 @@ function QuestionList({ location, status }) {
           <details className="mt-2">
             <summary id="participation-guide" className="w-fit cursor-pointer rounded py-2 text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('guide.title')}</summary>
             <div className="mt-2 rounded-xl border border-gray-200 bg-white p-5">
+              <p className="mb-4 text-sm text-gray-700 sm:hidden">{t('list.intro')}</p>
               {!user && <p className="mb-4 text-sm text-gray-700">{t('list.sign_in_note')}</p>}
               <ol className="grid gap-4 md:grid-cols-3">
                 {['read', 'participate', 'results'].map((step, index) => (

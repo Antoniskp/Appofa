@@ -21,7 +21,26 @@
     ]
   ],
   "preview": "Vezi instrucțiunea completă",
-  "intro": "Copiază o instrucțiune în conversația cu asistentul AI. Pentru subiecte locale, scrie întâi localitatea.",
+  "intro": "Pentru tine și comunitatea ta. Pentru dreptate, transparență și informații de încredere. Cunoștințele pe care le împărtășești ajută următoarea persoană care pune aceeași întrebare.",
+  "how": "Cum adaug ceva cu ajutorul AI?",
+  "start": "Alege o instrucțiune și copiaz-o în conversația cu asistentul AI. Pentru subiecte locale, scrie mai întâi localitatea.",
+  "browser": "Dacă asistentul AI poate controla un browser, poate deschide Appofasi, mișca mouse-ul, apăsa butoane și completa formulare.",
+  "steps": [
+    [
+      "Deschide browserul asistentului",
+      "Activează controlul browserului dacă este disponibil. Simpla căutare pe internet nu permite completarea formularelor. Dacă asistentul oferă doar chat, copiază textul și completează tu formularul."
+    ],
+    [
+      "Autentifică-te personal",
+      "Cere-i să deschidă appofasi.gr. Preia controlul aceleiași ferestre pentru a te autentifica și a face verificările necesare. Nu scrie parole sau coduri în chat."
+    ],
+    [
+      "Verifică înainte de trimitere",
+      "De exemplu, cere-i să deschidă propunerile din localitatea ta, să verifice dacă semaforul defect a fost deja semnalat și să completeze formularul. Verifică textul, locul și sursele. Tu decizi dacă trimiți sesizarea."
+    ]
+  ],
+  "browserTask": "Deschide https://appofasi.gr în browserul pe care îl controlezi. Întreabă-mă ce vreau să adaug. Așteaptă să mă autentific personal. Verifică dacă există deja o înregistrare și arată-mi ce ai găsit. Dacă lipsește și contul meu are permisiunea necesară, deschide formularul potrivit și completează-l cu informațiile confirmate de mine. Lasă-l deschis pentru verificare fără a salva sau trimite. Dacă nu poți controla browserul, dă-mi textul pentru fiecare câmp.",
+  "owner": "Ai găsit informații greșite sau un buton care nu funcționează? Arată-i creatorului Appofasi unde te-ai blocat. Un exemplu concret îl ajută să rezolve problema pentru toată lumea.",
   "share": "Distribuie ghidul",
   "place": "Oraș, sat sau comună",
   "example": "de ex. Brașov",

@@ -21,7 +21,26 @@
     ]
   ],
   "preview": "Preview full prompt",
-  "intro": "Copy a prompt into your AI assistant. For local topics, enter your area first.",
+  "intro": "For you and your community. For justice, transparency and reliable information. The knowledge you share helps the next person who asks the same question.",
+  "how": "How do I add something with my AI?",
+  "start": "Choose a prompt and paste it into your AI assistant. For local topics, enter your area first.",
+  "browser": "If your AI can control a browser, it can open Appofasi, move the mouse, click buttons and type into a form.",
+  "steps": [
+    [
+      "Open your AI’s browser",
+      "Enable browser control if available. Web search alone cannot fill forms. If your assistant only supports chat, copy the text and fill in the form yourself."
+    ],
+    [
+      "Sign in yourself",
+      "Ask it to open appofasi.gr. Take control of that same window to sign in and complete any required verification. Keep passwords and codes out of chat."
+    ],
+    [
+      "Review before submitting",
+      "For example, ask it to open your municipality’s proposals, check for an existing report about a broken traffic light and fill in the form. Review the text, location and sources. You decide whether to submit."
+    ]
+  ],
+  "browserTask": "Open https://appofasi.gr in the browser you control. Ask what I want to add. Pause so I can sign in myself. Check for an existing entry and show me what you find. If it’s missing and my account has permission, open the relevant form and fill it in with the details I confirmed. Leave it open for review without saving or submitting. If you cannot control a browser, give me the text for each field.",
+  "owner": "Found incorrect details or a button that doesn’t work? Show the creator of Appofasi exactly where you got stuck. One specific example can help fix it for everyone.",
   "share": "Share this guide",
   "place": "Town, village or municipality",
   "example": "e.g. Kalamata",

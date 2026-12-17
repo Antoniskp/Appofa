@@ -108,6 +108,24 @@ export default function Guide({ text, initialPlace, title, back, url }) {
           </div>
         </header>
         <section className="p-5 sm:p-9">
+          <p className="mb-4 font-medium">{text.start}</p>
+          <details className="group mb-6 rounded-xl border border-[#c2d7d2] bg-[#f0f7f5] p-4 text-sm leading-relaxed">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-[#163f40] sm:text-base [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="block">{text.how}</span>
+                <span className="mt-1 block text-sm font-normal text-stone-700">{text.browser}</span>
+              </span>
+              <ChevronDownIcon aria-hidden="true" className="h-5 w-5 shrink-0 group-open:rotate-180" />
+            </summary>
+            <ol className="my-4 list-decimal space-y-3 pl-5 marker:font-semibold marker:text-[#164946]">
+              {text.steps.map(([heading, body]) => (
+                <li key={heading}><strong>{heading}</strong><p>{body}</p></li>
+              ))}
+            </ol>
+            <div className="border-t border-[#c2d7d2] pt-4">
+              <Prompt text={text} task={text.browserTask} rules="" />
+            </div>
+          </details>
           <label htmlFor="guide-place" className="mb-2 block text-sm font-semibold">{text.place}</label>
           <div className="relative mb-6">
             <MapPinIcon className="absolute left-3 top-3.5 h-5 w-5 text-copper" />
@@ -132,6 +150,7 @@ export default function Guide({ text, initialPlace, title, back, url }) {
       </aside>
       <section id="app" className="scroll-mt-24">
         <h2 className="mb-4 text-2xl font-semibold">{text.appTitle}</h2>
+        <p className="mb-4 max-w-3xl leading-relaxed text-stone-700">{text.owner}</p>
         <TaskList tasks={text.appTasks} symbols={appIcons} text={text} rules={text.appRules} />
         <div className="mt-3 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-700">
           <Link className="py-3 hover:underline" href="/feedback">{text.feedback} →</Link>

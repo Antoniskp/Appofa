@@ -26,8 +26,14 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
     const area = page.getByLabel(text.place);
     await expect(area).toHaveValue('Καλαμάτα');
     const copy = page.getByRole('button', { name: text.copy, exact: true });
+    const walkthrough = page.getByText(text.how, { exact: true });
+    await expect(page.getByText(text.browser)).toBeVisible();
+    await walkthrough.click();
     await copy.first().click();
-    await expect(page.getByText(text.copied)).toBeVisible();
+    expect(await page.evaluate(() => window.copiedPrompt)).toBe(text.browserTask);
+    await walkthrough.click();
+    await copy.first().click();
+    await expect(page.getByText(text.copied).filter({ visible: true })).toHaveCount(1);
     expect(await page.evaluate(() => window.copiedPrompt)).toBe(
       [`${text.area} «Καλαμάτα».`, text.tasks[0][1], text.rules].join('\n\n')
     );
