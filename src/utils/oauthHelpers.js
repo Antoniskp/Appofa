@@ -23,37 +23,27 @@ if (cleanupInterval.unref) {
 /**
  * Generate a secure random state token
  */
-function generateState(userId = null, mode = 'login') {
+function generateState(provider, mode, browserToken, user) {
+  if (!['github', 'google'].includes(provider) || !['login', 'link'].includes(mode) || !browserToken) {
+    throw Object.assign(new Error('Invalid OAuth request.'), { status: 400 });
+  }
+  if (mode === 'link' && (!user?.id || !user.sessionVersion)) {
+    throw Object.assign(new Error('Sign in before linking an account.'), { status: 401 });
+  }
   const state = crypto.randomBytes(32).toString('hex');
-  const expiresAt = Date.now() + (10 * 60 * 1000); // 10 minutes
-  
   oauthStates.set(state, {
-    userId,
-    mode, // 'login' or 'link'
-    expiresAt
+    provider, mode, browserToken, expiresAt: Date.now() + 10 * 60 * 1000,
+    ...(mode === 'link' && { userId: user.id, sessionVersion: user.sessionVersion }),
   });
-  
   return state;
 }
 
-/**
- * Validate and consume a state token
- */
-function validateState(state) {
+function validateState(state, provider, browserToken, user) {
   const data = oauthStates.get(state);
-  
-  if (!data) {
-    return null;
-  }
-  
-  if (Date.now() > data.expiresAt) {
-    oauthStates.delete(state);
-    return null;
-  }
-  
-  // Consume the state (one-time use)
+  if (!data || provider !== data.provider || browserToken !== data.browserToken) return null;
   oauthStates.delete(state);
-  
+  if (Date.now() >= data.expiresAt) return null;
+  if (data.mode === 'link' && (user?.id !== data.userId || user.sessionVersion !== data.sessionVersion)) return null;
   return data;
 }
 

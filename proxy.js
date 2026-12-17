@@ -33,20 +33,20 @@ const normalizeAction = (value) => (value === 'block' || value === 'redirect' ||
 const normalizeRedirectPath = (value, fallback = '/unknown-country') => {
   if (typeof value !== 'string') return fallback;
   const normalized = value.trim();
-  if (!normalized.startsWith('/')) return fallback;
+  if (!/^\/(?![\\/])/.test(normalized)) return fallback;
   return normalized || fallback;
 };
 
 const normalizeBlockedCountryRedirectPath = (value) => {
   if (typeof value !== 'string') return null;
   const normalized = value.trim();
-  if (!normalized.startsWith('/')) return null;
+  if (!/^\/(?![\\/])/.test(normalized)) return null;
   return normalized || null;
 };
 
 const getClientIp = (request) => {
   const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
+  if (forwarded) return forwarded.split(',').at(-1).trim();
   return request.headers.get('x-real-ip') || null;
 };
 
@@ -127,18 +127,13 @@ export async function proxy(request) {
   // clicks "Continue" on the country onboarding page or "Switch" in the mismatch banner)
   const userCountry = normalizeCountryCode(request.cookies.get('appofa_user_country')?.value);
   const shouldSkipRedirect = isSkippableForRedirect(pathname);
-  const apiBase = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+  const apiBase = process.env.API_URL || 'http://localhost:3000';
   const ipAddress = getClientIp(request);
-  let fallbackCountry = null;
-  // userCountry takes priority over IP/header detection for routing decisions
-  let countryCode = userCountry || headerCountry || cookieCountry;
-
-  if (!shouldSkipRedirect && !countryCode && ipAddress) {
-    fallbackCountry = await lookupCountryCodeByIp({ apiBase, ipAddress });
-    if (fallbackCountry === 'GR') {
-      countryCode = fallbackCountry;
-    }
-  }
+  // Preferences are for display only. Always decide access from the IP
+  // supplied by the reverse proxy, even if a country cookie is present.
+  const fallbackCountry = !shouldSkipRedirect && ipAddress
+    ? await lookupCountryCodeByIp({ apiBase, ipAddress }) : null;
+  const countryCode = userCountry || headerCountry || cookieCountry || (fallbackCountry === 'GR' ? 'GR' : null);
 
   const withDetectedCountryCookie = (response) => {
     const detectedCountry = headerCountry || (fallbackCountry === 'GR' ? fallbackCountry : null);
@@ -164,12 +159,12 @@ export async function proxy(request) {
   const rules = await getAccessRules(apiBase);
   const blockedCountries = new Set(rules.blockedCountries || []);
 
-  if (countryCode && blockedCountries.has(countryCode)) {
-    const redirectPath = rules.blockedCountriesRedirects?.get(countryCode) || '/blocked';
+  if (fallbackCountry && blockedCountries.has(fallbackCountry)) {
+    const redirectPath = rules.blockedCountriesRedirects?.get(fallbackCountry) || '/blocked';
     return withDetectedCountryCookie(NextResponse.redirect(new URL(redirectPath, request.url)));
   }
 
-  if (!countryCode) {
+  if (!fallbackCountry) {
     const action = ipAddress ? rules.unknownCountryAction : rules.noIpAction;
     const redirectPath = ipAddress ? rules.unknownCountryRedirectPath : rules.noIpRedirectPath;
     if (action === 'block') {

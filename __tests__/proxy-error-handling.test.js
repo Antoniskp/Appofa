@@ -210,7 +210,7 @@ describe('API Proxy Error Handling', () => {
     expect(forwardedHeaders.get('cookie')).toBe('auth_token=test; csrf_token=abc');
   });
 
-  test('forwards trusted geo and client IP headers to the backend', async () => {
+  test('drops client-supplied country and provider headers on the API proxy', async () => {
     global.fetch = jest.fn(() =>
       Promise.resolve({
         status: 200,
@@ -245,11 +245,11 @@ describe('API Proxy Error Handling', () => {
     await POST(mockRequest);
     const forwardedHeaders = global.fetch.mock.calls[0][1].headers;
 
-    expect(forwardedHeaders.get('cf-connecting-ip')).toBe('203.0.113.10');
-    expect(forwardedHeaders.get('cf-ipcountry')).toBe('GR');
+    expect(forwardedHeaders.get('cf-connecting-ip')).toBeNull();
+    expect(forwardedHeaders.get('cf-ipcountry')).toBeNull();
     expect(forwardedHeaders.get('x-forwarded-for')).toBe('203.0.113.10, 10.0.0.4');
     expect(forwardedHeaders.get('x-real-ip')).toBe('203.0.113.10');
-    expect(forwardedHeaders.get('x-vercel-ip-country')).toBe('GR');
+    expect(forwardedHeaders.get('x-vercel-ip-country')).toBeNull();
     expect(forwardedHeaders.get('user-agent')).toBe('Mozilla/5.0 Test Browser');
   });
 

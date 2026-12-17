@@ -14,6 +14,7 @@ const { VALID_EMPLOYMENT_TYPES, VALID_SERVICE_MODES } = require('../utils/profes
 require('dotenv').config();
 
 const AUTH_COOKIE = 'auth_token';
+const { randomBytes } = require('node:crypto');
 
 const authCookieOptions = {
   httpOnly: true,
@@ -267,7 +268,7 @@ const authController = {
   getProfile: async (req, res) => {
     try {
       const userJson = await userService.getUserProfile(req.user.id);
-      setAuthCookies(res, authService.generateToken(userJson), req.user.id);
+      setAuthCookies(res, authService.generateToken(req.user), req.user.id);
       res.status(200).json({ success: true, data: { user: userJson } });
     } catch (error) {
       if (error.status) {
@@ -415,8 +416,10 @@ const authController = {
   initiateGithubOAuth: async (req, res) => {
     try {
       const mode = req.query.mode || 'login';
-      const userId = mode === 'link' ? req.user?.id : null;
-      const { authUrl } = oauthService.initiateGithubOAuth(mode, userId);
+      const browserToken = randomBytes(32).toString('hex');
+      const { authUrl } = oauthService.initiateGithubOAuth(mode, browserToken, req.user);
+      res.set('Cache-Control', 'no-store');
+      res.cookie('oauth_github', browserToken, { ...authCookieOptions, maxAge: 10 * 60 * 1000 });
       res.status(200).json({ success: true, data: { authUrl } });
     } catch (error) {
       if (error.status) {
@@ -431,7 +434,8 @@ const authController = {
   githubCallback: async (req, res) => {
     try {
       const { code, state } = req.query;
-      const result = await oauthService.handleGithubCallback(code, state);
+      const result = await oauthService.handleGithubCallback(code, state, getCookie(req, 'oauth_github'), req.user);
+      res.clearCookie('oauth_github', { path: '/' });
       if (result.token) {
         setAuthCookies(res, result.token, result.user.id);
         await claimGuestVotesForRequest(req, res, result.user.id);
@@ -464,8 +468,10 @@ const authController = {
   initiateGoogleOAuth: async (req, res) => {
     try {
       const mode = req.query.mode || 'login';
-      const userId = mode === 'link' ? req.user?.id : null;
-      const { authUrl } = oauthService.initiateGoogleOAuth(mode, userId);
+      const browserToken = randomBytes(32).toString('hex');
+      const { authUrl } = oauthService.initiateGoogleOAuth(mode, browserToken, req.user);
+      res.set('Cache-Control', 'no-store');
+      res.cookie('oauth_google', browserToken, { ...authCookieOptions, maxAge: 10 * 60 * 1000 });
       res.status(200).json({ success: true, data: { authUrl } });
     } catch (error) {
       if (error.status) {
@@ -480,7 +486,8 @@ const authController = {
   googleCallback: async (req, res) => {
     try {
       const { code, state } = req.query;
-      const result = await oauthService.handleGoogleCallback(code, state);
+      const result = await oauthService.handleGoogleCallback(code, state, getCookie(req, 'oauth_google'), req.user);
+      res.clearCookie('oauth_google', { path: '/' });
       if (result.token) {
         setAuthCookies(res, result.token, result.user.id);
         await claimGuestVotesForRequest(req, res, result.user.id);

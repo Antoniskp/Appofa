@@ -5,13 +5,8 @@ const ALLOWED_HEADERS = new Set([
   'x-csrf-token',
   'authorization',
   'cookie',
-  'cf-connecting-ip',
-  'cf-ipcountry',
   'x-forwarded-for',
   'x-real-ip',
-  'x-vercel-ip-country',
-  'x-country-code',
-  'x-detected-country',
   'user-agent',
 ]);
 const REQUEST_TIMEOUT = 30000; // 30 seconds

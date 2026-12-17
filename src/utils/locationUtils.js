@@ -14,6 +14,7 @@ const { Location } = require('../models');
  */
 const getDescendantLocationIds = async (rootId, includeSelf = false, transaction) => {
   const descendantIds = includeSelf ? [rootId] : [];
+  const visited = new Set([Number(rootId)]);
   let queue = [rootId];
 
   while (queue.length > 0) {
@@ -23,7 +24,8 @@ const getDescendantLocationIds = async (rootId, includeSelf = false, transaction
       transaction,
     });
 
-    const childIds = children.map((child) => child.id);
+    const childIds = children.map(child => child.id).filter(id => !visited.has(Number(id)));
+    for (const id of childIds) visited.add(Number(id));
     if (childIds.length === 0) {
       break;
     }
@@ -55,9 +57,12 @@ const getAncestorLocationIds = async (locationId, includeSelf = false, transacti
   const ancestorIds = includeSelf ? [parsedLocationId] : [];
   let currentId = parsedLocationId;
 
-  while (currentId) {
+  const visited = new Set();
+  while (currentId && !visited.has(currentId)) {
+    visited.add(currentId);
     const location = await Location.findByPk(currentId, { attributes: ['id', 'parent_id'], transaction });
     if (!location || !location.parent_id) break;
+    if (visited.has(location.parent_id)) break;
     ancestorIds.push(location.parent_id);
     currentId = location.parent_id;
   }

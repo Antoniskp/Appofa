@@ -132,7 +132,11 @@ async function getTopSuggestions(user, locationId) {
   });
 
   const suggestions = rows.map((row) => {
-    const data = shouldHideSuggestionAuthor(row.toJSON(), user) ? { ...row.toJSON(), author: null } : row.toJSON();
+    const data = row.toJSON();
+    if (shouldHideSuggestionAuthor(data, user)) {
+      data.author = null;
+      delete data.authorId;
+    }
     return {
       ...data,
       score: Number(data.score) || 0,

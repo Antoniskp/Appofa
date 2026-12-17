@@ -73,11 +73,11 @@ describe('Security Configuration Tests', () => {
   });
 
   describe('Trust Proxy Configuration', () => {
-    it('should set trust proxy to 1 (only first proxy)', () => {
-      // Verify that trust proxy is set to 1 to prevent IP spoofing attacks
-      // This ensures rate limiting works correctly and securely
-      // See: https://express-rate-limit.github.io/ERR_ERL_PERMISSIVE_TRUST_PROXY/
-      expect(app.get('trust proxy')).toBe(1);
+    it('trusts loopback nginx without trusting arbitrary direct peers', () => {
+      const trusted = app.get('trust proxy fn');
+      expect(trusted('127.0.0.1', 0)).toBe(true);
+      expect(trusted('::1', 0)).toBe(true);
+      expect(trusted('203.0.113.1', 0)).toBe(false);
     });
 
     it('should not trust all proxies (insecure)', () => {

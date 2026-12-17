@@ -86,7 +86,9 @@ const shouldHideCreator = (poll, user) => {
 const sanitizePoll = (poll, user) => {
   const data = poll?.toJSON ? poll.toJSON() : poll;
   if (shouldHideCreator(data, user)) {
-    return { ...data, creator: null };
+    const anonymous = { ...data, creator: null };
+    delete anonymous.creatorId;
+    return anonymous;
   }
   return data;
 };
@@ -754,6 +756,19 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       where.id = { [Op.in]: linkedIds.length > 0 ? linkedIds : [-1] };
     }
 
+    // Apply organization privacy before pagination, including location searches.
+    if (user && user.role !== 'admin' && !filters.personal && (!visibility || visibility === 'private')) {
+      const memberships = await OrganizationMember.findAll({
+        where: { userId: user.id, status: 'active' }, attributes: ['organizationId'], raw: true,
+      });
+      where[Op.and] = [...(where[Op.and] || []), {
+        [Op.or]: [
+          { visibility: { [Op.ne]: 'private' } }, { organizationId: null },
+          { organizationId: { [Op.in]: memberships.map(row => row.organizationId) } },
+        ],
+      }];
+    }
+
     // Personal queues are filtered before pagination, using the same home-area
     // hierarchy as voting permissions (including for administrators).
     if (filters.personal) {
@@ -878,10 +893,9 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       }));
       poll.totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
       if (isVotingIntention(poll)) poll.description = votingIntentionDescription(poll.description);
-      if (shouldHideCreator(poll, user)) poll.creator = null;
     }
 
-    const pollsWithTags = await attachTags('poll', pollData);
+    const pollsWithTags = await attachTags('poll', pollData.map(poll => sanitizePoll(poll, user)));
 
     return {
       success: true,
@@ -907,7 +921,7 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
 };
 
 // Shared by poll details and protected attachment downloads.
-const getPollAccessError = async (poll, user) => {
+const getPollAccessError = async (poll, user, access = {}) => {
   // Check visibility permissions
   // 'private' = any authenticated user can view (Μόνο Συνδεδεμένοι)
   if (poll.visibility === 'private' && !isOrgScopedPrivatePoll(poll) && !user) {
@@ -923,7 +937,7 @@ const getPollAccessError = async (poll, user) => {
       };
     }
     if (user.role !== 'admin') {
-      const localsOnlyIds = await getLocalsOnlyLocationIds(user);
+      const localsOnlyIds = access.locals ??= await getLocalsOnlyLocationIds(user);
       if (
         localsOnlyIds !== 'all'
         && (!poll.locationId || !localsOnlyIds.includes(poll.locationId))
@@ -945,8 +959,13 @@ const getPollAccessError = async (poll, user) => {
       return { success: false, status: 401, message: 'Authentication required to view this poll.' };
     }
     if (user.role !== 'admin') {
-      const isMember = await hasActiveOrgMembership(poll.organizationId, user.id);
-      if (!isMember) {
+      if (!access.organizations) {
+        const memberships = await OrganizationMember.findAll({
+          where: { userId: user.id, status: 'active' }, attributes: ['organizationId'], raw: true,
+        });
+        access.organizations = new Set(memberships.map(row => row.organizationId));
+      }
+      if (!access.organizations.has(poll.organizationId)) {
         return { success: false, status: 403, message: 'Access denied. This poll is restricted to organization members.' };
       }
     }
@@ -1023,7 +1042,7 @@ const getPollById = async (pollId, user, clientIp, userAgent) => {
       0
     );
 
-    const responsePoll = shouldHideCreator(pollData, user) ? { ...pollData, creator: null } : pollData;
+    const responsePoll = sanitizePoll(pollData, user);
 
     if (isVotingIntention(poll)) {
       const voter = user ? await User.findByPk(user.id, { attributes: votingIntentionVoterAttributes }) : null;
@@ -2278,16 +2297,13 @@ const getMyVotedPolls = async (userId, page, limit) => {
           votes: undefined
         }));
         pollData.totalVotes = pollData.options.reduce((sum, opt) => sum + opt.voteCount, 0);
-        if (shouldHideCreator(pollData, userObj)) {
-          pollData.creator = null;
-        }
       }
       return {
         voteId: vote.id,
         optionId: vote.optionId,
         votedOption: vote.option ? { id: vote.option.id, text: vote.option.text } : null,
         votedAt: vote.createdAt,
-        poll: pollData
+        poll: pollData ? sanitizePoll(pollData, userObj) : null
       };
     });
 

@@ -32,6 +32,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set a strong DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set a strong JWT_SECRET}
       PORT: 3000
+      # Docker forwards the host's loopback-only port via its private bridge.
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-loopback,uniquelocal}
       NODE_ENV: production
     ports:
       - "127.0.0.1:3000:3000"

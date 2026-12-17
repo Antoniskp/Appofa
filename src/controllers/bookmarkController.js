@@ -2,6 +2,9 @@ const { Bookmark, Article, Poll, PollOption, PollVote, User } = require('../mode
 const { Op } = require('sequelize');
 const { normalizeEnum, normalizeInteger } = require('../utils/validators');
 
+const { canViewArticle, sanitizeArticle } = require('../services/articleService');
+const { getPollAccessError, sanitizePoll } = require('../services/pollService');
+
 const BOOKMARK_ENTITY_TYPES = ['article', 'poll'];
 
 const validateBookmarkTarget = async (entityType, entityId) => {
@@ -136,8 +139,6 @@ const bookmarkController = {
         .filter((bookmark) => bookmark.entityType === 'poll')
         .map((bookmark) => bookmark.entityId);
 
-      const isAdmin = req.user.role === 'admin';
-
       const articles = articleIds.length > 0 ? await Article.findAll({
         where: { id: { [Op.in]: articleIds } },
         attributes: [
@@ -152,6 +153,7 @@ const bookmarkController = {
           'createdAt',
           'bannerImageUrl',
           'authorId',
+          'newsApprovedAt',
           'hideAuthor'
         ],
         include: [
@@ -177,6 +179,7 @@ const bookmarkController = {
           'deadline',
           'createdAt',
           'creatorId',
+          'organizationId', 'locationId',
           'hideCreator'
         ],
         include: [
@@ -202,26 +205,16 @@ const bookmarkController = {
       }) : [];
 
       const articleMap = new Map();
-      articles.forEach((article) => {
-        const data = article.toJSON();
-        if (data.status !== 'published' && data.authorId !== req.user.id && !isAdmin) {
-          return;
-        }
-        if (data.hideAuthor && data.authorId !== req.user.id && !isAdmin) {
-          data.author = null;
-        }
-        articleMap.set(data.id, data);
-      });
+      for (const article of articles) {
+        if (canViewArticle(article, req.user)) articleMap.set(article.id, sanitizeArticle(article, req.user));
+      }
 
       const pollMap = new Map();
-      polls.forEach((poll) => {
-        const data = poll.toJSON();
-        if (data.visibility === 'private' && data.creatorId !== req.user.id) {
-          return;
-        }
-        if (data.hideCreator && data.creatorId !== req.user.id && !isAdmin) {
-          data.creator = null;
-        }
+      const access = {};
+      for (const poll of polls) {
+        if (await getPollAccessError(poll, req.user, access)) continue;
+        if (poll.visibility === 'private' && poll.creatorId !== req.user.id) continue;
+        const data = sanitizePoll(poll, req.user);
         const totalVotes = Array.isArray(data.options)
           ? data.options.reduce((sum, option) => sum + (option.votes ? option.votes.length : 0), 0)
           : 0;
@@ -235,7 +228,7 @@ const bookmarkController = {
           : [];
         data.totalVotes = totalVotes;
         pollMap.set(data.id, data);
-      });
+      }
 
       const items = rows
         .map((bookmark) => {

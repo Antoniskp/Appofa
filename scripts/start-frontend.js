@@ -64,7 +64,8 @@ if (buildIsStale()) {
 const port = String(process.env.PORT || DEFAULT_PORT);
 const nextBin = path.join(ROOT, 'node_modules', '.bin', 'next');
 
-const child = spawn(nextBin, ['start', '-p', port], {
+// The reverse proxy replaces client address headers before requests reach Next.
+const child = spawn(nextBin, ['start', '-p', port, '-H', process.env.FRONTEND_HOST || '127.0.0.1'], {
   stdio: 'inherit',
   cwd: ROOT,
   env: process.env,

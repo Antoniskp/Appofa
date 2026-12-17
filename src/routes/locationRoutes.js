@@ -44,7 +44,7 @@ router.post('/unlink', apiLimiter, authMiddleware, locationController.unlinkLoca
 
 router.get('/:id', locationController.getLocation);
 router.get('/:id/entities', optionalAuthMiddleware, apiLimiter, locationController.getLocationEntities);
-router.get('/:entity_type/:entity_id/locations', locationController.getEntityLocations);
+router.get('/:entity_type/:entity_id/locations', optionalAuthMiddleware, apiLimiter, locationController.getEntityLocations);
 
 // Location sections routes
 // Public: list published sections (optionalAuth so moderators can also see drafts)

@@ -22,10 +22,8 @@ const { createWorkerWsServer } = require('./websocket/workerWsServer');
 
 const app = express();
 
-// Trust only the first proxy (nginx) for security
-// This prevents IP spoofing attacks and ensures rate limiting works correctly
-// See: https://express-rate-limit.github.io/ERR_ERL_PERMISSIVE_TRUST_PROXY/
-app.set('trust proxy', 1);
+// Only accept forwarded client addresses from the configured reverse proxy.
+app.set('trust proxy', process.env.TRUSTED_PROXY_CIDRS || 'loopback');
 
 const PORT = process.env.PORT || 3000;
 const isProductionEnv = () => process.env.NODE_ENV === 'production';

@@ -156,6 +156,7 @@ function sanitizeSuggestionAuthor(suggestion, user) {
   const data = suggestion?.toJSON ? suggestion.toJSON() : { ...suggestion };
   if (shouldHideSuggestionAuthor(data, user)) {
     data.author = null;
+    delete data.authorId;
   }
   return data;
 }
@@ -213,7 +214,10 @@ const suggestionController = {
       }
       if (authorId) {
         const parsedAuthorId = parseInt(authorId, 10);
-        if (!isNaN(parsedAuthorId)) where.authorId = parsedAuthorId;
+        if (!isNaN(parsedAuthorId)) {
+          where.authorId = parsedAuthorId;
+          if (shouldHideSuggestionAuthor({ hideCreator: true, authorId: parsedAuthorId }, user)) where.hideCreator = false;
+        }
       }
 
       if (!user || descendantsOnly || req.query.publicOnly === 'true') {

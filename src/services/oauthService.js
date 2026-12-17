@@ -25,14 +25,34 @@ async function getOAuthSignupEmail(frontendUrl, address) {
   return email;
 }
 
-function initiateGithubOAuth(mode, userId) {
+async function linkProvider(provider, providerId, avatar, accessToken, state, frontendUrl) {
+  const account = await User.findByPk(state.userId, { attributes: ['id', 'avatar', 'disabledAt', 'sessionVersion'] });
+  const denied = () => new OAuthRedirectError(`${frontendUrl}/profile?error=unauthorized`);
+  if (!account || account.disabledAt || account.sessionVersion !== state.sessionVersion) throw denied();
+  const idField = `${provider}Id`;
+  const existing = await User.findOne({ where: { [idField]: String(providerId) }, attributes: ['id'] });
+  if (existing && existing.id !== account.id) {
+    throw new OAuthRedirectError(`${frontendUrl}/profile?error=${provider}_already_linked`);
+  }
+  // The account could have signed out or changed credentials during the provider exchange.
+  const [linked] = await User.update({
+    [idField]: String(providerId),
+    [`${provider}AccessToken`]: encryptToken(accessToken),
+    [`${provider}Avatar`]: avatar || null,
+    ...(!account.avatar && avatar && { avatar }),
+  }, { where: { id: account.id, sessionVersion: state.sessionVersion, disabledAt: null } });
+  if (!linked) throw denied();
+  return { redirectUrl: `${frontendUrl}/profile?success=${provider}_linked` };
+}
+
+function initiateGithubOAuth(mode, browserToken, user) {
   if (!isOAuthConfigured('github')) {
     const err = new Error('GitHub OAuth is not configured.');
     err.status = 503;
     throw err;
   }
 
-  const state = generateState(userId || null, mode || 'login');
+  const state = generateState('github', mode, browserToken, user);
   const clientId = process.env.GITHUB_CLIENT_ID;
   const redirectUri = process.env.GITHUB_CALLBACK_URL;
   const authUrl = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&scope=user:email`;
@@ -40,14 +60,13 @@ function initiateGithubOAuth(mode, userId) {
   return { authUrl };
 }
 
-async function handleGithubCallback(code, state) {
+async function handleGithubCallback(code, state, browserToken, viewer) {
   const frontendUrl = process.env.FRONTEND_URL;
-
   if (!code || !state) {
     throw new OAuthRedirectError(`${frontendUrl}/login?error=missing_params`);
   }
 
-  const stateData = validateState(state);
+  const stateData = validateState(state, 'github', browserToken, viewer);
   if (!stateData) {
     throw new OAuthRedirectError(`${frontendUrl}/login?error=invalid_state`);
   }
@@ -74,38 +93,14 @@ async function handleGithubCallback(code, state) {
   const githubUser = userResponse.data;
 
   if (stateData.mode === 'link') {
-    if (!stateData.userId) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=unauthorized`);
-    }
-
-    const user = await User.findByPk(stateData.userId);
-    if (!user) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=user_not_found`);
-    }
-
-    const existingGithubUser = await User.findOne({
-      where: { githubId: githubUser.id.toString() }
-    });
-
-    if (existingGithubUser && existingGithubUser.id !== user.id) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=github_already_linked`);
-    }
-
-    user.githubId = githubUser.id.toString();
-    user.githubAccessToken = encryptToken(accessToken);
-    user.githubAvatar = githubUser.avatar_url || null;
-    if (!user.avatar && githubUser.avatar_url) {
-      user.avatar = githubUser.avatar_url;
-    }
-    await user.save();
-
-    return { redirectUrl: `${frontendUrl}/profile?success=github_linked` };
+    return linkProvider('github', githubUser.id, githubUser.avatar_url, accessToken, stateData, frontendUrl);
   } else {
     let user = await User.findOne({
       where: { githubId: githubUser.id.toString() }
     });
     let isNewUser = false;
 
+    if (user?.disabledAt) throw new OAuthRedirectError(`${frontendUrl}/login?error=unauthorized`);
     if (user) {
       user.githubAccessToken = encryptToken(accessToken);
       user.githubAvatar = githubUser.avatar_url || null;
@@ -167,14 +162,14 @@ async function unlinkGithubAccount(userId) {
   await user.save();
 }
 
-function initiateGoogleOAuth(mode, userId) {
+function initiateGoogleOAuth(mode, browserToken, user) {
   if (!isOAuthConfigured('google')) {
     const err = new Error('Google OAuth is not configured.');
     err.status = 503;
     throw err;
   }
 
-  const state = generateState(userId || null, mode || 'login');
+  const state = generateState('google', mode, browserToken, user);
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const redirectUri = process.env.GOOGLE_CALLBACK_URL;
   const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&response_type=code&scope=email profile`;
@@ -182,14 +177,13 @@ function initiateGoogleOAuth(mode, userId) {
   return { authUrl };
 }
 
-async function handleGoogleCallback(code, state) {
+async function handleGoogleCallback(code, state, browserToken, viewer) {
   const frontendUrl = process.env.FRONTEND_URL;
-
   if (!code || !state) {
     throw new OAuthRedirectError(`${frontendUrl}/login?error=missing_params`);
   }
 
-  const stateData = validateState(state);
+  const stateData = validateState(state, 'google', browserToken, viewer);
   if (!stateData) {
     throw new OAuthRedirectError(`${frontendUrl}/login?error=invalid_state`);
   }
@@ -217,38 +211,14 @@ async function handleGoogleCallback(code, state) {
   const googleUser = userResponse.data;
 
   if (stateData.mode === 'link') {
-    if (!stateData.userId) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=unauthorized`);
-    }
-
-    const user = await User.findByPk(stateData.userId);
-    if (!user) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=user_not_found`);
-    }
-
-    const existingGoogleUser = await User.findOne({
-      where: { googleId: googleUser.id.toString() }
-    });
-
-    if (existingGoogleUser && existingGoogleUser.id !== user.id) {
-      throw new OAuthRedirectError(`${frontendUrl}/profile?error=google_already_linked`);
-    }
-
-    user.googleId = googleUser.id.toString();
-    user.googleAccessToken = encryptToken(accessToken);
-    user.googleAvatar = googleUser.picture || null;
-    if (!user.avatar && googleUser.picture) {
-      user.avatar = googleUser.picture;
-    }
-    await user.save();
-
-    return { redirectUrl: `${frontendUrl}/profile?success=google_linked` };
+    return linkProvider('google', googleUser.id, googleUser.picture, accessToken, stateData, frontendUrl);
   } else {
     let user = await User.findOne({
       where: { googleId: googleUser.id.toString() }
     });
     let isNewUser = false;
 
+    if (user?.disabledAt) throw new OAuthRedirectError(`${frontendUrl}/login?error=unauthorized`);
     if (user) {
       user.googleAccessToken = encryptToken(accessToken);
       user.googleAvatar = googleUser.picture || null;

@@ -392,6 +392,11 @@ describe('country redirect middleware', () => {
   });
 
   test('redirects blocked countries to /blocked', async () => {
+    mockFetch.mockImplementationOnce(async (url, options) => {
+      expect(url).toContain('/geo/detect');
+      expect(options.headers.get('x-forwarded-for')).toBe('203.0.113.8');
+      return { ok: true, json: async () => ({ data: { countryCode: 'GR' } }) };
+    });
     mockFetch.mockImplementationOnce(() => Promise.resolve({
       ok: true,
       json: async () => ({
@@ -406,12 +411,19 @@ describe('country redirect middleware', () => {
       }),
     }));
 
-    const response = await middleware(makeRequest({ pathname: '/', countryHeader: 'GR' }));
+    const response = await middleware(makeRequest({ pathname: '/', countryHeader: 'US',
+      forwardedFor: '192.0.2.1, 203.0.113.8',
+      cookies: { appofa_user_country: 'US', appofa_detected_country: 'US' } }));
     expect(response.type).toBe('redirect');
     expect(response.url).toBe('https://appofasi.gr/blocked');
   });
 
   test('redirects blocked countries to custom redirect path when configured', async () => {
+    mockFetch.mockImplementationOnce(async (url, options) => {
+      expect(url).toContain('/geo/detect');
+      expect(options.headers.get('x-forwarded-for')).toBe('203.0.113.8');
+      return { ok: true, json: async () => ({ data: { countryCode: 'RU' } }) };
+    });
     mockFetch.mockImplementationOnce(() => Promise.resolve({
       ok: true,
       json: async () => ({
@@ -426,7 +438,9 @@ describe('country redirect middleware', () => {
       }),
     }));
 
-    const response = await middleware(makeRequest({ pathname: '/', countryHeader: 'RU' }));
+    const response = await middleware(makeRequest({ pathname: '/', countryHeader: 'US',
+      forwardedFor: '192.0.2.1, 203.0.113.8',
+      cookies: { appofa_user_country: 'US', appofa_detected_country: 'US' } }));
     expect(response.type).toBe('redirect');
     expect(response.url).toBe('https://appofasi.gr/donate/russia');
   });

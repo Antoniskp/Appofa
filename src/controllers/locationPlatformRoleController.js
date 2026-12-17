@@ -229,7 +229,7 @@ exports.addAssignment = async (req, res) => {
 
     const assignment = await sequelize.transaction(async transaction => {
       const target = await lockAssignmentTarget(req.user, parsedUserId, parsedLocationId, transaction);
-      if (!target) return null;
+      if (!target || target.disabledAt) return null;
       const previousRole = target.role;
       if (roleKey === REGIONAL_ADMIN && (target.claimStatus !== null || !['viewer', REGIONAL_ADMIN].includes(previousRole))) {
         throw Object.assign(new Error('Select a viewer account or an existing regional admin.'), { status: 409 });

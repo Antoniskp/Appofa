@@ -34,6 +34,7 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(128),
     allowNull: true
   },
+  disabledAt: { type: DataTypes.DATE, allowNull: true },
   sessionVersion: {
     type: DataTypes.STRING(36),
     allowNull: false,
@@ -473,22 +474,24 @@ const User = sequelize.define('User', {
   hooks: {
     beforeCreate: async (user) => {
       if (user.password) {
-        const salt = await bcrypt.genSalt(10);
-        user.password = await bcrypt.hash(user.password, salt);
+        user.password = await User.hashPassword(user.password);
       }
     },
     beforeUpdate: async (user) => {
       if (user.changed('password')) {
         user.sessionVersion = randomUUID();
+        user.resetPasswordTokenHash = null;
+        user.resetPasswordExpires = null;
         // A password can be removed (null) when an unproven signup is taken over by its email owner.
         if (user.password) {
-          const salt = await bcrypt.genSalt(10);
-          user.password = await bcrypt.hash(user.password, salt);
+          user.password = await User.hashPassword(user.password);
         }
       }
     }
   }
 });
+
+User.hashPassword = password => bcrypt.hash(password, 10);
 
 User.prototype.comparePassword = async function(candidatePassword) {
   // Accounts created with Google, GitHub or an email code may have no password.

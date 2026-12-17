@@ -1,3 +1,5 @@
+jest.mock('geoip-lite', () => ({ lookup: jest.fn() }));
+
 jest.mock('../src/services/countryAccessService', () => ({
   getCountryRulesCache: jest.fn(),
 }));
@@ -61,34 +63,25 @@ describe('countryBlockMiddleware', () => {
     expect(res.status).not.toHaveBeenCalled();
   });
 
-  test('falls back to x-forwarded-for when req.ip is missing', async () => {
-    const req = {
-      path: '/api/auth/login',
-      headers: { 'x-forwarded-for': '198.51.100.10, 10.0.0.4' },
-      ip: '',
-    };
+  test('untrusted country and forwarding headers cannot grant access', async () => {
+    const rules = await countryAccessService.getCountryRulesCache();
+    rules.blockedCountries.add('DE');
+    const lookup = require('geoip-lite').lookup;
+    lookup.mockReturnValueOnce({ country: 'DE' });
+    const headers = { 'cf-ipcountry': 'GR', 'x-country-code': 'GR', 'x-vercel-ip-country': 'GR',
+      'x-detected-country': 'GR', 'x-forwarded-for': '198.51.100.10' };
     const res = createRes();
     const next = jest.fn();
-
-    await countryBlockMiddleware(req, res, next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.status).not.toHaveBeenCalled();
+    await countryBlockMiddleware({ path: '/api/polls', headers, ip: '203.0.113.1' }, res, next);
+    expect(lookup).toHaveBeenCalledWith('203.0.113.1');
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
   });
 
-  test('falls back to first non-empty x-forwarded-for array entry when req.ip is missing', async () => {
-    const req = {
-      path: '/api/auth/login',
-      headers: { 'x-forwarded-for': ['', '198.51.100.55, 10.0.0.1'] },
-      ip: '',
-    };
+  test.each(['198.51.100.10, 10.0.0.4', ['', '198.51.100.10']])('ignores raw forwards without a resolved IP (%p)', async forwarded => {
     const res = createRes();
-    const next = jest.fn();
-
-    await countryBlockMiddleware(req, res, next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.status).not.toHaveBeenCalled();
+    await countryBlockMiddleware({ path: '/api/polls', headers: { 'x-forwarded-for': forwarded } }, res, jest.fn());
+    expect(res.status).toHaveBeenCalledWith(403);
   });
 
   test('blocks when no country and no usable IP under noIpAction=block', async () => {

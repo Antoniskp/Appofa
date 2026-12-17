@@ -1,6 +1,7 @@
 const express = require('express');
 const { Op } = require('sequelize');
 const { Poll, Suggestion, Organization, User } = require('../models');
+const { shouldHideCreator } = require('../services/pollService');
 const { shouldHideSuggestionAuthor } = require('../utils/suggestionAuthorVisibility');
 const optionalAuthMiddleware = require('../middleware/optionalAuth');
 const { apiLimiter } = require('../middleware/rateLimiter');
@@ -10,7 +11,8 @@ const router = express.Router();
 function mapOfficialPostItem(item, contentType, viewer = null) {
   const data = item.toJSON ? item.toJSON() : item;
   let author = contentType === 'poll' ? data.creator : data.author;
-  if (contentType === 'suggestion' && shouldHideSuggestionAuthor(data, viewer)) {
+  if ((contentType === 'poll' && shouldHideCreator(data, viewer)) ||
+    (contentType === 'suggestion' && shouldHideSuggestionAuthor(data, viewer))) {
     author = null;
   }
   return {

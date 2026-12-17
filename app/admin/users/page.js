@@ -344,7 +344,7 @@ function AdminUsersContent() {
                             <select
                               value={u.role}
                               aria-label={t('roleFor', { name: u.username })}
-                              disabled={updatingRole || (user?.role !== 'admin' && ['admin', 'regional_admin'].includes(u.role))}
+                              disabled={updatingRole || user?.role !== 'admin'}
                               onChange={(e) => requestRoleChange(u, e.target.value)}
                               className="border border-gray-300 rounded px-2 py-1 text-sm"
                             >

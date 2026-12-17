@@ -212,6 +212,7 @@ async function verifyEmailCode({ email, code, locale, newsletterOptIn } = {}) {
   let user = await findUserByEmail(normalizedEmail);
   let isNewUser = false;
 
+  if (user?.disabledAt) throw invalidCodeError();
   if (user) {
     if (!user.emailVerified) {
       // Whoever created an unverified account never proved they own this address.

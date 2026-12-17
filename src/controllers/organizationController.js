@@ -20,6 +20,7 @@ const pollAttachments = require('../services/pollAttachmentService');
 const { notifyOrgInvite, notifyOrgJoinApproved, notifyOrgMemberRemoved } = require('../services/notificationService');
 const { normalizeRequiredText, normalizeEnum, normalizeOptionalText, normalizeEmail, normalizePublicHttpUrl } = require('../utils/validators');
 const { isActiveMember, isOrgAdmin, isRepresentative } = require('../utils/organizationUtils');
+const { sanitizePoll, shouldHideCreator } = require('../services/pollService');
 const { shouldHideSuggestionAuthor } = require('../utils/suggestionAuthorVisibility');
 const { randomUUID } = require('crypto');
 const organizationContentConfig = require('../../config/organizationContent.json');
@@ -162,8 +163,8 @@ function mapDbVisibilityToOrg(value) {
   return 'members_only';
 }
 
-function serializeOrgPoll(poll) {
-  const data = poll.toJSON ? poll.toJSON() : poll;
+function serializeOrgPoll(poll, viewer) {
+  const data = sanitizePoll(poll, viewer);
   if (Array.isArray(data.options)) {
     data.options = data.options.map((option) => ({
       ...option,
@@ -182,6 +183,7 @@ function serializeOrgSuggestion(suggestion, viewer = null) {
   const data = suggestion.toJSON ? suggestion.toJSON() : suggestion;
   if (shouldHideSuggestionAuthor(data, viewer)) {
     data.author = null;
+    delete data.authorId;
   }
   return {
     ...data,
@@ -192,7 +194,8 @@ function serializeOrgSuggestion(suggestion, viewer = null) {
 function mapOfficialPostItem(item, contentType, viewer = null) {
   const data = item.toJSON ? item.toJSON() : item;
   let author = contentType === 'poll' ? data.creator : data.author;
-  if (contentType === 'suggestion' && shouldHideSuggestionAuthor(data, viewer)) {
+  if ((contentType === 'poll' && shouldHideCreator(data, viewer)) ||
+    (contentType === 'suggestion' && shouldHideSuggestionAuthor(data, viewer))) {
     author = null;
   }
   return {
@@ -1438,7 +1441,7 @@ const organizationController = {
       return res.status(200).json({
         success: true,
         data: {
-          polls: polls.map(serializeOrgPoll),
+          polls: polls.map(poll => serializeOrgPoll(poll, req.user)),
           pagination: {
             currentPage: page,
             totalPages: Math.max(1, Math.ceil(count / limit)),
@@ -1554,7 +1557,7 @@ const organizationController = {
 
       return res.status(201).json({
         success: true,
-        data: { poll: serializeOrgPoll(createdPoll) },
+        data: { poll: serializeOrgPoll(createdPoll, req.user) },
       });
     } catch (error) {
       console.error('organizationController.createOrgPoll error:', error);
@@ -1752,7 +1755,7 @@ const organizationController = {
       ]);
 
       const officialPosts = [
-        ...polls.map((poll) => mapOfficialPostItem(poll, 'poll')),
+        ...polls.map((poll) => mapOfficialPostItem(poll, 'poll', req.user)),
         ...suggestions.map((suggestion) => mapOfficialPostItem(suggestion, 'suggestion', req.user || null)),
       ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
@@ -1853,7 +1856,7 @@ const organizationController = {
 
         return res.status(201).json({
           success: true,
-          data: { officialPost: mapOfficialPostItem(createdPoll, 'poll') },
+          data: { officialPost: mapOfficialPostItem(createdPoll, 'poll', req.user) },
         });
       }
 

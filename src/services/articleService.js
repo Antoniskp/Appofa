@@ -74,10 +74,8 @@ const sanitizeArticle = (article, user) => {
     bannerImageCredit: data?.coverImage?.credit || null,
   };
   if (shouldHideAuthor(data, user)) {
-    return {
-      ...enriched,
-      author: null
-    };
+    delete enriched.authorId;
+    enriched.author = null;
   }
   return enriched;
 };
@@ -520,19 +518,19 @@ const getAllArticles = async (queryParams, user) => {
       }
       if (user.role !== 'admin' && user.id !== parsedAuthorId) {
         where.status = 'published';
+        where.hideAuthor = false;
       }
       where.authorId = parsedAuthorId;
     }
 
-    if (user) {
-      where[Op.and] = (where[Op.and] || []).concat([{
-        [Op.or]: [
-          { type: { [Op.ne]: 'personal' } },
-          { status: 'published' },
-          { authorId: user.id }
-        ]
-      }]);
-    }
+    // Match canViewArticle even when an explicit status filter is supplied.
+    where[Op.and] = [{
+      [Op.or]: [
+        { status: 'published' },
+        ...(user ? [{ authorId: user.id }] : []),
+        ...(user?.role === 'admin' ? [{ type: { [Op.ne]: 'personal' } }] : []),
+      ],
+    }];
 
     const canReviewNews = user && ['admin', 'moderator'].includes(user.role);
     if (!canReviewNews) {

@@ -4,7 +4,9 @@ const { sequelize, Location, LocationLink, LocationImprovement, Article, User, U
 const { Op, fn, col, where, QueryTypes } = require('sequelize');
 const { fetchWikipediaData } = require('../utils/wikipediaFetcher');
 const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
-const { PROFILE_VISIBILITY, getDiscoverableVisibilities } = require('../utils/profileVisibility');
+const { canViewArticle, sanitizeArticle } = require('./articleService');
+const { getPollAccessError, sanitizePoll } = require('./pollService');
+const { PROFILE_VISIBILITY, getDiscoverableVisibilities, canViewProfile } = require('../utils/profileVisibility');
 
 // ---------------------------------------------------------------------------
 // Private helpers
@@ -400,7 +402,7 @@ const getLocations = async (queryParams) => {
         `WITH RECURSIVE location_tree AS (
           SELECT l.id AS ancestor_id, l.id AS descendant_id
           FROM "Locations" l
-          UNION ALL
+          UNION
           SELECT lt.ancestor_id, child.id AS descendant_id
           FROM location_tree lt
           JOIN "Locations" child ON child.parent_id = lt.descendant_id
@@ -412,7 +414,7 @@ const getLocations = async (queryParams) => {
             ON ll.location_id = lt.descendant_id
            AND ll.entity_type = 'user'
           JOIN "Users" u ON u.id = ll.entity_id
-          WHERE u."claimStatus" IS NULL
+          WHERE u."claimStatus" IS NULL AND u."profileVisibility" != 'hidden'
           UNION
           SELECT lt.ancestor_id AS location_id, u.id AS user_id
           FROM location_tree lt
@@ -640,11 +642,6 @@ const getLocation = async (id) => {
           model: Location,
           as: 'children',
           attributes: ['id', 'name', 'name_local', 'parent_id', 'type', 'slug']
-        },
-        {
-          model: LocationLink,
-          as: 'links',
-          attributes: ['id', 'entity_type', 'entity_id']
         }
       ]
     };
@@ -658,9 +655,19 @@ const getLocation = async (id) => {
     }
 
     const locationId = location.id;
-    const articleCount = await LocationLink.count({
-      where: { location_id: locationId, entity_type: 'article' }
+    // The detail response is public. Do not count drafts, restricted polls or stale links.
+    const contentLinks = await LocationLink.findAll({
+      where: { location_id: locationId, entity_type: { [Op.in]: ['article', 'poll'] } },
+      attributes: ['entity_type', 'entity_id'], raw: true,
     });
+    const idsFor = type => contentLinks.filter(link => link.entity_type === type).map(link => link.entity_id);
+    const [articleCount, pollCount] = await Promise.all([
+      Article.count({ where: {
+        id: { [Op.in]: idsFor('article') }, status: 'published',
+        [Op.or]: [{ type: { [Op.ne]: 'news' } }, { newsApprovedAt: { [Op.ne]: null } }],
+      } }),
+      Poll.count({ where: { id: { [Op.in]: idsFor('poll') }, visibility: 'public' } }),
+    ]);
     const allLocationIds = [locationId, ...(await getDescendantLocationIds(locationId))];
     const linkedRows = await LocationLink.findAll({
       where: { location_id: { [Op.in]: allLocationIds }, entity_type: 'user' },
@@ -672,6 +679,7 @@ const getLocation = async (id) => {
       ? await User.count({
         where: {
           id: { [Op.in]: linkedUserIds },
+          profileVisibility: { [Op.ne]: PROFILE_VISIBILITY.HIDDEN },
           claimStatus: null
         }
       })
@@ -686,9 +694,6 @@ const getLocation = async (id) => {
       }
     });
     const userCount = realLinkedCount + homeOnlyCount;
-    const pollCount = await LocationLink.count({
-      where: { location_id: locationId, entity_type: 'poll' }
-    });
 
     const moderatorAssignment = await UserLocationRole.findOne({
       where: { locationId, roleKey: 'moderator' },
@@ -897,7 +902,36 @@ const updateLocation = async (id, updateData, actorRole = null, actorUserId = nu
       locationUpdateData.wikipedia_data_updated_at = new Date();
     }
 
-    await location.update(locationUpdateData);
+    // Serialize hierarchy changes so simultaneous moves cannot create a cycle.
+    if (parent_id === undefined || Number(parent_id || 0) === Number(location.parent_id)) {
+      delete locationUpdateData.parent_id;
+      await location.update(locationUpdateData);
+    } else {
+      return await sequelize.transaction(async transaction => {
+        if (sequelize.getDialect() === 'postgres') {
+          await sequelize.query('LOCK TABLE "Locations" IN SHARE ROW EXCLUSIVE MODE', { transaction });
+        }
+        const nextParent = parent_id === null || parent_id === '' ? null : Number(parent_id);
+        if (nextParent !== null && (!Number.isSafeInteger(nextParent) || nextParent < 1 ||
+          !await Location.findByPk(nextParent, { attributes: ['id'], transaction }))) {
+          return { success: false, status: 400, message: 'Invalid parent location.' };
+        }
+        if (actorRole === 'moderator') {
+          const grants = await UserLocationRole.findAll({
+            where: { userId: actorUserId, roleKey: 'moderator' }, attributes: ['locationId'], transaction,
+          });
+          const scope = await getManageableLocationIdsFromAssignments(grants, transaction);
+          if (!scope.includes(location.id) || !scope.includes(nextParent)) {
+            return { success: false, status: 403, message: 'Parent outside your scope.' };
+          }
+        }
+        if (nextParent && (await getDescendantLocationIds(location.id, true, transaction)).includes(nextParent)) {
+          return { success: false, status: 400, message: 'Location hierarchy cannot contain a cycle.' };
+        }
+        await location.update({ ...locationUpdateData, parent_id: nextParent }, { transaction });
+        return { success: true, location };
+      });
+    }
 
     return { success: true, location };
   } catch (error) {
@@ -1083,14 +1117,32 @@ const unlinkLocation = async (linkData, user) => {
  * @param {string|number} entity_id - entity primary key
  * @returns {Promise<{success: boolean, status?: number, message?: string, locations?: object[]}>}
  */
-const getEntityLocations = async (entity_type, entity_id) => {
+const getEntityLocations = async (entity_type, entity_id, viewer = null) => {
   try {
     if (!['article', 'user', 'poll'].includes(entity_type)) {
       return { success: false, status: 400, message: 'entity_type must be either "article", "user", or "poll"' };
     }
 
+    // Do not reveal whether an inaccessible entity exists or has a location.
+    const empty = { success: true, locations: [] };
+    const id = Number(entity_id);
+    if (!Number.isSafeInteger(id) || id < 1) return empty;
+    if (entity_type === 'user') {
+      const account = await User.findByPk(id, { attributes: ['profileVisibility'] });
+      if (!account || !canViewProfile({
+        profileVisibility: account.profileVisibility, isAuthenticated: !!viewer,
+        isOwner: viewer?.id === id, isPrivileged: ['admin', 'moderator'].includes(viewer?.role),
+      })) return empty;
+    } else if (entity_type === 'article') {
+      const article = await Article.findByPk(id, { attributes: ['status', 'type', 'newsApprovedAt', 'authorId'] });
+      if (!article || !canViewArticle(article, viewer)) return empty;
+    } else {
+      const poll = await Poll.findByPk(id, { attributes: ['visibility', 'locationId', 'organizationId'] });
+      if (!poll || await getPollAccessError(poll, viewer)) return empty;
+    }
+
     const links = await LocationLink.findAll({
-      where: { entity_type, entity_id },
+      where: { entity_type, entity_id: id },
       include: [
         {
           model: Location,
@@ -1129,7 +1181,6 @@ const getEntityLocations = async (entity_type, entity_id) => {
 const getLocationEntities = async (locationId, queryParams, user) => {
   try {
     const isAuthenticated = !!user;
-    const isAdmin = user?.role === 'admin';
     const { entity_type } = queryParams;
 
     const whereClause = { location_id: locationId };
@@ -1189,7 +1240,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const articles = articleIds.length > 0 ? await Article.findAll({
       where: { id: articleIds },
-      attributes: ['id', 'title', 'summary', 'status', 'type', 'createdAt', 'authorId', 'hideAuthor', 'bannerImageUrl', 'sourceMeta'],
+      attributes: ['id', 'title', 'summary', 'status', 'type', 'newsApprovedAt', 'createdAt', 'authorId', 'hideAuthor', 'bannerImageUrl', 'sourceMeta'],
       include: [
         {
           model: User,
@@ -1214,7 +1265,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const polls = pollIds.length > 0 ? await Poll.findAll({
       where: { id: pollIds },
-      attributes: ['id', 'title', 'description', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId'],
+      attributes: ['id', 'title', 'description', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId', 'organizationId'],
       include: [
         { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'type', 'slug', 'code'], required: false },
         {
@@ -1225,21 +1276,13 @@ const getLocationEntities = async (locationId, queryParams, user) => {
       ]
     }) : [];
 
-    const articlesWithVisibility = articles.map((article) => {
-      const data = article.toJSON();
-      if (data.hideAuthor && (!user || (!isAdmin && user.id !== data.authorId))) {
-        data.author = null;
-      }
-      return data;
-    });
-
-    const pollsWithVisibility = polls.map((poll) => {
-      const data = poll.toJSON();
-      if (data.hideCreator && (!user || (!isAdmin && user.id !== data.creatorId))) {
-        data.creator = null;
-      }
-      return data;
-    });
+    const articlesWithVisibility = articles.filter(article => canViewArticle(article, user))
+      .map(article => sanitizeArticle(article, user));
+    const access = {};
+    const pollsWithVisibility = [];
+    for (const poll of polls) {
+      if (!await getPollAccessError(poll, user, access)) pollsWithVisibility.push(sanitizePoll(poll, user));
+    }
 
     return {
       success: true,

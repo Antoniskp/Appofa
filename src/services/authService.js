@@ -48,6 +48,7 @@ class ServiceError extends Error {
 }
 
 function generateToken(user) {
+  if (user.disabledAt) throw new ServiceError(401, 'Account unavailable.');
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET must be configured');
   }
@@ -270,13 +271,29 @@ async function loginUser(email, password) {
   if (passwordResult.error) throw new ServiceError(400, passwordResult.error);
 
   const user = await User.findOne({ where: { email: emailResult.value } });
-  if (!user) throw new ServiceError(401, 'Invalid email or password.');
+  if (!user || user.disabledAt) throw new ServiceError(401, 'Invalid email or password.');
 
   const isValidPassword = await user.comparePassword(passwordResult.value);
   if (!isValidPassword) throw new ServiceError(401, 'Invalid email or password.');
 
   const token = generateToken(user);
   return { user, token };
+}
+
+// Write the hash, invalidate outstanding recovery links and revoke sessions
+// in the same conditional update. Bulk updates do not run instance hooks.
+async function replacePassword(user, password, condition) {
+  const hash = await User.hashPassword(password);
+  const [changed] = await User.update({
+    password: hash, sessionVersion: crypto.randomUUID(),
+    resetPasswordTokenHash: null, resetPasswordExpires: null,
+  }, {
+    where: {
+      id: user.id, disabledAt: null, sessionVersion: user.sessionVersion, ...condition,
+      ...(condition.resetPasswordTokenHash && { resetPasswordExpires: { [Op.gt]: new Date() } }),
+    },
+  });
+  return changed === 1;
 }
 
 async function changePassword(userId, currentPassword, newPassword) {
@@ -292,8 +309,9 @@ async function changePassword(userId, currentPassword, newPassword) {
   const isValidPassword = await user.comparePassword(currentPasswordResult.value);
   if (!isValidPassword) throw new ServiceError(400, 'Current password is incorrect.');
 
-  user.password = newPasswordResult.value;
-  await user.save();
+  if (!await replacePassword(user, newPasswordResult.value, { password: user.password })) {
+    throw new ServiceError(409, 'Account changed. Please sign in again.');
+  }
 }
 
 async function setPassword(userId, newPassword) {
@@ -306,8 +324,9 @@ async function setPassword(userId, newPassword) {
     throw new ServiceError(400, 'Account already has a password. Use change password instead.');
   }
 
-  user.password = newPasswordResult.value;
-  await user.save();
+  if (!await replacePassword(user, newPasswordResult.value, { password: user.password })) {
+    throw new ServiceError(409, 'Account changed. Please sign in again.');
+  }
 }
 
 async function requestPasswordReset(email) {
@@ -315,7 +334,7 @@ async function requestPasswordReset(email) {
   if (emailResult.error) throw new ServiceError(400, emailResult.error);
 
   const user = await User.findOne({ where: { email: emailResult.value } });
-  if (!user) {
+  if (!user || user.disabledAt) {
     return { message: PASSWORD_RESET_GENERIC_SUCCESS_MESSAGE };
   }
 
@@ -324,9 +343,10 @@ async function requestPasswordReset(email) {
   const tokenHash = getResetTokenHash(rawToken);
   const resetPasswordExpires = new Date(Date.now() + expiresInMinutes * 60 * 1000);
 
-  user.resetPasswordTokenHash = tokenHash;
-  user.resetPasswordExpires = resetPasswordExpires;
-  await user.save();
+  const [issued] = await User.update({ resetPasswordTokenHash: tokenHash, resetPasswordExpires }, {
+    where: { id: user.id, email: user.email, sessionVersion: user.sessionVersion, disabledAt: null },
+  });
+  if (!issued) return { message: PASSWORD_RESET_GENERIC_SUCCESS_MESSAGE };
 
   try {
     await sendPasswordResetEmail(user.email, rawToken, expiresInMinutes);
@@ -337,9 +357,9 @@ async function requestPasswordReset(email) {
     // whether the account exists or whether email delivery succeeded
     // (enumeration protection).
     console.error('[requestPasswordReset] SMTP send failed:', error);
-    user.resetPasswordTokenHash = null;
-    user.resetPasswordExpires = null;
-    await user.save();
+    await User.update({ resetPasswordTokenHash: null, resetPasswordExpires: null }, {
+      where: { id: user.id, resetPasswordTokenHash: tokenHash },
+    });
   }
 
   return { message: PASSWORD_RESET_GENERIC_SUCCESS_MESSAGE };
@@ -362,18 +382,22 @@ async function resetPasswordWithToken(token, newPassword) {
   }
 
   if (!user.resetPasswordExpires || user.resetPasswordExpires.getTime() <= Date.now()) {
-    user.resetPasswordTokenHash = null;
-    user.resetPasswordExpires = null;
-    await user.save();
+    await User.update({ resetPasswordTokenHash: null, resetPasswordExpires: null }, {
+      where: { id: user.id, resetPasswordTokenHash: tokenHash },
+    });
     const error = new ServiceError(400, 'Password reset token has expired.');
     error.code = 'RESET_TOKEN_EXPIRED';
     throw error;
   }
 
-  user.password = newPasswordResult.value;
-  user.resetPasswordTokenHash = null;
-  user.resetPasswordExpires = null;
-  await user.save();
+  const changed = await replacePassword(user, newPasswordResult.value, {
+    resetPasswordTokenHash: tokenHash,
+  });
+  if (!changed) {
+    const error = new ServiceError(400, 'Invalid password reset token.');
+    error.code = 'RESET_TOKEN_INVALID';
+    throw error;
+  }
 }
 
 async function verifyEmailWithToken(token) {
@@ -442,6 +466,7 @@ async function resendVerificationEmail(userId, correctedEmail) {
 
   const [updated] = await User.update({
     email: user.email,
+    ...(user.email !== previousEmail && { resetPasswordTokenHash: null, resetPasswordExpires: null }),
     emailVerifToken: getEmailVerifTokenHash(rawToken),
     emailVerifExpires: new Date(Date.now() + EMAIL_VERIF_DEFAULT_TTL_HOURS * 60 * 60 * 1000),
   }, {

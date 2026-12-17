@@ -85,15 +85,15 @@ test('creates a registration alert for Google and GitHub signup and skips repeat
   const userInfo = jest.spyOn(axios, 'get');
 
   userInfo.mockResolvedValue({ data: { id: 'google-1', email: 'google@example.com', verified_email: true } });
-  const google = await handleGoogleCallback('code', generateState());
-  await handleGoogleCallback('code', generateState());
+  const google = await handleGoogleCallback('code', generateState('google', 'login', 'browser'), 'browser');
+  await handleGoogleCallback('code', generateState('google', 'login', 'browser'), 'browser');
   expect(await notices(google.user.id)).toMatchObject([{ userId: admin.id }]);
 
   userInfo.mockResolvedValue({ data: { id: 12345, login: 'github-user' } })
     .mockResolvedValueOnce({ data: { id: 12345, login: 'github-user' } })
     .mockResolvedValueOnce({ data: [{ email: 'github@example.com', primary: true, verified: true }] });
-  const github = await handleGithubCallback('code', generateState());
-  await handleGithubCallback('code', generateState());
+  const github = await handleGithubCallback('code', generateState('github', 'login', 'browser'), 'browser');
+  await handleGithubCallback('code', generateState('github', 'login', 'browser'), 'browser');
   expect(await notices(github.user.id)).toMatchObject([{ userId: admin.id }]);
 });
 

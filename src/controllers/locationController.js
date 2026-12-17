@@ -140,7 +140,8 @@ exports.unlinkLocation = async (req, res) => {
 // Get all locations linked to an entity
 exports.getEntityLocations = async (req, res) => {
   const { entity_type, entity_id } = req.params;
-  const result = await locationService.getEntityLocations(entity_type, entity_id);
+  res.set('Cache-Control', 'private, no-store');
+  const result = await locationService.getEntityLocations(entity_type, entity_id, toUserObj(req.user));
   if (!result.success) {
     return res.status(result.status).json({
       success: false,
@@ -153,6 +154,7 @@ exports.getEntityLocations = async (req, res) => {
 
 // Get all entities (articles/users/polls) linked to a location
 exports.getLocationEntities = async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const result = await locationService.getLocationEntities(req.params.id, req.query, toUserObj(req.user));
   if (!result.success) {
     return res.status(result.status).json({

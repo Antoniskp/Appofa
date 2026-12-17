@@ -68,12 +68,40 @@ describe('OAuth Integration Tests', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
+    test.each(['google', 'github'])('%s callbacks require the initiating browser and are single use', async provider => {
+      const prefix = provider.toUpperCase();
+      const previous = process.env;
+      process.env = { ...previous, [prefix + '_CLIENT_ID']: 'fixture', [prefix + '_CLIENT_SECRET']: 'fixture' };
+      try {
+        const path = '/api/auth/' + provider;
+        const browser = request.agent(app);
+        const start = await browser.get(path).expect(200);
+        const cookie = start.headers['set-cookie'].find(value => value.startsWith('oauth_' + provider + '='));
+        expect(cookie).toMatch(/HttpOnly/);
+        expect(cookie).toMatch(/SameSite=Lax/);
+        const state = new URL(start.body.data.authUrl).searchParams.get('state');
+        const callback = path + '/callback?code=example&state=' + state;
+        const rejected = await request(app).get(callback).expect(302);
+        expect(rejected.headers.location).toContain('error=invalid_state');
+        expect(axios.post).not.toHaveBeenCalled();
+        const account = await User.create({ username: provider + '-existing', [provider + 'Id']: 'fixture-id' });
+        jest.spyOn(axios, 'get').mockResolvedValue({ data: { id: 'fixture-id' } });
+        const success = await browser.get(callback).expect(302);
+        expect(success.headers.location).toContain('oauth=1');
+        expect(success.headers['set-cookie'].some(value => value.startsWith('auth_token='))).toBe(true);
+        const replay = await request(app).get(callback).set('Cookie', cookie.split(';')[0]).expect(302);
+        expect(replay.headers.location).toContain('error=invalid_state');
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        await account.destroy();
+      } finally { process.env = previous; }
+    });
+
     test('Google creates distinct handles for verified addresses with the same prefix', async () => {
       const userInfo = jest.spyOn(axios, 'get');
       userInfo.mockResolvedValueOnce({ data: { id: 'alex-1', email: 'Alex@first.example', verified_email: true } });
       userInfo.mockResolvedValueOnce({ data: { id: 'alex-2', email: 'alex@second.example', verified_email: true } });
-      const first = await handleGoogleCallback('provider-code', generateState());
-      const second = await handleGoogleCallback('provider-code', generateState());
+      const first = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
+      const second = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
       expect(first.user.email).toBe('alex@first.example');
       expect(first.user.username).toMatch(/^citizen-/);
       expect(second.user.username).toMatch(/^citizen-/);
@@ -82,13 +110,13 @@ describe('OAuth Integration Tests', () => {
 
     test('Google requires an existing account to connect a provider from its profile', async () => {
       jest.spyOn(axios, 'get').mockResolvedValue({ data: { id: 'google-connect', email: 'OAUTH@test.com', verified_email: true } });
-      await expect(handleGoogleCallback('provider-code', generateState())).rejects.toMatchObject({
+      await expect(handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser')).rejects.toMatchObject({
         redirectUrl: expect.stringContaining('error=oauth_link_required'),
       });
-      await expect(handleGoogleCallback('provider-code', generateState(testUser.id, 'link'))).resolves.toMatchObject({
+      await expect(handleGoogleCallback('provider-code', generateState('google', 'link', 'browser', testUser), 'browser', testUser)).resolves.toMatchObject({
         redirectUrl: expect.stringContaining('success=google_linked'),
       });
-      const result = await handleGoogleCallback('provider-code', generateState());
+      const result = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
       expect(result.user.id).toBe(testUser.id);
       await User.update({ googleId: null, googleAccessToken: null }, { where: { id: testUser.id } });
     });
@@ -97,7 +125,7 @@ describe('OAuth Integration Tests', () => {
       jest.spyOn(axios, 'get')
         .mockResolvedValueOnce({ data: { id: 12345, login: 'test-user', email: 'github@example.com' } })
         .mockResolvedValueOnce({ data: [{ email: 'github@example.com', primary: true, verified: false }] });
-      await expect(handleGithubCallback('provider-code', generateState())).rejects.toMatchObject({
+      await expect(handleGithubCallback('provider-code', generateState('github', 'login', 'browser'), 'browser')).rejects.toMatchObject({
         redirectUrl: expect.stringContaining('error=oauth_email_unverified'),
       });
       expect(await User.count({ where: { githubId: '12345' } })).toBe(0);
@@ -106,27 +134,47 @@ describe('OAuth Integration Tests', () => {
 
   describe('OAuth Helper Functions', () => {
     test('should generate and validate state token', () => {
-      const state = generateState(testUser.id, 'link');
+      const state = generateState('google', 'link', 'browser', testUser);
       expect(state).toBeDefined();
       expect(typeof state).toBe('string');
       expect(state.length).toBeGreaterThan(0);
 
-      const validatedData = validateState(state);
+      const validatedData = validateState(state, 'google', 'browser', testUser);
       expect(validatedData).toBeDefined();
       expect(validatedData.userId).toBe(testUser.id);
       expect(validatedData.mode).toBe('link');
     });
 
     test('should invalidate expired or consumed state token', () => {
-      const state = generateState(testUser.id, 'login');
+      const state = generateState('google', 'login', 'browser');
       
       // First validation should succeed
-      const firstValidation = validateState(state);
+      const firstValidation = validateState(state, 'google', 'browser', testUser);
       expect(firstValidation).toBeDefined();
 
       // Second validation should fail (already consumed)
-      const secondValidation = validateState(state);
+      const secondValidation = validateState(state, 'google', 'browser', testUser);
       expect(secondValidation).toBeNull();
+    });
+
+    test('rejects a different provider, browser, or expired transaction', () => {
+      const state = generateState('github', 'login', 'first');
+      expect(validateState(state, 'google', 'first')).toBeNull();
+      expect(validateState(state, 'github', 'second')).toBeNull();
+      expect(validateState(state, 'github')).toBeNull();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 601000);
+      try {
+        expect(validateState(state, 'github', 'first')).toBeNull();
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    test('requires the same active account and session when linking', () => {
+      for (const viewer of [null, { id: testUser.id + 1 }, { id: testUser.id, sessionVersion: 'changed' }]) {
+        const state = generateState('github', 'link', 'browser', testUser);
+        expect(validateState(state, 'github', 'browser', viewer)).toBeNull();
+      }
     });
 
     test('should return null for invalid state token', () => {
@@ -191,21 +239,10 @@ describe('OAuth Integration Tests', () => {
       }
     });
 
-    test('should initiate GitHub OAuth flow in link mode without authentication', async () => {
-      // Test without authentication token for link mode - should still work due to optionalAuthMiddleware
-      const response = await request(app)
-        .get('/api/auth/github?mode=link');
-
-      // Should return either authUrl or error about not configured
-      // This should work because optionalAuthMiddleware allows unauthenticated requests
-      if (response.status === 200) {
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.authUrl).toBeDefined();
-        expect(response.body.data.authUrl).toContain('github.com');
-      } else {
-        expect(response.status).toBe(503);
-        expect(response.body.success).toBe(false);
-      }
+    test('requires a current session before starting account linking', async () => {
+      const response = await request(app).get('/api/auth/github?mode=link');
+      expect([401, 503]).toContain(response.status);
+      expect(response.body.success).toBe(false);
     });
 
     test('should initiate Google OAuth flow', async () => {

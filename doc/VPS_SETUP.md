@@ -226,7 +226,9 @@ DB_PASSWORD=strong_password  # CHANGE THIS!
 DB_HOST=localhost
 DB_PORT=5432
 
-# API Configuration (use your domain or server IP)
+# Next.js must reach Express directly for server-side IP lookups.
+API_URL=http://127.0.0.1:3000
+# Browser-facing API URL (use your domain or server IP)
 NEXT_PUBLIC_API_URL=http://185.92.192.81
 
 # JWT Secret (generate with: openssl rand -base64 32)
@@ -250,6 +252,14 @@ npm run frontend:build
 This creates optimized production assets in the `.next` directory.
 
 ### 6. Start with PM2
+
+The account migration `20261217000000-disable-anonymized-accounts.js` adds `Users.disabledAt` and completes cleanup for previously anonymized accounts. It removes remaining profile information and related memberships and marks retained articles and polls anonymous. Back up the database before migration. Rolling back the column cannot recover removed data.
+
+For manual installs, run the pending migrations before starting the API. The automated deployment script already runs this command.
+
+```bash
+npm run migrate
+```
 
 The application requires **two separate PM2 processes**:
 
@@ -279,6 +289,8 @@ pm2 status
 ---
 
 ## Nginx Reverse Proxy Setup
+
+The production frontend binds to loopback by default. Keep ports 3000 and 3001 private. Both nginx templates replace forwarded addresses with the connecting client's address and strip external country headers. If a CDN sits in front of nginx, configure nginx real-IP handling for that CDN's verified proxy ranges before using country rules. Express trusts loopback by default. Set `TRUSTED_PROXY_CIDRS` to the actual reverse proxy addresses when nginx runs elsewhere. Country preferences only control display.
 
 > **Tip:** A production-ready Nginx config template is provided at [`config/nginx/appofasi.gr.conf`](../config/nginx/appofasi.gr.conf). You can copy and adapt it instead of creating the config from scratch.
 
@@ -316,7 +328,12 @@ server {
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header CF-IPCountry "";
+        proxy_set_header X-Vercel-IP-Country "";
+        proxy_set_header X-Country-Code "";
+        proxy_set_header X-Detected-Country "";
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
@@ -330,7 +347,12 @@ server {
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header CF-IPCountry "";
+        proxy_set_header X-Vercel-IP-Country "";
+        proxy_set_header X-Country-Code "";
+        proxy_set_header X-Detected-Country "";
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
@@ -343,7 +365,12 @@ server {
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header CF-IPCountry "";
+        proxy_set_header X-Vercel-IP-Country "";
+        proxy_set_header X-Country-Code "";
+        proxy_set_header X-Detected-Country "";
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }

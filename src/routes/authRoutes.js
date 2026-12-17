@@ -36,9 +36,9 @@ router.post('/resend-verification', apiLimiter, authMiddleware, csrfProtection, 
 // OAuth routes
 router.get('/oauth/config', apiLimiter, authController.getOAuthConfig);
 router.get('/github', optionalAuthMiddleware, apiLimiter, authController.initiateGithubOAuth);
-router.get('/github/callback', apiLimiter, authController.githubCallback);
+router.get('/github/callback', apiLimiter, optionalAuthMiddleware, authController.githubCallback);
 router.get('/google', optionalAuthMiddleware, apiLimiter, authController.initiateGoogleOAuth);
-router.get('/google/callback', apiLimiter, authController.googleCallback);
+router.get('/google/callback', apiLimiter, optionalAuthMiddleware, authController.googleCallback);
 
 // Protected routes with rate limiting
 router.get('/profile', apiLimiter, authMiddleware, authController.getProfile);
@@ -54,7 +54,7 @@ router.delete('/profile', apiLimiter, authMiddleware, csrfProtection, authContro
 router.get('/users', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), authController.getUsers);
 router.get('/users/admin', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), authController.getAdminUsers);
 router.get('/users/stats', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), authController.getUserStats);
-router.put('/users/:id/role', apiLimiter, authMiddleware, csrfProtection, checkRole('admin', 'moderator'), authController.updateUserRole);
+router.put('/users/:id/role', apiLimiter, authMiddleware, csrfProtection, checkRole('admin'), authController.updateUserRole);
 router.put('/users/:id/verify', apiLimiter, authMiddleware, csrfProtection, checkRole('admin', 'moderator'), authController.verifyUser);
 router.delete('/users/:id', apiLimiter, authMiddleware, csrfProtection, checkRole('admin'), authController.adminDeleteUser);
 

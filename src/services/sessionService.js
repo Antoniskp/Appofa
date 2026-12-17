@@ -17,11 +17,11 @@ async function resolveSession(req) {
       }
       if (!Number.isInteger(claims.id) || claims.id < 1) return null;
       const user = await User.findByPk(claims.id, {
-        attributes: ['id', 'username', 'email', 'role', 'isVerified', 'emailVerified', 'sessionVersion'],
+        attributes: ['id', 'username', 'email', 'role', 'isVerified', 'emailVerified', 'sessionVersion', 'disabledAt'],
       });
-      if (!user || (claims.sessionVersion ?? '0') !== user.sessionVersion) return null;
+      if (!user || user.disabledAt || (claims.sessionVersion ?? '0') !== user.sessionVersion) return null;
       return {
-        id: user.id, username: user.username, email: user.email, role: user.role,
+        id: user.id, sessionVersion: user.sessionVersion, username: user.username, email: user.email, role: user.role,
         isVerified: Boolean(user.isVerified), emailVerified: Boolean(user.emailVerified),
       };
     })();

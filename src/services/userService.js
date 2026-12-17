@@ -1,8 +1,9 @@
 const { Op } = require('sequelize');
+const { anonymizeAccount } = require('../utils/anonymizeAccount');
 const { recordAdminActivity } = require('./adminActivityService');
 const { notifyRegistrationArea } = require('./notificationService');
 const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
-const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Bookmark, CalendarSubscription, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
+const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Bookmark, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
 const {
   normalizeRequiredText,
   normalizeOptionalText,
@@ -141,9 +142,23 @@ async function getUserStatsForModeratorScope(moderatorUserId) {
   return buildUserStatsFromList(users);
 }
 
+const profileFields = [
+  'id', 'username', 'email', 'role', 'emailVerified', 'preferredLocale', 'firstNameNative', 'lastNameNative',
+  'firstNameEn', 'lastNameEn', 'nickname', 'avatar', 'avatarUrl', 'avatarUpdatedAt', 'avatarColor',
+  'githubId', 'githubAvatar', 'googleId', 'googleAvatar', 'homeLocationId', 'electoralDistrictSlug',
+  'profileVisibility', 'profileCommentsEnabled', 'profileCommentsLocked', 'mobileTel', 'bio', 'socialLinks',
+  'dateOfBirth', 'professions', 'interests', 'expertiseArea', 'politicalAffiliationStatus',
+  'politicalAffiliationOtherText', 'twitchChannel', 'parliamentaryPublisherName', 'isVerified',
+  'pollVotingBlocked', 'verifiedAt', 'displayBadgeSlug', 'displayBadgeTier', 'notificationPreferences',
+  'nationality', 'isDiaspora', 'residenceCountryCode', 'slug', 'photo', 'contactEmail', 'personHistory',
+  'politicalPositions', 'position', 'manifesto', 'countryCode', 'constituencyId', 'source', 'claimStatus',
+  'onboardingGoal', 'onboardingSecondaryGoals', 'onboardingDismissed', 'onboardingCompletedAt',
+  'createdAt', 'updatedAt', 'fullNameNative', 'fullNameEn', 'displayName',
+];
+
 async function getUserProfile(userId) {
   const user = await User.findByPk(userId, {
-    attributes: { exclude: ['password', 'registrationAreaPending'] },
+    attributes: profileFields,
     include: [
       {
         model: Location,
@@ -286,15 +301,6 @@ async function updateUserProfile(userId, data) {
 
   if (homeLocationId !== undefined) {
     if (homeLocationId === null) {
-      if (user.homeLocationId !== null) {
-        await LocationLink.destroy({
-          where: {
-            entity_type: 'user',
-            entity_id: user.id,
-            location_id: user.homeLocationId
-          }
-        });
-      }
       user.homeLocationId = null;
     } else {
       const locationId = parseInt(homeLocationId);
@@ -304,16 +310,6 @@ async function updateUserProfile(userId, data) {
       if (!location) throw new ServiceError(404, 'Location not found.');
 
       user.homeLocationId = locationId;
-
-      const [link, created] = await LocationLink.findOrCreate({
-        where: { entity_type: 'user', entity_id: user.id },
-        defaults: { location_id: locationId }
-      });
-
-      if (!created && link.location_id !== locationId) {
-        link.location_id = locationId;
-        await link.save();
-      }
     }
   }
 
@@ -511,14 +507,50 @@ async function updateUserProfile(userId, data) {
     }
   }
 
-  await user.save();
+  await sequelize.transaction(async transaction => {
+    const current = await User.findByPk(user.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!current || current.disabledAt) throw new ServiceError(404, 'User not found.');
+    if (homeLocationId !== undefined) {
+      // A stale form must not leave the profile and location index disagreeing.
+      if (current.homeLocationId !== user.previous('homeLocationId') && current.homeLocationId !== user.homeLocationId) {
+        throw new ServiceError(409, 'Home location changed. Please refresh and try again.');
+      }
+      const where = { entity_type: 'user', entity_id: user.id };
+      if (user.homeLocationId === null) {
+        if (current.homeLocationId !== null) {
+          await LocationLink.destroy({ where: { ...where, location_id: current.homeLocationId }, transaction });
+        }
+      } else {
+        const [link] = await LocationLink.findOrCreate({
+          where, defaults: { location_id: user.homeLocationId }, transaction,
+        });
+        if (link.location_id !== user.homeLocationId) await link.update({ location_id: user.homeLocationId }, { transaction });
+      }
+    }
+    await user.save({ transaction });
+  });
   await notifyRegistrationArea(user);
 
   const updatedUser = await User.findByPk(user.id, {
-    attributes: { exclude: ['password', 'registrationAreaPending'] }
+    attributes: profileFields
   });
 
   return updatedUser;
+}
+
+// Lock the current admins in a consistent order before locking a deletion or
+// demotion target. Concurrent removals must see the previous committed change.
+async function lockAdmins(transaction) {
+  return User.findAll({
+    where: { role: 'admin', disabledAt: null }, attributes: ['id', 'role', 'username'],
+    order: [['id', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
+  });
+}
+
+function requireRemainingAdmin(user, admins) {
+  if (user.role === 'admin' && !admins.some(admin => admin.id !== user.id)) {
+    throw new ServiceError(400, 'At least one admin must remain.');
+  }
 }
 
 async function deleteUserAccount(userId, password, mode) {
@@ -537,8 +569,15 @@ async function deleteUserAccount(userId, password, mode) {
     if (!isValidPassword) throw new ServiceError(400, 'Incorrect password.');
   }
 
-  if (mode === 'purge') {
-    await sequelize.transaction(async (t) => {
+  await sequelize.transaction(async t => {
+    const admins = await lockAdmins(t);
+    const current = await User.findByPk(userId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!current || current.disabledAt || current.sessionVersion !== user.sessionVersion) {
+      throw new ServiceError(409, 'Account changed. Please sign in again.');
+    }
+    requireRemainingAdmin(current, admins);
+    if (mode === 'purge') {
+      await LocationLink.destroy({ where: { entity_type: 'user', entity_id: user.id }, transaction: t });
       await Follow.destroy({
         where: { [Op.or]: [{ followerId: user.id }, { followingId: user.id }] },
         transaction: t
@@ -553,39 +592,11 @@ async function deleteUserAccount(userId, password, mode) {
         await PollOption.destroy({ where: { pollId: pollIds }, transaction: t });
         await Poll.destroy({ where: { creatorId: user.id }, transaction: t });
       }
-      await user.destroy({ transaction: t });
-    });
-  } else {
-    const anonymousId = `deleted-user-${user.id}`;
-    await sequelize.transaction(async transaction => {
-      await User.update({
-        username: anonymousId,
-        email: `${anonymousId}@deleted.invalid`,
-        password: null,
-        role: 'viewer',
-        firstNameNative: null,
-        lastNameNative: null,
-        firstNameEn: null,
-        lastNameEn: null,
-        nickname: null,
-        avatar: null,
-        avatarColor: null,
-        homeLocationId: null,
-        electoralDistrictSlug: null,
-        profileVisibility: PROFILE_VISIBILITY.HIDDEN,
-        githubId: null,
-        githubAccessToken: null,
-        googleId: null,
-        googleAccessToken: null,
-        professions: null,
-        interests: null,
-        dateOfBirth: null,
-        politicalAffiliationStatus: null,
-        politicalAffiliationOtherText: null
-      }, { where: { id: user.id }, individualHooks: false, transaction });
-      await CalendarSubscription.destroy({ where: { userId: user.id }, transaction });
-    });
-  }
+      await current.destroy({ transaction: t });
+    } else {
+      await anonymizeAccount(sequelize.getQueryInterface(), user.id, t);
+    }
+  });
 }
 
 async function adminDeleteUser(actorId, actorRole, targetId, actorUsername) {
@@ -597,18 +608,14 @@ async function adminDeleteUser(actorId, actorRole, targetId, actorUsername) {
     throw new ServiceError(400, 'You cannot delete your own account using this action.');
   }
 
-  const target = await User.findByPk(targetId);
-  if (!target) throw new ServiceError(404, 'User not found.');
-
-  if (target.role === 'admin') {
-    throw new ServiceError(403, 'Cannot delete another admin.');
-  }
-
-  if (target.claimStatus !== null) {
-    throw new ServiceError(400, 'Cannot delete person profiles here. Use the person profiles admin instead.');
-  }
-
   await sequelize.transaction(async (t) => {
+    const target = await User.findByPk(targetId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!target) throw new ServiceError(404, 'User not found.');
+    if (target.role === 'admin') throw new ServiceError(403, 'Cannot delete another admin.');
+    if (target.claimStatus !== null) {
+      throw new ServiceError(400, 'Cannot delete person profiles here. Use the person profiles admin instead.');
+    }
+    await LocationLink.destroy({ where: { entity_type: 'user', entity_id: target.id }, transaction: t });
     await Follow.destroy({
       where: { [Op.or]: [{ followerId: target.id }, { followingId: target.id }] },
       transaction: t
@@ -847,26 +854,11 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
     validatedModeratorLocationId = locationValidation.value;
   }
 
-  const actingUser = await User.findByPk(actorId, {
-    attributes: ['id', 'role', 'username']
-  });
-
-  if (!actingUser) throw new ServiceError(401, 'Authentication required.');
-
-  let moderatorManageableLocationIds = [];
-  if (actingUser.role === 'moderator') {
-    moderatorManageableLocationIds = await getModeratorScopeLocationIds(actorId);
-
-    if (moderatorManageableLocationIds.length === 0) {
-      throw new ServiceError(403, 'Moderator must have an assigned location to manage moderators.');
-    }
-
-    if (role === 'admin') {
-      throw new ServiceError(403, 'Moderators cannot assign admin role.');
-    }
-  }
-
   await sequelize.transaction(async (transaction) => {
+    const admins = await lockAdmins(transaction);
+    const actingUser = admins.find(admin => admin.id === actorId);
+    if (actorRole !== 'admin' || !actingUser) throw new ServiceError(403, 'Only admins can change global roles.');
+
     const user = await User.findByPk(targetId, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -877,30 +869,12 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
       throw err;
     }
 
-    if (actingUser.role === 'moderator') {
-      if (['admin', 'regional_admin'].includes(user.role)) {
-        throw new ServiceError(403, 'Only full admins can change this account’s role.');
-      }
-      const targetManagedLocationId = role === 'moderator' ? validatedModeratorLocationId : user.homeLocationId;
-
-      if (!targetManagedLocationId || !moderatorManageableLocationIds.includes(Number(targetManagedLocationId))) {
-        const err = new Error('Moderators can only manage moderator assignments in child locations.');
-        err.status = 403;
-        throw err;
-      }
-
-      const roleTransitionAllowed = role === 'moderator' || user.role === 'moderator';
-      if (!roleTransitionAllowed) {
-        const err = new Error('Moderators can only assign or revoke moderator roles in child locations.');
-        err.status = 403;
-        throw err;
-      }
-    }
+    if (user.disabledAt) throw new ServiceError(409, 'Account is disabled.');
 
     // For moderator role assignment: validate that the target location is an
     // ancestor (or exact home) of the target user's homeLocationId.
     if (role === 'moderator' && user.homeLocationId) {
-      const ancestorIds = await getAncestorLocationIds(user.homeLocationId, true);
+      const ancestorIds = await getAncestorLocationIds(user.homeLocationId, true, transaction);
       if (!ancestorIds.includes(Number(validatedModeratorLocationId))) {
         const err = new Error(
           'Moderator location must be the user\'s home location or one of its ancestor locations.'
@@ -919,20 +893,7 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
       return;
     }
 
-    if (user.role === 'admin' && role !== 'admin') {
-      const adminUsers = await User.findAll({
-        where: { role: 'admin' },
-        attributes: ['id'],
-        transaction,
-        lock: transaction.LOCK.UPDATE
-      });
-      const adminCount = adminUsers.length;
-      if (adminCount <= 1) {
-        const err = new Error('At least one admin must remain.');
-        err.status = 400;
-        throw err;
-      }
-    }
+    if (role !== 'admin') requireRemainingAdmin(user, admins);
 
     // Update the user's global role (homeLocationId is NOT changed for moderator assignments)
     user.role = role;
@@ -982,11 +943,7 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
     });
   });
 
-  const stats = actorRole === 'admin'
-    ? await buildUserStats()
-    : await getUserStatsForModeratorScope(actorId);
-
-  return { user: updatedUser, stats, roleAlreadySet };
+  return { user: updatedUser, stats: await buildUserStats(), roleAlreadySet };
 }
 
 async function verifyUser(actorId, actorRole, actorHomeLocationId, targetId, isVerified) {
@@ -994,9 +951,9 @@ async function verifyUser(actorId, actorRole, actorHomeLocationId, targetId, isV
   if (typeof isVerified !== 'boolean') throw new ServiceError(400, 'isVerified must be a boolean.');
 
   const actor = await User.findByPk(actorId, { attributes: ['id', 'role'] });
-  if (!actor) throw new ServiceError(403, 'Insufficient permissions.');
+  if (!actor || !['admin', 'moderator'].includes(actor.role)) throw new ServiceError(403, 'Insufficient permissions.');
 
-  const target = await User.findByPk(targetId);
+  const target = await User.findOne({ where: { id: targetId, disabledAt: null } });
   if (!target) throw new ServiceError(404, 'User not found.');
 
   if (actor.role === 'moderator') {
@@ -1056,8 +1013,10 @@ async function verifyUser(actorId, actorRole, actorHomeLocationId, targetId, isV
 
   await target.save();
 
-  const updatedUser = await User.findByPk(target.id, { attributes: { exclude: ['password'] } });
-  return updatedUser;
+  return {
+    id: target.id, isVerified: target.isVerified, verifiedAt: target.verifiedAt,
+    verifiedByUserId: target.verifiedByUserId, verifiedScopeLocationId: target.verifiedScopeLocationId,
+  };
 }
 
 // Contact-page discovery is public for every visitor, including signed-in admins.

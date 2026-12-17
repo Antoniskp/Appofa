@@ -790,21 +790,19 @@ describe('Suggestions & Solutions API Tests', () => {
       expect(modRes.body.data.author?.id).toBe(user1Id);
     });
 
-    it('hides author in list for guests and non-owner users but not for owner', async () => {
-      const guestRes = await request(app).get(`/api/suggestions?authorId=${user1Id}`);
-      expect(guestRes.status).toBe(200);
-      const guestHidden = guestRes.body.data.find((item) => item.id === hiddenSuggestionId);
-      expect(guestHidden).toBeTruthy();
-      expect(guestHidden.author).toBeNull();
-
-      const regularRes = await request(app)
-        .get(`/api/suggestions?authorId=${user1Id}`)
-        .set('Authorization', `Bearer ${user2Token}`)
-        .set('Cookie', [`auth_token=${user2Token}`]);
-      expect(regularRes.status).toBe(200);
-      const regularHidden = regularRes.body.data.find((item) => item.id === hiddenSuggestionId);
-      expect(regularHidden).toBeTruthy();
-      expect(regularHidden.author).toBeNull();
+    it('shows anonymous posts in general lists without identifying them via author filters', async () => {
+      for (const token of [null, user2Token]) {
+        const list = path => {
+          const req = request(app).get(path);
+          return token ? req.set('Authorization', `Bearer ${token}`) : req;
+        };
+        const results = await list('/api/suggestions?search=Hidden%20creator%20suggestion').expect(200);
+        const hidden = results.body.data.find(item => item.id === hiddenSuggestionId);
+        expect(hidden.author).toBeNull();
+        expect(hidden).not.toHaveProperty('authorId');
+        const byAuthor = await list(`/api/suggestions?authorId=${user1Id}`).expect(200);
+        expect(byAuthor.body.data.some(item => item.id === hiddenSuggestionId)).toBe(false);
+      }
 
       const ownerRes = await request(app)
         .get(`/api/suggestions?authorId=${user1Id}`)
