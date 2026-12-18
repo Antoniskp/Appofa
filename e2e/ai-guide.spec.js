@@ -15,14 +15,16 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
       Object.defineProperty(navigator, 'share', { value: async data => { window.sharedGuide = data; } });
     });
     await page.setViewportSize({ width, height: 844 });
-    const card = page.locator('img[src="/images/ai-community.png"]');
+    const card = page.locator('img[src*="/ai-community."][src$=".png"]');
     await page.goto('/contribute');
     await expect(card).toBeVisible();
     await expect.poll(() => card.evaluate(image => image.naturalWidth)).toBe(1200);
     await page.goto('/contribute/ai?place=Καλαμάτα');
     await expect(card).toBeInViewport({ ratio: 1 });
     await expect.poll(() => card.evaluate(image => image.naturalWidth)).toBe(1200);
-    await expect(page.getByRole('link', { name: text.save })).toHaveAttribute('download', 'appofasi.png');
+    const save = page.getByRole('link', { name: text.save });
+    await expect(save).toHaveAttribute('download', 'appofasi.png');
+    await expect(save).toHaveAttribute('href', await card.getAttribute('src'));
     const area = page.getByLabel(text.place);
     await expect(area).toHaveValue('Καλαμάτα');
     const copy = page.getByRole('button', { name: text.copy, exact: true });
