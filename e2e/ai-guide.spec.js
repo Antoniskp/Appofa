@@ -22,9 +22,9 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
     await page.goto('/contribute/ai?place=Καλαμάτα');
     await expect(card).toBeInViewport({ ratio: 1 });
     await expect.poll(() => card.evaluate(image => image.naturalWidth)).toBe(1200);
-    const save = page.getByRole('link', { name: text.save });
-    await expect(save).toHaveAttribute('download', 'appofasi.png');
-    await expect(save).toHaveAttribute('href', await card.getAttribute('src'));
+    const guideHeader = page.locator('header').filter({ has: card });
+    await expect(guideHeader.getByText(text.intro, { exact: true })).toBeVisible();
+    await expect(guideHeader.locator('a[download]')).toHaveCount(0);
     const area = page.getByLabel(text.place);
     await expect(area).toHaveValue('Καλαμάτα');
     const copy = page.getByRole('button', { name: text.copy, exact: true });
