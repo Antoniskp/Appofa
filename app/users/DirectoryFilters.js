@@ -23,6 +23,11 @@ const specific = {
 };
 const icons = { category: Squares2X2Icon, role: UserCircleIcon, area: MapPinIcon };
 const main = Object.keys(icons);
+const quickRoles = [
+  ['', 'Όλες οι ιδιότητες'], ['minister', 'Υπουργοί'], ['mayor', 'Δήμαρχοι'],
+  ['parliamentary', 'Βουλευτές'], ['actor', 'Ηθοποιοί'], ['journalist', 'Δημοσιογράφοι'],
+];
+const roleNames = new Map(quickRoles);
 const extra = Object.keys(labels).filter(key => !main.includes(key));
 const placeTypes = {
   country: 'Χώρα', prefecture: 'Περιφέρεια', electoral_district: 'Εκλογική περιφέρεια', municipality: 'Δήμος',
@@ -123,7 +128,7 @@ export default function DirectoryFilters({ params, data, change, loading, home, 
 
   function title(key, value) {
     if (key === 'category') return categoryNames.get(value) || value;
-    if (key === 'role') return roles.get(value) || value;
+    if (key === 'role') return roles.get(value) || roleNames.get(value) || value;
     return placePath(key, value, places).at(-1)?.label || value;
   }
 
@@ -165,6 +170,16 @@ export default function DirectoryFilters({ params, data, change, loading, home, 
 
   return (
     <section aria-label="Αναζήτηση και φίλτρα" className="rounded-2xl border border-brand-border bg-white p-3 shadow-sm sm:p-4">
+      <div role="group" aria-label="Επιλογή ιδιότητας" className="mb-3 flex flex-wrap gap-2">
+        {quickRoles.map(([key, label]) => (
+          <button key={key} type="button"
+            aria-pressed={key ? selected.role.length === 1 && selected.role[0] === key : !selected.role.length}
+            onClick={() => { setOpen(''); change('role', key); }}
+            className="min-h-10 rounded-full border border-brand-border px-3 text-sm font-medium text-blue-700 hover:border-copper aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
+            {label}
+          </button>
+        ))}
+      </div>
       {children}
       <div id="people-filters" className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {main.map(trigger)}

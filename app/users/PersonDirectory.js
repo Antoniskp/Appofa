@@ -23,7 +23,7 @@ function ResearchTable({ profiles, showResidence }) {
         <caption className="sr-only">Πρόσωπα και ιδιότητες που ταιριάζουν στα φίλτρα</caption>
         <thead className="border-b border-brand-border bg-ivory text-xs text-gray-600">
           <tr>
-            <th scope="col" className="w-[43%] px-3 py-3 sm:w-[31%] sm:px-4">Πρόσωπο</th>
+            <th scope="col" className="w-1/2 px-3 py-3 sm:w-[36%] sm:px-4 lg:w-[31%]">Πρόσωπο</th>
             <th scope="col" className="px-3 py-3">Ιδιότητα / Φορέας</th>
             <th scope="col" className="hidden w-[22%] px-3 py-3 sm:table-cell">Περιοχή αρμοδιότητας</th>
             <th scope="col" className="hidden w-[18%] px-3 py-3 lg:table-cell">Θητεία</th>
@@ -34,12 +34,11 @@ function ResearchTable({ profiles, showResidence }) {
             const role = person.first;
             return (
               <tr key={person.id} className="hover:bg-ivory/70">
-                <th scope="row" className="px-3 py-3 font-semibold sm:px-4">
-                  <div className="flex items-center gap-3">
-                    <div className="hidden shrink-0 sm:block">
-                      <UserAvatar user={{ ...person, username: person.name, avatar: person.photo }} size="h-9 w-9" textSize="text-xs" expandable />
-                    </div>
-                    <Link href={person.href} prefetch={false} className="hover:text-blue-600 hover:underline">
+                <th scope="row" className="p-0 font-semibold">
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <UserAvatar user={{ ...person, username: person.name, avatar: person.photo }}
+                      size="h-[4.75rem] w-[4.75rem] sm:h-20 sm:w-20" textSize="text-xl" square expandable showZoomIcon={false} />
+                    <Link href={person.href} prefetch={false} className="min-w-0 py-1 hover:text-blue-600 hover:underline">
                       {person.name}
                       {person.username && <span className="block text-xs font-normal text-gray-500">@{person.username}</span>}
                       {showResidence && person.location && (
@@ -48,7 +47,7 @@ function ResearchTable({ profiles, showResidence }) {
                     </Link>
                   </div>
                 </th>
-                <td className="px-3 py-3">
+                <td className="px-3 py-1">
                   <div className="font-medium text-blue-800">{role?.title || role?.label || '—'}</div>
                   <div className="text-xs text-gray-600">{[role?.organization, role?.subject, ...person.parties].filter(Boolean).join(' · ')}</div>
                   {person.expertise.length > 0 && <div className="text-xs text-gray-600">{person.expertise.join(' · ')}</div>}
@@ -135,13 +134,16 @@ export default function PersonDirectory() {
           </div>
           <p className="mt-1 text-sm text-slate-600">{t('subtitle')}</p>
         </div>
-        <nav className="flex flex-wrap gap-4 text-sm font-medium text-blue-700">
-          <Link className="inline-flex items-center gap-1.5 hover:underline" href="/parliamentarians"><MapIcon className="h-5 w-5" />Εκλογικός χάρτης</Link>
-          <Link className="hover:underline" href="/candidates">Υποψήφιοι</Link>
-          <Link className="hover:underline" href="/creators">Δημιουργοί</Link>
-          <Link className="hover:underline" href="/worthy-citizens">{t('worthy_citizens_cta')}</Link>
-          {['admin', 'moderator'].includes(user?.role) && <Link className="hover:underline" href="/admin/persons/create">+ Νέο πρόσωπο</Link>}
-        </nav>
+        <details className="text-sm font-medium text-blue-700">
+          <summary className="cursor-pointer hover:underline">Σχετικές σελίδες</summary>
+          <nav aria-label="Σχετικές σελίδες" className="mt-2 flex flex-wrap items-center gap-4">
+            <Link className="inline-flex items-center gap-1.5 hover:underline" href="/parliamentarians"><MapIcon className="h-5 w-5" />Εκλογικός χάρτης</Link>
+            <Link className="hover:underline" href="/candidates">Υποψήφιοι</Link>
+            <Link className="hover:underline" href="/creators">Δημιουργοί</Link>
+            <Link className="hover:underline" href="/worthy-citizens">{t('worthy_citizens_cta')}</Link>
+          </nav>
+        </details>
+        {['admin', 'moderator'].includes(user?.role) && <Link className="text-sm text-blue-700 hover:underline" href="/admin/persons/create">+ Νέο πρόσωπο</Link>}
       </header>
       <DirectoryFilters params={params} data={directory} loading={loading} change={change} home={user?.homeLocation}>
         <div className="relative">

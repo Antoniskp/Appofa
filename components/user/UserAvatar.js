@@ -66,7 +66,7 @@ function DisplayBadgeOverlay({ slug, tier, size }) {
  *   textSize    - tailwind text size for initials (default: 'text-sm')
  *   expandable  - enable the large photo viewer on profile headers
  */
-export default function UserAvatar({ user, size = 'h-10 w-10', textSize = 'text-sm', showBadges = true, expandable = false }) {
+export default function UserAvatar({ user, size = 'h-10 w-10', textSize = 'text-sm', showBadges = true, expandable = false, square = false, showZoomIcon = true }) {
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function UserAvatar({ user, size = 'h-10 w-10', textSize = 'text-
   const hasPhoto = avatar && !avatarLoadError;
   const portrait = (
     <span
-      className={`${size} rounded-full border border-gray-200 flex items-center justify-center text-white ${textSize} font-semibold`}
+      className={`${size} ${square ? '' : 'rounded-full border border-gray-200'} overflow-hidden flex items-center justify-center text-white ${textSize} font-semibold`}
       style={{ backgroundColor: avatarColor || DEFAULT_AVATAR_COLOR }}
     >
       {hasPhoto ? (
@@ -89,7 +89,7 @@ export default function UserAvatar({ user, size = 'h-10 w-10', textSize = 'text-
           width={128}
           height={128}
           unoptimized={avatar.startsWith('/uploads/')}
-          className="h-full w-full rounded-full object-cover"
+          className="h-full w-full object-cover"
           onError={() => setAvatarLoadError(true)}
         />
       ) : (
@@ -101,7 +101,7 @@ export default function UserAvatar({ user, size = 'h-10 w-10', textSize = 'text-
   return (
     <div className="relative inline-flex flex-shrink-0">
       {expandable && hasPhoto ? (
-        <ExpandablePhoto src={avatar} name={username || 'U'} className="rounded-full">
+        <ExpandablePhoto src={avatar} name={username || 'U'} className={square ? '' : 'rounded-full'} showZoomIcon={showZoomIcon}>
           {portrait}
         </ExpandablePhoto>
       ) : portrait}

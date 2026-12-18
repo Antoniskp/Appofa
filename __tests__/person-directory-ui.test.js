@@ -15,6 +15,29 @@ jest.mock('@/lib/api', () => ({
 const { authAPI } = require('@/lib/api');
 const PersonDirectory = require('../app/users/PersonDirectory').default;
 
+test('role shortcuts replace the previous role and keep the search', async () => {
+  window.history.replaceState(null, '', '/users?search=test&role=actor&page=2');
+  authAPI.getDirectory.mockResolvedValue({ data: {} });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = () => act(async () => root.render(React.createElement(PersonDirectory)));
+  try {
+    await render();
+    const buttons = container.querySelectorAll('[aria-label="Επιλογή ιδιότητας"] button');
+    expect(buttons[4].getAttribute('aria-pressed')).toBe('true');
+    for (const [index, role] of [[1, 'minister'], [2, 'mayor'], [3, 'parliamentary'], [4, 'actor'], [5, 'journalist'], [0, '']]) {
+      await act(async () => buttons[index].click());
+      await render();
+      expect(window.location.search).toBe('?search=test' + (role ? '&role=' + role : ''));
+      expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
+    }
+  } finally {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', '/');
+    authAPI.getDirectory.mockClear();
+  }
+});
+
 test('a saved link selects the grouped role and discards the retired status filter', async () => {
   const oldRole = 'org-αναπληρωτρια υπουργος';
   window.history.replaceState(null, '', '/users?' + new URLSearchParams({ role: oldRole, status: 'current' }));

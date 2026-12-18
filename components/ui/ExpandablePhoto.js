@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { MagnifyingGlassPlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
-export default function ExpandablePhoto({ src, name, caption, className = '', children }) {
+export default function ExpandablePhoto({ src, name, caption, className = '', showZoomIcon = true, children }) {
   const t = useTranslations('common');
   const dialog = useRef(null);
   const [open, setOpen] = useState(false);
@@ -35,9 +35,11 @@ export default function ExpandablePhoto({ src, name, caption, className = '', ch
         className={`group/photo relative inline-flex shrink-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${className}`}
       >
         {children}
-        <span className="pointer-events-none absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded-full bg-slate-900/80 text-white ring-2 ring-white group-hover/photo:bg-blue-700 group-focus-visible/photo:bg-blue-700">
-          <MagnifyingGlassPlusIcon className="h-4 w-4" aria-hidden="true" />
-        </span>
+        {showZoomIcon && (
+          <span className="pointer-events-none absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded-full bg-slate-900/80 text-white ring-2 ring-white group-hover/photo:bg-blue-700 group-focus-visible/photo:bg-blue-700">
+            <MagnifyingGlassPlusIcon className="h-4 w-4" aria-hidden="true" />
+          </span>
+        )}
       </button>
 
       {open && createPortal(<dialog
