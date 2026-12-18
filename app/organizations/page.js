@@ -12,6 +12,7 @@ import {
   MapPinIcon,
   MegaphoneIcon,
   ShareIcon,
+  TrophyIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { CheckBadgeIcon } from '@heroicons/react/24/solid';
@@ -63,6 +64,11 @@ const TYPE_DETAILS = {
     icon: HomeModernIcon,
     badge: 'bg-cyan-100 text-cyan-700',
     accent: 'bg-cyan-50 text-cyan-600',
+  },
+  sports_club: {
+    icon: TrophyIcon,
+    badge: 'bg-orange-100 text-orange-800',
+    accent: 'bg-orange-50 text-orange-600',
   },
 };
 

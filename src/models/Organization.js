@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+const { types: organizationTypes } = require('../../config/organizationTypes.json');
 
 const Organization = sequelize.define('Organization', {
   id: {
@@ -21,7 +22,7 @@ const Organization = sequelize.define('Organization', {
     allowNull: true,
   },
   type: {
-    type: DataTypes.ENUM('company', 'organization', 'institution', 'school', 'university', 'party', 'block'),
+    type: DataTypes.ENUM(...organizationTypes),
     allowNull: false,
   },
   description: {

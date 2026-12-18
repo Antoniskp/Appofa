@@ -247,6 +247,7 @@ async function getPersons({
   position,
   search,
   claimStatus,
+  source,
   expertiseArea,
   locationId,
   domainId,
@@ -301,7 +302,13 @@ async function getPersons({
     }
   }
   if (claimStatus && claimStatus !== 'all') where.claimStatus = claimStatus;
-  if (search) Object.assign(where, buildNameSearchWhere(search));
+  if (['moderator', 'application', 'self'].includes(source)) where.source = source;
+  if (typeof search === 'string' && search.trim()) {
+    // Keep unusually long queries as a single phrase to bound the number of LIKE clauses.
+    const words = search.trim().split(/\s+/);
+    const terms = words.length > 12 ? [search.trim()] : words;
+    where[Op.and] = [...(where[Op.and] || []), ...terms.map(buildNameSearchWhere)];
+  }
   if (expertiseArea && typeof expertiseArea === 'string') {
     const isPostgres = dbConfig.getDialect() === 'postgres';
     const likeOp = isPostgres ? Op.iLike : Op.like;

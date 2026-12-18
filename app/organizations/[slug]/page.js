@@ -41,6 +41,12 @@ const directoryRoleLabels = categories.flatMap(([, group]) => Object.values(grou
 const ORG_SUGGESTION_TYPES = organizationContentConfig.suggestionTypes;
 const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
 const ROLE_TEMPLATES = {
+  sports_club: [
+    ['role_template_president', 'role_category_governance'],
+    ['role_template_head_coach', 'role_category_leadership'],
+    ['role_template_team_captain', 'role_category_leadership'],
+    ['role_template_treasurer', 'role_category_governance'],
+  ],
   party: [
     ['role_template_president', 'role_category_leadership'],
     ['role_template_secretary', 'role_category_governance'],

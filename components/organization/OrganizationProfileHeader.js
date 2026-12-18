@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   AcademicCapIcon, BuildingLibraryIcon, BuildingOffice2Icon, BriefcaseIcon, FlagIcon,
-  HomeModernIcon, MapPinIcon, PencilSquareIcon, UserPlusIcon, ChevronDownIcon, EllipsisHorizontalIcon,
+  HomeModernIcon, MapPinIcon, PencilSquareIcon, TrophyIcon, UserPlusIcon, ChevronDownIcon, EllipsisHorizontalIcon,
 } from '@heroicons/react/24/outline';
 import { CheckBadgeIcon } from '@heroicons/react/24/solid';
 import OrgAvatar from './OrgAvatar';
@@ -17,6 +17,7 @@ const typeIcons = {
   university: AcademicCapIcon,
   party: FlagIcon,
   block: HomeModernIcon,
+  sports_club: TrophyIcon,
 };
 
 const primaryLabels = {

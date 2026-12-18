@@ -101,6 +101,7 @@ describe('Person Profile Tests (POST /api/persons)', () => {
       const canonical = await User.create({
         claimStatus: 'unclaimed',
         firstNameEn: 'Canonical',
+        source: 'moderator',
         lastNameEn: 'Parliamentarian',
         position: 'parliamentary',
       });
@@ -121,6 +122,17 @@ describe('Person Profile Tests (POST /api/persons)', () => {
         position: 'mayor',
       });
       mayorId = mayor.id;
+    });
+
+    it('combines name terms, source and claim status before pagination', async () => {
+      const query = { search: 'Parliamentarian  Canon', source: 'moderator', claimStatus: 'unclaimed', limit: 1 };
+      const res = await request(app).get('/api/persons').query(query).expect(200);
+      expect(res.body.data.profiles.map(p => p.id)).toEqual([canonicalParliamentarianId]);
+      expect(res.body.data.pagination.totalItems).toBe(1);
+      for (const change of [{ source: 'self' }, { claimStatus: 'pending' }, { search: 'Legacy Parliamentarian' }]) {
+        const empty = await request(app).get('/api/persons').query({ ...query, ...change }).expect(200);
+        expect(empty.body.data.pagination.totalItems).toBe(0);
+      }
     });
 
     it('matches the current position field and existing Greek parliamentarian labels', async () => {
