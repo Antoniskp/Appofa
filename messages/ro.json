@@ -2244,6 +2244,7 @@
       "expenses": "Cheltuieli",
       "net": "Venituri minus cheltuieli",
       "asOf": "La {date}",
+      "missingDataHint": "O liniuță indică date lipsă.",
       "summaryHint": "Totalurile includ înregistrările de mai jos. O liniuță indică date lipsă.",
       "loading": "Se încarcă datele financiare…",
       "year": "An",

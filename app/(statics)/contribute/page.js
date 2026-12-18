@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import communityImage from '@/public/images/ai-community.png';
 import StaticPageLayout from '@/components/StaticPageLayout';
 import { getTranslations } from 'next-intl/server';
 
@@ -37,7 +38,7 @@ export default async function ContributePage() {
     <StaticPageLayout title={tStatic('contribute_title')} breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← {tStatic('pages')}</Link>}>
       <section className="overflow-hidden rounded-2xl bg-[#163f40] text-white">
         <Link href="/contribute/ai" className="block">
-          <Image unoptimized src="/images/ai-community.png" width={1200} height={630} alt={tStatic('ai_title')} className="h-auto w-full" />
+          <Image unoptimized src={communityImage} alt={tStatic('ai_title')} className="h-auto w-full" />
         </Link>
         <div className="p-6">
           <h2 className="text-2xl font-semibold">{tStatic('ai_title')}</h2>

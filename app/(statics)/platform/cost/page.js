@@ -4,7 +4,7 @@ import OrganizationFinances from '@/components/organization/OrganizationFinances
 import history from './history.json';
 
 const title = 'Οικονομικά και κόστος ανάπτυξης';
-const description = 'Οι δημόσιες οικονομικές εγγραφές της Απόφασης και μια εκτίμηση της αξίας της προσωπικής εργασίας στο Appofasi με βάση το ιστορικό του GitHub.';
+const description = 'Συγκεντρωτικά οικονομικά στοιχεία της Απόφασης και εκτίμηση της αξίας της προσωπικής εργασίας στο Appofasi με βάση το ιστορικό του GitHub.';
 const url = `${process.env.SITE_URL || 'https://appofasi.gr'}/platform/cost`;
 
 export const metadata = {
@@ -33,12 +33,12 @@ export default function CostPage() {
       <section className="space-y-4">
         <h2 id="finances" className={heading}>Οικονομική εικόνα</h2>
         <p>
-          Εδώ εμφανίζονται μόνο οι δημόσιες εγγραφές του οργανισμού{' '}
-          <Link className={link} href="/organizations/apofasi?tab=tab_finances">Απόφαση</Link>.
+          Τα σύνολα αφορούν όλες τις δημόσιες εγγραφές της Απόφασης.{' '}
+          <Link className={link} href="/organizations/apofasi?tab=tab_finances">Δείτε τις αναλυτικές εγγραφές</Link>.
           Η εκτίμηση της προσωπικής εργασίας που ακολουθεί δεν προστίθεται στα έξοδα.
         </p>
         <OrganizationFinances publicSlug="apofasi"
-          unavailable="Δεν ήταν δυνατή η φόρτωση των εγγραφών. Μπορείτε να τις αναζητήσετε στο προφίλ του οργανισμού." />
+          unavailable="Δεν ήταν δυνατή η φόρτωση των συνόλων." />
       </section>
 
       <section className="space-y-5 border-t border-brand-border pt-8">

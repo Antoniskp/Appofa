@@ -1,12 +1,13 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { pageMetadata, SITE_URL } from '@/lib/seo';
 import Guide from './Guide';
+import communityImage from '@/public/images/ai-community.png';
 
 export async function generateMetadata() {
   const t = await getTranslations('static_pages');
   const metadata = pageMetadata(t('ai_title'), t('ai_invite'), '/contribute/ai');
-  const image = `${SITE_URL}/images/ai-community.png`;
-  metadata.openGraph.images = [{ url: image, width: 1200, height: 630, alt: t('ai_title') }];
+  const image = new URL(communityImage.src, SITE_URL).href;
+  metadata.openGraph.images = [{ url: image, width: communityImage.width, height: communityImage.height, alt: t('ai_title') }];
   metadata.twitter.images = [image];
   return metadata;
 }

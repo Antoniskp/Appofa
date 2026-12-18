@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import communityImage from '@/public/images/ai-community.png';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   ClipboardDocumentIcon, ShareIcon, MapPinIcon, ChevronDownIcon, CheckIcon,
@@ -98,11 +99,11 @@ export default function Guide({ text, initialPlace, title, back, url }) {
       </div>
       <div className="overflow-hidden rounded-3xl border border-brand-border bg-white">
         <header className="grid items-center bg-[#f8e9d3] md:grid-cols-[57%_1fr]">
-          <Image unoptimized loading="eager" src="/images/ai-community.png" width={1200} height={630} alt="" className="h-auto w-full" />
+          <Image unoptimized loading="eager" src={communityImage} alt="" className="h-auto w-full" />
           <div className="p-5 md:p-7">
             <h1 className={locale === 'el' ? 'sr-only' : 'mb-3 text-2xl font-semibold leading-tight text-[#163f40]'}>{title}</h1>
             <p className="text-pretty text-sm leading-relaxed text-stone-800 sm:text-base">{text.intro}</p>
-            <a href="/images/ai-community.png" download="appofasi.png" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
+            <a href={communityImage.src} download="appofasi.png" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
               <ArrowDownTrayIcon className="h-5 w-5" />{text.save}
             </a>
           </div>

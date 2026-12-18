@@ -2244,6 +2244,7 @@
       "expenses": "Expenses",
       "net": "Income less expenses",
       "asOf": "As of {date}",
+      "missingDataHint": "A dash means information is missing.",
       "summaryHint": "Totals cover the entries shown below. A dash means information is missing.",
       "loading": "Loading finances…",
       "year": "Year",

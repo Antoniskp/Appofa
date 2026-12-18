@@ -63,25 +63,37 @@ describe('Finances tab', () => {
     container.remove();
   });
 
-  test('cost page requests anonymous data and only shows published records without controls', async () => {
+  test('cost page shows only anonymous published totals across years', async () => {
     const original = globalThis.fetch;
+    const expense = { ...funding, kind: 'expense', description: 'Hosting', amountCents: 60000 };
     const response = data => ({ ok: true, json: async () => ({ data }) });
     globalThis.fetch = jest.fn()
       .mockResolvedValueOnce(response({ organization }))
-      .mockResolvedValueOnce(response({ entries: [income, funding], canManage: true }));
+      .mockResolvedValueOnce(response({ entries: [
+        income, expense, { ...expense, id: 3, date: '2026-01-01', amountCents: 2932 },
+      ], canManage: true }));
     try {
       await act(async () => root.render(createElement(OrganizationFinances, { publicSlug: 'apofasi' })));
       const options = { credentials: 'omit', cache: 'no-store' };
       expect(globalThis.fetch.mock.calls).toEqual([
         ['/api/organizations/apofasi', options], ['/api/organizations/7/finances', options],
       ]);
-      expect(container.textContent).toContain('Grant');
+      expect([...container.querySelectorAll('dd strong')].map(el => el.textContent))
+        .toEqual(['—', '€629.32', '—', '—']);
+      expect(container.textContent).toContain('missingDataHint');
+      expect(container.textContent).not.toContain('Hosting');
       expect(container.textContent).not.toContain('No revenue');
-      expect(container.querySelector('button')).toBeNull();
-      expect(container.querySelector('select').textContent).not.toContain('2026');
+      expect(container.querySelector('ul, button, select')).toBeNull();
     } finally {
       globalThis.fetch = original;
     }
+  });
+
+  test('organization visitors still see detailed records and the year filter', async () => {
+    await render([funding], false);
+    expect(container.querySelector('li').textContent).toContain('Grant');
+    expect(container.querySelector('select').textContent).toContain('2025');
+    expect(container.textContent).toContain('summaryHint');
   });
 
   test('records zero income privately, confirms publication and deletion, and refreshes the ledger', async () => {

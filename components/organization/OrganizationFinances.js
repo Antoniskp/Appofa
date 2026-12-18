@@ -92,7 +92,7 @@ function EntryForm({ entry, organization, onClose }) {
   </form>;
 }
 
-function Summary({ entries, money, dateLabel }) {
+function Summary({ entries, money, dateLabel, hint = 'summaryHint' }) {
   const t = useTranslations('organizations.finance');
   const { income, stateFunding, expense, net, debt } = summarizeFinances(entries);
   const cards = [
@@ -111,7 +111,7 @@ function Summary({ entries, money, dateLabel }) {
         </dd>
       </div>)}
     </dl>
-    <p className="text-xs leading-relaxed text-stone-600">{t('summaryHint')}</p>
+    <p className="text-xs leading-relaxed text-stone-600">{t(hint)}</p>
   </div>;
 }
 
@@ -145,6 +145,9 @@ export default function OrganizationFinances({ organization, publicSlug, unavail
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const dateLabel = date => dates.format(new Date(date));
   const money = cents => cents == null ? '—' : currency.format(decimalEuros(cents));
+  if (publicSlug) {
+    return <Summary entries={entries} money={money} dateLabel={dateLabel} hint="missingDataHint" />;
+  }
   const visible = publicOnly ? entries.filter(entry => entry.published) : entries;
   const years = [...new Set(visible.map(entry => entry.date.slice(0, 4)))];
   const selectedYear = years.includes(year) ? year : '';
@@ -163,12 +166,12 @@ export default function OrganizationFinances({ organization, publicSlug, unavail
   }
 
   return <section ref={section} className="scroll-mt-24 space-y-4 text-sm">
-    {!publicSlug && <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">{t('title')}</h2>
       {canManage && !editing && !publicOnly && <button type="button" className="btn-primary" onClick={() => open({})}>
         <PlusIcon className="h-4 w-4" />{t('add')}
       </button>}
-    </div>}
+    </div>
     {editing ? <EntryForm entry={editing} organization={organization} onClose={close} /> : <>
       {entries.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
         <select aria-label={t('year')} value={selectedYear} onChange={event => setYear(event.target.value)}
