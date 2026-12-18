@@ -9,7 +9,7 @@ import {
   ClipboardDocumentIcon, ShareIcon, MapPinIcon, ChevronDownIcon, CheckIcon,
   UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon,
   BuildingLibraryIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, UserGroupIcon,
-  BookOpenIcon, FlagIcon, BugAntIcon, CodeBracketIcon, ArrowDownTrayIcon,
+  BookOpenIcon, FlagIcon, BugAntIcon, CodeBracketIcon,
 } from '@heroicons/react/24/outline';
 import ShareModal from '@/components/ui/ShareModal';
 
@@ -103,9 +103,6 @@ export default function Guide({ text, initialPlace, title, back, url }) {
           <div className="p-5 md:p-7">
             <h1 className={locale === 'el' ? 'sr-only' : 'mb-3 text-2xl font-semibold leading-tight text-[#163f40]'}>{title}</h1>
             <p className="text-pretty text-sm leading-relaxed text-stone-800 sm:text-base">{text.intro}</p>
-            <a href={communityImage.src} download="appofasi.png" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
-              <ArrowDownTrayIcon className="h-5 w-5" />{text.save}
-            </a>
           </div>
         </header>
         <section className="p-5 sm:p-9">
