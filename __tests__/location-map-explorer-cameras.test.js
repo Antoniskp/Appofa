@@ -46,6 +46,19 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+test('area selection fits Europe and uses the configured country zoom for Cyprus', async () => {
+  const bounds = { north: 71, south: 34, west: -25, east: 45 };
+  const childLocations = [
+    { id: 8, type: 'international', name: 'Europe', bounding_box: bounds, lat: 51, lng: 15 },
+    { id: 9, type: 'country', name: 'Cyprus', map_default_zoom: 8, lat: 35.05, lng: 33.25 },
+  ];
+  await act(async () => { root.render(React.createElement(Explorer, { location, childLocations, panel: 'areas' })); });
+  await act(async () => { button('Europe').click(); });
+  expect(mockMapProps.focusTarget).toEqual({ bounds });
+  await act(async () => { button('Cyprus').click(); });
+  expect(mockMapProps.focusTarget).toEqual({ lat: 35.05, lng: 33.25, zoom: 8 });
+});
+
 test('camera markers select cards and unmapped cameras keep their stream links', async () => {
   await act(async () => { render(); });
   expect(locationSectionAPI.getAllCameras).toHaveBeenCalledWith({ locationId: location.id });

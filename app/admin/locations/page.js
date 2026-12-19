@@ -29,10 +29,11 @@ const PARENT_TYPE_MAP = {
   prefecture: 'country',
   electoral_district: 'prefecture',
   municipality: 'prefecture',
-  international: null,
+  international: 'international',
 };
 
 const PARENT_HINT_MAP = {
+  international: 'Select a parent for a continent or leave empty for a world location.',
   country: 'Select the international region this country belongs to',
   prefecture: 'Select the country this prefecture belongs to',
   electoral_district: 'Select the prefecture this electoral district belongs to',
@@ -359,7 +360,6 @@ function LocationManagementContent() {
                 ))}
               </select>
             </div>
-            {filters.type !== 'international' && (
               <div className="mt-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                 <div className="w-full sm:max-w-md">
                   <LocationSelector
@@ -380,7 +380,6 @@ function LocationManagementContent() {
                   </button>
                 )}
               </div>
-            )}
           </div>
 
           <AdminTable
@@ -597,10 +596,9 @@ function LocationManagementContent() {
             </div>
           </div>
 
-          {formData.type !== 'international' && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Parent Location <span className="text-red-500">*</span>
+              Parent Location {formData.type !== 'international' && <span className="text-red-500">*</span>}
             </label>
             <LocationSelector
               value={formData.parent_id || null}
@@ -613,7 +611,6 @@ function LocationManagementContent() {
               {PARENT_HINT_MAP[formData.type]}
             </p>
           </div>
-          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">

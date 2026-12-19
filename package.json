@@ -18,6 +18,7 @@
     "deploy:publish:pr": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-and-deploy.ps1 -CreatePr",
     "deploy:publish:merge": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-and-deploy.ps1 -CreatePr -MergePr",
     "seed": "node src/scripts/populate-db.js",
+    "seed:europe": "node src/scripts/seed-europe.js",
     "seed:locations": "node src/scripts/seed-locations.js",
     "seed:government-positions": "node src/scripts/seed-government-positions.js",
     "seed:government-current-holders": "node src/scripts/seed-government-current-holders.js",

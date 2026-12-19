@@ -32,6 +32,8 @@ const seedLocations = async () => {
       console.log('✓ Greece (country) already exists');
     }
 
+    await require('./seed-europe')(Location);
+
     // Create all 13 prefectures (regions) of Greece
     const prefectures = [
       { name: 'Attica', name_local: 'Αττική', code: 'AT', lat: 38.0, lng: 23.7 },

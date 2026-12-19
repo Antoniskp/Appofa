@@ -190,8 +190,9 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
     } catch { if (request === addressRequest.current) setAddressState({ results: null, loading: false, error: true }); }
   };
   const showArea = child => {
-    const bounds = mapGeometryBounds(normalizeMapBoundary(child.boundary_geojson));
-    setFocusTarget(bounds ? { bounds } : hasMapPoint(child) ? { lat: Number(child.lat), lng: Number(child.lng), zoom: 13 } : null);
+    const bounds = mapGeometryBounds(normalizeMapBoundary(child.boundary_geojson)) || child.bounding_box;
+    const zoom = Number(child.map_default_zoom) || ({ international: 4, country: 6, prefecture: 10 }[child.type] ?? 13);
+    setFocusTarget(bounds ? { bounds } : hasMapPoint(child) ? { lat: Number(child.lat), lng: Number(child.lng), zoom } : null);
   };
   const hasMoved = viewport && JSON.stringify(viewport) !== searchedViewport;
   const total = data.key === queryKey ? data.total : 0;

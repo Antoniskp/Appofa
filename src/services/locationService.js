@@ -617,27 +617,16 @@ const getMunicipalityCenters = () => Location.findAll({
 const getLocation = async (id) => {
   try {
     const isNumericId = /^\d+$/.test(id);
+    // Municipality → district → country → continent → world.
+    const parentInclude = depth => ({
+      model: Location,
+      as: 'parent',
+      attributes: ['id', 'name', 'name_local', 'parent_id', 'type', 'slug', 'code'],
+      ...(depth > 1 ? { include: [parentInclude(depth - 1)] } : {}),
+    });
     const findOptions = {
       include: [
-        {
-          model: Location,
-          as: 'parent',
-          attributes: ['id', 'name', 'name_local', 'parent_id', 'type', 'slug'],
-          include: [
-            {
-              model: Location,
-              as: 'parent',
-              attributes: ['id', 'name', 'name_local', 'parent_id', 'type', 'slug'],
-              include: [
-                {
-                  model: Location,
-                  as: 'parent',
-                  attributes: ['id', 'name', 'name_local', 'parent_id', 'type', 'slug']
-                }
-              ]
-            }
-          ]
-        },
+        parentInclude(4),
         {
           model: Location,
           as: 'children',

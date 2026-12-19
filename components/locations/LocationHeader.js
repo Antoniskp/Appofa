@@ -13,6 +13,9 @@ export default function LocationHeader({ location, imageError, setImageError, ca
   const tCreators = useTranslations('tiktokCreators');
   const [shareState, setShareState] = useState('');
   const name = location.name_local || location.name;
+  const isCyprusDistrict = location.type === 'prefecture' &&
+    (location.parent?.slug === 'cyprus' || location.parent?.code === 'CY' || location.code?.startsWith('CY-'));
+  const typeLabel = isCyprusDistrict ? 'Επαρχία' : location.slug === 'europe' ? 'Ήπειρος' : TYPE_LABELS[location.type];
   const population = location.population_override ?? location.population;
   const preliminaryGreekCensus = location.type === 'country' && (location.code === 'GR' || location.slug === 'greece') && Number(population) === 10432481;
   const image = location.imageUrl
@@ -51,7 +54,7 @@ export default function LocationHeader({ location, imageError, setImageError, ca
             <h1 className="text-2xl sm:text-4xl font-bold text-gray-950 break-words">{name}</h1>
             {canManageLocations() && <button type="button" onClick={onEdit} aria-label="Επεξεργασία τοποθεσίας" className="p-2 text-gray-500 hover:text-gray-900"><PencilIcon className="h-4 w-4" /></button>}
           </div>
-          <p className="mt-2 text-sm text-gray-500">{TYPE_LABELS[location.type] || 'Περιοχή'}{population != null && ' · ' + new Intl.NumberFormat('el-GR').format(population) + ' κάτοικοι'}</p>
+          <p className="mt-2 text-sm text-gray-500">{typeLabel || 'Περιοχή'}{population != null && ' · ' + new Intl.NumberFormat('el-GR').format(population) + ' κάτοικοι'}</p>
           {population != null && <p className="mt-1 text-xs text-gray-600">
             {preliminaryGreekCensus ? (
               <a className="underline" href="https://www.statistics.gr/documents/20181/17938086/APOTELESMATA_APOGRAFI_PLITHISMOU_IG.pdf/e557d7d8-e49b-f84f-ec98-192cb963e34e">ΕΛΣΤΑΤ · Απογραφή 2021 (προσωρινά στοιχεία)</a>
