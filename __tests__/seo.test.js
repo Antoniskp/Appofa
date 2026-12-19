@@ -24,6 +24,15 @@ jest.mock('next-intl/server', () => ({ getTranslations: async () => (key) => key
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; });
 
+test('only the homepage replaces the default news preview with the square Appofasi logo', () => {
+  const home = pageMetadata('Appofasi', 'Home', '/');
+  const url = `${SITE_URL}/images/branding/appofa-app-icon.png`;
+  expect(home.openGraph.images).toEqual([{ url, width: 1024, height: 1024, alt: 'Appofasi' }]);
+  expect(home.twitter).toMatchObject({ card: 'summary', images: [url] });
+  expect(pageMetadata('News', 'Latest news', '/news').openGraph.images[0].url)
+    .toBe(`${SITE_URL}/images/branding/news default.png`);
+});
+
 test('page metadata and crawler discovery use the same origin', () => {
   const metadata = pageMetadata('News', 'Latest news', '/news');
   expect(metadata.alternates).toEqual({ canonical: `${SITE_URL}/news` });

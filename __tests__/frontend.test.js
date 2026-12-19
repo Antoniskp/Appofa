@@ -482,6 +482,20 @@ describe('Frontend smoke tests', () => {
     await act(async () => root.unmount());
   });
 
+  test.each(['', 'Κόσμος'])('requests fresh news and counts for category "%s"', async category => {
+    const { getNewsFeed } = require('../app/news/(feed)/news-feed');
+    global.fetch.mockClear();
+    await getNewsFeed({ category, page: 1 });
+
+    const requests = global.fetch.mock.calls;
+    expect(requests.map(([url]) => url.pathname)).toEqual(['/api/articles', '/api/articles/category-counts']);
+    expect(requests[0][0].searchParams.get('category')).toBe(category || null);
+    for (const [, options] of requests) {
+      expect(options.cache).toBe('no-store');
+      expect(options.next?.revalidate).toBeUndefined();
+    }
+  });
+
   test('shows popular news categories as pills, offers the rest under More, and submits a tag search', async () => {
     useAuth.mockReturnValue(buildAuthState());
     const NewsPage = require('../app/news/(feed)/page').default;

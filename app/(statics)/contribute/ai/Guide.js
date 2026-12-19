@@ -50,6 +50,19 @@ function Prompt({ text, task, place, rules = text.rules }) {
   );
 }
 
+function PublishingPrompt({ id, icon: Icon, text, title, notice, task, rules }) {
+  return (
+    <section id={id} className="mb-5 scroll-mt-24 rounded-2xl border border-brand-border bg-white p-5 sm:p-7">
+      <h2 className="mb-2 flex items-center gap-3 text-xl font-semibold sm:text-2xl">
+        <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-copper" />
+        {title}
+      </h2>
+      <p className="mb-3 text-sm font-medium text-[#164946]">{notice}</p>
+      <Prompt text={text} task={task} rules={rules.join('\n\n')} />
+    </section>
+  );
+}
+
 function TaskList({ tasks, symbols, text, place, rules }) {
   return (
     <div className="divide-y divide-stone-200 rounded-2xl border border-brand-border bg-white">
@@ -135,6 +148,10 @@ export default function Guide({ text, initialPlace, title, back, url }) {
         </section>
       </div>
       <p className="my-5 border-l-4 border-copper pl-4 text-sm leading-relaxed text-stone-700">{text.safety}</p>
+      <PublishingPrompt id="daily-news" icon={NewspaperIcon} text={text} title={text.dailyTitle}
+        notice={text.dailyNotice} task={text.dailyTask} rules={text.dailyRules} />
+      <PublishingPrompt id="parliament-update" icon={BuildingLibraryIcon} text={text} title={text.parliamentTitle}
+        notice={text.parliamentNotice} task={text.parliamentTask} rules={text.parliamentRules} />
       <a href="#app" className="text-sm font-semibold text-blue-700 hover:underline">{text.appTitle} · GitHub ↓</a>
       <h2 className="mb-4 mt-9 text-2xl font-semibold">{text.more}</h2>
       <TaskList tasks={tasks} symbols={icons} text={text} place={place} />

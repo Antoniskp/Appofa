@@ -42,11 +42,11 @@ export async function getNewsFeed({ category, search, tag, locationId, page }) {
     tag: tag || undefined,
     locationId,
   });
-  const options = search || tag || locationId ? { cache: 'no-store' } : { next: { revalidate: 60 } };
+  const options = { cache: 'no-store' };
   const [response, locationResponse, countsResponse] = await Promise.all([
     fetchPublicMetadata(path, options),
     locationId && fetchPublicMetadata(`/api/locations/${locationId}`),
-    fetchPublicMetadata('/api/articles/category-counts?type=news&status=published', { next: { revalidate: 60 } }),
+    fetchPublicMetadata('/api/articles/category-counts?type=news&status=published', options),
   ]);
   const data = response?.data ?? null;
   if (data && page > Math.max(1, data.pagination.totalPages)) notFound();

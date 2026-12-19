@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, MouseEvent */
 
 const React = require('react');
 const { act } = require('react');
@@ -104,6 +105,30 @@ describe('Location phase-2 UI', () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  test('municipal representatives show photos, then avatars or initials', async () => {
+    const user = { id: 9, firstNameNative: 'Μαρία', lastNameNative: 'Παπαδοπούλου',
+      photo: '/uploads/mayor.jpg', avatar: '/uploads/avatar.jpg' };
+    locationRoleAPI.getRoles.mockResolvedValue({
+      success: true,
+      roles: [
+        { key: 'mayor', assignment: { userId: 9, user } },
+        { key: 'municipal_council', repeatable: true, assignments: [
+          { userId: 10, user: { id: 10, username: 'alex' } },
+        ] },
+      ],
+    });
+    const { container, root } = await renderComponent(LocationRoles, { locationId: 1, municipalText: key => key });
+    const portrait = () => container.querySelector('img');
+    expect(portrait().getAttribute('src')).toBe(user.photo);
+    expect(container.querySelector('details li [aria-hidden]').textContent).toBe('A');
+    await act(async () => portrait().dispatchEvent(new Event('error')));
+    expect(portrait().getAttribute('src')).toBe(user.avatar);
+    await act(async () => portrait().dispatchEvent(new Event('error')));
+    expect(portrait()).toBeNull();
+    expect(container.querySelector('li [aria-hidden]').textContent).toBe('ΜΠ');
+    await act(async () => root.unmount());
   });
 
   test('location roles show actionable empty state when no assignments exist', async () => {
