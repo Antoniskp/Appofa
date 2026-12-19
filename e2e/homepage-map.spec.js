@@ -2,6 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { homeMap, nav, politicalWidget, profile } = require('../messages/en.json');
 const { submitPasswordLogin } = require('./helpers/password-auth');
+const { countMapPoints } = require('./helpers/map');
 
 async function selectMapLayer(section, layer, labels = homeMap) {
   const picker = section.getByRole('combobox', { name: labels.layers, exact: true });
@@ -270,11 +271,10 @@ test('homepage local map searches areas and shows public issue, vote and camera 
     .getByRole('button', { name: /Attica, Issues \(\d+\)/i })).toBeVisible();
   await areas.getByRole('button', { name: /Attica/ }).click();
   await expect(section.getByRole('heading', { name: 'Broken light on Oak Street', exact: true })).toBeVisible();
-  // A small screen can group even two nearby pins at the initial area zoom.
-  const cluster = section.getByRole('button', { name: /^\d+ locations$/ }).first();
-  if (await cluster.isVisible()) await cluster.click();
-  // Reporting journeys may already have added public issues to this shared area.
-  await expect.poll(() => section.locator('.map-issue-marker').count()).toBeGreaterThanOrEqual(2);
+  await expect(section.getByRole('heading', { name: 'Rubbish beside the square', exact: true })).toBeVisible();
+  // Earlier reporting journeys can add pins close enough to stay grouped even after zooming.
+  const issues = await section.locator('[data-home-map-item]').count();
+  await expect.poll(() => countMapPoints(section)).toBe(issues);
   const search = section.getByRole('searchbox', { name: 'Search a municipality or area' });
   const mapOffset = () => section.locator('.leaflet-container').evaluate(map =>
     map.getBoundingClientRect().top - map.closest('.home-map').getBoundingClientRect().top);

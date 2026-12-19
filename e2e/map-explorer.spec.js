@@ -1,5 +1,6 @@
 /* global window, document */
 const { test, expect } = require('@playwright/test');
+const { countMapPoints } = require('./helpers/map');
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
@@ -173,8 +174,13 @@ test('map explorer shows local cameras alongside issues and links camera pins to
   await page.goto('/locations/attica');
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   const map = explorer.getByRole('region', { name: 'Map of Attica' });
-  await expect(map.locator('.map-camera-marker')).toHaveCount(2);
-  await expect.poll(() => map.locator('.map-issue-marker').count()).toBeGreaterThanOrEqual(3);
+  await expect(map.locator('.leaflet-marker-icon[title="Harbour camera"] .map-camera-marker')).toBeVisible();
+  for (const name of ['Broken light on Oak Street', 'Rubbish beside the square', 'Pothole repaired on Pine Street']) {
+    await expect(explorer.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  const issues = await explorer.locator('[data-map-result]').count();
+  // The Attica fixture has one child municipality and two cameras.
+  await expect.poll(() => countMapPoints(map)).toBe(issues + 1 + 2);
   await explorer.getByRole('tab', { name: 'Cameras 2', exact: true }).click();
   const panel = explorer.getByRole('tabpanel', { name: 'Cameras' });
   await expect(panel.getByRole('heading', { name: 'Harbour camera' })).toBeVisible();
@@ -196,7 +202,13 @@ test('map explorer shows local cameras alongside issues and links camera pins to
   const viewport = await pane.getAttribute('style');
   await explorer.getByLabel('Issue category', { exact: true }).selectOption('trash');
   await expect(map.locator('.map-issue-marker')).toHaveCount(1);
-  await expect(map.locator('.map-camera-marker')).toHaveCount(2);
+  // The source-location camera shares the municipality's exact coordinates.
+  await expect(map.locator('.map-camera-marker')).toHaveCount(1);
+  await map.getByRole('button', { name: '2 locations', exact: true }).click();
+  const popup = map.locator('.leaflet-popup');
+  await expect(popup.getByRole('button', { name: 'Test Municipality' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Town square camera' }).click();
+  await expect(panel.getByRole('button', { name: /Town square camera/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await pane.getAttribute('style')).toBe(viewport);
   await explorer.getByRole('searchbox').fill('harbour');
   await expect(map.locator('.map-camera-marker')).toHaveCount(1);
