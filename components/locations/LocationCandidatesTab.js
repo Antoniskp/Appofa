@@ -15,7 +15,7 @@ export const POSITION_TYPE_LABELS = {
   other: 'Other position',
 };
 
-function getDisplayName(user, fallback = 'Candidate') {
+export function getDisplayName(user, fallback = 'Candidate') {
   if (!user) return fallback;
   return [user.firstNameNative, user.lastNameNative].filter(Boolean).join(' ').trim()
     || [user.firstNameEn, user.lastNameEn].filter(Boolean).join(' ').trim()
@@ -24,7 +24,7 @@ function getDisplayName(user, fallback = 'Candidate') {
     || fallback;
 }
 
-function getProfileHref(user) {
+export function getProfileHref(user) {
   if (!user) return '#';
   if (user.slug) return `/persons/${user.slug}`;
   if (user.username) return `/users/${user.username}`;

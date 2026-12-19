@@ -1,5 +1,5 @@
-const { Op, fn, json, where: sqlWhere } = require('sequelize');
-const { Location, Suggestion } = require('../models');
+const { Op, fn, json, col, literal, where: sqlWhere } = require('sequelize');
+const { Location, Suggestion, Solution, Organization } = require('../models');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
 const { canRespondForMunicipality } = require('../services/municipalResponsePermissions');
 
@@ -8,12 +8,43 @@ const PAGE_SIZE = 8;
 const openStatuses = ['open', 'under_review'];
 const problems = ['problem', 'problem_request'];
 
+async function publicOverview(ids) {
+  const scope = { locationId: ids, visibility: 'public', organizationId: null };
+  const recent = [['updatedAt', 'DESC'], ['id', 'DESC']];
+  // Rank across the whole municipality, independently of the paginated activity feed.
+  const support = literal(`(SELECT COUNT(*) FROM "SuggestionVotes" v
+    WHERE v."targetType" = 'suggestion' AND v."targetId" = "Suggestion"."id" AND v."value" = 1)`);
+  const [issues, solutions, projects, organizations] = await Promise.all([
+    Suggestion.findAll({
+      where: { ...scope, type: problems, status: openStatuses, [Op.and]: sqlWhere(support, Op.gt, 0) },
+      attributes: ['id', 'title', [support, 'support']],
+      order: [[support, 'DESC'], ...recent], limit: 3,
+    }),
+    Solution.findAll({
+      attributes: ['id', 'suggestionId', [fn('substr', col('Solution.body'), 1, 150), 'excerpt']],
+      // Other suggestion types use the same table for comments and replies.
+      include: [{ model: Suggestion, as: 'suggestion', attributes: ['title'], required: true, where: { ...scope, type: 'problem' } }],
+      order: [['createdAt', 'DESC'], ['id', 'DESC']], limit: 3,
+    }),
+    Suggestion.findAll({
+      where: { ...scope, progress: { stage: { [Op.in]: ['delivery', 'completed'] } } },
+      attributes: ['id', 'title', 'updatedAt', [json('progress.stage'), 'stage']],
+      order: recent, limit: 3,
+    }),
+    Organization.findAll({
+      where: { locationId: ids, isPublic: true }, attributes: ['name', 'slug'],
+      order: [['name', 'ASC'], ['id', 'ASC']], limit: 6,
+    }),
+  ]);
+  return { issues, solutions, projects, organizations };
+}
+
 exports.list = async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   const { view, area, category, olderThan, page } = req.query;
   const locationId = Number(req.params.locationId);
   if (!Number.isSafeInteger(locationId) || locationId < 1
-      || (view && !['issues', 'proposals', 'needs-response'].includes(view))
+      || (view && !['issues', 'proposals', 'needs-response', 'overview'].includes(view))
       || (area && (!/^\d+$/.test(area) || typeof area !== 'string'))
       || (category && (typeof category !== 'string' || category.length > 40))
       || (olderThan && !['7', '30', '90'].includes(olderThan))) {
@@ -22,6 +53,10 @@ exports.list = async (req, res) => {
   try {
     const municipality = await Location.findOne({ where: { id: locationId, type: 'municipality' }, attributes: ['id'] });
     if (!municipality) return res.status(404).json({ success: false, message: 'Municipality not found.' });
+    if (view === 'overview') {
+      const ids = await getDescendantLocationIds(locationId, true);
+      return res.json({ success: true, data: await publicOverview(ids) });
+    }
     const canRespond = await canRespondForMunicipality(req.user, locationId);
     const needsResponse = view === 'needs-response';
     if (needsResponse && !canRespond) return res.status(403).json({ success: false, message: 'Access denied.' });

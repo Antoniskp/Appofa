@@ -17,8 +17,8 @@ const sharp = require('sharp');
 require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
 const app = require('../src/index');
 const {
-  sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption,
-  Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, CivicQuestion, Article, MediaAsset,
+  sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, CandidateRegistration,
+  Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, Solution, SuggestionVote, CivicQuestion, Article, MediaAsset,
 } = require('../src/models');
 
 async function start() {
@@ -60,6 +60,10 @@ async function start() {
     lat: 37.98, lng: 23.73, boundary_geojson: { type: 'Polygon', coordinates: [[[23.70, 37.96], [23.76, 37.96], [23.76, 38.00], [23.70, 38.00], [23.70, 37.96]]] } });
   const mayor = await User.create({ username: 'e2e-mayor', email: 'mayor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
   await LocationRole.create({ locationId: town.id, userId: mayor.id, roleKey: 'mayor' });
+  const member = await User.create({ username: 'test-councillor', email: 'council@example.test', password: 'TestPassword123!', profileVisibility: 'public' });
+  await LocationRole.create({ locationId: town.id, userId: member.id, roleKey: 'municipal_council' });
+  await LocationRole.create({ locationId: town.id, userId: author.id, roleKey: 'municipal_council', isActive: false });
+  await CandidateRegistration.create({ locationId: town.id, userId: member.id, positionType: 'mayor', status: 'approved', electionCycle: '2030' });
   await LocationSection.bulkCreate([
     { type: 'contacts', content: { phones: [{ label: 'Town Hall', value: '+302100000000' }], emails: [] } },
     { type: 'announcements', content: { items: [{ title: 'Town hall hours this week', body: 'Town hall opens at 9 am.', priority: 2 }] } },
@@ -77,11 +81,14 @@ async function start() {
     { label: 'Harbour camera', url: 'https://camera.example/harbour', lat: 37.991, lng: 23.751 },
     { label: 'Town square camera', url: 'https://camera.example/square', isWorking: false },
   ] } });
-  await Suggestion.bulkCreate([
+  const [light] = await Suggestion.bulkCreate([
     { title: 'Broken light on Oak Street', body: 'The street light near the park is not working after sunset.', mapLat: 37.985, mapLng: 23.724, mapIssueType: 'broken_lighting', status: 'open' },
     { title: 'Rubbish beside the square', body: 'Waste has accumulated beside the neighbourhood square.', mapLat: 37.976, mapLng: 23.740, mapIssueType: 'trash', status: 'under_review' },
-    { title: 'Pothole repaired on Pine Street', body: 'The road surface has been repaired and inspected.', mapLat: 37.982, mapLng: 23.746, mapIssueType: 'pothole', status: 'implemented' },
+    { title: 'Pothole repaired on Pine Street', body: 'The road surface has been repaired and inspected.', mapLat: 37.982, mapLng: 23.746, mapIssueType: 'pothole', status: 'implemented', progress: { stage: 'completed' } },
   ].map(issue => ({ ...issue, authorId: author.id, locationId: town.id, type: 'problem', visibility: 'public' })));
+  await Solution.create({ authorId: author.id, suggestionId: light.id, body: 'Replace the faulty lamp' });
+  await SuggestionVote.create({ userId: author.id, targetType: 'suggestion', targetId: light.id, value: 1 });
+  await policyOrg.update({ locationId: town.id });
   const poll = await Poll.create({ id: 1, title: 'Improve our local park', creatorId: author.id, locationId: town.id,
     deadline: new Date(Date.now() + 86400000), voteRestriction: 'anyone', visibility: 'public', status: 'active' });
   await PollOption.bulkCreate([{ id: 1, pollId: poll.id, text: 'More trees', order: 0 }, { id: 2, pollId: poll.id, text: 'More benches', order: 1 }]);

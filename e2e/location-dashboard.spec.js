@@ -26,6 +26,15 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await page.goto('/locations/test-municipality');
   const dashboard = page.getByRole('region', { name: 'What’s happening now' });
   const activity = page.getByRole('region', { name: 'Issues and proposals' });
+  const overview = page.getByRole('region', { name: 'Municipal overview' });
+  await expect(overview.getByText('1 upvote')).toBeVisible();
+  await expect(overview.getByRole('link', { name: 'e2e-mayor' })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /test-councillor.*2030/ })).toBeVisible();
+  await overview.getByText('Municipal council (1)').click();
+  await expect(overview.getByText('Municipal councillor', { exact: true })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /Replace the faulty lamp/ })).toHaveAttribute('href', /\/suggestions\/\d+#solution-\d+$/);
+  await expect(overview.getByRole('link', { name: /Pothole repaired/ })).toHaveAttribute('href', /#proposal-progress$/);
+  await expect(overview.getByRole('link', { name: 'Civic Policy Lab' })).toHaveAttribute('href', '/organizations/civic-policy-lab');
   await expect(dashboard.getByText('Neighbourhood gathering')).toBeVisible();
   await expect(dashboard.getByRole('link', { name: 'Town hall hours this week' })).toBeVisible();
   await expect(dashboard.getByRole('link', { name: 'Improve our local park' }).locator('..').locator('time')).toBeVisible();

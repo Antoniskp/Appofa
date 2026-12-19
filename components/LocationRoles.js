@@ -18,6 +18,7 @@ function getAssignmentsLabel(count) {
  */
 export default function LocationRoles({
   locationId,
+  municipalText,
   compact = false,
   showEmptyState = false,
   canManageLocations = false,
@@ -46,6 +47,37 @@ export default function LocationRoles({
   }, [locationId]);
 
   if (loading) return null;
+
+  if (municipalText) {
+    const members = roles.flatMap(role => (role.repeatable ? role.assignments : [role.assignment])
+      .filter(item => item?.user && item.isActive !== false)
+      .map(item => ({ key: role.key, user: item.user })));
+    const renderMember = ({ key, user }) => (
+      <li key={`${key}-${user.id}`} className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+        <span className="block text-slate-600">{municipalText(key)}</span>
+        <Link href={user.slug ? `/persons/${user.slug}` : `/users/${user.username || user.id}`}
+          className="font-semibold text-blue-800 hover:underline [overflow-wrap:anywhere]">
+          {[user.firstNameNative, user.lastNameNative].filter(Boolean).join(' ') || user.username}
+        </Link>
+      </li>
+    );
+    const grid = 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3';
+    const officers = members.filter(member => member.key !== 'municipal_council');
+    const council = members.filter(member => member.key === 'municipal_council');
+    return (
+      <div>
+        {officers.length > 0 && <ul className={grid}>{officers.map(renderMember)}</ul>}
+        {council.length > 0 && (
+          <details>
+            <summary className="cursor-pointer py-3 text-sm font-semibold text-blue-800">{municipalText('council')} ({council.length})</summary>
+            <ul className={grid}>{council.map(renderMember)}</ul>
+          </details>
+        )}
+        {!members.length && <p className="text-sm text-slate-600">{municipalText('noRepresentatives')}</p>}
+        {canManageLocations && onEdit && <button type="button" className="min-h-11 text-sm font-semibold text-blue-700" onClick={onEdit}>{municipalText('editRepresentatives')}</button>}
+      </div>
+    );
+  }
 
   const flattenedRoles = roles.flatMap((role) => {
     if (role.repeatable) {

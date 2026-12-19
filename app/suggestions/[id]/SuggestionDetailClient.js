@@ -161,7 +161,7 @@ function VoteButtons({ upvotes, downvotes, myVote, onVote, disabled, type }) {
 
 function SolutionCard({ solution, user, onVote, votingId }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
+    <div id={`solution-${solution.id}`} className="scroll-mt-24 bg-white rounded-xl border border-gray-200 p-4 target:ring-2 target:ring-blue-500">
       <p className="text-sm text-gray-800 whitespace-pre-wrap">{solution.body}</p>
       <div className="flex flex-wrap items-center justify-between mt-3 gap-3">
         <div className="flex items-center gap-3 text-xs text-gray-500">

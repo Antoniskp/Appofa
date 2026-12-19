@@ -15,6 +15,7 @@ import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
+import MunicipalOverview from '@/components/locations/MunicipalOverview';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
 import LocationTabs from '@/components/locations/LocationTabs';
@@ -716,6 +717,8 @@ export default function LocationDetailPage() {
     ? mergedBodySections.filter(section => !['official_links', 'contacts', 'announcements'].includes(section.type))
     : mergedBodySections;
   const pageNavItems = isMunicipality ? [
+    { href: '#municipal-overview', label: tMunicipality('overview') },
+    { href: '#location-roles', label: tMunicipality('representatives') },
     ...(showMainLocationMap && municipalMapOpen ? [{ href: '#location-map', label: tMunicipality('showMap') }] : []),
     { href: '#location-issues', label: tMunicipality('activity') },
     { href: '#location-content', label: tMunicipality('participation') },
@@ -734,7 +737,8 @@ export default function LocationDetailPage() {
       <RoleHeading className={isMunicipality ? 'text-base font-semibold text-slate-900' : 'text-lg font-semibold text-gray-900'}>
         {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
       </RoleHeading>
-      <LocationRoles locationId={location.id} showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
+      <LocationRoles key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
+        showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
     </div>
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
@@ -827,6 +831,13 @@ export default function LocationDetailPage() {
               sections={sections}
               loading={secondaryLoading}
             />
+
+            {isMunicipality && (
+              <MunicipalOverview key={`overview-${location.id}`} location={location} refreshKey={mapRefreshKey}
+                candidates={candidates} loadingCandidates={secondaryLoading}>
+                {roleSection}
+              </MunicipalOverview>
+            )}
 
             {/* One explorer for local activity and the area's hierarchy. */}
             {showMainLocationMap && (
@@ -970,7 +981,6 @@ export default function LocationDetailPage() {
                 {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
                   ? <LocationSections sections={municipalContacts} compact />
                   : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
-                {roleSection}
               </section>
             )}
             {isMunicipality && announcements.length > 0 && (

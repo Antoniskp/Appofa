@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const { sequelize, Location, LocationRole, User, UserLocationRole, Suggestion } = require('../src/models');
+const { sequelize, Location, LocationRole, User, UserLocationRole, Suggestion, SuggestionVote, Solution, Organization } = require('../src/models');
 const activityController = require('../src/controllers/municipalActivityController');
 const suggestionController = require('../src/controllers/suggestionController');
 const progressController = require('../src/controllers/proposalProgressController');
@@ -47,6 +47,28 @@ beforeAll(async () => {
 });
 
 afterAll(() => sequelize.close());
+
+test('overview ranks public issues by positive votes and scopes solutions, projects and organizations', async () => {
+  const authorId = users.resident.id;
+  for (const item of [hidden, outside, waiting, answered]) {
+    await SuggestionVote.create({ targetType: 'suggestion', targetId: item.id, userId: authorId, value: 1 });
+    await Solution.create({ suggestionId: item.id, body: 'Repair ' + item.title, authorId });
+  }
+  await SuggestionVote.create({ targetType: 'suggestion', targetId: waiting.id, userId: users.staff.id, value: 1 });
+  for (const [slug, locationId, isPublic] of [['club', neighborhood.id, true], ['private', town.id, false], ['outside', otherTown.id, true]]) {
+    await Organization.create({ slug, name: slug, locationId, isPublic, type: 'organization', createdByUserId: authorId });
+  }
+  const idea = await Suggestion.findOne({ where: { type: 'idea' } });
+  await Solution.create({ suggestionId: idea.id, body: 'Just a comment', authorId });
+  const project = await Suggestion.findOne({ where: { status: 'implemented' } });
+  await project.update({ progress: { stage: 'completed', history: ['internal'] } });
+  const { body: { data } } = await request(app).get(pathFor('overview')).expect(200);
+  expect(data.issues.map(issue => [issue.id, Number(issue.support)])).toEqual([[waiting.id, 2], [answered.id, 1]]);
+  expect(data.solutions.map(solution => solution.excerpt)).toEqual(['Repair Already answered', 'Repair Waiting for reply']);
+  expect(data.projects).toEqual([expect.objectContaining({ id: project.id, stage: 'completed' })]);
+  expect(data.organizations).toEqual([{ name: 'club', slug: 'club' }]);
+  expect(JSON.stringify(data)).not.toMatch(/authorId|history|userId/);
+});
 
 test('public activity includes the location tree, protects the author, and shows response links only where a response exists', async () => {
   const result = await request(app).get(pathFor('issues')).expect(200);

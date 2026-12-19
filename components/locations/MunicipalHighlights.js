@@ -12,17 +12,18 @@ export default function MunicipalHighlights({ location, sections, polls, news, a
   const [notice] = currentLocationAnnouncements(sections.flatMap(section =>
     section.isPublished && section.type === 'announcements' ? section.content?.items || [] : []
   ), now);
-  const vote = polls
-    .filter(poll => ['active', 'open'].includes(poll.status) && poll.deadline && Date.parse(poll.deadline) > now)
-    .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))[0];
-  const event = agenda.entries.find(entry => entry.status !== 'cancelled');
+  const votes = polls
+    .filter(poll => ['active', 'open'].includes(poll.status) && (!poll.deadline || Date.parse(poll.deadline) > now))
+    .sort((a, b) => (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity))
+    .slice(0, 3);
+  const events = agenda.entries.filter(entry => entry.status !== 'cancelled').slice(0, 3);
   const story = news[0];
   const rows = [
     notice && { kind: 'notice', title: notice.title, href: '#location-announcements', at: notice.startsAt },
-    vote && { kind: 'closingVote', title: vote.title, href: `/polls/${idSlug(vote.id, vote.title)}`, at: vote.deadline, timed: true },
-    event && { kind: 'upcomingEvent', title: event.title, href: event.href, at: event.start, timed: !event.allDay },
+    ...votes.map(vote => ({ kind: 'activeVote', title: vote.title, href: `/polls/${idSlug(vote.id, vote.title)}`, at: vote.deadline, timed: true })),
+    ...events.map(event => ({ kind: 'upcomingEvent', title: event.title, href: event.href, at: event.start, timed: !event.allDay })),
     story && { kind: 'localNews', title: story.title, href: `/news/${idSlug(story.id, story.title)}`, at: story.createdAt },
-  ].filter(Boolean).slice(0, 3);
+  ].filter(Boolean);
 
   return (
     <section aria-labelledby="municipal-highlights-title" className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
@@ -33,7 +34,7 @@ export default function MunicipalHighlights({ location, sections, polls, news, a
       {rows.length > 0 && (
         <ul className="divide-y divide-slate-200">
           {rows.map(row => (
-            <li key={row.kind} className="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-baseline sm:gap-4">
+            <li key={row.kind + row.href + row.at} className="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-baseline sm:gap-4">
               <span className="text-sm font-medium text-slate-600">{t(row.kind)}</span>
               <Link href={row.href} className="min-w-0 break-words font-semibold text-slate-950 hover:text-blue-700 hover:underline">{row.title}</Link>
               {row.at && <time dateTime={row.at} className="text-sm text-slate-600">{(row.timed ? formatDateTime : formatDate)(row.at, locale)}</time>}
