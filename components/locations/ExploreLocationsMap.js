@@ -5,9 +5,10 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useFormatter, useTranslations } from 'next-intl';
 import { MapPinIcon, VideoCameraIcon, HandRaisedIcon, ArrowPathIcon, BuildingLibraryIcon, NewspaperIcon, SignalIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
+import { geoAPI } from '@/lib/api/geo';
 import { locationAPI } from '@/lib/api/locations';
-import { hasMapPoint, mapGeometryBounds, normalizeMapBoundary } from '@/lib/map-utils';
-import { MAP_LAYERS, mapLayerHref } from '@/lib/map-layers';
+import { normalizeMapSearch, hasMapPoint, mapGeometryBounds, normalizeMapBoundary } from '@/lib/map-utils';
+import { MAP_LAYERS, mapLayerHref, sharedMapHref } from '@/lib/map-layers';
 import HomeElectoralMap from './HomeElectoralMap';
 import CurrentLocation from '@/components/ui/CurrentLocation';
 import { MapExplorerLayout, MapExplorerLoading, MapExplorerToolbar } from './MapExplorerLayout';
@@ -27,10 +28,16 @@ function areaFocus(area) {
 }
 
 export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationId, className, loading: initialLoading = false,
-  initialLayer = 'issues', activeLayer, activeAreaId, activeDistrictId, onViewChange, showLayerControls = true, initialDistrictId = '', showMapLink = false }) {
+  initialView, initialLayer = 'issues', activeLayer, activeAreaId, activeDistrictId, onViewChange, showLayerControls = true, initialDistrictId = '', showMapLink = false }) {
   const t = useTranslations('homeMap');
   const format = useFormatter();
-  const element = useRef(null), results = useRef(null), lastFocused = useRef(undefined);
+  const addressText = useTranslations('mapExplorer');
+  const viewRef = useRef(null);
+  const immersive = Boolean(initialView);
+  const [restored, setRestored] = useState(initialView);
+  const addressRequest = useRef(0);
+  const [address, setAddress] = useState(null);
+  const element = useRef(null), results = useRef(null), lastFocused = useRef(initialView?.center ? activeAreaId : undefined);
   const [enabled, setEnabled] = useState(false);
   const [localAreaId, setRootId] = useState(null);
   const rootId = activeAreaId === undefined ? localAreaId : activeAreaId;
@@ -38,30 +45,34 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   const layer = activeLayer || localLayer;
   const [localDistrictId, setDistrictId] = useState(initialDistrictId);
   const districtId = activeDistrictId ?? localDistrictId;
-  const [tileMode, setTileMode] = useState('light');
+  const [tileMode, setTileMode] = useState(initialView?.tile || 'light');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState({ query: '', locations: EMPTY, loading: false, error: false });
   const [viewport, setViewport] = useState(null);
   const [bounds, setBounds] = useState(null);
-  const [wholeArea, setWholeArea] = useState(false);
+  const [wholeArea, setWholeArea] = useState(Boolean(initialView?.whole));
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(initialView?.marker || null);
   const [hoveredId, setHoveredId] = useState(null);
-  const [focusTarget, setFocusTarget] = useState(null);
+  const [focusTarget, setFocusTarget] = useState(layer === 'parliamentarians' ? null : initialView?.center || null);
   const [viewResetKey, setViewResetKey] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(true);
   const pinBounds = wholeArea ? ALL_PIN_BOUNDS : bounds && bounds.north - bounds.south < 1.5 ? bounds : null;
   const detail = Boolean(pinBounds);
-  const requestKey = JSON.stringify([rootId, layer, pinBounds, retry]);
+  const requestKey = JSON.stringify([rootId, layer, pinBounds, retry, restored?.marker]);
   const current = data?.scope === rootId ? data : null;
   const items = data?.key === requestKey ? data.items : EMPTY;
   const areas = current?.areas || (rootId ? EMPTY : prefectures);
   const selected = items.find(item => item.id === selectedId);
+  const shareHref = immersive ? (political = {}) => sharedMapHref({
+    layer, districtId, areaId: rootId, center: viewRef.current, marker: selected?.id,
+    tile: tileMode, whole: wholeArea, ...political,
+  }) : undefined;
 
   useEffect(() => {
     if (!element.current || typeof IntersectionObserver === 'undefined') { setEnabled(true); return; }
@@ -78,11 +89,11 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   }, [viewport, wholeArea]);
   useEffect(() => {
     if (!enabled || layer === 'parliamentarians') return;
-    const [scope, kind, viewBounds] = JSON.parse(requestKey);
+    const [scope, kind, viewBounds, , marker] = JSON.parse(requestKey);
     let cancelled = false;
     setLoading(true); setError(false);
     locationAPI.getMapActivity({ locationId: scope || undefined, layer: kind, detail: String(Boolean(viewBounds)),
-      ...(viewBounds || {}), page }).then(response => {
+      ...(viewBounds || {}), ...(marker && viewBounds && page === 1 ? { marker } : {}), page }).then(response => {
       if (!response.success) throw new Error('Map unavailable');
       if (cancelled) return;
       setData(previous => ({ ...response, scope, key: requestKey,
@@ -111,12 +122,30 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, retry, isPolitical, searchOpen]);
 
+  const clearAddress = () => {
+    addressRequest.current++;
+    setAddress(null);
+  };
+  const searchAddress = async () => {
+    if (!current?.location || query.trim().length < 3 || address?.loading) return;
+    const request = ++addressRequest.current;
+    setAddress({ loading: true });
+    try {
+      const response = await geoAPI.searchAddress(query.trim(), current.location.id);
+      if (!response.success) throw new Error();
+      if (request === addressRequest.current) setAddress({ results: response.data.filter(point => hasMapPoint(point)) });
+    } catch {
+      if (request === addressRequest.current) setAddress({ error: true });
+    }
+  };
   const updateArea = useCallback(id => {
+    clearAddress();
+    setRestored(null);
     if (activeAreaId === undefined) setRootId(id);
-    if (id !== rootId) onViewChange?.({ areaId: id });
+    if (id !== rootId || initialView?.center) onViewChange?.({ areaId: id });
     setWholeArea(false); setPage(1); setSelectedId(null); setHoveredId(null); setQuery(''); setSearchOpen(false);
     if (results.current) results.current.scrollTop = 0;
-  }, [activeAreaId, rootId, onViewChange]);
+  }, [activeAreaId, rootId, onViewChange, initialView]);
   const chooseArea = useCallback(id => {
     updateArea(Number(id));
     setSheetOpen(true);
@@ -129,7 +158,7 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
     const panel = results.current;
     const card = panel && Array.from(panel.querySelectorAll('[data-home-map-item]')).find(node => node.dataset.homeMapItem === selectedId);
     if (card) panel.scrollTop += card.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
-  }, [selectedId]);
+  }, [selectedId, selected]);
   const reset = () => {
     updateArea(null);
     setFocusTarget(null);
@@ -147,8 +176,12 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   const areaName = current?.location?.name_local || current?.location?.name || t(rootId ? 'selectedArea' : 'country');
   const areaHref = current?.location ? `/locations/${current.location.slug || current.location.id}` : '/locations';
   const showSearch = searchOpen && query.trim().length >= 2;
+  const matches = showSearch ? items.filter(item => normalizeMapSearch(item.title).includes(normalizeMapSearch(query))).slice(0, 8) : [];
   const changeLayer = kind => {
     if (kind === layer) return;
+    setRestored(null);
+    clearAddress();
+    setQuery('');
     if (!activeLayer) setLayer(kind);
     onViewChange?.({ layer: kind });
     setWholeArea(false);
@@ -209,19 +242,36 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
     </button></li>)}
   </ul>;
 
-  return <div ref={element} className={`home-map overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm ${className || ''}`}>
+  return <div ref={element} className={`home-map overflow-hidden border-brand-border bg-white ${immersive ? 'flex h-full flex-col' : 'rounded-2xl border shadow-sm'} ${className || ''}`}>
     {layerControls}
-    {isPolitical ? <HomeElectoralMap enabled={enabled} tileMode={tileMode} onTileModeChange={setTileMode} activeDistrictId={districtId}
+    {isPolitical ? <HomeElectoralMap initialView={restored} viewRef={immersive ? viewRef : undefined} shareHref={shareHref} enabled={enabled} tileMode={tileMode} onTileModeChange={setTileMode} activeDistrictId={districtId}
       onDistrictChange={changeDistrict} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} /> : <>
-      <MapExplorerToolbar label={t('search')} clearLabel={t('clearSearch')} query={query} onQueryChange={value => { setQuery(value); setSearchOpen(true); }}
+      <MapExplorerToolbar shareHref={shareHref} onSubmit={searchAddress} placeholder={t('unifiedSearch')} label={t('search')} clearLabel={t('clearSearch')} query={query} onQueryChange={value => { clearAddress(); setQuery(value); setSearchOpen(true); }}
         onSearchFocus={() => setSearchOpen(true)} onDismiss={() => setSearchOpen(false)} onReset={reset}
         searchResultsId={showSearch ? 'home-map-search-results' : undefined}>
       {showSearch && <div id="home-map-search-results" className="absolute inset-x-0 top-full mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-brand-border bg-white p-2 shadow-lg" aria-live="polite">
+        {current?.location && query.trim().length >= 3 && <>
+          <button type="button" aria-disabled={address?.loading} onClick={searchAddress} className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-ivory px-3 text-left text-sm font-semibold text-copper">
+            <MapPinIcon className="h-4 w-4 shrink-0" />{addressText(address?.loading ? 'searching' : 'findAddress')} · {areaName}
+          </button>
+          {address?.error && <p role="alert" className="p-2 text-sm text-red-700">{addressText('addressError')}</p>}
+          {address?.results?.length === 0 && <p className="p-2 text-sm">{addressText('noAddresses')}</p>}
+          {address?.results?.map((result, index) => <button key={index} type="button" className="block min-h-11 w-full p-2 text-left text-sm hover:bg-ivory"
+            onClick={() => {
+              setSearchOpen(false); setQuery(''); clearAddress(); setSelectedId(null);
+              setWholeArea(false); setPage(1); setFocusTarget({ lat: result.lat, lng: result.lng, zoom: 16 });
+            }}>{result.label}</button>)}
+        </>}
+        {matches.map(item => <button key={item.id} type="button" className="block min-h-11 w-full p-2 text-left text-sm hover:bg-ivory"
+          onClick={() => {
+            setSearchOpen(false); setQuery(''); clearAddress(); selectMarker(item.id);
+            setFocusTarget({ lat: Number(item.lat), lng: Number(item.lng), zoom: 15 });
+          }}>{item.title} · {t(layer)}</button>)}
         {search.loading || search.query !== query.trim() ? <p className="p-3 text-sm text-gray-500">{t('searching')}</p> : search.error ? <p role="alert" className="p-3 text-sm text-red-700">{t('searchError')} <button type="button" onClick={() => setRetry(value => value + 1)} className="underline">{t('retry')}</button></p> : search.locations.length ? <ul>{search.locations.map(area => <li key={area.id}><button type="button" onClick={() => chooseArea(area.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-ivory"><span className="font-semibold">{area.name_local || area.name}</span><span className="text-xs text-gray-500">{t(`types.${area.type}`)}</span></button></li>)}</ul> : <p className="p-3 text-sm text-gray-500">{t('noAreas')}</p>}
       </div>}
       </MapExplorerToolbar>
-      <MapExplorerLayout
-        map={enabled ? <Canvas areas={mapAreas} items={items} location={current?.location} layer={layer} detail={detail} loading={loading || !current} selectedId={selected?.id} hoveredId={hoveredId} onMarkerClick={selectMarker} onHover={setHoveredId} onViewportChange={setViewport} focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={reset} tileMode={tileMode} label={t('mapLabel', { name: areaName })} controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
+      <MapExplorerLayout selection={[layer, rootId, selectedId].join('/')} immersive={immersive}
+        map={enabled ? <Canvas viewRef={immersive ? viewRef : undefined} areas={mapAreas} items={items} location={current?.location} layer={layer} detail={detail} loading={loading || !current} selectedId={selected?.id} hoveredId={hoveredId} onMarkerClick={selectMarker} onHover={setHoveredId} onViewportChange={setViewport} focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={reset} tileMode={tileMode} label={t('mapLabel', { name: areaName })} controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
         hint={t(detail ? 'pinHint' : 'zoomHint')} place={areaName} tileMode={tileMode} onTileModeChange={setTileMode}
         resultsLabel={t('results')} resultsRef={results} loading={loading || initialLoading} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
         footer={<div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label={t('legend')}>

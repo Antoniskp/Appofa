@@ -67,6 +67,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { useTranslations } from 'next-intl';
 import { STANDARD_MAP_TILES } from '@/lib/map-tiles';
 import { mapCameraSvg, mapIssueSvg, mapPollSvg } from '@/lib/map-marker-icons';
 import 'leaflet/dist/leaflet.css';
@@ -178,7 +179,7 @@ function resolveMarkerIcon(variant, iconColor, issueType, markerType, count) {
   if (iconColor) {
     const cacheKey = `${variant || 'default'}:${iconColor}`;
     if (!_explorerIcons[cacheKey]) {
-      const size = variant === 'hovered' || variant === 'selected' ? 18 : 14;
+      const size = variant === 'hovered' || variant === 'selected' ? 24 : 18;
       _explorerIcons[cacheKey] = L.divIcon({
         html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${escapeHtml(iconColor)};border:2px solid #fff;box-shadow:0 2px 7px rgba(15,23,42,0.42)"></div>`,
         className: '',
@@ -245,25 +246,24 @@ function resolveClusterIcon(count) {
   });
 }
 
-function buildClusterPopup(clusterMarkers) {
-  const visible = clusterMarkers.slice(0, 8);
-  const remainingCount = clusterMarkers.length - visible.length;
-  const items = visible
-    .map((marker) => {
-      const label = escapeHtml(marker.label || marker.tooltip || marker.id || 'Marker');
-      const href = getSafeHref(marker.href);
-      const source = href
-        ? `<a href="${escapeHtml(href)}" style="color:#1d4ed8;text-decoration:none;font-weight:600">${label}</a>`
-        : `<span style="font-weight:600">${label}</span>`;
-      const meta = marker.meta ? `<div style="font-size:11px;color:#64748b;margin-top:1px">${escapeHtml(marker.meta)}</div>` : '';
-      return `<li style="margin:4px 0">${source}${meta}</li>`;
-    })
-    .join('');
-  const remaining = remainingCount > 0
-    ? `<li><strong>+${remainingCount} more</strong></li>`
-    : '';
-
-  return `<div><strong>${clusterMarkers.length} markers in this area</strong><ul style="margin:6px 0 0;padding-left:18px">${items}${remaining}</ul><div style="font-size:11px;color:#64748b;margin-top:8px">Click the cluster to zoom in.</div></div>`;
+function buildClusterPopup(markers, select) {
+  const list = document.createElement('ul');
+  list.className = 'max-h-44 overflow-y-auto overscroll-contain divide-y divide-gray-200';
+  for (const marker of markers) {
+    const row = document.createElement('li');
+    const href = getSafeHref(marker.href);
+    const action = document.createElement(select && marker.id ? 'button' : href ? 'a' : 'span');
+    action.textContent = marker.label || marker.id;
+    action.className = 'block w-full py-3 text-left font-semibold text-blue-800';
+    if (select && marker.id) {
+      action.type = 'button';
+      action.onclick = () => select(marker.id);
+    } else if (href) action.href = href;
+    row.appendChild(action);
+    list.appendChild(row);
+  }
+  L.DomEvent.disableScrollPropagation(list);
+  return list;
 }
 
 function getMarkerClusters(markers, map, radius, fallbackZoom) {
@@ -332,11 +332,13 @@ export default function BaseMap({
   resizeKey,
   viewResetKey = 0,
   onViewportChange,
+  viewRef,
   controlLabels = {},
   ariaLabel = 'Interactive map',
   showResetControl = false,
   onResetView,
 }) {
+  const t = useTranslations('homeMap');
   const initialMapOptionsRef = useRef({ scrollWheelZoom, zoomAnimation, zoomSnap, interactive, tileMode });
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -378,6 +380,10 @@ export default function BaseMap({
 
     mapInstanceRef.current = map;
     const reportViewport = () => {
+      if (viewRef && map.getCenter) {
+        const { lat, lng } = map.getCenter().wrap();
+        viewRef.current = { lat, lng, zoom: map.getZoom() };
+      }
       const currentBounds = map.getBounds?.();
       if (!currentBounds) return;
       const west = currentBounds.getWest();
@@ -422,7 +428,7 @@ export default function BaseMap({
       polyLayersGroupRef.current = null;
       tileLayerRef.current = null;
     };
-  }, []);  // Empty deps: map is initialised once; scrollWheelZoom/interactive aren't reactive
+  }, [viewRef]);  // Stable ref: map is initialised once; scrollWheelZoom/interactive aren't reactive
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -494,9 +500,10 @@ export default function BaseMap({
 
     const map = mapInstanceRef.current;
 
-    function renderSingleMarker({ lat, lng, popup, tooltip, label, id, variant, iconColor, issueType, markerType, count }) {
+    function renderSingleMarker({ lat, lng, approximate, popup, tooltip, label, id, variant, iconColor, issueType, markerType, count }) {
       const icon = resolveMarkerIcon(variant, iconColor, issueType, markerType, count);
       const marker = L.marker([lat, lng], { icon, title: label || '', alt: label || 'Map marker', bubblingMouseEvents: false }).addTo(layer);
+      if (approximate) marker.getElement?.()?.classList.add('map-approximate');
       if (label) marker.getElement?.()?.setAttribute('aria-label', label);
       if (popup) {
         marker.bindPopup(popup, { maxWidth: 260 });
@@ -527,12 +534,23 @@ export default function BaseMap({
         return;
       }
 
+      const label = t('clusterCount', { count: cluster.markers.length });
       const clusterMarker = L.marker([cluster.lat, cluster.lng], {
-        icon: resolveClusterIcon(cluster.markers.length),
+        icon: resolveClusterIcon(cluster.markers.length), title: label, alt: label,
       }).addTo(layer);
-
-      clusterMarker.bindPopup(buildClusterPopup(cluster.markers), { maxWidth: 300 });
-      clusterMarker.bindTooltip(`${cluster.markers.length} markers`, {
+      clusterMarker.getElement?.()?.setAttribute('aria-label', label);
+      const first = cluster.markers[0];
+      const samePoint = cluster.markers.every(item => Number(item.lat) === Number(first.lat) && Number(item.lng) === Number(first.lng));
+      const limit = Math.min(map.getMaxZoom?.() ?? 19, 18);
+      if (samePoint || map.getZoom() >= limit) {
+        const select = onMarkerClickRef.current && (id => {
+          clusterMarker.closePopup();
+          onMarkerClickRef.current?.(id);
+        });
+        clusterMarker.bindPopup(() => buildClusterPopup(cluster.markers, select), { maxWidth: 280, autoPan: false });
+        return;
+      }
+      clusterMarker.bindTooltip(escapeHtml(label), {
         sticky: true,
         direction: 'top',
         offset: [0, -4],
@@ -562,9 +580,11 @@ export default function BaseMap({
       idToMarker.clear();
 
       if (clusterMarkers) {
-        const clustered = markers.filter(marker => marker.variant !== 'selected');
-        getMarkerClusters(clustered, map, clusterRadius, zoom).forEach(renderCluster);
-        markers.filter(marker => marker.variant === 'selected').forEach(renderSingleMarker);
+        // Keep a selected pin visible unless it would cover a coincident group.
+        const separate = markers.filter(marker => marker.variant === 'selected' && !markers.some(other =>
+          other !== marker && Number(other.lat) === Number(marker.lat) && Number(other.lng) === Number(marker.lng)));
+        getMarkerClusters(markers.filter(marker => !separate.includes(marker)), map, clusterRadius, zoom).forEach(renderCluster);
+        separate.forEach(renderSingleMarker);
       } else {
         markers.forEach(renderSingleMarker);
       }
@@ -597,7 +617,7 @@ export default function BaseMap({
         map.off('zoomend', renderMarkers);
       }
     };
-  }, [markers, clusterMarkers, clusterRadius, zoom]);
+  }, [markers, clusterMarkers, clusterRadius, zoom, t]);
 
   // Sync GeoJSON overlays (legacy extension point for simple, non-interactive boundaries)
   useEffect(() => {

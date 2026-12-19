@@ -1,10 +1,11 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import ExploreLocationsMap from '@/components/locations/ExploreLocationsMap';
-import { mapLayerHref, resolveMapArea, resolveMapLayer } from '@/lib/map-layers';
+import { mapLayerHref, readMapView, resolveMapArea, resolveMapLayer } from '@/lib/map-layers';
 
 function updateMapUrl({ layer, districtId, areaId }) {
   const current = new URLSearchParams(window.location.search);
@@ -17,16 +18,26 @@ export default function MapPageClient({ layer, areaId, districtId }) {
   const t = useTranslations('homeMap');
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  return <div className="app-container py-3 sm:py-5">
-    <header className="mb-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-charcoal sm:text-3xl">{t('pageTitle')}</h1>
-      <p className="mt-1 text-sm leading-relaxed text-gray-600">{t('pageDescription')}</p>
-    </header>
-    <section aria-label={t('pageTitle')}>
-      <ExploreLocationsMap activeLayer={searchParams ? resolveMapLayer(searchParams.get('layer')) : layer}
+  const [initialView] = useState(() => readMapView(searchParams));
+  const region = useRef(null);
+  useEffect(() => {
+    const node = region.current;
+    const measure = () => {
+      const top = node.getBoundingClientRect().top + window.scrollY;
+      const bottom = parseFloat(getComputedStyle(node.closest('main') || node).paddingBottom) || 0;
+      node.style.setProperty('--map-chrome', (top + bottom) + 'px');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  return <section ref={region} aria-label={t('pageTitle')} className="min-h-[440px] h-[calc(100dvh-var(--map-chrome,8rem))]">
+      <h1 className="sr-only">{t('pageTitle')}</h1>
+      <ExploreLocationsMap initialView={initialView} activeLayer={searchParams ? resolveMapLayer(searchParams.get('layer')) : layer}
         activeAreaId={searchParams ? resolveMapArea(searchParams.get('area')) : areaId}
         activeDistrictId={searchParams ? searchParams.get('district') || '' : districtId}
         homeLocationId={user?.homeLocationId} onViewChange={updateMapUrl} />
-    </section>
-  </div>;
+    </section>;
 }

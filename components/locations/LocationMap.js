@@ -383,7 +383,7 @@ export default memo(function LocationMap({
       zoom={zoom}
       bounds={initialBounds}
       markers={markers}
-      clusterMarkers={(childMarkers.length + issueMarkers.length + cameraMarkers.length) > 8}
+      clusterMarkers={!pendingIssuePin} clusterRadius={28}
       overlays={overlays}
       polygonLayers={polygonLayers}
       className={className || 'h-64 w-full rounded-lg overflow-hidden'}

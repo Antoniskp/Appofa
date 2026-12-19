@@ -11,3 +11,17 @@ test('map URLs support every public layer and normalize invalid query values', (
   expect(resolveMapArea('42')).toBe(42);
   for (const value of ['0', '-1', '1e2', '9007199254740992', ['42'], undefined]) expect(resolveMapArea(value)).toBeNull();
 });
+
+test('shared map links preserve the camera and layer-specific selection', () => {
+  const { readMapView, sharedMapHref } = require('../lib/map-layers');
+  const center = { lat: 38.123456, lng: 23.75, zoom: 15 };
+  const parse = options => readMapView(new URL(sharedMapHref(options), 'https://example.test').searchParams);
+  expect(parse({ center, layer: 'cameras', tile: 'satellite', marker: 'camera-12:0', whole: true }))
+    .toMatchObject({ center, tile: 'satellite', marker: 'camera-12:0', whole: true });
+  expect(parse({ center, layer: 'parliamentarians', candidates: true, cycle: '2027' }))
+    .toMatchObject({ center, candidates: true, cycle: '2027' });
+  for (const value of ['lat=100&lng=0&zoom=3', 'lat=0&zoom=3', 'lat=0&lng=0&zoom=99', 'lat=&lng=0&zoom=4']) {
+    expect(readMapView(new URLSearchParams(value + '&marker=invalid&tile=unknown')))
+      .toMatchObject({ center: null, marker: null, tile: 'light' });
+  }
+});

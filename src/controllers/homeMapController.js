@@ -17,10 +17,11 @@ const watchUrl = pin => {
 
 // This feed is always public, including when the visitor is an administrator.
 exports.list = async (req, res) => {
-  const { locationId, search, layer = 'issues', detail = 'false', page = '1' } = req.query;
+  const { locationId, search, marker, layer = 'issues', detail = 'false', page = '1' } = req.query;
   const values = ['north', 'south', 'east', 'west'].map(key => req.query[key]);
   const hasBounds = values.some(value => value !== undefined);
   if ((locationId !== undefined && (typeof locationId !== 'string' || !/^\d+$/.test(locationId) || !Number.isSafeInteger(Number(locationId)) || Number(locationId) < 1))
+    || (marker !== undefined && (typeof marker !== 'string' || !/^(issue|poll|camera|news|event|live)-\d{1,10}([:-]\d{1,10})?$/.test(marker)))
     || (search !== undefined && (typeof search !== 'string' || search.length > 100))
     || !['issues', 'polls', 'cameras', 'news', 'live', 'events'].includes(layer) || !['true', 'false'].includes(detail)
     || typeof page !== 'string' || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))
@@ -138,17 +139,37 @@ exports.list = async (req, res) => {
       const visiblePoint = item => point(item) && Number(item.lat) >= south && Number(item.lat) <= north
         && (west <= east ? Number(item.lng) >= west && Number(item.lng) <= east : Number(item.lng) >= west || Number(item.lng) <= east);
       const offset = (Number(page) - 1) * limit;
+      // A shared pin may be on a later page. Keep ordinary pagination intact
+      // and use the exact same visibility, geography and field restrictions.
+      const withSharedPin = async (model, prefix, options) => {
+        const result = await model.findAndCountAll({ ...options, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset });
+        if (!offset && result.count > limit && marker?.startsWith(prefix)) {
+          const id = Number(marker.slice(prefix.length));
+          if (Number.isInteger(id) && id > 0 && id <= 2147483647 && !result.rows.some(row => row.id === id)) {
+            const pin = await model.findOne({ ...options, where: { ...options.where, id } });
+            if (pin) result.rows.unshift(pin);
+          }
+        }
+        return result;
+      };
+      const visiblePage = visible => {
+        const rows = visible.slice(offset, offset + limit);
+        if (!offset && marker) {
+          const pin = visible.find(item => item.id === marker);
+          if (pin && !rows.includes(pin)) rows.unshift(pin);
+        }
+        return rows;
+      };
       if (layer === 'issues') {
-        const result = await Suggestion.findAndCountAll({ where: { ...issueWhere, ...coordinateWhere('mapLat', 'mapLng') },
+        const result = await withSharedPin(Suggestion, 'issue-', { where: { ...issueWhere, ...coordinateWhere('mapLat', 'mapLng') },
           attributes: ['id', 'title', 'mapLat', 'mapLng', 'mapIssueType', 'locationId', 'status'],
-          order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset, raw: true });
+          raw: true });
         total = result.count;
         items = result.rows.map(item => ({ id: `issue-${item.id}`, title: item.title, lat: item.mapLat, lng: item.mapLng,
           issueType: item.mapIssueType, kind: 'issues', status: item.status, location: byId.get(item.locationId), href: `/suggestions/${item.id}` }));
       } else if (layer === 'polls') {
-        const result = await Poll.findAndCountAll({ where: pollWhere, attributes: ['id', 'title', 'locationId', 'deadline'],
-          include: [{ model: Location, as: 'location', attributes: fields, required: true, where: coordinateWhere('lat', 'lng') }],
-          order: [['createdAt', 'DESC'], ['id', 'DESC']], limit, offset });
+        const result = await withSharedPin(Poll, 'poll-', { where: pollWhere, attributes: ['id', 'title', 'locationId', 'deadline'],
+          include: [{ model: Location, as: 'location', attributes: fields, required: true, where: coordinateWhere('lat', 'lng') }] });
         total = result.count;
         items = result.rows.map(item => ({ id: `poll-${item.id}`, title: item.title, lat: item.location.lat, lng: item.location.lng,
           kind: 'polls', approximate: true, deadline: item.deadline, location: item.location, href: `/polls/${item.id}` }));
@@ -159,7 +180,7 @@ exports.list = async (req, res) => {
           location: byId.get(event.locationId), href: `/events/${event.id}`,
         })).filter(visiblePoint);
         total = visible.length;
-        items = visible.slice(offset, offset + limit);
+        items = visiblePage(visible);
       } else if (layer === 'news' || layer === 'live') {
         const candidates = layer === 'live' ? livePins.filter(pin => watchUrl(pin)).map(pin => ({
           id: `live-${pin.id}`, title: pin.title, lat: pin.lat, lng: pin.lng, expiresAt: pin.expiresAt, kind: 'live',
@@ -171,11 +192,11 @@ exports.list = async (req, res) => {
           }));
         const visible = candidates.filter(visiblePoint);
         total = visible.length;
-        items = visible.slice(offset, offset + limit);
+        items = visiblePage(visible);
       } else {
         const visible = cameras.filter(visiblePoint);
         total = visible.length;
-        items = visible.slice(offset, offset + limit);
+        items = visiblePage(visible);
       }
     }
     res.set('Cache-Control', 'public, max-age=30');

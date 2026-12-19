@@ -4976,6 +4976,12 @@
     }
   },
   "homeMap": {
+    "shareView": "Share view",
+    "copied": "Map link copied",
+    "fullSheet": "Expand results",
+    "halfSheet": "Reduce results",
+    "unifiedSearch": "Area, address or pin",
+    "clusterCount": "{count} locations",
     "parliamentarians": "MPs",
     "electoral": {
       "title": "Political map",

@@ -131,6 +131,13 @@ test('paginates visible issues with stable ordering', async () => {
   const next = await request(app).get('/map').query({ detail: true, page: 2, ...bounds });
   expect(first.body.items).toHaveLength(100);
   expect(next.body.items).toHaveLength(2);
+  const marker = next.body.items[1].id;
+  const shared = await request(app).get('/map').query({ detail: true, ...bounds, marker });
+  expect(shared.body.items[0].id).toBe(marker);
+  expect(shared.body.pagination.total).toBe(102);
+  const hidden = await Suggestion.findOne({ where: { visibility: 'private' } });
+  const denied = await request(app).get('/map').query({ detail: true, ...bounds, marker: 'issue-' + hidden.id });
+  expect(denied.body.items).toEqual(first.body.items);
   expect(new Set([...first.body.items, ...next.body.items].map(item => item.id)).size).toBe(102);
 });
 test.each([{ locationId: 'bad' }, { layer: 'private' }, { detail: 'true' }, { page: '0' }, { north: 0 }, { ...bounds, south: 50 }])('rejects invalid map query %j', async query => {

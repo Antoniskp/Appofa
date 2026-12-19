@@ -11,11 +11,12 @@ const escape = value => String(value || '').replace(/[&<>"']/g, character => ({ 
 const colorForCount = count => count > 20 ? '#80462f' : count > 5 ? '#bc8868' : count > 0 ? '#e9cbb9' : '#e5e7eb';
 
 export default function HomeMapCanvas({ areas, items, location, layer, detail, loading, selectedId, hoveredId,
-  onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, onResetView, tileMode, label, controlLabels }) {
+  viewRef, onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, onResetView, tileMode, label, controlLabels }) {
   const t = useTranslations('homeMap');
   const markers = useMemo(() => detail ? items.filter(item => hasMapPoint(item)).map(item => ({
     id: item.id, lat: Number(item.lat), lng: Number(item.lng), label: item.title,
-    tooltip: escape(item.title), href: item.href,
+    approximate: item.approximate,
+    tooltip: escape(item.approximate ? item.title + ' · ' + t('areaPin') : item.title), href: item.href,
     variant: item.id === selectedId ? 'selected' : item.id === hoveredId ? 'hovered' : 'explorer',
     issueType: item.kind === 'issues' ? item.issueType || 'other' : undefined,
     markerType: item.kind === 'cameras' || item.kind === 'live' ? 'camera' : item.kind === 'polls' ? 'poll' : undefined,
@@ -52,7 +53,7 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
     return layers;
   }, [areas, location, layer, loading, hoveredId, onMarkerClick, onHover]);
   return <BaseMap center={[38.5, 23.8]} zoom={6} bounds={COUNTRY_BOUNDS} markers={markers}
-    polygonLayers={polygons} clusterMarkers={detail && markers.length > 8} className="isolate h-full w-full"
+    polygonLayers={polygons} viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} clusterMarkers={detail} clusterRadius={28} className="isolate h-full w-full"
     onMarkerClick={onMarkerClick} onMarkerHover={onHover} onViewportChange={onViewportChange}
     focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={onResetView} tileMode={tileMode}
     ariaLabel={label} showResetControl showFullscreenControl controlLabels={controlLabels} />;

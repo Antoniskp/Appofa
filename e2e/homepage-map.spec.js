@@ -270,6 +270,9 @@ test('homepage local map searches areas and shows public issue, vote and camera 
     .getByRole('button', { name: /Attica, Issues \(\d+\)/i })).toBeVisible();
   await areas.getByRole('button', { name: /Attica/ }).click();
   await expect(section.getByRole('heading', { name: 'Broken light on Oak Street', exact: true })).toBeVisible();
+  // A small screen can group even two nearby pins at the initial area zoom.
+  const cluster = section.getByRole('button', { name: /^\d+ locations$/ }).first();
+  if (await cluster.isVisible()) await cluster.click();
   // Reporting journeys may already have added public issues to this shared area.
   await expect.poll(() => section.locator('.map-issue-marker').count()).toBeGreaterThanOrEqual(2);
   const search = section.getByRole('searchbox', { name: 'Search a municipality or area' });
@@ -438,4 +441,48 @@ test('homepage local map shows electoral districts and their MPs', async ({ page
   await selectMapLayer(section, 'issues');
   await expect(section.getByRole('searchbox', { name: 'Search a municipality or area', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('homepage local map shares a selected pin and searches addresses on demand', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  let searches = 0;
+  await page.route('**/api/geo/search?**', route => {
+    searches++;
+    return route.fulfill({ json: { success: true, data: [{ label: 'Oak Street 10', lat: 37.985, lng: 23.724 }] } });
+  });
+  await page.goto('/map?layer=issues&area=3');
+  const section = page.locator('.home-map');
+  const search = section.getByRole('searchbox');
+  await expect(section.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
+  await search.fill('Oak Street');
+  await expect(section.locator('#home-map-search-results').getByText(/Broken light/)).toBeVisible();
+  expect(searches).toBe(0);
+  await search.press('Enter');
+  await section.getByRole('button', { name: 'Oak Street 10' }).click();
+  expect(searches).toBe(1);
+  const card = section.locator('[data-home-map-item]').filter({ hasText: 'Broken light on Oak Street' });
+  await expect.poll(() => section.locator('[data-home-map-item]').count()).toBe(1);
+  await card.getByRole('heading').click();
+  await section.getByRole('button', { name: homeMap.satellite, exact: true }).click();
+  await section.getByRole('button', { name: homeMap.shareView }).click();
+  await expect(section.getByText(homeMap.copied)).toBeVisible();
+  const url = await page.evaluate(() => window.navigator.clipboard.readText());
+  expect(new URL(url).searchParams.get('zoom')).toBe('16');
+  await page.goto(url);
+  await expect(card.locator('[aria-pressed=true]')).toBeVisible();
+  await expect(section.getByRole('button', { name: homeMap.satellite, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if (testInfo.project.name === 'mobile') {
+    const handle = section.getByRole('button', { name: homeMap.hideResults });
+    const box = await handle.boundingBox();
+    await page.mouse.move(box.x + 30, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y - 60);
+    await page.mouse.up();
+    await section.getByRole('button', { name: homeMap.halfSheet }).click();
+  } else {
+    await section.getByRole('button', { name: homeMap.hideResults }).click();
+    await expect(section.locator('aside')).toBeHidden();
+    await section.getByRole('button', { name: homeMap.showResults }).click();
+  }
+  await expect(card).toBeVisible();
 });

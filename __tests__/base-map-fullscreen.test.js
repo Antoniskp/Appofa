@@ -54,3 +54,19 @@ test('keeps Leaflet container classes and the basemap when expanding and closing
     expect(tiles.querySelectorAll('img.leaflet-tile').length).toBeGreaterThan(0);
   }
 });
+
+test('coincident pins offer every item without zooming, including previously selected pins', async () => {
+  const select = jest.fn();
+  const markers = Array.from({ length: 10 }, (_, index) => ({
+    id: 'issue-' + index, label: 'Report ' + index, lat: 38, lng: 23, variant: index === 1 ? 'selected' : 'explorer',
+  }));
+  await act(async () => root.render(React.createElement(BaseMap, {
+    center: [38, 23], zoom: 12, clusterMarkers: true, markers, onMarkerClick: select,
+  })));
+  const cluster = container.querySelector('.leaflet-marker-icon');
+  await act(async () => cluster.click());
+  const options = container.querySelectorAll('.leaflet-popup button');
+  expect(options).toHaveLength(10);
+  await act(async () => options[9].click());
+  expect(select).toHaveBeenCalledWith('issue-9');
+});

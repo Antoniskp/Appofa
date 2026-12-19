@@ -4976,6 +4976,12 @@
     }
   },
   "homeMap": {
+    "shareView": "Distribuie harta",
+    "copied": "Linkul a fost copiat",
+    "fullSheet": "Extinde rezultatele",
+    "halfSheet": "Restrânge rezultatele",
+    "unifiedSearch": "Zonă, adresă sau punct",
+    "clusterCount": "{count} puncte",
     "parliamentarians": "Deputați",
     "electoral": {
       "title": "Harta politică",

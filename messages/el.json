@@ -4976,6 +4976,12 @@
     }
   },
   "homeMap": {
+    "shareView": "Κοινοποίηση χάρτη",
+    "copied": "Ο σύνδεσμος αντιγράφηκε",
+    "fullSheet": "Ανάπτυξη αποτελεσμάτων",
+    "halfSheet": "Μείωση αποτελεσμάτων",
+    "unifiedSearch": "Περιοχή, διεύθυνση ή σημείο",
+    "clusterCount": "{count} σημεία",
     "parliamentarians": "Βουλευτές",
     "electoral": {
       "title": "Πολιτικός χάρτης",
