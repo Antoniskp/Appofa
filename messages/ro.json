@@ -5101,7 +5101,14 @@
     "eventScopeHint": "Evenimente viitoare și în desfășurare cu un marcaj pe hartă. Mărește harta pentru a vedea fiecare eveniment.",
     "emptyEvents": "În această zonă nu sunt evenimente viitoare sau în desfășurare cu un marcaj pe hartă.",
     "legend": "Legenda hărții",
-    "pinLegend": "Pictograme probleme · voturi mov · camere turcoaz · știri albastre · transmisiuni roșii · evenimente verzi",
+    "pinLegend": {
+      "issues": "Pictograme probleme",
+      "polls": "Voturi mov",
+      "cameras": "Camere turcoaz",
+      "news": "Știri albastre",
+      "live": "Transmisiuni roșii",
+      "events": "Evenimente verzi"
+    },
     "open": {
       "issues": "Deschide problema",
       "polls": "Deschide votul",

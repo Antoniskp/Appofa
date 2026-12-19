@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, MouseEvent */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -125,4 +126,14 @@ test('political widget reuses the map with a layer link and no unrelated activit
   expect(container.querySelector('a[href="/map?layer=political"]')).toBeTruthy();
   await act(async () => mockCanvas.onDistrictChange('district-athens-a'));
   expect(container.querySelector('a[href="/map?layer=political&district=district-athens-a"]')).toBeTruthy();
+});
+
+test('pin legend lists only the active layers in display order', async () => {
+  const legend = () => container.querySelector(`[role="group"][aria-label="${t.legend}"]`).textContent;
+  await render({ initialLayer: 'cameras' });
+  expect(legend()).toBe(t.pinLegend.cameras);
+  await act(async () => mockCanvas.onViewportChange(view));
+  await act(async () => jest.advanceTimersByTime(400));
+  await render({ initialLayer: 'cameras', options: { layers: ['cameras', 'polls'] } });
+  expect(legend()).toBe([t.pinLegend.cameras, t.pinLegend.polls].join(' · '));
 });

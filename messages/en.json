@@ -5101,7 +5101,14 @@
     "eventScopeHint": "Upcoming and ongoing events with a venue pin. Zoom in to see individual events.",
     "emptyEvents": "No upcoming or ongoing events with a venue pin in this view.",
     "legend": "Map legend",
-    "pinLegend": "Issue icons · purple votes · teal cameras · blue news · red live streams · green events",
+    "pinLegend": {
+      "issues": "Issue icons",
+      "polls": "Purple votes",
+      "cameras": "Teal cameras",
+      "news": "Blue news",
+      "live": "Red live streams",
+      "events": "Green events"
+    },
     "open": {
       "issues": "Open issue",
       "polls": "Open vote",
