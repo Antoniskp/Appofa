@@ -25,3 +25,14 @@ test('shared map links preserve the camera and layer-specific selection', () => 
       .toMatchObject({ center: null, marker: null, tile: 'light' });
   }
 });
+
+test('combined layers round-trip with relevant filters and ignore unavailable options', () => {
+  const { mapOptions, sharedMapHref } = require('../lib/map-layers');
+  const options = { layers: ['issues', 'cameras'], filters: { issueType: 'trash', camera: 'working' } };
+  const shared = new URL(sharedMapHref({ layer: 'issues', ...options }), 'https://example.test');
+  expect(mapOptions(shared.searchParams)).toEqual(options);
+  expect(mapOptions(new URLSearchParams('layer=issues&also=political,issues,invalid&camera=working&days=-1')))
+    .toEqual({ layers: ['issues'], filters: {} });
+  expect(mapOptions(new URLSearchParams('layer=political&also=issues&issueType=trash')))
+    .toEqual({ layers: ['parliamentarians'], filters: {} });
+});

@@ -11,8 +11,12 @@ const escape = value => String(value || '').replace(/[&<>"']/g, character => ({ 
 const colorForCount = count => count > 20 ? '#80462f' : count > 5 ? '#bc8868' : count > 0 ? '#e9cbb9' : '#e5e7eb';
 
 export default function HomeMapCanvas({ areas, items, location, layer, detail, loading, selectedId, hoveredId,
-  viewRef, onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, onResetView, tileMode, label, controlLabels }) {
+  kinds = layer, layerName, onPick, point, viewRef, onMarkerClick, onHover, onViewportChange, focusTarget, viewResetKey, onResetView, tileMode, label, controlLabels }) {
   const t = useTranslations('homeMap');
+  const counts = useMemo(() => {
+    const active = kinds.split(',');
+    return area => area.totals && active.reduce((sum, kind) => sum + (area.totals[kind] || 0), 0);
+  }, [kinds]);
   const markers = useMemo(() => detail ? items.filter(item => hasMapPoint(item)).map(item => ({
     id: item.id, lat: Number(item.lat), lng: Number(item.lng), label: item.title,
     approximate: item.approximate,
@@ -26,21 +30,21 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
           : MAP_ISSUE_TYPE_COLORS[item.issueType] || '#80462f',
   })) : areas.filter(area => hasMapPoint(area)).map(area => {
     const name = area.name_local || area.name;
-    const count = loading ? undefined : area.totals?.[layer];
-    const label = count == null ? name : t('areaMarker', { name, count, kind: t(layer) });
+    const count = loading ? undefined : counts(area);
+    const label = count == null ? name : t('areaMarker', { name, count, kind: layerName || t(layer) });
     return {
       id: `area-${area.id}`, lat: Number(area.lat), lng: Number(area.lng), label, tooltip: escape(label), count,
       iconColor: '#80462f', variant: hoveredId === `area-${area.id}` ? 'hovered' : 'explorer',
     };
-  }), [detail, items, areas, selectedId, hoveredId, layer, loading, t]);
+  }), [detail, items, areas, selectedId, hoveredId, layer, loading, t, counts, layerName]);
   const polygons = useMemo(() => {
-    const layers = areas.flatMap(area => {
+    const layers = onPick ? [] : areas.flatMap(area => {
       const geojson = normalizeMapBoundary(area.boundary_geojson);
       if (!geojson) return [];
       const hovered = hoveredId === `area-${area.id}`;
       return [{ id: `home-area-${area.id}`, geojson,
         style: { color: hovered ? '#80462f' : '#b5a598', weight: hovered ? 2.5 : 1,
-          fillColor: loading || !area.totals ? '#cbd5e1' : colorForCount(area.totals[layer]), fillOpacity: 0.55 },
+          fillColor: loading || !area.totals ? '#cbd5e1' : colorForCount(counts(area)), fillOpacity: 0.55 },
         hoverStyle: { color: '#80462f', weight: 2.5, fillOpacity: 0.65 },
         getTooltip: () => escape(area.name_local || area.name), fitBoundsOnClick: false,
         onFeatureClick: () => onMarkerClick(`area-${area.id}`),
@@ -51,10 +55,11 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
     if (boundary) layers.push({ id: 'home-selected-boundary', geojson: boundary,
       interactive: false, style: { color: '#80462f', weight: 2.5, fillOpacity: 0.02 } });
     return layers;
-  }, [areas, location, layer, loading, hoveredId, onMarkerClick, onHover]);
-  return <BaseMap center={[38.5, 23.8]} zoom={6} bounds={COUNTRY_BOUNDS} markers={markers}
-    polygonLayers={polygons} viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} clusterMarkers={detail} clusterRadius={28} className="isolate h-full w-full"
+  }, [areas, location, counts, loading, hoveredId, onMarkerClick, onHover, onPick]);
+  const draft = point ? [{ ...point, variant: 'selected', issueType: 'other', iconColor: '#80462f' }] : [];
+  return <BaseMap center={[38.5, 23.8]} zoom={6} bounds={COUNTRY_BOUNDS} markers={onPick ? draft : markers} onMapClick={onPick}
+    polygonLayers={polygons} viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} clusterMarkers={detail} clusterRadius={28} className={onPick ? 'isolate h-full w-full map-picking' : 'isolate h-full w-full'}
     onMarkerClick={onMarkerClick} onMarkerHover={onHover} onViewportChange={onViewportChange}
     focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={onResetView} tileMode={tileMode}
-    ariaLabel={label} showResetControl showFullscreenControl controlLabels={controlLabels} />;
+    ariaLabel={label} showResetControl showFullscreenControl={!onPick} controlLabels={controlLabels} />;
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import CameraStatusControl from '@/components/cameras/CameraStatusControl';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import LocationMap from './LocationMap';
@@ -313,11 +314,17 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
                   const hasPoint = hasMapPoint(camera.mapLocation);
                   return <article key={camera.id} data-map-result={camera.id} className={`mb-3 overflow-hidden rounded-xl border ${selected || hoveredId === markerId ? 'border-copper/60 bg-ivory/60' : 'border-brand-border'}`}>
                     <button type="button" aria-pressed={selected} onClick={() => selectMarker(markerId)} onMouseEnter={() => highlight(markerId)} onMouseLeave={() => unhighlight(markerId)} onFocus={() => highlight(markerId)} onBlur={() => unhighlight(markerId)} className="block w-full p-3.5 text-left">
-                      <div className="mb-2 flex items-center justify-between gap-2"><VideoCameraIcon className="h-6 w-6 text-teal-700" aria-hidden="true" /><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${camera.isWorking === false ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-800'}`}>{cameraText(camera.isWorking === false ? 'status_unavailable' : 'status_available')}</span></div>
+                      <div className="mb-2 flex items-center justify-between gap-2"><VideoCameraIcon className="h-6 w-6 text-teal-700" aria-hidden="true" />{!isAuthenticated && <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${camera.isWorking === false ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-800'}`}>{cameraText(camera.isWorking === false ? 'status_unavailable' : 'status_available')}</span>}</div>
                       <h3 className="text-sm font-semibold text-charcoal">{camera.label}</h3>
                       <p className="mt-1 text-xs text-gray-500">{camera.sourceLocation?.name_local || camera.sourceLocation?.name}</p>
                       <p className="mt-2 text-[10px] text-gray-400">{cameraText(!hasPoint ? 'map_unavailable' : camera.mapLocationSource === 'camera' ? 'pin_source_exact' : 'pin_source_source')}</p>
                     </button>
+                    {isAuthenticated && <div className="px-3.5 pb-2">
+                      <CameraStatusControl camera={camera} onToggle={(updated, isWorking) => {
+                        setCameraData(previous => ({ ...previous, cameras: previous.cameras.map(row =>
+                          row.id === updated.id ? { ...row, isWorking } : row) }));
+                      }} />
+                    </div>}
                     <div className="flex items-center justify-between gap-2 border-t border-brand-border px-3.5 py-2.5">
                       {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label={cameraText('open_camera_new_tab_aria', { label: camera.label })} className="text-xs font-semibold text-copper hover:underline">{cameraText('open_camera')} ↗</a>}
                       {hasPoint && <button type="button" onClick={() => { selectMarker(markerId); setFocusTarget({ lat: Number(camera.mapLocation.lat), lng: Number(camera.mapLocation.lng), zoom: 16 }); }} className="min-h-8 text-xs font-medium text-gray-600 hover:text-copper">{t('showOnMap')}</button>}

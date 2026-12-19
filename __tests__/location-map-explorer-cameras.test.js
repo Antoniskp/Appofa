@@ -13,7 +13,7 @@ jest.mock('next/dynamic', () => () => function MapStub(props) {
 });
 jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children }) => React.createElement('a', { href }, children) }));
 jest.mock('@/lib/api', () => ({
-  locationSectionAPI: { getAllCameras: jest.fn() },
+  locationSectionAPI: { getAllCameras: jest.fn(), updateCameraStatus: jest.fn() },
   suggestionAPI: { getMapIssues: jest.fn() },
   geoAPI: { searchAddress: jest.fn() },
 }));
@@ -22,7 +22,7 @@ const { locationSectionAPI, suggestionAPI } = require('@/lib/api');
 const Explorer = require('../components/locations/LocationMapExplorer').default;
 const location = { id: 5, name: 'Town', lat: 38, lng: 23 };
 const cameras = [
-  { id: '1:0', label: 'Harbour camera', url: 'https://camera.example/live', isWorking: true,
+  { id: '1:0', sectionId: 1, index: 0, label: 'Harbour camera', url: 'https://camera.example/live', isWorking: true,
     sourceLocation: location, mapLocation: { lat: 38.01, lng: 23.02 }, mapLocationSource: 'camera' },
   { id: '1:1', label: 'Unmapped camera', url: 'https://camera.example/other', isWorking: false,
     sourceLocation: location, mapLocation: { lat: null, lng: null } },
@@ -87,4 +87,25 @@ test('camera loading failure can be retried without affecting issue loading', as
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.textContent).toContain('Harbour camera');
   expect(locationSectionAPI.getAllCameras).toHaveBeenCalledTimes(2);
+});
+
+test('a failed status change keeps the camera working and lets the user retry', async () => {
+  locationSectionAPI.updateCameraStatus
+    .mockRejectedValueOnce(new Error('Save failed'))
+    .mockResolvedValueOnce({ success: true, camera: { isWorking: false } });
+  await act(async () => {
+    root.render(React.createElement(Explorer, { location, panel: 'cameras', isAuthenticated: true }));
+  });
+  const control = container.querySelector('#map-panel-cameras [role="switch"]');
+  const marker = () => mockMapProps.markers.find(item => item.id === 'camera-1:0');
+  await act(async () => { control.click(); });
+  expect(locationSectionAPI.updateCameraStatus).toHaveBeenCalledWith(1, 0, false);
+  expect(control.getAttribute('aria-checked')).toBe('true');
+  expect(marker().iconColor).toBe('#0f766e');
+  expect(container.querySelector('[role="alert"]').textContent).toBe('Save failed');
+
+  await act(async () => { control.click(); });
+  expect(control.getAttribute('aria-checked')).toBe('false');
+  expect(marker().iconColor).toBe('#64748b');
+  expect(container.querySelector('[role="alert"]')).toBeNull();
 });

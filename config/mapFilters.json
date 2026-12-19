@@ -1,0 +1,37 @@
+{
+  "issueType": [
+    "pothole",
+    "neglected_building",
+    "broken_lighting",
+    "sidewalk_access",
+    "trash",
+    "unsafe_crossing",
+    "flooding",
+    "illegal_dumping",
+    "graffiti_vandalism",
+    "abandoned_vehicle",
+    "noise",
+    "other"
+  ],
+  "issueStatus": [
+    "open",
+    "under_review",
+    "implemented",
+    "rejected"
+  ],
+  "camera": [
+    "working",
+    "offline"
+  ],
+  "days": [
+    "1",
+    "7",
+    "30",
+    "90"
+  ],
+  "within": [
+    "1",
+    "7",
+    "30"
+  ]
+}

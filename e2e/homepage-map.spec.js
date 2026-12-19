@@ -486,3 +486,90 @@ test('homepage local map shares a selected pin and searches addresses on demand'
   }
   await expect(card).toBeVisible();
 });
+
+test('homepage local map combines filtered layers and restores only explicit defaults', async ({ page }) => {
+  await page.goto('/map?layer=issues&area=3');
+  const section = page.locator('.home-map');
+  await expect(section.getByText('Broken light on Oak Street', { exact: true })).toBeVisible();
+  await section.getByRole('button', { name: homeMap.satellite, exact: true }).click();
+  await section.getByRole('button', { name: homeMap.options }).click();
+  const dialog = page.getByRole('dialog', { name: homeMap.options });
+  await dialog.getByRole('checkbox', { name: homeMap.cameras }).check();
+  await dialog.getByLabel('Issue category').selectOption('trash');
+  await dialog.getByLabel(homeMap.cameraState).selectOption('working');
+  await dialog.getByLabel(homeMap.saveDefaults).check();
+  await dialog.getByRole('button', { name: homeMap.apply }).click();
+  await expect(section.getByRole('heading', { name: 'Harbour camera' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Rubbish beside the square' })).toBeVisible();
+  await expect(section.locator('[data-home-map-item]')).toHaveCount(2);
+  await page.goto('/map');
+  await expect(page).toHaveURL(/layer=issues&also=cameras&issueType=trash&camera=working&tile=satellite$/);
+  await expect(section.getByRole('button', { name: homeMap.satellite, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/map?layer=polls&area=3');
+  await expect(section.getByRole('heading', { name: 'Improve our local park' })).toBeVisible();
+  await expect(section.locator('[data-home-map-item]')).toHaveCount(1);
+});
+
+test('homepage local map lets signed-in residents report a public point after choosing a municipality', async ({ page }, testInfo) => {
+  const login = await page.request.post('/api/auth/login', { data: { email: 'contributor@example.test', password: 'TestPassword123!' } });
+  expect(login.ok()).toBe(true);
+  await page.goto('/map?layer=issues&area=3');
+  const section = page.locator('.home-map');
+  await expect(section.getByText('Broken light on Oak Street', { exact: true })).toBeVisible();
+  if (testInfo.project.name === 'mobile') await selectMapLayer(section, 'parliamentarians');
+  await section.getByRole('button', { name: 'Report an issue' }).click();
+  await expect(section.getByRole('button', { name: homeMap.centerPin })).toBeVisible();
+  await section.locator('.leaflet-container').click({ position: { x: 135, y: 145 } });
+  const dialog = page.getByRole('dialog', { name: 'Report an issue' });
+  const publish = dialog.getByRole('button', { name: homeMap.publish });
+  await expect(publish).toBeDisabled();
+  await dialog.getByRole('combobox', { name: homeMap.municipality, exact: true }).selectOption('3');
+  await dialog.getByLabel(homeMap.reportTitle).fill('Damaged street sign');
+  await dialog.getByLabel(homeMap.reportBody).fill('Please replace the damaged sign on this corner.');
+  const posted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/suggestions'));
+  await publish.click();
+  const response = await posted;
+  expect(response.status()).toBe(201);
+  const { data } = await response.json();
+  try {
+    expect(response.request().postDataJSON()).toMatchObject({ locationId: 3, type: 'problem', visibility: 'public',
+      category: 'map_issue', mapLat: expect.any(Number), mapLng: expect.any(Number) });
+    await expect(section.getByRole('link', { name: homeMap.publishedReport })).toHaveAttribute('href', '/suggestions/' + data.id);
+    await expect(section.getByRole('heading', { name: 'Damaged street sign' })).toBeVisible();
+  } finally {
+    const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'csrf_token').value;
+    const cleanup = await page.request.delete('/api/suggestions/' + data.id, { headers: { 'x-csrf-token': csrf } });
+    expect(cleanup.ok()).toBe(true);
+  }
+});
+
+test('homepage local map reflects camera availability after switching and reloading', async ({ page }) => {
+  const login = await page.request.post('/api/auth/login', { data: { email: 'contributor@example.test', password: 'TestPassword123!' } });
+  expect(login.ok()).toBe(true);
+  const mapUrl = '/map?layer=cameras&area=3&whole=1';
+  const card = page.locator('[data-home-map-item]').filter({ hasText: 'Harbour camera' });
+  await page.goto(mapUrl);
+  await expect(card).toContainText(homeMap.working);
+  await page.goto('/cameras');
+  const control = page.getByRole('switch', { name: /Harbour camera/ });
+  await expect(control).toHaveAttribute('aria-checked', 'true');
+  const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/status'));
+  await control.click();
+  const response = await saved;
+  expect(response.status()).toBe(200);
+  try {
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await page.reload();
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await page.goto(mapUrl);
+    await expect(card).toContainText(homeMap.offline);
+    const mapSwitch = card.getByRole('switch', { name: /Harbour camera/ });
+    await mapSwitch.click();
+    await expect(mapSwitch).toHaveAttribute('aria-checked', 'true');
+    await page.goto('/cameras');
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+  } finally {
+    const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'csrf_token').value;
+    await page.request.put(response.url(), { headers: { 'x-csrf-token': csrf }, data: { isWorking: true } });
+  }
+});

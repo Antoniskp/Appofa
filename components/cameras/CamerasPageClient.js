@@ -10,6 +10,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
+import CameraStatusControl from './CameraStatusControl';
 import { locationSectionAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -137,6 +138,8 @@ function buildCameraMarkers(cameras, highlightedMarkerId = null) {
       label: cleanDisplayText(camera.label),
       meta: getLocationLabel(mapLocation),
       href: mapLocation.slug ? `/locations/${mapLocation.slug}` : null,
+      markerType: 'camera',
+      iconColor: isCameraWorking(camera) ? '#0f766e' : '#64748b',
       tooltip: buildCameraTooltip(camera),
       variant: camera.id === highlightedMarkerId ? 'hovered' : 'explorer',
     }];
@@ -153,44 +156,6 @@ function getMapBounds(markers) {
   };
 }
 
-function CameraStatusControl({ camera, t, canToggle, isUpdating, onToggle }) {
-  const cameraWorking = isCameraWorking(camera);
-  const statusLabel = cameraWorking ? t('status_available') : t('status_unavailable');
-  const statusClass = cameraWorking
-    ? 'bg-green-50 text-green-700 ring-green-600/20'
-    : 'bg-red-50 text-red-700 ring-red-600/20';
-  const dotClass = cameraWorking ? 'bg-green-500' : 'bg-red-500';
-
-  if (!canToggle) {
-    return (
-      <span
-        aria-label={statusLabel}
-        title={statusLabel}
-        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ring-1 ring-inset ${statusClass}`}
-      >
-        <span className={`h-2 w-2 rounded-full ${dotClass}`} />
-        {statusLabel}
-      </span>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={cameraWorking}
-      aria-label={t('toggle_status_aria', { label: camera.label, status: statusLabel })}
-      title={t('toggle_status_title', { status: statusLabel })}
-      disabled={isUpdating}
-      onClick={() => onToggle(camera)}
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ring-1 ring-inset transition-opacity ${statusClass} ${isUpdating ? 'cursor-wait opacity-60' : 'hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2'}`}
-    >
-      <span className={`h-2 w-2 rounded-full ${dotClass}`} />
-      {statusLabel}
-    </button>
-  );
-}
-
 function CameraRow({
   camera,
   t,
@@ -198,7 +163,6 @@ function CameraRow({
   onHoverChange,
   onFocusMap,
   canToggleStatus,
-  isUpdatingStatus,
   onToggleStatus,
 }) {
   const safeCameraUrl = getSafeCameraUrl(camera.url);
@@ -218,9 +182,7 @@ function CameraRow({
           <h3 className="min-w-0 flex-1 text-base font-semibold leading-6 text-gray-900 break-words">{cameraLabel}</h3>
           <CameraStatusControl
             camera={camera}
-            t={t}
             canToggle={canToggleStatus}
-            isUpdating={isUpdatingStatus}
             onToggle={onToggleStatus}
           />
         </div>
@@ -271,7 +233,6 @@ function CameraLocationGroup({
   onHoverChange,
   onFocusMap,
   canToggleStatus,
-  updatingStatusIds,
   onToggleStatus,
 }) {
   return (
@@ -304,7 +265,6 @@ function CameraLocationGroup({
             onHoverChange={onHoverChange}
             onFocusMap={onFocusMap}
             canToggleStatus={canToggleStatus}
-            isUpdatingStatus={updatingStatusIds.has(camera.id)}
             onToggleStatus={onToggleStatus}
           />
         ))}
@@ -321,8 +281,6 @@ export default function CamerasPageClient({ initialCameras = null }) {
   const [hoveredMarkerId, setHoveredMarkerId] = useState(null);
   const [hoveredCardId, setHoveredCardId] = useState(null);
   const [statusOverrides, setStatusOverrides] = useState({});
-  const [updatingStatusIds, setUpdatingStatusIds] = useState(() => new Set());
-  const [statusError, setStatusError] = useState(null);
   const [cameraSearch, setCameraSearch] = useState('');
   const [cameraStatusFilter, setCameraStatusFilter] = useState('all');
   const {
@@ -421,31 +379,8 @@ export default function CamerasPageClient({ initialCameras = null }) {
     }
   }
 
-  async function handleToggleStatus(camera) {
-    if (!user || updatingStatusIds.has(camera.id)) return;
-
-    const nextStatus = !isCameraWorking(camera);
-    setStatusError(null);
-    setUpdatingStatusIds((current) => new Set(current).add(camera.id));
-
-    try {
-      const response = await locationSectionAPI.updateCameraStatus(camera.sectionId, camera.index, nextStatus);
-      if (!response?.success) {
-        throw new Error(response?.message || t('status_update_error'));
-      }
-      setStatusOverrides((current) => ({
-        ...current,
-        [camera.id]: response.camera?.isWorking ?? nextStatus,
-      }));
-    } catch (err) {
-      setStatusError(err?.message || t('status_update_error'));
-    } finally {
-      setUpdatingStatusIds((current) => {
-        const next = new Set(current);
-        next.delete(camera.id);
-        return next;
-      });
-    }
+  function handleToggleStatus(camera, isWorking) {
+    setStatusOverrides(current => ({ ...current, [camera.id]: isWorking }));
   }
 
   return (
@@ -500,11 +435,6 @@ export default function CamerasPageClient({ initialCameras = null }) {
         </section>
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section id="live-cameras" aria-label={t('list_title')} className={`${view === 'list' ? 'block' : 'hidden'} space-y-5 xl:block`}>
-            {statusError && (
-              <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-                {statusError}
-              </p>
-            )}
             {loading ? (
               <div className="space-y-4">
                 <SkeletonLoader type="card" count={4} variant="grid" />
@@ -539,7 +469,6 @@ export default function CamerasPageClient({ initialCameras = null }) {
                     }}
                     onFocusMap={handleFocusCameraOnMap}
                     canToggleStatus={Boolean(user)}
-                    updatingStatusIds={updatingStatusIds}
                     onToggleStatus={handleToggleStatus}
                   />
                 ))}

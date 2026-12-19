@@ -15,20 +15,7 @@ const SUGGESTION_VISIBILITIES = ['public', 'private', 'locals_only'];
 const SUGGESTION_VOTE_RESTRICTIONS = ['authenticated', 'locals_only'];
 const VOTE_IDENTITY_VISIBILITIES = ['anonymous', 'public'];
 const VOTE_VALUES = [-1, 1];
-const MAP_ISSUE_TYPES = [
-  'pothole',
-  'neglected_building',
-  'broken_lighting',
-  'sidewalk_access',
-  'trash',
-  'unsafe_crossing',
-  'flooding',
-  'illegal_dumping',
-  'graffiti_vandalism',
-  'abandoned_vehicle',
-  'noise',
-  'other'
-];
+const { issueType: MAP_ISSUE_TYPES } = require('../../config/mapFilters.json');
 
 const requiresLocation = (visibility, voteRestriction) =>
   visibility === 'locals_only' || voteRestriction === 'locals_only';

@@ -1,5 +1,6 @@
 const { Op, fn, col } = require('sequelize');
 const { Location, Suggestion, Poll, LocationSection, Article, LocationLink, VideoPin, LocationEvent } = require('../models');
+const filterOptions = require('../../config/mapFilters.json');
 const { hasEnded } = require('../services/calendarSources/locationEvents');
 
 const fields = ['id', 'name', 'name_local', 'slug', 'type', 'parent_id', 'lat', 'lng'];
@@ -18,12 +19,16 @@ const watchUrl = pin => {
 // This feed is always public, including when the visitor is an administrator.
 exports.list = async (req, res) => {
   const { locationId, search, marker, layer = 'issues', detail = 'false', page = '1' } = req.query;
+  const layers = typeof layer === 'string' ? layer.split(',') : [];
+  const { issueType, issueStatus, camera: cameraState, days, within } = req.query;
   const values = ['north', 'south', 'east', 'west'].map(key => req.query[key]);
   const hasBounds = values.some(value => value !== undefined);
   if ((locationId !== undefined && (typeof locationId !== 'string' || !/^\d+$/.test(locationId) || !Number.isSafeInteger(Number(locationId)) || Number(locationId) < 1))
     || (marker !== undefined && (typeof marker !== 'string' || !/^(issue|poll|camera|news|event|live)-\d{1,10}([:-]\d{1,10})?$/.test(marker)))
     || (search !== undefined && (typeof search !== 'string' || search.length > 100))
-    || !['issues', 'polls', 'cameras', 'news', 'live', 'events'].includes(layer) || !['true', 'false'].includes(detail)
+    || !layers.length || new Set(layers).size !== layers.length || layers.some(kind => !Object.hasOwn(empty(), kind))
+    || Object.entries(filterOptions).some(([key, options]) => req.query[key] !== undefined && !options.includes(req.query[key]))
+    || !['true', 'false'].includes(detail)
     || typeof page !== 'string' || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))
     || (detail === 'true' && !hasBounds)
     || (hasBounds && (values.some(value => typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)))
@@ -47,6 +52,12 @@ exports.list = async (req, res) => {
       return [...ids];
     };
     const countryIds = new Set(descendants(country.id));
+    if (req.query.municipalities === 'true') {
+      const byId = new Map(all.map(place => [place.id, place]));
+      const locations = all.filter(place => countryIds.has(place.id) && place.type === 'municipality')
+        .map(place => ({ ...place, parent: byId.get(place.parent_id) }));
+      return res.json({ success: true, locations });
+    }
     if (search !== undefined) {
       const term = normalize(search.trim());
       return res.json({ success: true, locations: term ? all.filter(location => countryIds.has(location.id)
@@ -60,17 +71,21 @@ exports.list = async (req, res) => {
     if (typeof root.bounding_box === 'string') {
       try { root.bounding_box = JSON.parse(root.bounding_box); } catch { root.bounding_box = null; }
     }
-    const issueWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: { [Op.in]: ['open', 'under_review'] },
+    const now = new Date();
+    const since = days && new Date(now.getTime() - Number(days) * 86400000);
+    const until = within && new Date(now.getTime() + Number(within) * 86400000);
+    const issueWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: issueStatus || { [Op.in]: ['open', 'under_review'] },
+      ...(issueType && { mapIssueType: issueType }), ...(since && { createdAt: { [Op.gte]: since } }),
       mapLat: { [Op.between]: [-90, 90] }, mapLng: { [Op.between]: [-180, 180] } };
     const pollWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: 'active',
-      [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: new Date() } }] };
+      ...(until ? { deadline: { [Op.gt]: now, [Op.lte]: until } }
+        : { [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: now } }] }) };
     const groupCount = (model, where) => model.findAll({ where, attributes: ['locationId', [fn('COUNT', col('id')), 'count']], group: ['locationId'], raw: true });
-    const now = new Date();
     const [issueCounts, pollCounts, sections, areaRows, newsArticles, livePins, eventRows] = await Promise.all([
       groupCount(Suggestion, issueWhere), groupCount(Poll, pollWhere),
       LocationSection.findAll({ where: { locationId: { [Op.in]: ids }, type: 'webcams', isPublished: true }, attributes: ['id', 'locationId', 'content'], order: [['id', 'ASC']] }),
       Location.findAll({ where: { parent_id: rootId, type: { [Op.ne]: 'electoral_district' } }, attributes: [...fields, 'boundary_geojson', 'bounding_box'], raw: true }),
-      Article.findAll({ where: { type: 'news', status: 'published', newsApprovedAt: { [Op.ne]: null } },
+      Article.findAll({ where: { type: 'news', status: 'published', newsApprovedAt: since ? { [Op.gte]: since } : { [Op.ne]: null } },
         attributes: ['id', 'title', 'newsApprovedAt'], order: [['newsApprovedAt', 'DESC'], ['id', 'DESC']], raw: true }),
       VideoPin.findAll({ where: { contentType: 'live', status: 'approved',
         [Op.and]: [
@@ -78,7 +93,7 @@ exports.list = async (req, res) => {
           { [Op.or]: [{ locationId: { [Op.in]: ids } }, ...(rootId === country.id ? [{ locationId: null, lat: { [Op.between]: [34.5, 42] }, lng: { [Op.between]: [19, 30] } }] : [])] },
         ] }, attributes: ['id', 'title', 'lat', 'lng', 'locationId', 'expiresAt', 'sourceUrl', 'canonicalUrl'], order: [['createdAt', 'DESC'], ['id', 'DESC']], raw: true }),
       LocationEvent.findAll({
-        where: { status: 'published', locationId: { [Op.in]: ids },
+        where: { status: 'published', ...(until && { start: { [Op.lte]: until } }), locationId: { [Op.in]: ids },
           mapLat: { [Op.between]: [-90, 90] }, mapLng: { [Op.between]: [-180, 180] },
           [Op.or]: [{ end: { [Op.gt]: now } }, { allDay: true, end: { [Op.gt]: new Date(now.getTime() - 86400000) } }],
         },
@@ -94,10 +109,11 @@ exports.list = async (req, res) => {
     const cameras = sections.flatMap(section => (Array.isArray(section.content?.webcams) ? section.content.webcams : []).map((camera, index) => {
       const exact = point(camera);
       const source = byId.get(section.locationId);
-      return { id: `camera-${section.id}:${index}`, title: camera.label, href: camera.url, kind: 'cameras',
+      return { id: `camera-${section.id}:${index}`, sectionId: section.id, index, title: camera.label, href: camera.url, kind: 'cameras',
         locationId: section.locationId, location: source, lat: exact ? Number(camera.lat) : source?.lat,
         lng: exact ? Number(camera.lng) : source?.lng, approximate: !exact, isWorking: camera.isWorking !== false };
     }).filter(camera => {
+      if (cameraState && camera.isWorking !== (cameraState === 'working')) return false;
       try { return ['https:', 'http:'].includes(new URL(camera.href).protocol); } catch { return false; }
     }));
     const counts = new Map(ids.map(id => [id, empty()]));
@@ -130,7 +146,9 @@ exports.list = async (req, res) => {
       };
     }
     let items = [], total = 0;
-    const limit = 100;
+    // Each active layer gets a page so a busy layer cannot crowd out smaller ones.
+    const limit = Math.floor(100 / layers.length);
+    let totalPages = 0;
     if (detail === 'true') {
       const [north, south, east, west] = values.map(Number);
       const coordinateWhere = (latKey, lngKey) => ({ [latKey]: { [Op.between]: [south, north] },
@@ -160,48 +178,56 @@ exports.list = async (req, res) => {
         }
         return rows;
       };
-      if (layer === 'issues') {
-        const result = await withSharedPin(Suggestion, 'issue-', { where: { ...issueWhere, ...coordinateWhere('mapLat', 'mapLng') },
-          attributes: ['id', 'title', 'mapLat', 'mapLng', 'mapIssueType', 'locationId', 'status'],
-          raw: true });
-        total = result.count;
-        items = result.rows.map(item => ({ id: `issue-${item.id}`, title: item.title, lat: item.mapLat, lng: item.mapLng,
-          issueType: item.mapIssueType, kind: 'issues', status: item.status, location: byId.get(item.locationId), href: `/suggestions/${item.id}` }));
-      } else if (layer === 'polls') {
-        const result = await withSharedPin(Poll, 'poll-', { where: pollWhere, attributes: ['id', 'title', 'locationId', 'deadline'],
-          include: [{ model: Location, as: 'location', attributes: fields, required: true, where: coordinateWhere('lat', 'lng') }] });
-        total = result.count;
-        items = result.rows.map(item => ({ id: `poll-${item.id}`, title: item.title, lat: item.location.lat, lng: item.location.lng,
-          kind: 'polls', approximate: true, deadline: item.deadline, location: item.location, href: `/polls/${item.id}` }));
-      } else if (layer === 'events') {
-        const visible = eventPins.map(event => ({
-          id: `event-${event.id}`, title: event.title, lat: event.mapLat, lng: event.mapLng, kind: 'events',
-          start: event.start, timezone: event.timezone, allDay: event.allDay,
-          location: byId.get(event.locationId), href: `/events/${event.id}`,
-        })).filter(visiblePoint);
-        total = visible.length;
-        items = visiblePage(visible);
-      } else if (layer === 'news' || layer === 'live') {
-        const candidates = layer === 'live' ? livePins.filter(pin => watchUrl(pin)).map(pin => ({
-          id: `live-${pin.id}`, title: pin.title, lat: pin.lat, lng: pin.lng, expiresAt: pin.expiresAt, kind: 'live',
-          location: byId.get(pin.locationId) || country, href: watchUrl(pin) }))
-          : newsArticles.flatMap(article => newsLinks.filter(link => link.entity_id === article.id).map(link => {
-            const location = byId.get(link.location_id);
-            return { id: `news-${article.id}-${link.location_id}`, title: article.title, kind: 'news',
-              lat: location?.lat, lng: location?.lng, location, approximate: true, href: `/news/${article.id}` };
-          }));
-        const visible = candidates.filter(visiblePoint);
-        total = visible.length;
-        items = visiblePage(visible);
-      } else {
-        const visible = cameras.filter(visiblePoint);
-        total = visible.length;
-        items = visiblePage(visible);
-      }
+      const layerPage = async layer => {
+        let items, total;
+        if (layer === 'issues') {
+          const result = await withSharedPin(Suggestion, 'issue-', { where: { ...issueWhere, ...coordinateWhere('mapLat', 'mapLng') },
+            attributes: ['id', 'title', 'mapLat', 'mapLng', 'mapIssueType', 'locationId', 'status'],
+            raw: true });
+          total = result.count;
+          items = result.rows.map(item => ({ id: `issue-${item.id}`, title: item.title, lat: item.mapLat, lng: item.mapLng,
+            issueType: item.mapIssueType, kind: 'issues', status: item.status, location: byId.get(item.locationId), href: `/suggestions/${item.id}` }));
+        } else if (layer === 'polls') {
+          const result = await withSharedPin(Poll, 'poll-', { where: pollWhere, attributes: ['id', 'title', 'locationId', 'deadline'],
+            include: [{ model: Location, as: 'location', attributes: fields, required: true, where: coordinateWhere('lat', 'lng') }] });
+          total = result.count;
+          items = result.rows.map(item => ({ id: `poll-${item.id}`, title: item.title, lat: item.location.lat, lng: item.location.lng,
+            kind: 'polls', approximate: true, deadline: item.deadline, location: item.location, href: `/polls/${item.id}` }));
+        } else if (layer === 'events') {
+          const visible = eventPins.map(event => ({
+            id: `event-${event.id}`, title: event.title, lat: event.mapLat, lng: event.mapLng, kind: 'events',
+            start: event.start, timezone: event.timezone, allDay: event.allDay,
+            location: byId.get(event.locationId), href: `/events/${event.id}`,
+          })).filter(visiblePoint);
+          total = visible.length;
+          items = visiblePage(visible);
+        } else if (layer === 'news' || layer === 'live') {
+          const candidates = layer === 'live' ? livePins.filter(pin => watchUrl(pin)).map(pin => ({
+            id: `live-${pin.id}`, title: pin.title, lat: pin.lat, lng: pin.lng, expiresAt: pin.expiresAt, kind: 'live',
+            location: byId.get(pin.locationId) || country, href: watchUrl(pin) }))
+            : newsArticles.flatMap(article => newsLinks.filter(link => link.entity_id === article.id).map(link => {
+              const location = byId.get(link.location_id);
+              return { id: `news-${article.id}-${link.location_id}`, title: article.title, kind: 'news',
+                lat: location?.lat, lng: location?.lng, location, approximate: true, href: `/news/${article.id}` };
+            }));
+          const visible = candidates.filter(visiblePoint);
+          total = visible.length;
+          items = visiblePage(visible);
+        } else {
+          const visible = cameras.filter(visiblePoint);
+          total = visible.length;
+          items = visiblePage(visible);
+        }
+        return { items, total };
+      };
+      const pages = await Promise.all(layers.map(layerPage));
+      total = pages.reduce((sum, result) => sum + result.total, 0);
+      totalPages = Math.max(...pages.map(result => Math.ceil(result.total / limit)));
+      items = pages.flatMap(result => result.items);
     }
-    res.set('Cache-Control', 'public, max-age=30');
+    res.set('Cache-Control', layers.includes('cameras') || cameraState ? 'no-store' : 'public, max-age=30');
     return res.json({ success: true, location: { ...root, totals }, areas, totals, items,
-      pagination: { total, page: Number(page), totalPages: Math.ceil(total / limit) } });
+      pagination: { total, page: Number(page), totalPages } });
   } catch (error) {
     console.error('Home map error:', error.message);
     return res.status(500).json({ success: false, message: 'Map activity unavailable.' });

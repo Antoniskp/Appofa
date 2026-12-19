@@ -124,11 +124,33 @@ test('live pins exclude pending and expired streams and support unlinked nationa
   const scoped = await request(app).get('/map').query({ layer: 'live', locationId: town.id, detail: true, ...bounds });
   expect(scoped.body.items.map(item => item.title)).toEqual(['Public live stream']);
 });
+test('combined layers apply filters to visible points and area counts, with public data only', async () => {
+  const response = await request(app).get('/map').query({
+    detail: true, ...bounds, layer: 'issues,cameras,polls', issueType: 'trash',
+    issueStatus: 'implemented', camera: 'working', days: 7, within: 7,
+  });
+  expect(response.status).toBe(200);
+  expect(response.body.items.map(item => item.title)).toEqual(['Resolved issue', 'Exact camera']);
+  expect(response.body.pagination.total).toBe(2);
+  expect(response.body.areas[0].totals).toMatchObject({ issues: 1, cameras: 1, polls: 0 });
+  const result = await request(app).get('/map').query({ municipalities: true });
+  expect(result.body.locations).toEqual([expect.objectContaining({ id: town.id, parent: expect.objectContaining({ id: region.id }) })]);
+});
+
+test.each([{ layer: 'polls,polls' }, { layer: 'issues,private' }, { days: -1 }, { issueStatus: 'private' }, { camera: 'unknown' }])('rejects invalid filters %j', async query => {
+  expect((await request(app).get('/map').query(query)).status).toBe(400);
+});
+
 test('paginates visible issues with stable ordering', async () => {
   await Suggestion.bulkCreate(Array.from({ length: 101 }, (_, index) => ({ title: `Public issue ${index}`, body: 'A map issue description.',
     type: 'problem', visibility: 'public', status: 'open', mapLat: 38, mapLng: 23.7, locationId: town.id, authorId: author.id })));
   const first = await request(app).get('/map').query({ detail: true, ...bounds });
   const next = await request(app).get('/map').query({ detail: true, page: 2, ...bounds });
+  const mixed = await request(app).get('/map').query({ detail: true, ...bounds, layer: 'issues,cameras' });
+  expect(mixed.body.pagination).toMatchObject({ total: 104, totalPages: 3 });
+  expect(mixed.body.items.filter(item => item.kind === 'cameras')).toHaveLength(2);
+  const last = await request(app).get('/map').query({ detail: true, ...bounds, layer: 'issues,cameras', page: 3 });
+  expect(last.body.items.map(item => item.id)).toEqual(next.body.items.map(item => item.id));
   expect(first.body.items).toHaveLength(100);
   expect(next.body.items).toHaveLength(2);
   const marker = next.body.items[1].id;

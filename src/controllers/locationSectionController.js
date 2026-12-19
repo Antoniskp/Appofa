@@ -272,6 +272,7 @@ exports.getAllCameras = async (req, res) => {
       });
     });
 
+    res.set('Cache-Control', 'no-store');
     return res.status(200).json({ success: true, cameras });
   } catch (err) {
     console.error('getAllCameras error:', err);
