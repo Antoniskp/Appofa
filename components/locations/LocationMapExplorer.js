@@ -244,7 +244,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
 
       <div className={`map-explorer-body relative min-h-0 ${expanded ? 'flex-1' : 'h-[640px] md:h-[580px]'}`} style={{ '--sheet-height': `${sheetHeight}px` }}>
         <div className="map-explorer-canvas absolute inset-0 md:right-[360px]">
-          <LocationMap location={location} childLocations={childLocations} mapIssues={issues} mapCameras={matchingCameras} summaryCounts={summaryCounts}
+          <LocationMap location={location} childLocations={childLocations} mapIssues={issues} mapCameras={matchingCameras} overviewCameras={cameras} summaryCounts={summaryCounts}
             pendingIssuePin={pendingIssuePin} selectedIssueId={selectedIssue?.id} selectedChildId={selectedChild?.id}
             selectedCameraId={selectedCamera?.id}
             onMarkerHover={highlight} onMarkerClick={selectMarker} onMarkersReady={markersReady} onAreaLayersReady={areasReady}

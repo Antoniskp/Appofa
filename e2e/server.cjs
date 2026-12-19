@@ -81,6 +81,13 @@ async function start() {
     { label: 'Harbour camera', url: 'https://camera.example/harbour', lat: 37.991, lng: 23.751 },
     { label: 'Town square camera', url: 'https://camera.example/square', isWorking: false },
   ] } });
+  const ionian = await Location.create({ name: 'Ionian Islands', slug: 'ionian-islands', type: 'prefecture', parent_id: country.id });
+  const northCorfu = await Location.create({ name: 'North Corfu', name_local: 'Βόρεια Κέρκυρα', slug: 'north-corfu', type: 'municipality', parent_id: ionian.id });
+  await LocationSection.create({ locationId: northCorfu.id, type: 'webcams', isPublished: true, content: { webcams: [
+    { label: 'Nisaki Corfu', url: 'https://camera.example/nisaki', lat: 39.72, lng: 19.90 },
+    { label: 'Sidari Corfu', url: 'https://camera.example/sidari', lat: 39.79, lng: 19.71 },
+    { label: 'Acharavi Corfu', url: 'https://camera.example/acharavi', lat: 39.81, lng: 19.83 },
+  ] } });
   const [light] = await Suggestion.bulkCreate([
     { title: 'Broken light on Oak Street', body: 'The street light near the park is not working after sunset.', mapLat: 37.985, mapLng: 23.724, mapIssueType: 'broken_lighting', status: 'open' },
     { title: 'Rubbish beside the square', body: 'Waste has accumulated beside the neighbourhood square.', mapLat: 37.976, mapLng: 23.740, mapIssueType: 'trash', status: 'under_review' },

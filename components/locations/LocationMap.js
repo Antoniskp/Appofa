@@ -166,6 +166,7 @@ export default memo(function LocationMap({
   summaryCounts,
   mapIssues = [],
   mapCameras = [],
+  overviewCameras = mapCameras,
   pendingIssuePin = null,
   className,
   overlays = [],
@@ -375,7 +376,10 @@ export default memo(function LocationMap({
   // The overview belongs to the location. Filtering the issue list must not move it.
   const initialBounds = hasDefaultCenter ? null : boundaryBounds || bounding_box
     || mapGeometryBounds({ type: 'FeatureCollection', features: childBoundaries })
-    || (childMarkers.length > 1 ? getMarkersBounds(childMarkers) : null);
+    || (childMarkers.length > 1 ? getMarkersBounds(childMarkers) : null)
+    || (!hasValidCoords && !childMarkers.length && overviewCameras.length > 1
+      ? getMarkersBounds(overviewCameras.map(camera => camera.mapLocation).filter(item => hasMapPoint(item)))
+      : null);
 
   return (
     <BaseMap

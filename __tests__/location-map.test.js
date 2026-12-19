@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
 
 const React = require('react');
 const { act } = require('react');
@@ -29,7 +30,7 @@ jest.mock('next/dynamic', () => (_fn, _options) => {
 
 // Leaflet needs a DOM environment; mock just enough for BaseMap to not crash in jsdom.
 jest.mock('leaflet', () => {
-  const markerObj = { addTo: jest.fn().mockReturnThis(), bindPopup: jest.fn() };
+  const markerObj = { addTo: jest.fn().mockReturnThis(), bindPopup: jest.fn(), bindTooltip: jest.fn() };
   const marker = jest.fn(() => markerObj);
   const tileLayer = jest.fn(() => ({ addTo: jest.fn() }));
   const latLngBounds = jest.fn(() => ({ isValid: () => true }));
@@ -309,6 +310,16 @@ describe('LocationMap — boundary_geojson', () => {
     });
     expect(container.querySelector('div')).toBeTruthy();
     expect(mockGeoJSON).toHaveBeenCalled();
+  });
+
+  test('fits all webcams when the municipality has no center or boundary', async () => {
+    const location = { id: 120, name: 'North Corfu' };
+    const mapCameras = [
+      { id: '1:0', label: 'Nisaki', mapLocation: { lat: 39.72, lng: 19.90 } },
+      { id: '2:0', label: 'Sidari', mapLocation: { lat: 39.79, lng: 19.71 } },
+    ];
+    await act(async () => { root.render(React.createElement(LocationMap, { location, mapCameras })); });
+    expect(require('leaflet').latLngBounds).toHaveBeenCalledWith([39.72, 19.71], [39.79, 19.90]);
   });
 
   test('fits map bounds to boundary_geojson extents', async () => {

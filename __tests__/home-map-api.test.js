@@ -165,3 +165,10 @@ test('paginates visible issues with stable ordering', async () => {
 test.each([{ locationId: 'bad' }, { layer: 'private' }, { detail: 'true' }, { page: '0' }, { north: 0 }, { ...bounds, south: 50 }])('rejects invalid map query %j', async query => {
   expect((await request(app).get('/map').query(query)).status).toBe(400);
 });
+
+test('camera search skips electoral districts sharing an island name', async () => {
+  await Location.create({ name: 'Corfu', slug: 'corfu', type: 'electoral_district', parent_id: region.id });
+  const north = await Location.create({ name: 'North Corfu', slug: 'north-corfu', type: 'municipality', parent_id: region.id });
+  const response = await request(app).get('/map').query({ search: 'corfu', layer: 'cameras' });
+  expect(response.body.locations.map(place => place.id)).toEqual([north.id]);
+});

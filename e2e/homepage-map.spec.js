@@ -319,7 +319,8 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   await section.getByRole('button', { name: 'All Greece', exact: true }).click();
   await expect(page).toHaveURL(/layer=cameras$/);
   await expect(section.getByRole('heading', { name: 'Greece', exact: true })).toBeVisible();
-  await expect(section.locator('.home-map-count')).toHaveCount(1);
+  await expect.poll(() => countMapPoints(section)).toBe(5);
+  await expect(section.getByRole('heading', { name: 'Sidari Corfu' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -572,4 +573,26 @@ test('homepage local map reflects camera availability after switching and reload
     const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'csrf_token').value;
     await page.request.put(response.url(), { headers: { 'x-csrf-token': csrf }, data: { isWorking: true } });
   }
+});
+
+test('homepage local map opens Corfu webcams without municipality geometry', async ({ page }) => {
+  await page.context().route('https://camera.example/**', route => route.fulfill({ body: 'Camera' }));
+  await page.goto('/map?layer=cameras');
+  const search = page.getByRole('searchbox', { name: homeMap.search, exact: true });
+  const results = page.locator('#home-map-search-results');
+  await expect(page.getByRole('heading', { name: 'Sidari Corfu' })).toBeVisible();
+  await search.fill('Κερκυρα');
+  await expect(results.getByRole('button', { name: /Nisaki Corfu/ })).toBeVisible();
+  await results.getByRole('button', { name: /Βόρεια Κέρκυρα/ }).click();
+  await expect(page.locator('.map-camera-marker')).toHaveCount(3);
+  await page.locator('.leaflet-marker-icon[title="Sidari Corfu"]').click();
+  await expect(page.locator('.map-camera-marker.is-selected')).toHaveCount(1);
+  const card = page.locator('[data-home-map-item]').filter({ hasText: 'Sidari Corfu' });
+  const open = card.getByRole('link');
+  await expect(open).toHaveAttribute('href', 'https://camera.example/sidari');
+  const popup = page.waitForEvent('popup');
+  await open.click();
+  const stream = await popup;
+  await expect(stream).toHaveURL('https://camera.example/sidari');
+  await stream.close();
 });

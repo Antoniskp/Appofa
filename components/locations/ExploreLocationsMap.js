@@ -75,7 +75,11 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   const [focusTarget, setFocusTarget] = useState(layer === 'parliamentarians' ? null : initialView?.center || null);
   const [viewResetKey, setViewResetKey] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(true);
-  const pinBounds = wholeArea ? ALL_PIN_BOUNDS : bounds && bounds.north - bounds.south < 1.5 ? bounds : null;
+  // Camera clusters are useful even at country zoom, including islands without area markers.
+  const cameraOnly = kinds === 'cameras';
+  const pinBounds = wholeArea ? ALL_PIN_BOUNDS
+    : cameraOnly ? bounds || ALL_PIN_BOUNDS
+      : bounds && bounds.north - bounds.south < 1.5 ? bounds : null;
   const detail = Boolean(pinBounds);
   const requestKey = JSON.stringify([rootId, kinds, pinBounds, retry, restored?.marker, filters]);
   const current = data?.scope === rootId ? data : null;
@@ -127,13 +131,13 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
     let cancelled = false;
     setSearch({ query: term, locations: EMPTY, loading: true, error: false });
     const timer = setTimeout(() => {
-      locationAPI.getMapActivity({ search: term }).then(response => {
+      locationAPI.getMapActivity({ search: term, ...(cameraOnly ? { layer: 'cameras' } : {}) }).then(response => {
         if (!response.success) throw new Error('Search unavailable');
         if (!cancelled) setSearch({ query: term, locations: response.locations || EMPTY, loading: false, error: false });
       }).catch(() => { if (!cancelled) setSearch({ query: term, locations: EMPTY, loading: false, error: true }); });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, retry, isPolitical, searchOpen]);
+  }, [query, retry, isPolitical, searchOpen, cameraOnly]);
 
   const clearAddress = () => {
     addressRequest.current++;
@@ -189,7 +193,12 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   const areaName = current?.location?.name_local || current?.location?.name || t(rootId ? 'selectedArea' : 'country');
   const areaHref = current?.location ? `/locations/${current.location.slug || current.location.id}` : '/locations';
   const showSearch = searchOpen && query.trim().length >= 2;
-  const matches = showSearch ? items.filter(item => normalizeMapSearch(item.title).includes(normalizeMapSearch(query))).slice(0, 8) : [];
+  const matches = showSearch ? items.filter(item => {
+    const text = item.kind === 'cameras'
+      ? [item.title, item.location?.name, item.location?.name_local].join(' ')
+      : item.title;
+    return normalizeMapSearch(text).includes(normalizeMapSearch(query));
+  }).slice(0, 8) : [];
   const changeLayer = (kind, next) => {
     if (!next && kind === layer && !combined && !filterCount) return;
     setPicking(false);

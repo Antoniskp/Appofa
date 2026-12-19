@@ -61,6 +61,7 @@ exports.list = async (req, res) => {
     if (search !== undefined) {
       const term = normalize(search.trim());
       return res.json({ success: true, locations: term ? all.filter(location => countryIds.has(location.id)
+        && (layer !== 'cameras' || location.type !== 'electoral_district')
         && normalize(`${location.name} ${location.name_local || ''}`).includes(term)).slice(0, 20) : [] });
     }
     const rootId = locationId ? Number(locationId) : country.id;
@@ -128,16 +129,23 @@ exports.list = async (req, res) => {
       return total;
     }, { ...empty(), news: new Set(newsLinks.filter(link => scope.includes(link.location_id)).map(link => link.entity_id)).size });
     const totals = summarize(ids);
+    // Some municipalities have no geometry at all, even when their webcams have exact pins.
+    const scopePoints = scope => {
+      const places = scope.map(id => byId.get(id)).filter(point);
+      if (!layers.includes('cameras')) return places;
+      const pins = cameras.filter(camera => !camera.approximate && scope.includes(camera.locationId));
+      return [...places, ...pins];
+    };
     const areas = areaRows.map(area => {
       const scope = descendants(area.id);
-      const points = scope.map(id => byId.get(id)).filter(point);
+      const points = point(area) ? [] : scopePoints(scope);
       return { ...area, ...(point(area) || !points.length ? {} : {
         lat: points.reduce((sum, item) => sum + Number(item.lat), 0) / points.length,
         lng: points.reduce((sum, item) => sum + Number(item.lng), 0) / points.length,
       }), totals: summarize(scope) };
     });
     if (!point(root) && !root.bounding_box) {
-      const points = ids.map(id => byId.get(id)).filter(point);
+      const points = scopePoints(ids);
       if (points.length) root.bounding_box = {
         north: Math.max(...points.map(item => Number(item.lat))) + 0.1,
         south: Math.min(...points.map(item => Number(item.lat))) - 0.1,
