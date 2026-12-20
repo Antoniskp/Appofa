@@ -2,10 +2,9 @@
 
 import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import ProfileLinkFields from './ProfileLinkFields';
+import VideoTagInput from './VideoTagInput';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
-import TagInput from '@/components/ui/TagInput';
 import { articleAPI, tagAPI } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import categoriesConfig from '@/config/articleCategories.json';
@@ -235,21 +234,14 @@ export default function VideoPostForm({ topicTag, topicHref }) {
         </div>
       )}
 
-      <ProfileLinkFields
-        type="video"
-        value={profiles}
-        onChange={(changes) => setProfiles((previous) => ({ ...previous, ...changes }))}
+      <VideoTagInput
+        profiles={profiles}
+        onProfilesChange={(changes) => setProfiles((previous) => ({ ...previous, ...changes }))}
         disabled={submitting}
-      />
-
-      <TagInput
-        label={`${tVideos('open_tags')} (${tCommon('optional')})`}
         value={tags}
         onChange={setTags}
         suggestions={tagSuggestions}
         onSearch={handleTagSearch}
-        placeholder={tArticles('form_tags_placeholder')}
-        helpText={tVideos('open_tags_help')}
       />
 
       {/* 5 ── Location ───────────────────────────────────────────── */}

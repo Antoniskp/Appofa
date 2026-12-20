@@ -60,6 +60,9 @@ jest.mock('@/lib/api', () => ({
   },
 }));
 
+jest.mock('@/lib/api/organizations', () => ({
+  organizationAPI: { getAll: async () => ({ organizations: [] }) },
+}));
 const mockPersonSearch = jest.fn();
 jest.mock('@/lib/api/persons', () => ({
   personAPI: { search: (...args) => mockPersonSearch(...args) },
@@ -168,15 +171,16 @@ describe('ArticleForm Component', () => {
       onSubmit,
     });
 
-    const input = container.querySelector('input[name="linked-news-people"]');
+    const video = type === 'video';
+    const input = container.querySelector(video ? 'input[role="combobox"]' : 'input[name="linked-news-people"]');
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Maria Riga');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, video ? '@Maria Riga' : 'Maria Riga');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(flushPromises);
-    expect(mockPersonSearch).toHaveBeenCalledWith({ search: 'Maria Riga', limit: 12 });
+    expect(mockPersonSearch).toHaveBeenCalledWith({ search: 'Maria Riga', limit: video ? 8 : 12 });
 
-    const buttons = [...container.querySelectorAll('fieldset button')];
+    const buttons = [...container.querySelectorAll(video ? '[role="option"], [role="group"] button' : 'fieldset button')];
     await act(async () => {
       buttons.find((button) => button.textContent.includes('Maria Riga')).click();
       buttons.find((button) => button.textContent.includes('Island Ferries')).click();

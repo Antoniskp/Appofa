@@ -136,7 +136,7 @@ async function attachProfileLinks(article, data, transaction) {
     }),
     article.getLinkedOrganizations({
       where: PUBLIC_ORGANIZATION,
-      attributes: ORGANIZATION_LINK_FIELDS,
+      attributes: article.type === 'video' ? [...ORGANIZATION_LINK_FIELDS, 'type'] : ORGANIZATION_LINK_FIELDS,
       joinTableAttributes: [],
       order: [['name', 'ASC'], ['id', 'ASC']],
       transaction,

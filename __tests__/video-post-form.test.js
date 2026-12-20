@@ -1,5 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
-/* global document, HTMLInputElement */
+/* global document, HTMLInputElement, KeyboardEvent */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -13,10 +13,11 @@ jest.mock('@/lib/api/organizations', () => ({ organizationAPI: { getAll: mockOrg
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/components/ToastProvider', () => ({ useToast: () => ({ addToast: jest.fn() }) }));
-jest.mock('@/components/ui/TagInput', () => () => null);
+
 jest.mock('@/components/ui/CascadingLocationSelector', () => ({ onChange }) =>
   require('react').createElement('button', { type: 'button', id: 'select-test-location', onClick: () => onChange(8) }));
 jest.mock('@/lib/api', () => ({
+  tagAPI: { getSuggestions: async () => ({ tags: [{ name: 'Ferries' }] }) },
   articleAPI: { create: mockCreate },
   linkPreviewAPI: { fetch: mockFetchPreview },
 }));
@@ -113,20 +114,77 @@ test('previews a Facebook Reel on demand and publishes it as a video post', asyn
   }));
 });
 
-test('publishes the selected person and party with a video', async () => {
+async function typeEntry(text) {
+  const input = container.querySelector('input[role="combobox"]');
+  await act(async () => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => jest.advanceTimersByTime(300));
+  return input;
+}
+
+async function press(input, key) {
+  await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+}
+
+test('combines tags, people and parties in one field and keeps IDs separate', async () => {
   mockPeople.mockResolvedValue({ data: { users: [{ id: 11, slug: 'maria-riga', firstNameNative: 'Maria' }] } });
-  mockOrganizations.mockResolvedValue({ organizations: [{ id: 22, slug: 'island-party', name: 'Island Party', type: 'party' }] });
-  for (const [kind, query] of [['people', 'Maria'], ['organizations', 'Island Party']]) {
-    const input = container.querySelector(`fieldset input[name="linked-news-${kind}"]`);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, query);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => jest.advanceTimersByTime(300));
-    const choice = [...container.querySelectorAll('fieldset button')].find(button => button.textContent.includes(query));
-    await act(async () => choice.click());
-  }
-  expect(mockOrganizations).toHaveBeenCalledWith({ search: 'Island Party', limit: 12, publicOnly: true });
+  mockOrganizations.mockResolvedValue({ organizations: [{ id: 11, slug: 'island-party', name: 'Island Party', type: 'party' }] });
+  const input = await typeEntry('#Fer');
+  await press(input, 'ArrowDown');
+  await press(input, 'Enter');
+  await typeEntry('#Travel, travel, #Sea');
+  await press(input, 'Enter');
+  expect(mockPeople).not.toHaveBeenCalled();
+
+  const shortcut = [...container.querySelectorAll('button')].find(button => button.textContent.includes('+ @'));
+  await act(async () => shortcut.click());
+  expect(input.value).toBe('@');
+  await typeEntry('@Maria');
+  expect(container.querySelectorAll('[role="option"]')).toHaveLength(2);
+  await press(input, 'ArrowDown');
+  await press(input, 'Enter');
+  await typeEntry('@Island');
+  expect(mockOrganizations).toHaveBeenCalledWith({ search: 'Island', limit: 8, publicOnly: true });
+  const remaining = container.querySelectorAll('[role="option"]');
+  expect(remaining).toHaveLength(1);
+  await act(async () => remaining[0].click());
+  expect(container.textContent).toContain('@Island Party');
+  expect(container.textContent).toContain('@Maria');
   await act(async () => container.querySelector('button[type="submit"]').click());
-  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ personIds: [11], organizationIds: [22] }));
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
+    tags: ['Ferries', 'Travel', 'Sea'], personIds: [11], organizationIds: [11],
+  }));
+});
+
+test('unselected mentions never become tags on Enter, paste or blur', async () => {
+  mockPeople.mockResolvedValue({ data: { users: [] } });
+  mockOrganizations.mockResolvedValue({ organizations: [] });
+  const input = await typeEntry('@Unknown');
+  await press(input, 'Enter');
+  await typeEntry('@Missing, #Boats, @Unknown');
+  await act(async () => input.blur());
+  await act(async () => container.querySelector('button[type="submit"]').click());
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
+    tags: ['Boats'], personIds: [], organizationIds: [],
+  }));
+});
+
+test('late results cannot replace a newer search and a failed lookup leaves other matches usable', async () => {
+  let finish;
+  mockPeople.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockRejectedValueOnce(new Error('Unavailable'));
+  mockOrganizations.mockResolvedValueOnce({ organizations: [] }).mockResolvedValueOnce({
+    organizations: [{ id: 33, slug: 'ferries', type: 'company', name: 'Ferries' }],
+  });
+  await typeEntry('@Maria');
+  await typeEntry('@Fer');
+  await act(async () => finish({ data: { users: [{ id: 11, slug: 'maria-riga', firstNameNative: 'Maria' }] } }));
+  expect(container.textContent).not.toContain('Maria');
+  const option = container.querySelector('[role="option"]');
+  expect(option.textContent).toContain('Ferries');
+  await act(async () => option.click());
+  expect(container.textContent).toContain('@Ferries');
 });

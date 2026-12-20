@@ -15,6 +15,7 @@ import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
+import VideoTagInput from './VideoTagInput';
 import ProfileLinkFields from './ProfileLinkFields';
 import { locationAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
@@ -572,14 +573,26 @@ export default function ArticleForm({
         />
       )}
 
-      <TagInput
-        label={tArticles('table_tags')}
-        value={formData.tags}
-        onChange={(tags) => setFormData((prev) => ({ ...prev, tags }))}
-        suggestions={tagSuggestions}
-        onSearch={handleTagSearch}
-        placeholder={tArticles('form_tags_placeholder')}
-      />
+      {formData.type === 'video' ? (
+        <VideoTagInput
+          profiles={formData}
+          onProfilesChange={(changes) => setFormData((previous) => ({ ...previous, ...changes }))}
+          disabled={isSubmitting}
+          value={formData.tags}
+          onChange={(tags) => setFormData((prev) => ({ ...prev, tags }))}
+          suggestions={tagSuggestions}
+          onSearch={handleTagSearch}
+        />
+      ) : (
+        <TagInput
+          label={tArticles('table_tags')}
+          value={formData.tags}
+          onChange={(tags) => setFormData((prev) => ({ ...prev, tags }))}
+          suggestions={tagSuggestions}
+          onSearch={handleTagSearch}
+          placeholder={tArticles('form_tags_placeholder')}
+        />
+      )}
 
       {formData.type === 'news' && (
         <label className="flex items-start gap-2 text-sm text-gray-700">
@@ -789,9 +802,8 @@ export default function ArticleForm({
           />
         </div>
 
-        {(isNewsType || formData.type === 'video') && (
+        {isNewsType && (
           <ProfileLinkFields
-            type={formData.type}
             value={formData}
             onChange={(changes) => setFormData((previous) => ({ ...previous, ...changes }))}
             disabled={isSubmitting}

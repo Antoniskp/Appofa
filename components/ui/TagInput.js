@@ -13,6 +13,8 @@ const SEARCH_DEBOUNCE_MS = 300;
  * @param {Function} onChange - Called with updated tag array
  * @param {string[]} [suggestions=[]] - Autocomplete suggestions
  * @param {Function} [onSearch] - Called with search query string for dynamic suggestions
+ * @param {Object} [mentions] - Optional profile choices, selected chips, labels and callbacks for @ entries
+ * @param {boolean} [disabled] - Lock entries and removals during submission
  * @param {string} [label] - Field label
  * @param {string} [placeholder='Add tag…'] - Input placeholder
  * @param {string} [helpText] - Help text shown below the input
@@ -23,6 +25,8 @@ export default function TagInput({
   suggestions = [],
   onSearch,
   label,
+  mentions,
+  disabled = false,
   placeholder = 'Add tag\u2026',
   helpText = 'Separate tags with commas.',
 }) {
@@ -53,20 +57,46 @@ export default function TagInput({
     };
   }, []);
 
-  // Filter suggestions: match input text, exclude already-added tags
-  const filtered = suggestions.filter(
-    (s) =>
-      s.toLowerCase().includes(inputValue.toLowerCase()) &&
-      !value.some((t) => t.toLowerCase() === s.toLowerCase())
+  // The prefix changes the search source, never the stored tag name.
+  const isMention = Boolean(mentions && inputValue.trimStart().startsWith('@'));
+  const tagText = (text) => mentions ? text.trimStart().replace(/^#+/, '').trimStart() : text;
+  const query = tagText(inputValue).toLowerCase();
+  const filtered = isMention ? mentions.options : suggestions.filter(
+    (s) => (!mentions || !tagText(s).startsWith('@')) &&
+      tagText(s).toLowerCase().includes(query) &&
+      !value.some((t) => tagText(t).toLowerCase() === tagText(s).toLowerCase())
   );
 
+  const updateInput = (text) => {
+    setInputValue(text);
+    setActiveIndex(-1);
+    const mention = mentions && text.trimStart().startsWith('@');
+    mentions?.onQuery(mention ? text.trimStart().slice(1).trim() : '');
+    if (mention) clearTimeout(debounceRef.current);
+    else debouncedSearch(tagText(text).trim());
+    setShowDropdown(!mentions || Boolean(text.trim()));
+  };
+
+  const resetInput = () => {
+    setInputValue('');
+    mentions?.onQuery('');
+    setShowDropdown(false);
+    setActiveIndex(-1);
+  };
+
+  useEffect(() => {
+    if (activeIndex >= 0) {
+      document.getElementById(`${listboxId}-opt-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [activeIndex, listboxId]);
+
   const commitTags = (rawTags) => {
-    const seen = new Set(value.map((tag) => tag.toLowerCase()));
+    const seen = new Set(value.map((tag) => tagText(tag).toLowerCase()));
     const additions = [];
     for (const raw of rawTags) {
-      const tag = raw.trim().replace(/\s+/g, ' ');
+      const tag = tagText(raw).trim().replace(/\s+/g, ' ');
       const key = tag.toLowerCase();
-      if (!tag || seen.has(key)) continue;
+      if (!tag || (mentions && tag.startsWith('@')) || seen.has(key)) continue;
       seen.add(key);
       additions.push(tag);
     }
@@ -79,26 +109,25 @@ export default function TagInput({
 
   const handleKeyDown = (e) => {
     if (e.nativeEvent.isComposing) return;
-    // Backspace with empty input removes the last tag
-    if (e.key === 'Backspace' && !inputValue && value.length > 0) {
-      onChange(value.slice(0, -1));
+    if (e.key === 'Backspace' && !inputValue) {
+      if (mentions?.selected.length) mentions.onRemove(mentions.selected.at(-1));
+      else if (value.length) onChange(value.slice(0, -1));
       return;
     }
 
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
-      if (activeIndex >= 0 && filtered[activeIndex]) {
-        commitTags([filtered[activeIndex]]);
-      } else if (inputValue) {
+      if (showDropdown && filtered[activeIndex]) {
+        selectSuggestion(filtered[activeIndex]);
+      } else if (!isMention) {
         commitTags([inputValue]);
+        resetInput();
       }
-      setInputValue('');
-      setShowDropdown(false);
-      setActiveIndex(-1);
       return;
     }
 
     if (e.key === 'ArrowDown') {
+      setShowDropdown(true);
       e.preventDefault();
       setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
       return;
@@ -117,28 +146,22 @@ export default function TagInput({
   };
 
   const handleChange = (e) => {
-    const val = e.target.value;
-    if (val.includes(',')) {
-      // Commit everything before the last comma as separate tags
-      const parts = val.split(',');
-      commitTags(parts.slice(0, -1));
-      const remaining = parts[parts.length - 1];
-      setInputValue(remaining);
-      debouncedSearch(remaining.trim());
-    } else {
-      setInputValue(val);
-      debouncedSearch(val.trim());
-    }
-    setShowDropdown(true);
-    setActiveIndex(-1);
+    const parts = e.target.value.split(',');
+    const remaining = parts.pop();
+    if (parts.length) commitTags(parts);
+    updateInput(remaining);
   };
 
-  const handleSuggestionMouseDown = (suggestion) => {
-    commitTags([suggestion]);
-    setInputValue('');
-    setShowDropdown(false);
-    setActiveIndex(-1);
+  const selectSuggestion = (suggestion) => {
+    if (isMention) mentions.onAdd(suggestion);
+    else commitTags([suggestion]);
+    resetInput();
     inputRef.current?.focus();
+  };
+
+  const startEntry = (prefix) => {
+    inputRef.current?.focus();
+    updateInput(prefix);
   };
 
   return (
@@ -158,21 +181,33 @@ export default function TagInput({
         {value.map((tag, i) => (
           <span
             key={i}
-            className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-100 text-blue-800 text-sm rounded-full"
+            className={`inline-flex items-center gap-1 px-2 py-0.5 text-sm rounded-full ${mentions ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}
           >
-            {tag}
+            {mentions && !tag.startsWith('#') && '#'}{tag}
             <button
               type="button"
+              disabled={disabled}
               onClick={() => removeTag(i)}
               className="hover:text-blue-600 focus:outline-none"
-              aria-label={`Remove tag ${tag}`}
+              aria-label={mentions ? mentions.removeLabel(tag) : `Remove tag ${tag}`}
             >
               <XMarkIcon className="h-3.5 w-3.5" />
             </button>
           </span>
         ))}
 
+        {mentions?.selected.map((item) => (
+          <button type="button" key={item.key} disabled={disabled}
+            aria-label={mentions.removeLabel('@' + item.name)}
+            onClick={() => mentions.onRemove(item)}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm ${item.color}`}>
+            @{item.name}
+            <XMarkIcon aria-hidden="true" className="size-3.5" />
+          </button>
+        ))}
+
         <input
+          disabled={disabled}
           id={inputId}
           ref={inputRef}
           type="text"
@@ -180,15 +215,14 @@ export default function TagInput({
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={() => {
+            if (mentions && !inputValue) return;
             setShowDropdown(true);
             // Trigger an initial search to populate suggestions on focus
             if (onSearch && !inputValue) onSearch('');
           }}
           onBlur={() => {
             commitTags([inputValue]);
-            setInputValue('');
-            setShowDropdown(false);
-            setActiveIndex(-1);
+            resetInput();
           }}
           className="flex-1 min-w-[120px] outline-none text-sm py-0.5 bg-transparent"
           placeholder={value.length === 0 ? placeholder : ''}
@@ -212,24 +246,40 @@ export default function TagInput({
           >
             {filtered.map((s, i) => (
               <li
-                key={s}
+                key={isMention ? s.key : s}
                 id={`${listboxId}-opt-${i}`}
                 role="option"
                 aria-selected={i === activeIndex}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  handleSuggestionMouseDown(s);
-                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectSuggestion(s)}
                 className={`px-3 py-2 cursor-pointer text-sm ${
                   i === activeIndex ? 'bg-blue-100 text-blue-900' : 'hover:bg-gray-100'
                 }`}
               >
-                {s}
+                {isMention ? mentions.renderOption(s) : s}
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      {mentions && (
+        <>
+          {showDropdown && isMention && mentions.status && (
+            <p role="status" className="mt-1 text-sm text-gray-600">{mentions.status}</p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2 text-sm font-medium">
+            <button type="button" disabled={disabled} onClick={() => startEntry('#')}
+              className="rounded-md bg-purple-50 px-3 py-1.5 text-purple-800 hover:bg-purple-100">
+              + # {mentions.tagLabel}
+            </button>
+            <button type="button" disabled={disabled} onClick={() => startEntry('@')}
+              className="rounded-md bg-blue-50 px-3 py-1.5 text-blue-800 hover:bg-blue-100">
+              + @ {mentions.profileLabel}
+            </button>
+          </div>
+        </>
+      )}
 
       {helpText && (
         <p id={`${inputId}-help`} className="mt-1 text-sm text-gray-500">{helpText}</p>

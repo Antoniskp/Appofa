@@ -115,7 +115,8 @@ test('videos link to people and parties independently of news approval and exclu
 
   const detail = await request(app).get(`/api/articles/${id}`).expect(200);
   expect(detail.body.data.article.linkedPeople.map(p => p.id)).toEqual([person.id]);
-  expect(detail.body.data.article.linkedOrganizations.map(o => o.id)).toEqual([company.id, party.id]);
+  expect(detail.body.data.article.linkedOrganizations.map(({ id, type }) => [id, type]))
+    .toEqual([[company.id, 'company'], [party.id, 'party']]);
 
   const feed = async (filters) => {
     const response = await request(app).get('/api/articles').query(filters).expect(200);
