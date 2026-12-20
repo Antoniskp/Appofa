@@ -1,20 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { UserGroupIcon, ShieldCheckIcon, UserIcon } from '@heroicons/react/24/outline';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { authAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import Card, { StatsCard } from '@/components/ui/Card';
+import Card from '@/components/ui/Card';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import AdminQueues from '@/components/admin/AdminQueues';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { getVisibleAdminNavItems } from '@/components/admin/adminNav';
 
-const shortcutPaths = ['/admin/users', '/admin/articles', '/admin/communications'];
+const shortcutPaths = ['/admin/users', '/admin/articles', '/admin/communications', '/admin/status'];
 
 function AdminDashboardContent() {
   const t = useTranslations('adminWorkspace');
@@ -22,33 +21,25 @@ function AdminDashboardContent() {
   const tRegional = useTranslations('regionalAdmin');
   const { user } = useAuth();
   const quickActions = getVisibleAdminNavItems(user?.role).filter(({ href }) => shortcutPaths.includes(href));
-  const [userStats, setUserStats] = useState({
-    total: 0,
-    byRole: {
-      admin: 0,
-      regional_admin: 0,
-      moderator: 0,
-      editor: 0,
-      viewer: 0,
-    },
-  });
-
-  const { loading: statsLoading, error: statsError, refetch: retryStats } = useAsyncData(
+  const format = useFormatter();
+  const cards = [
+    ['', tAdmin('total_users'), UserGroupIcon],
+    ['admin', tAdmin('admins'), ShieldCheckIcon],
+    ['regional_admin', tRegional('regionalAdmins'), ShieldCheckIcon],
+    ['moderator', tAdmin('moderators'), UserIcon],
+    ['editor', tAdmin('editors'), UserIcon],
+    ['viewer', tAdmin('viewers'), UserIcon],
+  ];
+  const { data: userStats, loading: statsLoading, error: statsError, refetch: retryStats } = useAsyncData(
     async () => {
       const response = await authAPI.getAdminUsers({ page: 1, limit: 1 });
-      if (response.success && response.data?.stats) {
-        return response.data.stats;
+      if (response.success && (response.data?.stats || response.data?.pagination?.totalItems === 0)) {
+        return { ...response.data.stats, latest: response.data.users?.[0]?.createdAt };
       }
       throw new Error(t('unavailable'));
     },
-    [],
-    {
-      initialData: null,
-      transform: (s) => {
-        if (s) setUserStats(s);
-        return s;
-      },
-    }
+    [user?.id, user?.role],
+    { initialData: null }
   );
 
   return (
@@ -57,61 +48,38 @@ function AdminDashboardContent() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <AdminHeader title={tAdmin('title')} />
 
-          {/* Welcome Message */}
-          <Card className="mb-8">
-            <h2 className="text-xl font-semibold mb-2">{tAdmin('welcome', { username: user?.username || '' })}</h2>
-            <p className="text-gray-600">
-              {tAdmin('role_access', {
-                role: user?.role || '',
-                permissions: user?.role === 'admin' ? tAdmin('role_admin_permissions') : tAdmin('role_moderator_permissions'),
-              })}
-            </p>
-          </Card>
-
           <AdminQueues />
 
-          {/* User Statistics Cards — linked to /admin/users */}
+          <h2 className="mb-2 text-xl font-semibold">{t('nav.Users')}</h2>
+          {!statsLoading && !statsError && userStats?.latest && (
+            <p className="mb-3 text-sm text-gray-600">{t('latestRegistration', {
+              date: format.dateTime(new Date(userStats.latest), { dateStyle: 'medium', timeZone: 'Europe/Athens' }),
+            })}</p>
+          )}
           {statsError && <p role="alert" className="mb-3 text-red-700">{t('unavailable')} <button onClick={retryStats} className="underline">{t('retry')}</button></p>}
           {statsLoading && <p role="status">{t('loading')}</p>}
-          <Link href="/admin/users" className="block mb-8 group">
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-6">
-              <StatsCard
-                title={tAdmin('total_users')}
-                value={statsLoading || statsError ? '—' : userStats.total}
-                icon={UserGroupIcon}
-              />
-              <StatsCard
-                title={tAdmin('admins')}
-                value={statsLoading || statsError ? '—' : userStats.byRole.admin}
-                icon={ShieldCheckIcon}
-              />
-              <StatsCard
-                title={tRegional('regionalAdmins')}
-                value={statsLoading || statsError ? '—' : userStats.byRole.regional_admin || 0}
-                icon={ShieldCheckIcon}
-              />
-              <StatsCard
-                title={tAdmin('moderators')}
-                value={statsLoading || statsError ? '—' : userStats.byRole.moderator}
-                icon={UserIcon}
-              />
-              <StatsCard
-                title={tAdmin('editors')}
-                value={statsLoading || statsError ? '—' : userStats.byRole.editor}
-                icon={UserIcon}
-              />
-              <StatsCard
-                title={tAdmin('viewers')}
-                value={statsLoading || statsError ? '—' : userStats.byRole.viewer}
-                icon={UserIcon}
-              />
-            </div>
-          </Link>
+          <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+            {cards.map(([role, label, Icon]) => {
+              const count = role ? userStats?.byRole?.[role] : userStats?.total;
+              return (
+                <Link key={role} href={role ? `/admin/users?role=${role}` : '/admin/users'}
+                  className="flex min-w-0 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-4 hover:border-blue-400">
+                  <span className="text-sm text-gray-700 [overflow-wrap:anywhere]">{label}</span>
+                  <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-2xl [overflow-wrap:anywhere]">
+                      {statsLoading || statsError ? '—' : format.number(count ?? 0)}
+                    </strong>
+                    <Icon className="h-6 w-6 text-blue-700" aria-hidden="true" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
 
           {/* Quick Actions */}
           <Card className="mb-8">
             <h2 className="text-xl font-semibold mb-4">{tAdmin('quick_actions')}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
               {quickActions.map((action) => {
                 const label = t(`nav.${action.label.replace(/[^a-zA-Z]/g, '')}`);
                 const description = action.descriptionKey ? tAdmin(action.descriptionKey) : action.description;

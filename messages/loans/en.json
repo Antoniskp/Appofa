@@ -1,0 +1,100 @@
+{
+  "guide": "Borrower guide",
+  "sales": "Sale prices",
+  "trace": "Who owns my loan?",
+  "rights": "Is the transfer lawful?",
+  "court": "Court dates and developments",
+  "help": "Lawyers and organisations",
+  "urgent": "Served with a payment order or auction notice? Record the service date and seek immediate legal review. Check deadlines without waiting for the servicer to reply.",
+  "saleTitle": "What did buyers pay for distressed loans?",
+  "caution": "These announcements cover whole portfolios. They cannot establish whether your loan was included, its individual price or what your creditor will accept in settlement.",
+  "deals": {
+    "search": "Search by bank, buyer, project or year",
+    "dates": "Selected bank disclosures by announcement date",
+    "consumer": "Agreement to sell unsecured consumer loans.",
+    "mixed": "Agreement covering around 53,000 retail, small business and leasing loans. Total claims €1.7 billion.",
+    "cairo": "Completed sale of part of the mezzanine and junior notes issued in the securitisation.",
+    "galaxy": "Completed sale of securitisation notes. The base shows the gross book value of the loans.",
+    "leasing": "Agreement to sell all shares in Sunshine Leases including its leasing portfolio.",
+    "base": "Portfolio size",
+    "principal": "Price relative to unpaid principal",
+    "book": "Price relative to gross book value",
+    "company": "Company price relative to gross loan book value",
+    "valuation": "Implied valuation relative to gross value, not cash paid",
+    "share": "Share of mezzanine and junior notes sold. This is a stake, not a price.",
+    "estimate": "Estimate",
+    "source": "Bank disclosure",
+    "math": "Estimates multiply rounded figures. Eurobank’s 6% in 2018 applies to €1.1 billion in unpaid principal. Piraeus’s 6% in 2020 applies to €700 million in book value, separate from the €1.7 billion in claims."
+  },
+  "steps": [
+    "Find your agreement and latest transfer notice. Match the contract number, originating bank and dates.",
+    "Distinguish the creditor holding the claim from the company handling payments and settlements. Check the servicer’s licence with the Bank of Greece.",
+    "Request a written breakdown. Compare the payment history with receipts and flag discrepancies for your lawyer."
+  ],
+  "registry": "Bank of Greece · Supervised institutions",
+  "letter": {
+    "title": "Request template in Greek",
+    "note": "Use the servicer’s official channel and keep a copy. The template asks for an individual price only if available for disclosure. Nothing is sent here.",
+    "copy": "Copy request",
+    "copied": "Copied.",
+    "manual": "Select the text and copy it manually."
+  },
+  "review": "General information for Greece · Sources reviewed",
+  "rules": {
+    "law": [
+      "Transfers can be lawful under conditions",
+      "A sale transfers the claim. In a securitisation a special purpose entity acquires claims and issues notes. Where Article 13 applies, the notice includes the transfer date, buyer, servicer and debt breakdown.",
+      "Law 5072/2023, Article 13 · Gazette"
+    ],
+    "ruling23": [
+      "Can a servicer sue?",
+      "The Supreme Court recognised standing for servicers under Law 4354/2015 also for claims securitised under Law 3156/2003. A lawyer should check the specific transfer, servicing authority and amount claimed.",
+      "Supreme Court 1/2023"
+    ],
+    "ruling26": [
+      "Interest under Law 3869/2010",
+      "In the Article 9(2) pilot case the court used the monthly instalment rather than the whole principal as the interest base. Ask counsel whether your order is covered before changing payments.",
+      "Supreme Court 6/2026"
+    ],
+    "faq": [
+      "Which records can I request?",
+      "Official guidance on Law 5354/2026 describes the Article 37A provision for free access within 45 days to agreements, payment history, interest calculation and a debt breakdown. Verify applicability and commencement for each provision.",
+      "Government FAQ · Questions 1–7"
+    ]
+  },
+  "courtHint": "Selected public dates. To track your own civil case on gov.gr, choose the court, year and GAK or EAK case number. Confirm changes with the registry or your lawyer.",
+  "track": "Track a case",
+  "docket": "Civil court lists",
+  "source": "Source",
+  "advice": "Ask about enforcement experience, conflicts of interest, deadlines and written fees before engaging counsel. Directory listings are not endorsements.",
+  "contacts": {
+    "bars": [
+      "Greek bar associations",
+      "Find your local bar association."
+    ],
+    "athens": [
+      "Athens Bar Association",
+      "Check membership and contact information."
+    ],
+    "aid": [
+      "Legal aid · Mitos",
+      "Eligibility and documents for low-income applicants."
+    ],
+    "association": [
+      "EKPIZO",
+      "Consumer association guide to bilateral settlements with banks and servicers."
+    ],
+    "ombudsman": [
+      "Consumer Ombudsman",
+      "Check mediation eligibility and exclusions before filing."
+    ],
+    "debt": [
+      "myEGDIXlive",
+      "Book help using the out-of-court settlement platform."
+    ],
+    "complaint": [
+      "Consumer complaints",
+      "Check which complaints the General Secretariat of Commerce accepts."
+    ]
+  }
+}

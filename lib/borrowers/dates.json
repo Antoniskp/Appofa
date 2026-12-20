@@ -1,0 +1,83 @@
+[
+  {
+    "date": "2021-12-21",
+    "source": "eu21",
+    "titles": {
+      "el": "Απόφαση ΔΕΕ C-243/20 · Στεγαστικό δάνειο σε ελβετικό φράγκο",
+      "en": "EU Court judgment C-243/20 · Swiss franc mortgage",
+      "ro": "Hotărârea CJUE C-243/20 · Credit ipotecar în franci elvețieni"
+    }
+  },
+  {
+    "date": "2023-01-26",
+    "source": "ruling23",
+    "titles": {
+      "el": "Συζήτηση στον Άρειο Πάγο · Νομιμοποίηση διαχειριστών",
+      "en": "Supreme Court hearing · Servicers’ standing",
+      "ro": "Audiere la Curtea Supremă · Calitatea procesuală a administratorilor"
+    }
+  },
+  {
+    "date": "2023-02-16",
+    "source": "ruling23",
+    "titles": {
+      "el": "Δημοσίευση ΟλΑΠ 1/2023 · Τιτλοποιήσεις",
+      "en": "Judgment 1/2023 published · Securitisation",
+      "ro": "Publicarea deciziei 1/2023 · Securitizare"
+    }
+  },
+  {
+    "date": "2025-02-27",
+    "source": "ruling26",
+    "titles": {
+      "el": "Πιλοτική δίκη · Τόκοι στις δόσεις του ν. 3869/2010",
+      "en": "Pilot hearing · Interest on instalments under Law 3869/2010",
+      "ro": "Proces-pilot · Dobânda la rate conform Legii 3869/2010"
+    }
+  },
+  {
+    "date": "2026-02-05",
+    "source": "ruling26",
+    "titles": {
+      "el": "Λήψη απόφασης ΟλΑΠ 6/2026 · Τόκοι δόσεων",
+      "en": "Judgment 6/2026 decided · Instalment interest",
+      "ro": "Adoptarea deciziei 6/2026 · Dobânda la rate"
+    }
+  },
+  {
+    "date": "2026-03-09",
+    "source": "workshop",
+    "titles": {
+      "el": "Εκδήλωση στην Αγία Βαρβάρα · Ρύθμιση οφειλών και Ε.Κ.ΠΟΙ.ΖΩ.",
+      "en": "Agia Varvara information session · Debt settlements and EKPIZO",
+      "ro": "Sesiune în Agia Varvara · Reglementarea datoriilor și EKPIZO"
+    }
+  },
+  {
+    "date": "2026-06-04",
+    "source": "ruling26",
+    "titles": {
+      "el": "Δημοσίευση ΟλΑΠ 6/2026 · Τόκοι δόσεων",
+      "en": "Judgment 6/2026 published · Instalment interest",
+      "ro": "Publicarea deciziei 6/2026 · Dobânda la rate"
+    }
+  },
+  {
+    "date": "2026-06-18",
+    "source": "briefing",
+    "titles": {
+      "el": "Ενημέρωση στο ΕΒΕΑ · Ψηφιακά συστήματα ιδιωτικού χρέους",
+      "en": "Athens briefing · Digital systems for private debt",
+      "ro": "Prezentare la Atena · Sisteme digitale pentru datoria privată"
+    }
+  },
+  {
+    "date": "2026-11-09",
+    "source": "act",
+    "titles": {
+      "el": "ΦΕΚ Α΄ 184 · Δημοσίευση ν. 5354/2026 για δάνεια και πιστώσεις",
+      "en": "Law 5354/2026 published · Loans and credit",
+      "ro": "Publicarea Legii 5354/2026 · Împrumuturi și credite"
+    }
+  }
+]

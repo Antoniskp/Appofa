@@ -46,6 +46,21 @@ test('borrower calendar includes public events across locations and excludes pen
   expect(result.body.data.map(entry => entry.title).sort()).toEqual(['National meeting', 'Regional meeting']);
 });
 
+test('borrower dates distinguish hearings from judgments and respect calendar filters', async () => {
+  const url = '/api/calendar?start=2026-01-01T00:00:00Z&end=2026-12-01T00:00:00Z&source=borrower-date';
+  const result = await request(app).get(url + '&categories=borrowers&period=past').expect(200);
+  expect(result.body.data.map(entry => entry.href)).toEqual([
+    '/funds#act-2026-11-09', '/funds#briefing-2026-06-18', '/funds#ruling26-2026-06-04',
+    '/funds#workshop-2026-03-09', '/funds#ruling26-2026-02-05',
+  ]);
+  expect((await request(app).get(url + '&category=meeting')).body.data).toEqual([]);
+  expect((await request(app).get(url + '&locationId=' + town.id)).body.data).toEqual([]);
+  const hearing = await request(app).get('/api/calendar?start=2025-02-01T00:00:00Z&end=2025-03-01T00:00:00Z&categories=borrowers').expect(200);
+  expect(hearing.body.data[0]).toMatchObject({
+    allDay: true, href: '/funds#ruling26-2025-02-27', end: '2025-02-28T00:00:00.000Z',
+  });
+});
+
 test('mutations require authentication and CSRF', async () => {
   expect((await request(app).post('/api/calendar/events').send(payload)).status).toBe(401);
   const auth = headers(author); delete auth['x-csrf-token'];

@@ -4824,6 +4824,11 @@
     }
   },
   "adminWorkspace": {
+    "searchTools": "Caută instrumente",
+    "noTools": "Niciun rezultat",
+    "latestRegistration": "Ultima înregistrare: {date}",
+    "emptyQueues": "Cozi goale ({count})",
+    "pendingTotal": "{count} în așteptare",
     "campaignQueue": "Înregistrări pentru campanii",
     "signatureQueue": "Cereri de semnare pentru inițiativa de înființare",
     "creatorQueue": "Înscrieri ale creatorilor TikTok",

@@ -3,6 +3,7 @@ const { calendarEntryDays } = require('../../lib/calendar/dates');
 // Entries are projections of source records, never a second copy of them.
 // Each provider owns its visibility rules and returns the common entry shape.
 const sources = {
+  'borrower-date': require('./calendarSources/borrowerDates'),
   'location-event': require('./calendarSources/locationEvents'),
   benefit: require('./calendarSources/benefits'),
   'poll-deadline': require('./calendarSources/pollDeadlines'),

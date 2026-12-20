@@ -1,0 +1,100 @@
+{
+  "guide": "Ghid pentru debitori",
+  "sales": "Prețuri de vânzare",
+  "trace": "Cine deține creditul meu?",
+  "rights": "Este legal transferul?",
+  "court": "Termene de judecată și noutăți",
+  "help": "Avocați și organizații",
+  "urgent": "Ai primit o somație de plată sau o notificare de licitație? Notează data comunicării și cere imediat ajutor juridic. Verifică termenele fără a aștepta răspunsul administratorului.",
+  "saleTitle": "Cât au plătit cumpărătorii pentru creditele neperformante?",
+  "caution": "Anunțurile privesc portofolii întregi. Nu arată dacă a fost inclus creditul tău, cât a costat separat sau ce sumă va accepta creditorul.",
+  "deals": {
+    "search": "Caută după bancă, cumpărător, proiect sau an",
+    "dates": "Anunțuri bancare selectate după data publicării",
+    "consumer": "Acord de vânzare a creditelor de consum negarantate.",
+    "mixed": "Acord pentru circa 53.000 de credite de retail, firme mici și leasing. Creanțe totale de 1,7 miliarde €.",
+    "cairo": "Vânzare finalizată a unei părți din obligațiunile mezanin și subordonate ale securitizării.",
+    "galaxy": "Vânzare finalizată a obligațiunilor din securitizare. Baza indică valoarea contabilă brută a creditelor.",
+    "leasing": "Acord de vânzare a tuturor acțiunilor Sunshine Leases împreună cu portofoliul de leasing.",
+    "base": "Mărimea portofoliului",
+    "principal": "Preț raportat la principalul neachitat",
+    "book": "Preț raportat la valoarea contabilă brută",
+    "company": "Prețul companiei raportat la valoarea contabilă brută a creditelor",
+    "valuation": "Evaluare implicită raportată la valoarea brută, nu preț în numerar",
+    "share": "Proporția obligațiunilor mezanin și subordonate vândute. Nu reprezintă un preț.",
+    "estimate": "Estimare",
+    "source": "Anunțul băncii",
+    "math": "Estimările folosesc valori rotunjite. Procentul de 6% al Eurobank din 2018 se aplică la 1,1 miliarde € principal neachitat. La Piraeus în 2020, 6% se aplică la valoarea contabilă de 700 milioane €, nu la creanțele de 1,7 miliarde €."
+  },
+  "steps": [
+    "Găsește contractul și ultima notificare de transfer. Compară numărul contractului, banca inițială și datele.",
+    "Distinge titularul creanței de firma care gestionează plățile și negocierile. Verifică autorizația administratorului la Banca Greciei.",
+    "Cere o situație scrisă. Compară istoricul plăților cu chitanțele și notează diferențele pentru avocat."
+  ],
+  "registry": "Banca Greciei · Instituții supravegheate",
+  "letter": {
+    "title": "Model de cerere în greacă",
+    "note": "Folosește canalul oficial și păstrează o copie. Modelul cere prețul individual doar dacă poate fi comunicat. Aici nu se trimite nimic.",
+    "copy": "Copiază cererea",
+    "copied": "Copiat.",
+    "manual": "Selectează textul și copiază-l manual."
+  },
+  "review": "Informații generale pentru Grecia · Surse verificate",
+  "rules": {
+    "law": [
+      "Transferurile sunt permise în anumite condiții",
+      "Vânzarea transferă creanța. La securitizare o entitate cu scop special dobândește creanțele și emite obligațiuni. Când se aplică articolul 13, notificarea include data, cumpărătorul, administratorul și detaliile datoriei.",
+      "Legea 5072/2023, articolul 13"
+    ],
+    "ruling23": [
+      "Poate administratorul să acționeze în instanță?",
+      "Curtea Supremă a recunoscut calitatea procesuală a administratorilor din Legea 4354/2015 și pentru securitizările din Legea 3156/2003. Verifică transferul, mandatul și suma cu un avocat.",
+      "Curtea Supremă 1/2023"
+    ],
+    "ruling26": [
+      "Dobânda conform Legii 3869/2010",
+      "În procesul-pilot privind articolul 9 alineatul 2, instanța a stabilit ca bază rata lunară în locul întregului capital. Verifică aplicabilitatea cu un avocat înainte de a modifica plățile.",
+      "Curtea Supremă 6/2026"
+    ],
+    "faq": [
+      "Ce documente pot cere?",
+      "Ghidul oficial al Legii 5354/2026 explică accesul gratuit în 45 de zile conform articolului 37A la contracte, istoricul plăților, calculul dobânzii și detaliile datoriei. Verifică aplicabilitatea și data intrării în vigoare a fiecărei prevederi.",
+      "Ghid oficial · Întrebările 1–7"
+    ]
+  },
+  "courtHint": "Date publice selectate. Pentru dosarul tău civil pe gov.gr alege instanța, anul și numărul GAK sau EAK. Confirmă modificările cu grefa sau avocatul.",
+  "track": "Urmărește dosarul",
+  "docket": "Liste de ședință civilă",
+  "source": "Sursă",
+  "advice": "Întreabă despre experiența în executare silită, conflictele de interese, termene și onorariul scris. Listele nu reprezintă recomandări.",
+  "contacts": {
+    "bars": [
+      "Barourile din Grecia",
+      "Găsește baroul local."
+    ],
+    "athens": [
+      "Baroul Atena",
+      "Verifică membrii și datele de contact."
+    ],
+    "aid": [
+      "Ajutor juridic · Mitos",
+      "Condiții și documente pentru venituri reduse."
+    ],
+    "association": [
+      "EKPIZO",
+      "Ghidul asociației pentru negocieri cu bănci și administratori."
+    ],
+    "ombudsman": [
+      "Avocatul Consumatorului",
+      "Verifică eligibilitatea și excluderile pentru mediere."
+    ],
+    "debt": [
+      "myEGDIXlive",
+      "Programare pentru platforma de soluționare extrajudiciară."
+    ],
+    "complaint": [
+      "Reclamații",
+      "Verifică ce reclamații acceptă Secretariatul General pentru Comerț."
+    ]
+  }
+}

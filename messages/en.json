@@ -4700,6 +4700,11 @@
     }
   },
   "adminWorkspace": {
+    "searchTools": "Search admin tools",
+    "noTools": "No matching tools",
+    "latestRegistration": "Latest registration: {date}",
+    "emptyQueues": "Empty queues ({count})",
+    "pendingTotal": "{count} pending",
     "campaignQueue": "Campaign registrations",
     "signatureQueue": "Founding signature requests",
     "creatorQueue": "TikTok creator listings",

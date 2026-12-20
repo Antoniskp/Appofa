@@ -16,7 +16,7 @@ export function AdminQueuesProvider({ children }) {
   const role = user?.role;
   const result = useAsyncData(async () => {
     if (!['admin', 'moderator'].includes(role)) return {};
-    return adminSummaryAPI.getQueues(role);
+    return adminSummaryAPI.getQueues();
   }, [user?.id, role], { initialData: {} });
   const { refetch } = result;
   useEffect(() => {
@@ -31,5 +31,5 @@ export function AdminQueuesProvider({ children }) {
       window.clearInterval(timer);
     };
   }, [role, refetch]);
-  return <AdminQueuesContext.Provider value={result}>{children}</AdminQueuesContext.Provider>;
+  return <AdminQueuesContext.Provider value={result.error ? { ...result, data: {} } : result}>{children}</AdminQueuesContext.Provider>;
 }

@@ -1,0 +1,62 @@
+[
+  {
+    "date": "2017-10-05",
+    "bank": "Eurobank",
+    "buyer": "Intrum",
+    "type": "consumer",
+    "millions": 1500,
+    "percent": 3,
+    "basis": "principal",
+    "href": "https://www.eurobank.gr/en/group/grafeio-tupou/sumfonia-eurobank-intrum-polisi-xartofulakiou-05-10-17"
+  },
+  {
+    "date": "2018-10-16",
+    "bank": "Eurobank",
+    "buyer": "B2Holding / Waterfall Asset Management",
+    "type": "consumer",
+    "millions": 1100,
+    "percent": 6,
+    "basis": "principal",
+    "href": "https://www.eurobank.gr/en/group/grafeio-tupou/etairiki-anakoinosi-16-10-18"
+  },
+  {
+    "date": "2020-06-05",
+    "bank": "Eurobank · Cairo",
+    "buyer": "doValue",
+    "type": "cairo",
+    "millions": 7500,
+    "percent": 33.3,
+    "basis": "valuation",
+    "href": "https://www.eurobank.gr/en/group/grafeio-tupou/etairiki-anakoinosi-05-06-20"
+  },
+  {
+    "date": "2020-12-18",
+    "bank": "Πειραιώς / Piraeus",
+    "buyer": "Intrum / EBRD",
+    "type": "mixed",
+    "millions": 700,
+    "percent": 6,
+    "basis": "book",
+    "href": "https://www.piraeusgroup.gr/el/grafeio-typoy/anakoinwseis-kai-deltia-typou/2020-12-press-release-18-12-2020a"
+  },
+  {
+    "date": "2021-06-22",
+    "bank": "Alpha · Galaxy",
+    "buyer": "Foxford Capital L5 DAC",
+    "type": "galaxy",
+    "millions": 10800,
+    "percent": 51,
+    "basis": "share",
+    "href": "https://www.alpha.gr/-/media/alphaholdings/files/etairikes-anakoinwseis/20210622etairiki-anakoinosi-en.pdf"
+  },
+  {
+    "date": "2022-12-23",
+    "bank": "Πειραιώς / Piraeus · Sunshine",
+    "buyer": "Bain Capital Credit",
+    "type": "leasing",
+    "millions": 500,
+    "percent": 26,
+    "basis": "company",
+    "href": "https://www.piraeusgroup.gr/el/grafeio-typoy/anakoinwseis-kai-deltia-typou/2022-12-Agreement-for-the-sale-of-a-leasing-NPE-portfolio-Project-Sunshine"
+  }
+]

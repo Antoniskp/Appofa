@@ -12,6 +12,10 @@ import { useTranslations } from 'next-intl';
 import { useAdminQueues } from '@/hooks/useAdminQueues';
 import { getVisibleAdminNavSections } from './adminNav';
 
+function normalizeSearch(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ').trim();
+}
+
 function AdminQueueBadge({ count }) {
   const t = useTranslations('adminWorkspace');
   if (count === null) return <span className="ml-auto text-amber-700" title={t('unavailable')}>!</span>;
@@ -36,7 +40,14 @@ export default function AdminSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = useTranslations('adminWorkspace');
   const { data: queues } = useAdminQueues();
-  const navSections = getVisibleAdminNavSections(user?.role);
+  const [search, setSearch] = useState('');
+  const query = normalizeSearch(search);
+  const labelFor = (item) => t(`nav.${item.label.replace(/[^a-zA-Z]/g, '')}`);
+  const navSections = getVisibleAdminNavSections(user?.role).map(section => ({
+    ...section,
+    items: section.items.filter(item => !query ||
+      normalizeSearch([labelFor(section), labelFor(item), item.label].join(' ')).includes(query)),
+  })).filter(section => section.items.length);
 
   const activeHref = navSections.flatMap((section) => section.items)
     .filter(({ href }) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/')))
@@ -44,11 +55,16 @@ export default function AdminSidebar() {
 
   const navContent = (
     <nav className="flex flex-col gap-4 p-3" aria-label={t('navigation')}>
+      <input type="search" value={search} aria-label={t('searchTools')} placeholder={t('searchTools')}
+        onChange={event => setSearch(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Escape') setSearch(''); }}
+        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+      {!navSections.length && <p role="status" className="text-sm text-gray-600">{t('noTools')}</p>}
       {navSections.map((section) => {
         return (
-          <div key={t(`nav.${section.label.replace(/[^a-zA-Z]/g, '')}`)}>
+          <div key={labelFor(section)}>
             <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-              {t(`nav.${section.label.replace(/[^a-zA-Z]/g, '')}`)}
+              {labelFor(section)}
             </div>
             <div className="flex flex-col gap-1">
               {section.items.map((item) => {
@@ -66,7 +82,7 @@ export default function AdminSidebar() {
                     }`}
                   >
                     <item.icon className={`h-5 w-5 flex-shrink-0 ${active ? 'text-blue-600' : 'text-gray-400'}`} />
-                    <span className="truncate">{t(`nav.${item.label.replace(/[^a-zA-Z]/g, '')}`)}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{labelFor(item)}</span>
                     <AdminQueueBadge count={queues[item.href]?.count} />
                   </Link>
                 );
@@ -99,7 +115,7 @@ export default function AdminSidebar() {
 
       <aside className={`
         fixed md:sticky top-0 left-0 z-30 h-screen
-        w-64 bg-white border-r border-gray-200
+        w-64 shrink-0 bg-white border-r border-gray-200
         transform transition-transform duration-200 ease-in-out
         ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         overflow-y-auto

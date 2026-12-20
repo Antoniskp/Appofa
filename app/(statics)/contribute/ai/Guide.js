@@ -13,11 +13,24 @@ import {
 } from '@heroicons/react/24/outline';
 import ShareModal from '@/components/ui/ShareModal';
 
-const icons = [UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon, BuildingLibraryIcon];
-const nationalIcons = [ChatBubbleLeftRightIcon, CheckBadgeIcon, FlagIcon, UserGroupIcon, BookOpenIcon];
+const icons = [UserCircleIcon, NewspaperIcon, ExclamationTriangleIcon, LightBulbIcon];
+const nationalIcons = [CheckBadgeIcon, FlagIcon, UserGroupIcon, BookOpenIcon];
 
-const appIcons = [BugAntIcon, LightBulbIcon, CodeBracketIcon];
+const appIcons = [BugAntIcon, LightBulbIcon];
 const repo = 'https://github.com/Antoniskp/Appofa';
+const setupLinks = ['/register', '/profile', '/become-moderator', '/moderator'];
+const work = [
+  { key: 'people', icon: UserGroupIcon, href: '/admin/persons' },
+  { key: 'council', icon: BuildingLibraryIcon, href: '/civic-questions', local: true },
+  { key: 'parliament', icon: ChatBubbleLeftRightIcon, href: '/civic-questions' },
+  { key: 'analysis', icon: NewspaperIcon, href: '/editor' },
+  { key: 'poll', icon: CheckBadgeIcon, href: '/polls' },
+  { key: 'issues', icon: LightBulbIcon, href: '/suggestions', local: true },
+  { key: 'representatives', icon: UserCircleIcon, href: '/candidates', local: true },
+  { key: 'location', icon: MapPinIcon, href: '/locations', local: true },
+  { key: 'law', icon: BookOpenIcon, href: 'https://github.com/Antoniskp/Appofasistis' },
+  { key: 'github', icon: CodeBracketIcon, href: repo },
+];
 
 function Prompt({ text, task, place, rules = text.rules }) {
   const [status, setStatus] = useState('');
@@ -66,8 +79,9 @@ function PublishingPrompt({ id, icon: Icon, text, title, notice, task, rules }) 
 function TaskList({ tasks, symbols, text, place, rules }) {
   return (
     <div className="divide-y divide-stone-200 rounded-2xl border border-brand-border bg-white">
-      {tasks.map(([label, task], index) => {
-        const Icon = symbols[index];
+      {tasks.map(([label, task, action, destination], index) => {
+        const Icon = destination?.icon ?? symbols[index];
+        const area = destination && !destination.local ? undefined : place;
         return (
           <details className="group" key={label}>
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-semibold hover:text-copper sm:px-6 [&::-webkit-details-marker]:hidden">
@@ -75,7 +89,12 @@ function TaskList({ tasks, symbols, text, place, rules }) {
               <ChevronDownIcon className="ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
             </summary>
             <div className="px-4 pb-6 sm:pl-[60px] sm:pr-8">
-              <Prompt key={place} text={text} task={task} place={place} rules={rules} />
+              <Prompt key={area} text={text} task={task} place={area} rules={rules} />
+              {destination && (
+                <Link href={destination.href} prefetch={false} className="mt-2 inline-block py-2 font-semibold text-blue-700 hover:underline">
+                  {action} →
+                </Link>
+              )}
             </div>
           </details>
         );
@@ -119,6 +138,18 @@ export default function Guide({ text, initialPlace, title, back, url }) {
           </div>
         </header>
         <section className="p-5 sm:p-9">
+          <h2 className="mb-3 text-xl font-semibold text-[#163f40]">{text.setupTitle}</h2>
+          <ol className="grid gap-3 sm:grid-cols-2">
+            {text.setup.map(([label, detail], index) => (
+              <li key={label} className="rounded-xl border border-brand-border p-4 text-sm">
+                <Link href={setupLinks[index]} prefetch={false} className="font-semibold text-blue-700 hover:underline">
+                  {index + 1}. {label} →
+                </Link>
+                <p className="mt-1 leading-relaxed text-stone-700">{detail}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="my-4 text-sm leading-relaxed">{text.permissions} <Link href="/feedback" className="font-semibold text-blue-700 hover:underline">{text.feedback} →</Link></p>
           <p className="mb-4 font-medium">{text.start}</p>
           <details className="group mb-6 rounded-xl border border-[#c2d7d2] bg-[#f0f7f5] p-4 text-sm leading-relaxed">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-[#163f40] sm:text-base [&::-webkit-details-marker]:hidden">
@@ -143,7 +174,10 @@ export default function Guide({ text, initialPlace, title, back, url }) {
             <input id="guide-place" value={value} onChange={event => setValue(event.target.value)} maxLength={80}
               placeholder={text.example} className="min-h-12 w-full rounded-xl border border-stone-300 bg-ivory pl-10 pr-3 text-base" />
           </div>
-          <h2 className="mb-2 text-xl font-semibold sm:text-2xl">{first[0]}</h2>
+          <h2 className="mb-3 text-xl font-semibold sm:text-2xl">{text.workTitle}</h2>
+          <TaskList tasks={work.map(item => [...text.work[item.key], item])}
+            text={text} place={place} rules={text.workRules + '\n\n' + text.rules} />
+          <h2 className="mb-2 mt-7 text-xl font-semibold sm:text-2xl">{first[0]}</h2>
           <Prompt key={place} text={text} task={first[1]} place={place} />
         </section>
       </div>

@@ -4700,6 +4700,11 @@
     }
   },
   "adminWorkspace": {
+    "searchTools": "Αναζήτηση εργαλείων",
+    "noTools": "Δεν βρέθηκαν εργαλεία",
+    "latestRegistration": "Τελευταία εγγραφή: {date}",
+    "emptyQueues": "Κενές ουρές ({count})",
+    "pendingTotal": "{count} σε αναμονή",
     "campaignQueue": "Εγγραφές εκστρατειών",
     "signatureQueue": "Αιτήματα υπογραφής ίδρυσης",
     "creatorQueue": "Καταχωρίσεις δημιουργών TikTok",

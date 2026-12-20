@@ -148,7 +148,7 @@ function Groups({ signedIn }) {
   );
 }
 
-export default function BorrowerHub({ calendarTitle, planner, plannerTitle, children }) {
+export default function BorrowerHub({ guide, calendarTitle, planner, plannerTitle, children }) {
   const { user, loading } = useAuth();
   const t = useTranslations('borrowerHub');
   return (
@@ -161,13 +161,20 @@ export default function BorrowerHub({ calendarTitle, planner, plannerTitle, chil
           {calendarTitle && <a href="#calendar" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 font-semibold text-teal-950 hover:bg-teal-50">
             <CalendarDaysIcon className="size-5 shrink-0" />{calendarTitle}
           </a>}
+          <div className="mt-3 flex flex-wrap gap-x-5 text-sm font-semibold text-teal-50">
+            <a href="#groups" className="py-2 underline underline-offset-4">{t('groups')}</a>
+            <a href="#calculator" className="py-2 underline underline-offset-4">{t('calc')}</a>
+          </div>
         </div>
         <ShieldCheckIcon className="hidden size-28 shrink-0 text-teal-200 sm:block" />
       </header>
+      {guide}
       {planner}
       {children}
-      {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
-      <Calculator key={'calculator-' + (user?.id ?? 'guest')} />
+      <div id="groups" className="scroll-mt-24">
+        {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
+      </div>
+      <div id="calculator" className="scroll-mt-24"><Calculator key={user?.id ?? 'guest'} /></div>
     </div>
   );
 }

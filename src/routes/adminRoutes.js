@@ -12,6 +12,12 @@ const { sendRequest, sendTaskToWorker, getConnectedWorkers, getFirstConnectedWor
 const { clearLibraryStatus } = require('../services/legalLibraryService');
 const { listAdminActivity, recordAdminActivity } = require('../services/adminActivityService');
 const { listFailedSignIns } = require('../services/failedSignInService');
+const { getAdminQueues } = require('../services/adminQueueService');
+
+router.get('/queues', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json({ success: true, data: await getAdminQueues(req.user) });
+});
 
 router.use('/outreach', apiLimiter, authMiddleware, checkRole('admin'), require('./outreachRoutes'));
 
