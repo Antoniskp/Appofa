@@ -65,6 +65,7 @@ const routes = [
   { prefix: '/api/comments', router: commentRoutes },
   { prefix: '/api/endorsements', router: endorsementRoutes },
   { prefix: '/api/suggestions', router: suggestionRoutes },
+  { prefix: '/api/borrowers', router: require('./borrowerRoutes') },
   { prefix: '/api/solutions', router: solutionRoutes },
   { prefix: '/api/link-preview', router: linkPreviewRoutes },
   { prefix: '/api/persons', router: personRoutes },

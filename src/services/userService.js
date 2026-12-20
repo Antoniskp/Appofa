@@ -594,6 +594,7 @@ async function deleteUserAccount(userId, password, mode) {
       }
       await current.destroy({ transaction: t });
     } else {
+      await sequelize.getQueryInterface().bulkDelete('BorrowerMemberships', { userId: user.id }, { transaction: t });
       await anonymizeAccount(sequelize.getQueryInterface(), user.id, t);
     }
   });

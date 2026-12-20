@@ -135,6 +135,11 @@ export default function TopNav() {
           mobileIcon: <ChatBubbleLeftRightIcon className="h-5 w-5" />
         },
         {
+          id: 'borrowers', label: tNav('borrowers'), href: '/funds',
+          icon: <ShieldCheckIcon className="h-4 w-4" />,
+          mobileIcon: <ShieldCheckIcon className="h-5 w-5" />
+        },
+        {
           id: 'dream-team',
           label: tNav('dream_team'),
           href: '/dream-team',

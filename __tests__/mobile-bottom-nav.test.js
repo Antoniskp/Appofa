@@ -140,7 +140,7 @@ describe('MobileBottomNav', () => {
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(links()).toEqual([
       ...primary, ...(member ? ['/suggestions'] : []),
-      '/civic-questions', '/positions', '/elections/political-parties', '/organizations',
+      '/civic-questions', '/funds', '/positions', '/elections/political-parties', '/organizations',
     ]);
     await act(async () => container.querySelector('[role="dialog"] button[aria-label]').click());
     await act(async () => btn.click());

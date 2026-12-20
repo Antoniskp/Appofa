@@ -25,7 +25,7 @@ import {
 const EXPLORE_ROOTS = ['/news', '/articles', '/analyses', '/videos', '/topics', '/live', '/map'];
 
 // Route groups that belong to the "Participate" tab (used for active-state only)
-const PARTICIPATE_ROOTS = ['/polls', '/civic-questions', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
+const PARTICIPATE_ROOTS = ['/polls', '/civic-questions', '/funds', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 function getFocusableElements(container) {
@@ -295,6 +295,7 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
   const secondary = [
     ...(user ? [ideas] : []),
     { href: '/civic-questions', label: t('bottom_participate_civic'), icon: ChatBubbleLeftRightIcon },
+    { href: '/funds', label: t('borrowers'), icon: BuildingOffice2Icon },
     { href: '/positions', label: tPositions('heading'), icon: ClipboardDocumentListIcon },
     { href: '/elections/political-parties', label: tOrganizations('parties'), icon: BuildingOffice2Icon },
     { href: '/organizations', label: tOrganizations('title'), icon: BuildingOffice2Icon },

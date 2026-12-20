@@ -636,6 +636,7 @@ PositionVote.belongsTo(PositionRevision, { foreignKey: 'revisionId', as: 'revisi
 PositionVote.belongsTo(User, { foreignKey: 'userId', as: 'voter' });
 
 module.exports = {
+  BorrowerMembership: require('./BorrowerMembership'),
   OutreachRecord: require('./OutreachRecord'),
   AdminActivity,
   PolicyCategory,
