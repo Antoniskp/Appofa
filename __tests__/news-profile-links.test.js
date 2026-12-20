@@ -96,3 +96,44 @@ test('preserves omitted links, supports replacing links, and rejects private pro
   const restored = await updateArticle(id, author, { type: 'news' });
   expect(restored.data.article.linkedOrganizations).toEqual([]);
 });
+
+test('videos link to people and parties independently of news approval and exclude drafts', async () => {
+  const party = await Organization.create({
+    name: 'Island Party', slug: 'island-party', type: 'party', createdByUserId: author.id,
+  });
+  const video = {
+    type: 'video', title: 'Ferry policy debate', status: 'published',
+    sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', sourceProvider: 'youtube',
+    sourceMeta: { videoKind: 'educational' },
+    personIds: [person.id, person.id], organizationIds: [company.id, party.id],
+  };
+  const created = await createArticle(author.id, author.role, video);
+  expect(created.success).toBe(true);
+  const { id } = created.data.article;
+  const draft = await createArticle(author.id, author.role, { ...video, status: 'draft' });
+  expect(draft.success).toBe(true);
+
+  const detail = await request(app).get(`/api/articles/${id}`).expect(200);
+  expect(detail.body.data.article.linkedPeople.map(p => p.id)).toEqual([person.id]);
+  expect(detail.body.data.article.linkedOrganizations.map(o => o.id)).toEqual([company.id, party.id]);
+
+  const feed = async (filters) => {
+    const response = await request(app).get('/api/articles').query(filters).expect(200);
+    return response.body.data.articles.map(article => article.id);
+  };
+  const filters = { type: 'video', organizationId: party.id };
+  const filtered = await request(app).get('/api/articles').query({ ...filters, personId: person.id }).expect(200);
+  expect(filtered.body.data.articles[0].linkedOrganizations).toEqual([{ id: party.id, slug: party.slug, name: party.name }]);
+  expect(filtered.body.data.articles[0].linkedPeople[0]).not.toHaveProperty('email');
+  expect(await feed(filters)).toEqual([id]);
+  expect(await feed({ ...filters, personId: person.id, videoKind: 'educational', search: 'debate' })).toEqual([id]);
+  expect(await feed({ ...filters, videoKind: 'news' })).toEqual([]);
+  expect(await feed({ organizationId: party.id })).toEqual([]);
+  expect((await updateArticle(id, author, { organizationIds: [privateOrganization.id] })).status).toBe(400);
+  expect((await updateArticle(id, author, { personIds: [] })).success).toBe(true);
+  expect(await feed({ ...filters, personId: person.id })).toEqual([]);
+  expect(await feed(filters)).toEqual([id]);
+  expect((await updateArticle(id, author, { type: 'analysis' })).success).toBe(true);
+  const restored = await updateArticle(id, author, { type: 'video' });
+  expect(restored.data.article.linkedOrganizations).toEqual([]);
+});

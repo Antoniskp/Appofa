@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, HTMLInputElement */
 
 const React = require('react');
 const { act } = require('react');
@@ -151,7 +152,7 @@ describe('ArticleForm Component', () => {
     await act(async () => root.unmount());
   });
 
-  test('editors can search for a person and remove an existing company link', async () => {
+  test.each(['news', 'video'])('%s editors can search for a person and remove an existing company link', async (type) => {
     const ArticleForm = require('../components/articles/ArticleForm').default;
     const onSubmit = jest.fn();
     mockPersonSearch.mockResolvedValue({
@@ -160,7 +161,7 @@ describe('ArticleForm Component', () => {
     const { container, root } = await renderComponent(ArticleForm, {
       article: {
         id: 1,
-        type: 'news',
+        type,
         title: 'Changes to the island ferry routes',
         linkedOrganizations: [{ id: 17, name: 'Island Ferries', slug: 'island-ferries' }],
       },

@@ -1306,14 +1306,17 @@
     "newsLinks": {
       "mentioned": "Menționate în această știre",
       "people": "Persoane",
-      "organizations": "Organizații",
+      "organizations": "Partide și organizații",
       "searchPeople": "Caută persoane publice după nume",
-      "searchOrganizations": "Caută organizații și companii",
+      "searchOrganizations": "Caută partide, organizații și companii",
       "searching": "Se caută…",
       "noMatches": "Nu s-au găsit profiluri.",
       "searchError": "Căutarea a eșuat. Încearcă din nou.",
       "remove": "Elimină {name}",
-      "relatedNews": "Știri asociate"
+      "relatedNews": "Știri asociate",
+      "relatedProfiles": "Profiluri asociate",
+      "relatedVideos": "Videoclipuri asociate",
+      "viewVideos": "Vezi toate videoclipurile"
     },
     "contents": "Cuprins",
     "view_article": "Vezi articolul",

@@ -11,6 +11,22 @@ function getAssignmentsLabel(count) {
   return `${count} ${count === 1 ? 'ανάθεση' : 'αναθέσεις'}`;
 }
 
+export function RepresentativeDirectories({ location }) {
+  if (location.type !== 'country' || location.slug !== 'greece') return null;
+
+  const linkClass = 'flex min-h-11 items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 hover:underline';
+  return (
+    <nav aria-label="Περισσότεροι εκπρόσωποι" className="grid grid-cols-2 gap-3">
+      <Link href="/citizen-help/government-positions#ministers" className={linkClass}>
+        Υπουργοί <span aria-hidden="true">→</span>
+      </Link>
+      <Link href="/parliamentarians" className={linkClass}>
+        Βουλευτές <span aria-hidden="true">→</span>
+      </Link>
+    </nav>
+  );
+}
+
 /**
  * LocationRoles — public display of assigned role holders for a location.
  *

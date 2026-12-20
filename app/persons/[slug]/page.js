@@ -15,6 +15,7 @@ import { getExpertiseTagLabel, resolveProfessionLabel } from '@/lib/utils/profes
 import ReportButton from '@/components/ReportButton';
 import EndorsementPanel from '@/components/EndorsementPanel';
 import UserAvatar from '@/components/user/UserAvatar';
+import ProfileRelatedVideos from '@/components/articles/ProfileRelatedVideos';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 import PersonTimeline from '@/components/profile/public/PersonTimeline';
 
@@ -242,6 +243,7 @@ export default function PersonProfilePage({ params }) {
         </div>
 
         <ProfileRelatedNews key={profile.id} personId={profile.id} />
+        <ProfileRelatedVideos key={`videos-${profile.id}`} personId={profile.id} />
 
         {/* Endorsements — only when a linked user exists (placeholder or claimed) */}
         {profile.claimedByUserId && (

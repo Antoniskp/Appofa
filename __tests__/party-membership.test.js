@@ -18,6 +18,7 @@ jest.mock('@/hooks/useAsyncData', () => ({
   useAsyncData: (_, deps, { initialData }) => ({ data: initialData ?? mockParty }),
 }));
 jest.mock('@/lib/api/positions', () => ({ positionAPI: { summary: async () => ({ data: null }) } }));
+jest.mock('@/components/articles/ProfileRelatedVideos', () => () => null);
 jest.mock('@/components/articles/ProfileRelatedNews', () => () => null);
 
 const Comparison = require('@/components/political/PoliticalPartyComparison').default;

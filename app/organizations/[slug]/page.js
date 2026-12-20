@@ -30,6 +30,7 @@ import PositionsPanel from '@/components/positions/PositionsPanel';
 import PartyDashboard from '@/components/organization/PartyDashboard';
 import PartyCabinet from '@/components/organization/PartyCabinet';
 import OrganizationFinances from '@/components/organization/OrganizationFinances';
+import ProfileRelatedVideos from '@/components/articles/ProfileRelatedVideos';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
 const BASE_TABS = ['tab_roles', 'tab_positions', 'tab_info', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
@@ -1590,6 +1591,9 @@ export default function OrganizationProfilePage({ params }) {
             <ProfileRelatedNews key={organization.id} organizationId={organization.id} compact />
           )}
         </div>
+        {organization.isPublic && (
+          <ProfileRelatedVideos key={organization.id} organizationId={organization.id} />
+        )}
       </div>
     </div>
   );

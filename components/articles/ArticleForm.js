@@ -15,7 +15,7 @@ import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
-import NewsProfilePicker from '@/components/articles/NewsProfilePicker';
+import ProfileLinkFields from './ProfileLinkFields';
 import { locationAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
 import { isCategoryRequired } from '@/lib/utils/articleTypes';
@@ -282,8 +282,8 @@ export default function ArticleForm({
       ...rest,
       coverImageId: coverImageId ? Number(coverImageId) : null,
       newsApproved: approved,
-      ...(rest.type === 'news' && {
-        hasScenePhotos,
+      ...(rest.type === 'news' && { hasScenePhotos }),
+      ...(['news', 'video'].includes(rest.type) && {
         personIds: linkedPeople.map(({ id }) => id),
         organizationIds: linkedOrganizations.map(({ id }) => id),
       }),
@@ -789,22 +789,13 @@ export default function ArticleForm({
           />
         </div>
 
-        {isNewsType && (
-          <fieldset className="space-y-3 rounded-lg border border-gray-200 px-4 pb-4">
-            <legend className="px-1 text-sm font-medium text-gray-800">{tArticles('newsLinks.mentioned')}</legend>
-            <NewsProfilePicker
-              kind="people"
-              selected={formData.linkedPeople}
-              onChange={(linkedPeople) => setFormData((previous) => ({ ...previous, linkedPeople }))}
-              disabled={isSubmitting}
-            />
-            <NewsProfilePicker
-              kind="organizations"
-              selected={formData.linkedOrganizations}
-              onChange={(linkedOrganizations) => setFormData((previous) => ({ ...previous, linkedOrganizations }))}
-              disabled={isSubmitting}
-            />
-          </fieldset>
+        {(isNewsType || formData.type === 'video') && (
+          <ProfileLinkFields
+            type={formData.type}
+            value={formData}
+            onChange={(changes) => setFormData((previous) => ({ ...previous, ...changes }))}
+            disabled={isSubmitting}
+          />
         )}
 
         {formData.type === 'video' && (

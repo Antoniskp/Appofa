@@ -325,7 +325,7 @@ export default async function GovernmentPositionsPage() {
 
       {/* Ministers grouped by category */}
       {ministerPositions.length > 0 && (
-        <section>
+        <section id="ministers" className="scroll-mt-24">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">Υπουργικό Συμβούλιο</h2>
           <div className="space-y-6">
             {ministerCategoryOrder

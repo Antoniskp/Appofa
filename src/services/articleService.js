@@ -85,7 +85,12 @@ const normalizeType = (type) => normalizeEnum(type, ARTICLE_TYPES, 'Article type
 const normalizeTags = (tags) => normalizeStringArray(tags, 'Tags');
 const normalizeBannerImageUrl = (value) => normalizePublicHttpUrl(value, 'Banner image URL', true);
 
-async function validateNewsLinks({ personIds, organizationIds }, type, transaction) {
+const PERSON_LINK_FIELDS = ['id', 'slug', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'username'];
+const ORGANIZATION_LINK_FIELDS = ['id', 'slug', 'name'];
+
+const supportsProfileLinks = (type) => type === 'news' || type === 'video';
+
+async function validateProfileLinks({ personIds, organizationIds }, type, transaction) {
   const values = {};
   const fields = [
     { key: 'personIds', input: personIds, model: User, where: PUBLIC_PERSON, label: 'people' },
@@ -95,7 +100,7 @@ async function validateNewsLinks({ personIds, organizationIds }, type, transacti
   for (const { key, input, model, where, label } of fields) {
     if (input === undefined) continue;
     if (!Array.isArray(input)) return { error: `${key} must be an array.` };
-    if (input.length && type !== 'news') return { error: 'Profile links are available for news stories.' };
+    if (input.length && !supportsProfileLinks(type)) return { error: 'Profile links are available for news stories and videos.' };
 
     const ids = new Set();
     for (const id of input) {
@@ -113,25 +118,25 @@ async function validateNewsLinks({ personIds, organizationIds }, type, transacti
   return { values };
 }
 
-async function setNewsLinks(article, { personIds, organizationIds }, transaction) {
+async function setProfileLinks(article, { personIds, organizationIds }, transaction) {
   if (personIds !== undefined) await article.setLinkedPeople(personIds, { transaction });
   if (organizationIds !== undefined) await article.setLinkedOrganizations(organizationIds, { transaction });
 }
 
-async function attachNewsLinks(article, data, transaction) {
-  if (article.type !== 'news') return data;
+async function attachProfileLinks(article, data, transaction) {
+  if (!supportsProfileLinks(article.type)) return data;
 
   const [linkedPeople, linkedOrganizations] = await Promise.all([
     article.getLinkedPeople({
       where: PUBLIC_PERSON,
-      attributes: ['id', 'slug', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'username'],
+      attributes: PERSON_LINK_FIELDS,
       joinTableAttributes: [],
       order: [['id', 'ASC']],
       transaction,
     }),
     article.getLinkedOrganizations({
       where: PUBLIC_ORGANIZATION,
-      attributes: ['id', 'slug', 'name'],
+      attributes: ORGANIZATION_LINK_FIELDS,
       joinTableAttributes: [],
       order: [['name', 'ASC'], ['id', 'ASC']],
       transaction,
@@ -379,7 +384,7 @@ const createArticle = async (userId, userRole, articleData) => {
     const resolvedStatus = articleType === 'news' && !isPreApproved ? 'draft' : requestedStatus;
 
     return await sequelize.transaction(async (transaction) => {
-      const links = await validateNewsLinks(articleData, articleType, transaction);
+      const links = await validateProfileLinks(articleData, articleType, transaction);
       if (links.error) return { success: false, status: 400, message: links.error };
 
       if (linkedLocation.value && !await Location.findByPk(linkedLocation.value, { transaction })) {
@@ -422,7 +427,7 @@ const createArticle = async (userId, userRole, articleData) => {
         }, { transaction });
       }
       await syncTags('article', article.id, tagsResult.value ?? [], transaction);
-      if (articleType === 'news') await setNewsLinks(article, links.values, transaction);
+      if (supportsProfileLinks(articleType)) await setProfileLinks(article, links.values, transaction);
 
       const articleWithAuthor = await Article.findByPk(article.id, {
         transaction,
@@ -434,7 +439,7 @@ const createArticle = async (userId, userRole, articleData) => {
       });
 
       const articleWithTags = await attachTags('article', articleWithAuthor.toJSON(), transaction);
-      const articleWithLinks = await attachNewsLinks(article, articleWithTags, transaction);
+      const articleWithLinks = await attachProfileLinks(article, articleWithTags, transaction);
       return { success: true, data: { article: articleWithLinks } };
     });
   } catch (error) {
@@ -606,27 +611,27 @@ const getAllArticles = async (queryParams, user) => {
     }
 
     const profileFilters = [];
-    for (const [value, field, association, publicWhere] of [
-      [personId, 'Person ID', 'linkedPeople', PUBLIC_PERSON],
-      [organizationId, 'Organization ID', 'linkedOrganizations', PUBLIC_ORGANIZATION],
+    for (const [value, field, association, publicWhere, fields] of [
+      [personId, 'Person ID', 'linkedPeople', PUBLIC_PERSON, PERSON_LINK_FIELDS],
+      [organizationId, 'Organization ID', 'linkedOrganizations', PUBLIC_ORGANIZATION, ORGANIZATION_LINK_FIELDS],
     ]) {
       if (value === undefined) continue;
       const id = normalizeInteger(value, field, 1, MAX_DATABASE_ID);
       if (id.error) return { success: false, status: 400, message: id.error };
       profileFilters.push({
         association,
-        attributes: [],
+        // Supply public display names for the active filters on shared video URLs.
+        attributes: where.type === 'video' ? fields : [],
         through: { attributes: [] },
         required: true,
         where: { ...publicWhere, id: id.value },
       });
     }
     if (profileFilters.length) {
-      where[Op.and] = (where[Op.and] || []).concat({
-        type: 'news',
-        status: 'published',
-        newsApprovedAt: { [Op.ne]: null },
-      });
+      // Existing profile feeds default to approved news. Videos use publication status alone.
+      where[Op.and].push(where.type === 'video'
+        ? { type: 'video', status: 'published' }
+        : { type: 'news', status: 'published', newsApprovedAt: { [Op.ne]: null } });
     }
 
     const { count, rows: articles } = await Article.findAndCountAll({
@@ -699,7 +704,7 @@ const getArticleById = async (articleId, user) => {
 
     const responseArticle = sanitizeArticle(article, user);
     const responseArticleWithTags = await attachTags('article', responseArticle);
-    const responseArticleWithLinks = await attachNewsLinks(article, responseArticleWithTags);
+    const responseArticleWithLinks = await attachProfileLinks(article, responseArticleWithTags);
     return { success: true, data: { article: responseArticleWithLinks } };
   } catch (error) {
     console.error('Get article error:', error);
@@ -749,8 +754,8 @@ const updateArticle = (articleId, user, updateData) => (
     if (effectiveType !== 'news') article.hasScenePhotos = false;
     else if (scenePhotos.value !== undefined) article.hasScenePhotos = scenePhotos.value;
 
-    const removingNewsLinks = article.type === 'news' && effectiveType !== 'news';
-    const links = await validateNewsLinks(updateData, effectiveType, transaction);
+    const removingProfileLinks = supportsProfileLinks(article.type) && !supportsProfileLinks(effectiveType);
+    const links = await validateProfileLinks(updateData, effectiveType, transaction);
     if (links.error) return { success: false, status: 400, message: links.error };
 
     const commentSettings = normalizeCommentSettings(updateData);
@@ -907,10 +912,10 @@ const updateArticle = (articleId, user, updateData) => (
     if (tagsResult.value !== undefined) {
       await syncTags('article', article.id, tagsResult.value, transaction);
     }
-    if (removingNewsLinks) {
-      await setNewsLinks(article, { personIds: [], organizationIds: [] }, transaction);
-    } else if (effectiveType === 'news') {
-      await setNewsLinks(article, links.values, transaction);
+    if (removingProfileLinks) {
+      await setProfileLinks(article, { personIds: [], organizationIds: [] }, transaction);
+    } else if (supportsProfileLinks(effectiveType)) {
+      await setProfileLinks(article, links.values, transaction);
     }
 
     const updatedArticle = await Article.findByPk(articleId, {
@@ -923,7 +928,7 @@ const updateArticle = (articleId, user, updateData) => (
     });
 
     const updatedArticleData = await attachTags('article', updatedArticle.toJSON(), transaction);
-    const updatedArticleWithLinks = await attachNewsLinks(article, updatedArticleData, transaction);
+    const updatedArticleWithLinks = await attachProfileLinks(article, updatedArticleData, transaction);
     return { success: true, data: { article: updatedArticleWithLinks } };
   }).catch((error) => {
     console.error('Update article error:', error);

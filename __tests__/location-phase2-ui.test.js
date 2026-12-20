@@ -22,7 +22,7 @@ jest.mock('@/lib/api', () => ({
 }));
 
 const LocationSections = require('../components/LocationSections').default;
-const LocationRoles = require('../components/LocationRoles').default;
+const { default: LocationRoles, RepresentativeDirectories } = require('../components/LocationRoles');
 const { locationRoleAPI } = require('@/lib/api');
 
 const renderComponent = async (Component, props) => {
@@ -67,6 +67,19 @@ describe('Location phase-2 UI', () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  test('only Greece links to the cabinet and MPs', async () => {
+    const { container, root } = await renderComponent(RepresentativeDirectories, {
+      location: { type: 'country', slug: 'greece' },
+    });
+    expect(container.querySelector('a[href="/citizen-help/government-positions#ministers"]').textContent).toContain('Υπουργοί');
+    expect(container.querySelector('a[href="/parliamentarians"]').textContent).toContain('Βουλευτές');
+    for (const location of [{ type: 'country', slug: 'cyprus' }, { type: 'continent', slug: 'europe' }]) {
+      await act(async () => root.render(React.createElement(RepresentativeDirectories, { location })));
+      expect(container.querySelector('nav')).toBeNull();
+    }
+    await act(async () => root.unmount());
   });
 
   test('location roles render improved hierarchy and profile CTA', async () => {

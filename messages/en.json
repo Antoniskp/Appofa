@@ -1306,14 +1306,17 @@
     "newsLinks": {
       "mentioned": "Mentioned in this story",
       "people": "People",
-      "organizations": "Organizations",
+      "organizations": "Parties and organizations",
       "searchPeople": "Search public people by name",
-      "searchOrganizations": "Search organizations and companies",
+      "searchOrganizations": "Search parties, organizations and companies",
       "searching": "Searching…",
       "noMatches": "No matching profiles.",
       "searchError": "Search failed. Try again.",
       "remove": "Remove {name}",
-      "relatedNews": "Related news"
+      "relatedNews": "Related news",
+      "relatedProfiles": "Related profiles",
+      "relatedVideos": "Related videos",
+      "viewVideos": "View all videos"
     },
     "contents": "Contents",
     "view_article": "View article",

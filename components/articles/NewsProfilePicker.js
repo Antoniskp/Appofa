@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { XMarkIcon } from '@heroicons/react/24/outline';
+import Image from 'next/image';
 import FormInput from '@/components/ui/FormInput';
 import { organizationAPI } from '@/lib/api/organizations';
 import { personAPI } from '@/lib/api/persons';
 import { newsProfileName } from '@/lib/utils/newsProfiles';
 
-export default function NewsProfilePicker({ kind, selected, onChange, disabled }) {
+export default function NewsProfilePicker({ kind, selected, onChange, disabled, single = false }) {
   const t = useTranslations('articles.newsLinks');
   const tOrganizations = useTranslations('organizations');
   const [query, setQuery] = useState('');
@@ -40,7 +41,7 @@ export default function NewsProfilePicker({ kind, selected, onChange, disabled }
   const currentResult = result?.search === search ? result : null;
   const choices = currentResult?.profiles?.filter((profile) => !selected.some(({ id }) => id === profile.id)) || [];
   const select = (profile) => {
-    onChange([...selected, profile]);
+    onChange(single ? [profile] : [...selected, profile]);
     setQuery('');
     setResult(null);
   };
@@ -70,9 +71,15 @@ export default function NewsProfilePicker({ kind, selected, onChange, disabled }
                     type="button"
                     disabled={disabled}
                     onClick={() => select(profile)}
-                    className="flex w-full flex-wrap items-baseline justify-between gap-x-2 px-3 py-2 text-left text-sm hover:bg-blue-50 focus-visible:bg-blue-50"
+                    className="flex w-full flex-wrap items-center justify-between gap-x-2 px-3 py-2 text-left text-sm hover:bg-blue-50 focus-visible:bg-blue-50"
                   >
-                    <span>{newsProfileName(profile)}</span>
+                    <span className="flex items-center gap-2">
+                      {(profile.logo || profile.photo || profile.avatar) && (
+                        <Image src={profile.logo || profile.photo || profile.avatar} alt="" width={28} height={28}
+                          unoptimized className="size-7 rounded-full object-cover" />
+                      )}
+                      {newsProfileName(profile)}
+                    </span>
                     <span className="text-xs text-gray-500">
                       {kind === 'organizations' ? tOrganizations(`type_${profile.type}`) : profile.slug}
                     </span>

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import ProfileLinkFields from './ProfileLinkFields';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
 import TagInput from '@/components/ui/TagInput';
@@ -30,6 +31,7 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [category, setCategory] = useState('');
+  const [profiles, setProfiles] = useState({ linkedPeople: [], linkedOrganizations: [] });
   const [tags, setTags] = useState([]);
   const [tagSuggestions, setTagSuggestions] = useState([]);
   const tagSearchRef = useRef(0);
@@ -100,6 +102,8 @@ export default function VideoPostForm({ topicTag, topicHref }) {
         status: 'published',
         category: category || undefined,
         locationId: linkedLocationId,
+        personIds: profiles.linkedPeople.map(({ id }) => id),
+        organizationIds: profiles.linkedOrganizations.map(({ id }) => id),
         tags: topicTag ? [topicTag, ...tags] : tags,
         sourceUrl: previewData.url,
         sourceProvider: previewData.provider,
@@ -230,6 +234,13 @@ export default function VideoPostForm({ topicTag, topicHref }) {
           </select>
         </div>
       )}
+
+      <ProfileLinkFields
+        type="video"
+        value={profiles}
+        onChange={(changes) => setProfiles((previous) => ({ ...previous, ...changes }))}
+        disabled={submitting}
+      />
 
       <TagInput
         label={`${tVideos('open_tags')} (${tCommon('optional')})`}

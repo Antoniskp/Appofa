@@ -1306,14 +1306,17 @@
     "newsLinks": {
       "mentioned": "Αναφέρονται στην είδηση",
       "people": "Πρόσωπα",
-      "organizations": "Οργανισμοί",
+      "organizations": "Κόμματα και οργανισμοί",
       "searchPeople": "Αναζήτηση δημόσιων προσώπων με βάση το όνομα",
-      "searchOrganizations": "Αναζήτηση οργανισμών και εταιρειών",
+      "searchOrganizations": "Αναζήτηση κομμάτων, οργανισμών και εταιρειών",
       "searching": "Αναζήτηση…",
       "noMatches": "Δεν βρέθηκαν προφίλ.",
       "searchError": "Η αναζήτηση απέτυχε. Δοκιμάστε ξανά.",
       "remove": "Αφαίρεση: {name}",
-      "relatedNews": "Σχετικές ειδήσεις"
+      "relatedNews": "Σχετικές ειδήσεις",
+      "relatedProfiles": "Σχετικά προφίλ",
+      "relatedVideos": "Σχετικά βίντεο",
+      "viewVideos": "Όλα τα βίντεο"
     },
     "contents": "Περιεχόμενα",
     "view_article": "Προβολή άρθρου",

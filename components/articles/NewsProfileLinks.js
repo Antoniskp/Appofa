@@ -5,10 +5,10 @@ import { newsProfileName } from '@/lib/utils/newsProfiles';
 export default function NewsProfileLinks({ article }) {
   const t = useTranslations('articles.newsLinks');
   const { linkedPeople = [], linkedOrganizations = [] } = article;
-  if (article.type !== 'news' || (!linkedPeople.length && !linkedOrganizations.length)) return null;
+  if (!['news', 'video'].includes(article.type) || (!linkedPeople.length && !linkedOrganizations.length)) return null;
 
   return (
-    <section aria-label={t('mentioned')} className="mb-6 space-y-3 rounded-lg bg-gray-50 px-4 py-3">
+    <section aria-label={t(article.type === 'video' ? 'relatedProfiles' : 'mentioned')} className="mb-6 space-y-3 rounded-lg bg-gray-50 px-4 py-3">
       {[
         ['people', 'persons', linkedPeople],
         ['organizations', 'organizations', linkedOrganizations],

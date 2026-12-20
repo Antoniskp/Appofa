@@ -10,7 +10,7 @@ import { useToast } from '@/components/ToastProvider';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { usePermissions } from '@/hooks/usePermissions';
 import LocationSections from '@/components/LocationSections';
-import LocationRoles from '@/components/LocationRoles';
+import LocationRoles, { RepresentativeDirectories } from '@/components/LocationRoles';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
@@ -739,6 +739,7 @@ export default function LocationDetailPage() {
       </RoleHeading>
       <LocationRoles key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
         showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
+      <RepresentativeDirectories location={location} />
     </div>
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';

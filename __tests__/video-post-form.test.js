@@ -1,10 +1,15 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, HTMLInputElement */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
 const mockCreate = jest.fn();
 const mockFetchPreview = jest.fn();
 const mockPush = jest.fn();
+const mockPeople = jest.fn();
+const mockOrganizations = jest.fn();
+jest.mock('@/lib/api/persons', () => ({ personAPI: { search: mockPeople } }));
+jest.mock('@/lib/api/organizations', () => ({ organizationAPI: { getAll: mockOrganizations } }));
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/components/ToastProvider', () => ({ useToast: () => ({ addToast: jest.fn() }) }));
@@ -106,4 +111,22 @@ test('previews a Facebook Reel on demand and publishes it as a video post', asyn
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
     title: 'Public Facebook Reel', sourceProvider: 'facebook', sourceUrl, embedUrl, type: 'video',
   }));
+});
+
+test('publishes the selected person and party with a video', async () => {
+  mockPeople.mockResolvedValue({ data: { users: [{ id: 11, slug: 'maria-riga', firstNameNative: 'Maria' }] } });
+  mockOrganizations.mockResolvedValue({ organizations: [{ id: 22, slug: 'island-party', name: 'Island Party', type: 'party' }] });
+  for (const [kind, query] of [['people', 'Maria'], ['organizations', 'Island Party']]) {
+    const input = container.querySelector(`fieldset input[name="linked-news-${kind}"]`);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, query);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    const choice = [...container.querySelectorAll('fieldset button')].find(button => button.textContent.includes(query));
+    await act(async () => choice.click());
+  }
+  expect(mockOrganizations).toHaveBeenCalledWith({ search: 'Island Party', limit: 12, publicOnly: true });
+  await act(async () => container.querySelector('button[type="submit"]').click());
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ personIds: [11], organizationIds: [22] }));
 });
