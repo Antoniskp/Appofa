@@ -284,15 +284,16 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
   const t = useTranslations('nav');
   const tOrganizations = useTranslations('organizations');
   const tPositions = useTranslations('positions');
-  const tFeedback = useTranslations('feedback');
+  const report = useTranslations('localReport');
   const [expanded, setExpanded] = useState(false);
   const ideas = { href: '/suggestions', label: t('bottom_participate_ideas'), icon: LightBulbIcon };
   const primary = [
     { href: '/polls', label: t('bottom_participate_vote'), icon: ClipboardDocumentListIcon },
     user ? { href: '/suggestions/new', label: t('bottom_participate_suggest'), icon: PlusCircleIcon } : ideas,
-    { href: feedbackHref, label: tFeedback('quickLink'), icon: BugAntIcon },
+    { href: '/suggestions/new/report', label: report('action'), icon: MapPinIcon },
   ];
   const secondary = [
+    { href: feedbackHref, label: report('feedback'), icon: BugAntIcon },
     ...(user ? [ideas] : []),
     { href: '/civic-questions', label: t('bottom_participate_civic'), icon: ChatBubbleLeftRightIcon },
     { href: '/funds', label: t('borrowers'), icon: BuildingOffice2Icon },

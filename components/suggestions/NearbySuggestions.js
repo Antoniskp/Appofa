@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { suggestionAPI } from '@/lib/api';
 
-export default function NearbySuggestions({ lat, lng, excludeId }) {
+export default function NearbySuggestions({ lat, lng, excludeId, compact = false }) {
+  const t = useTranslations('localReport');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -23,6 +25,15 @@ export default function NearbySuggestions({ lat, lng, excludeId }) {
     return () => { active = false; clearTimeout(timer); };
   }, [lat, lng, excludeId, hasPin, retry]);
   if (!hasPin) return null;
+  if (compact) {
+    if (error) return <p className="text-sm text-gray-600">{t('nearbyError')}</p>;
+    if (!result?.length) return null;
+    return <aside className="rounded-lg bg-amber-50 p-3 text-sm" aria-live="polite">
+      <h2 className="font-semibold">{t('nearby')}</h2>
+      {result.map(item => <Link key={item.id} className="block py-2 text-blue-800 underline"
+        href={`/suggestions/${item.id}`} target="_blank" rel="noopener noreferrer">{item.title} ↗</Link>)}
+    </aside>;
+  }
   return <aside className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" aria-live="polite">
     <h3 className="font-semibold">Υπάρχει ήδη αναφορά κοντά στο σημείο;</h3>
     {error ? <p>Ο έλεγχος δεν ήταν διαθέσιμος. <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Δοκιμή ξανά</button></p>

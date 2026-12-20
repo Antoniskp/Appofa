@@ -411,14 +411,14 @@ TaggableItem.belongsTo(Tag, { foreignKey: 'tagId', as: 'tag', constraints: false
 Tag.hasMany(TaggableItem, { foreignKey: 'tagId', as: 'taggableItems', constraints: false });
 
 Article.belongsToMany(Tag, {
-  through: { model: TaggableItem, scope: { entityType: 'article' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'article' } },
   foreignKey: 'entityId',
   otherKey: 'tagId',
   as: 'tags',
   constraints: false
 });
 Tag.belongsToMany(Article, {
-  through: { model: TaggableItem, scope: { entityType: 'article' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'article' } },
   foreignKey: 'tagId',
   otherKey: 'entityId',
   as: 'articles',
@@ -426,14 +426,14 @@ Tag.belongsToMany(Article, {
 });
 
 Poll.belongsToMany(Tag, {
-  through: { model: TaggableItem, scope: { entityType: 'poll' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'poll' } },
   foreignKey: 'entityId',
   otherKey: 'tagId',
   as: 'tags',
   constraints: false
 });
 Tag.belongsToMany(Poll, {
-  through: { model: TaggableItem, scope: { entityType: 'poll' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'poll' } },
   foreignKey: 'tagId',
   otherKey: 'entityId',
   as: 'polls',
@@ -441,14 +441,14 @@ Tag.belongsToMany(Poll, {
 });
 
 Suggestion.belongsToMany(Tag, {
-  through: { model: TaggableItem, scope: { entityType: 'suggestion' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'suggestion' } },
   foreignKey: 'entityId',
   otherKey: 'tagId',
   as: 'tags',
   constraints: false
 });
 Tag.belongsToMany(Suggestion, {
-  through: { model: TaggableItem, scope: { entityType: 'suggestion' } },
+  through: { model: TaggableItem, unique: false, scope: { entityType: 'suggestion' } },
   foreignKey: 'tagId',
   otherKey: 'entityId',
   as: 'suggestions',

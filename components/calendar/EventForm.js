@@ -15,7 +15,7 @@ import TimezoneSelector from './TimezoneSelector';
 
 const LocationPickerMap = dynamic(() => import('@/components/map/LocationPickerMap'), { ssr: false });
 
-export default function EventForm({ locationId: initialLocationId = '', initialCategory, event, onSaved }) {
+export default function EventForm({ locationId: initialLocationId = '', initialCategory, initialDay, draft, event, onSaved }) {
   const router = useRouter();
   const t = useTranslations('calendar');
   const { user, loading } = useAuth();
@@ -60,16 +60,25 @@ export default function EventForm({ locationId: initialLocationId = '', initialC
     } catch (err) { setError(err.code && t.has(err.code) ? t(err.code) : err.message); } finally { setSaving(false); }
   }
   const input = (name, label, required = false, maxLength = 200, defaultValue = event?.[name] || '') => <label className="block space-y-1">{label}<input name={name} required={required} maxLength={maxLength} defaultValue={defaultValue} className="block w-full rounded-lg border p-2" /></label>;
+  function defaultDate(name) {
+    if (event) {
+      if (!allDay) return localDateTime(event[name], event.timezone);
+      const date = event[name].slice(0, 10);
+      return name === 'end' && event.allDay ? shiftDate(date, -1) : date;
+    }
+    if (!initialDay) return '';
+    return allDay ? initialDay : initialDay + (name === 'start' ? 'T18:00' : 'T18:45');
+  }
   if (loading) return <p>{t('loading')}</p>;
   if (!user) return <LoginLink className="text-blue-700">{t('signIn')}</LoginLink>;
   return <form onSubmit={submit} className="space-y-4">
     {category === 'borrowers' && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{t('borrowerWarning')}</p>}
     {!event && <div><p className="mb-1">{t('location')}</p><LocationSelector value={locationId} onChange={setLocationId} allowClear={false} searchOnServer placeholder={t('location')} labels={t.raw('locationPicker')} /></div>}
-    {input('title', t('eventTitle'), true)}
-    <label className="block">{t('description')}<textarea name="description" required maxLength={10000} defaultValue={event?.description} rows={5} className="block w-full rounded-lg border p-2" /></label>
+    {input('title', t('eventTitle'), true, 200, event?.title ?? draft?.title ?? '')}
+    <label className="block">{t('description')}<textarea name="description" required maxLength={10000} defaultValue={event?.description ?? draft?.description} rows={draft ? 9 : 5} className="block w-full rounded-lg border p-2" /></label>
     <label className="flex gap-2"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)} />{t('allDay')}</label>
     <p className="text-sm text-gray-600">{t(allDay ? 'allDayHint' : 'timeHint')}</p>
-    {['start', 'end'].map(name => <label key={`${name}-${allDay}`} className="block">{t(name)}<input type={allDay ? 'date' : 'datetime-local'} name={name} required defaultValue={event ? (allDay ? (name === 'end' && event.allDay ? shiftDate(event.end.slice(0, 10), -1) : event[name].slice(0, 10)) : localDateTime(event[name], event.timezone)) : ''} className="block w-full rounded-lg border p-2" /></label>)}
+    {['start', 'end'].map(name => <label key={`${name}-${allDay}`} className="block">{t(name)}<input type={allDay ? 'date' : 'datetime-local'} name={name} required defaultValue={defaultDate(name)} className="block w-full rounded-lg border p-2" /></label>)}
     <TimezoneSelector value={timezone} onChange={setTimezone} />
     {input('venue', t('venue'), false, 500)}
     <div className="space-y-3 rounded-lg border p-3">

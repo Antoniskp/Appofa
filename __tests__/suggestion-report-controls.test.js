@@ -12,6 +12,20 @@ let container, root;
 beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); jest.clearAllMocks(); });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); jest.useRealTimers(); });
 
+test('quick reports provide separate rear camera and gallery inputs', async () => {
+  const onChange = jest.fn();
+  await act(async () => root.render(React.createElement(Photos, { quickReport: true, onChange })));
+  const [camera, gallery] = container.querySelectorAll('input[type=file]');
+  expect(camera.getAttribute('capture')).toBe('environment');
+  expect(gallery.hasAttribute('capture')).toBe(false);
+  expect(gallery.accept).toContain('image/heic');
+  const file = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' });
+  mediaAPI.upload.mockResolvedValue({ success: true, media: { id: 8, url: '/uploads/photo.jpg' } });
+  Object.defineProperty(camera, 'files', { value: [file] });
+  await act(async () => camera.dispatchEvent(new Event('change', { bubbles: true })));
+  expect(onChange).toHaveBeenCalledWith([{ id: 8, url: '/uploads/photo.jpg', kind: 'report', caption: '' }]);
+});
+
 test('upload exposes busy state, saves the server asset and supports repair classification', async () => {
   const onChange = jest.fn();
   const onBusyChange = jest.fn();

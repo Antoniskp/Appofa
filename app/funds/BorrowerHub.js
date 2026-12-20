@@ -148,7 +148,7 @@ function Groups({ signedIn }) {
   );
 }
 
-export default function BorrowerHub({ calendarTitle, children }) {
+export default function BorrowerHub({ calendarTitle, planner, plannerTitle, children }) {
   const { user, loading } = useAuth();
   const t = useTranslations('borrowerHub');
   return (
@@ -157,15 +157,17 @@ export default function BorrowerHub({ calendarTitle, children }) {
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('title')}</h1>
           <p className="mt-4 max-w-2xl leading-7 text-teal-50">{t('intro')}</p>
+          {planner && <a href="#organize" className="mr-3 mt-5 inline-flex min-h-11 items-center rounded-xl bg-teal-200 px-4 py-2 font-semibold text-teal-950 hover:bg-teal-100">{plannerTitle}</a>}
           {calendarTitle && <a href="#calendar" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 font-semibold text-teal-950 hover:bg-teal-50">
             <CalendarDaysIcon className="size-5 shrink-0" />{calendarTitle}
           </a>}
         </div>
         <ShieldCheckIcon className="hidden size-28 shrink-0 text-teal-200 sm:block" />
       </header>
+      {planner}
+      {children}
       {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
       <Calculator key={'calculator-' + (user?.id ?? 'guest')} />
-      {children}
     </div>
   );
 }

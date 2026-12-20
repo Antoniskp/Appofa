@@ -152,8 +152,24 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
   function setBrowseCategories(values) {
     update({ category: values.length === 1 ? values[0] : '', categories: values.length > 1 ? values.join(',') : '', page: '' });
   }
+  const canFollow = Boolean(user && fixedCategory);
+  const [followingBusy, setFollowingBusy] = useState(false);
+  const [followingError, setFollowingError] = useState(false);
   const { data: subscriptions, loading: subscriptionsLoading, error: subscriptionsError, setData: setSubscriptions, refetch: reloadSubscriptions } =
-    useAsyncData(async () => hasPersonalCalendar ? (await calendarAPI.subscriptions()).data : null, [hasPersonalCalendar]);
+    useAsyncData(async () => hasPersonalCalendar || canFollow ? (await calendarAPI.subscriptions()).data : null, [hasPersonalCalendar, canFollow]);
+  const following = subscriptions?.categories.includes(fixedCategory);
+  async function toggleFollowing() {
+    setFollowingBusy(true);
+    setFollowingError(false);
+    try {
+      const { data } = await calendarAPI.setSubscription({ category: fixedCategory, subscribed: !following });
+      setSubscriptions(data);
+    } catch {
+      setFollowingError(true);
+    } finally {
+      setFollowingBusy(false);
+    }
+  }
   const requestedCategories = params.get('showCategories')?.split(',') || [];
   const requestedLocations = params.get('showLocations')?.split(',') || [];
   const selected = {
@@ -234,6 +250,7 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
     : datedEntries;
   const forDay = day => entries.filter(entry => entry.firstDay <= day && entry.lastDay >= day);
   const activeDay = days.includes(selectedDay) ? selectedDay : today.startsWith(`${month}-`) ? today : days[0];
+  const dayEventHref = eventFormHref + '&date=' + activeDay;
   const agenda = mode === 'month' ? forDay(activeDay) : [];
   const nextDayInMonth = mode === 'month' && !agenda.length
     ? days.find(day => day > activeDay && forDay(day).some(entry => entry.status !== 'cancelled'))
@@ -341,8 +358,13 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
           <MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('eventsMap')}
         </Link>}
         <Link href={addHref} className={SECONDARY_BUTTON}>{t('suggestEvent')}</Link>
+        {canFollow && subscriptions && <button type="button" className={SECONDARY_BUTTON} disabled={followingBusy}
+          onClick={toggleFollowing}>{t(following ? 'unfollowTopic' : 'followTopic')}</button>}
+        {canFollow && following && <Link href={'/calendar?calendar=personal&showCategories=' + encodeURIComponent(fixedCategory)} className={SECONDARY_BUTTON}>{t('myCalendar')}</Link>}
       </div>
     </header>
+    {canFollow && subscriptionsError && <p role="alert">{t('subscriptionLoadError')} <button className="underline" onClick={() => reloadSubscriptions()}>{t('retry')}</button></p>}
+    {followingError && <p role="alert">{t('subscriptionSaveError')}</p>}
     {hasPersonalCalendar && <div role="group" aria-label={t('calendarScope')} className="flex flex-wrap gap-2">
       <button type="button" aria-pressed={!personal} onClick={() => update({ calendar: 'browse', page: '' })}
         className={`min-h-11 rounded-lg border border-brand-border px-4 text-sm font-semibold text-blue-800 hover:bg-ivory aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:hover:bg-blue-800 ${FOCUS_RING}`}>
@@ -503,6 +525,10 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
       </ul>}
       <section aria-live="polite" className="space-y-3">
         <h3 ref={agendaHeading} tabIndex={-1} className={`w-fit rounded font-semibold ${FOCUS_RING}`}>{t('selectedDay', { date: formatDay(activeDay) })}</h3>
+        {fixedCategory === 'borrowers' && activeDay >= today &&
+          <Link className={SECONDARY_BUTTON} href={user ? dayEventHref : buildAuthPath('/login', dayEventHref)}>
+            {t('suggestEvent')} · {formatDay(activeDay)}
+          </Link>}
         {agenda.length ? agenda.map(entry => entryLink(entry)) : <>
           <p className="text-sm text-gray-500">{t(noSources ? 'selectSources' : 'emptyDay')}</p>
           {!noSources && !error && activeDay < '9999-12-31' && <NextEventButton

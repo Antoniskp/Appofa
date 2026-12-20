@@ -6,8 +6,8 @@ import { MapPinIcon } from '@heroicons/react/24/outline';
 import { locationAPI } from '@/lib/api/locations';
 import { hasMapPoint, nearbyMunicipalities } from '@/lib/map-utils';
 
-// A single, user-initiated fix. Only reports need a precise point.
-export default function CurrentLocation({ mode, onSelect, disabled = false, lat, lng, locationId }) {
+// A single fix. Only the dedicated report form starts it on entry.
+export default function CurrentLocation({ mode, onSelect, disabled = false, lat, lng, locationId, autoLocate = false }) {
   const t = useTranslations('currentLocation');
   const locale = useLocale();
   const [pending, setPending] = useState(false);
@@ -24,6 +24,17 @@ export default function CurrentLocation({ mode, onSelect, disabled = false, lat,
     setResult(previous => previous?.point?.lat === lat && previous?.point?.lng === lng && !previous?.areas ? previous : null);
     return () => { request.current += 1; };
   }, [lat, lng, locationId, disabled]);
+
+  useEffect(() => {
+    if (!autoLocate || disabled || lat != null || lng != null) return;
+    const initialRequest = request.current;
+    const timer = setTimeout(() => {
+      if (request.current === initialRequest) locate();
+    }, 0);
+    return () => clearTimeout(timer);
+    // Only on entry. Retries are explicit and a manual pin always wins.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function locate() {
     const id = ++request.current;

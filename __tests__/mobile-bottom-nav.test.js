@@ -132,14 +132,14 @@ describe('MobileBottomNav', () => {
     const btn = container.querySelector('button[aria-haspopup="dialog"]');
     await act(async () => btn.click());
     const links = () => Array.from(container.querySelectorAll('[role="dialog"] a'), a => a.getAttribute('href'));
-    const primary = ['/polls', member ? '/suggestions/new' : '/suggestions', '/feedback?from=%2Fcontribute%2Fai'];
+    const primary = ['/polls', member ? '/suggestions/new' : '/suggestions', '/suggestions/new/report'];
     expect(links()).toEqual(primary);
     const more = container.querySelector('button[aria-controls="participate-more"]');
     expect(more.getAttribute('aria-expanded')).toBe('false');
     await act(async () => more.click());
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(links()).toEqual([
-      ...primary, ...(member ? ['/suggestions'] : []),
+      ...primary, '/feedback?from=%2Fcontribute%2Fai', ...(member ? ['/suggestions'] : []),
       '/civic-questions', '/funds', '/positions', '/elections/political-parties', '/organizations',
     ]);
     await act(async () => container.querySelector('[role="dialog"] button[aria-label]').click());

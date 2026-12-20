@@ -11,6 +11,25 @@ import { hasMapPoint } from '@/lib/map-utils';
 
 const BaseMap = dynamic(() => import('@/components/map/BaseMap'), { ssr: false });
 
+function ShareMeeting({ id }) {
+  const t = useTranslations('calendar');
+  const [status, setStatus] = useState('');
+  async function copy() {
+    const url = new URL('/events/' + id, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus('copied');
+    } catch {
+      setStatus(url);
+    }
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    <button type="button" className="rounded border px-4 py-2" onClick={copy}>{t('shareMeeting')}</button>
+    {status === 'copied' ? <span role="status">{t('linkCopied')}</span> : status &&
+      <input readOnly aria-label={t('shareMeeting')} className="rounded border p-2" value={status} onFocus={e => e.currentTarget.select()} />}
+  </div>;
+}
+
 export default function EventDetail({ id }) {
   const t = useTranslations('calendar');
   const locale = useLocale();
@@ -74,6 +93,7 @@ export default function EventDetail({ id }) {
     </div>}
     <div className="flex flex-wrap gap-3">
       {['published', 'cancelled'].includes(event.status) && <button onClick={download} className="rounded border px-4 py-2">{t('export')}</button>}
+      {event.category === 'borrowers' && event.status === 'published' && <ShareMeeting key={event.id} id={event.id} />}
       {result.canEdit && <button disabled={busy} onClick={() => setEditing(!editing)} className="rounded border px-4 py-2">{t('edit')}</button>}
       {result.canManage && event.status === 'pending' && <>
         <button disabled={busy} onClick={() => action('publish')} className="rounded bg-blue-600 px-4 py-2 text-white">{t('approve')}</button>

@@ -1,5 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
-/* global document, HTMLInputElement */
+/* global document, HTMLInputElement, HTMLTextAreaElement, navigator */
 
 const React = require('react');
 const { act } = React;
@@ -23,6 +23,11 @@ describe('/platform links', () => {
     const page = document.createElement('div');
     page.innerHTML = renderToStaticMarkup(React.createElement(DemocracyPage));
     expect(page.querySelector('h1').textContent).toBe('Παρατηρητήριο Άμεσης Δημοκρατίας');
+    const world = page.querySelector('#world');
+    expect(world.querySelectorAll('article')).toHaveLength(3);
+    for (const value of ['58,3%', '73,06%', '89,03%', '7,46%']) {
+      expect(world.textContent).toContain(value);
+    }
     const cases = page.querySelector('#referendum').closest('section');
     expect(cases.querySelector('a[href^="https://www.ethnos.gr/"]')).toBeTruthy();
     expect(cases.querySelector('a[href^="https://www.ypes.gr/"]').closest('article').textContent).toContain('61,31%');
@@ -30,6 +35,41 @@ describe('/platform links', () => {
     expect(page.querySelector('#participate')).toBeTruthy();
     for (const href of ['#participate', '/contact#contact-form', '/suggestions/new', '/polls', '/dream-team/gr']) {
       expect(page.querySelector(`a[href="${href}"]`)).toBeTruthy();
+    }
+  });
+
+  test('explains each choice and copies the local draft only on request', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      act(() => root.render(React.createElement(DemocracyPage)));
+      const choices = container.querySelectorAll('fieldset button');
+      act(() => choices[1].click());
+      expect(container.querySelector('fieldset [role=status]').textContent).toContain('κοινοβούλιο');
+      act(() => choices[0].click());
+      expect(container.querySelector('fieldset [role=status]').textContent).toContain('Σωστά');
+      expect(choices[1].getAttribute('aria-pressed')).toBe('false');
+      const copy = container.querySelector('#proposal button');
+      expect(copy.disabled).toBe(true);
+      const input = container.querySelector('#proposal textarea');
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'Νέο πάρκο');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(writeText).not.toHaveBeenCalled();
+      await act(async () => copy.click());
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Νέο πάρκο'));
+      writeText.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+      await act(async () => copy.click());
+      expect(container.querySelector('#proposal [role=status]').textContent).toContain('χειροκίνητα');
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else delete navigator.clipboard;
+      act(() => root.unmount());
+      container.remove();
     }
   });
 

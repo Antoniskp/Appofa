@@ -37,6 +37,19 @@ test('only ranks three nearby centers, including numeric strings and excluding m
   expect(nearbyMunicipalities({ lat: 45, lng: 23.7 }, areas)).toEqual([]);
 });
 
+test('quick report requests a single fresh pin and respects a manual correction', async () => {
+  jest.useFakeTimers();
+  try {
+    await render({ autoLocate: true });
+    await act(async () => { jest.runOnlyPendingTimers(); });
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 });
+    await render({ autoLocate: true, lat: 38.1, lng: 23.8 });
+    await act(async () => getCurrentPosition.mock.calls[0][0](position));
+    expect(onSelect).not.toHaveBeenCalled();
+  } finally { jest.useRealTimers(); }
+});
+
 test('only asks on click, ignores a late fix after a manual pin, and can retry', async () => {
   await render();
   expect(getCurrentPosition).not.toHaveBeenCalled();
