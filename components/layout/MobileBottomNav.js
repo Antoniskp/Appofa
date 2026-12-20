@@ -16,6 +16,7 @@ import {
   ClipboardDocumentListIcon,
   ChatBubbleLeftRightIcon,
   BugAntIcon,
+  ChevronDownIcon,
   LightBulbIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
@@ -35,9 +36,6 @@ function getFocusableElements(container) {
 
 export default function MobileBottomNav() {
   const t = useTranslations('nav');
-  const tOrganizations = useTranslations('organizations');
-  const tPositions = useTranslations('positions');
-  const tFeedback = useTranslations('feedback');
   const { user, loading } = useAuth();
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -273,74 +271,64 @@ export default function MobileBottomNav() {
                 </button>
               </div>
 
-              {/* Action items */}
-              <div className="space-y-2">
-                <Link
-                  href="/polls"
-                  onClick={handleCloseSheet}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                >
-                  <ClipboardDocumentListIcon className="h-5 w-5 text-blue-600 flex-shrink-0" aria-hidden="true" />
-                  <span className="text-sm font-medium text-blue-900">
-                    {t('bottom_participate_vote')}
-                  </span>
-                </Link>
-
-                <Link
-                  href="/civic-questions"
-                  onClick={handleCloseSheet}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                >
-                  <ChatBubbleLeftRightIcon className="h-5 w-5 text-blue-600 flex-shrink-0" aria-hidden="true" />
-                  <span className="text-sm font-medium text-blue-900">
-                    {t('bottom_participate_civic')}
-                  </span>
-                </Link>
-
-                <Link
-                  href="/suggestions"
-                  onClick={handleCloseSheet}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                >
-                  <LightBulbIcon className="h-5 w-5 text-blue-600 flex-shrink-0" aria-hidden="true" />
-                  <span className="text-sm font-medium text-blue-900">
-                    {t('bottom_participate_ideas')}
-                  </span>
-                </Link>
-
-                <Link href={feedbackHref} onClick={handleCloseSheet} className="flex min-h-11 items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-                  <BugAntIcon className="h-5 w-5" aria-hidden="true" />
-                  {tFeedback('quickLink')}
-                </Link>
-                <Link href="/positions" onClick={handleCloseSheet} className="flex min-h-[44px] items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand">
-                  <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
-                  {tPositions('heading')}
-                </Link>
-                <Link href="/elections/political-parties" onClick={handleCloseSheet} className="flex min-h-[44px] items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand">
-                  <BuildingOffice2Icon className="h-5 w-5" aria-hidden="true" />
-                  {tOrganizations('parties')}
-                </Link>
-                <Link href="/organizations" onClick={handleCloseSheet} className="flex min-h-[44px] items-center gap-3 rounded-xl bg-ivory px-4 py-3 text-sm font-medium text-charcoal hover:bg-sand">
-                  <BuildingOffice2Icon className="h-5 w-5" aria-hidden="true" />
-                  {tOrganizations('title')}
-                </Link>
-                {user && (
-                  <Link
-                    href="/suggestions/new"
-                    onClick={handleCloseSheet}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-seafoam/30 hover:bg-seafoam/50 transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                  >
-                    <LightBulbIcon className="h-5 w-5 text-blue-700 flex-shrink-0" aria-hidden="true" />
-                    <span className="text-sm font-medium text-blue-900">
-                      {t('bottom_participate_suggest')}
-                    </span>
-                  </Link>
-                )}
-              </div>
+              <ParticipationActions user={user} feedbackHref={feedbackHref} onClose={handleCloseSheet} />
             </div>
           </div>
         </>
       )}
     </>
+  );
+}
+
+function ParticipationActions({ user, feedbackHref, onClose }) {
+  const t = useTranslations('nav');
+  const tOrganizations = useTranslations('organizations');
+  const tPositions = useTranslations('positions');
+  const tFeedback = useTranslations('feedback');
+  const [expanded, setExpanded] = useState(false);
+  const ideas = { href: '/suggestions', label: t('bottom_participate_ideas'), icon: LightBulbIcon };
+  const primary = [
+    { href: '/polls', label: t('bottom_participate_vote'), icon: ClipboardDocumentListIcon },
+    user ? { href: '/suggestions/new', label: t('bottom_participate_suggest'), icon: PlusCircleIcon } : ideas,
+    { href: feedbackHref, label: tFeedback('quickLink'), icon: BugAntIcon },
+  ];
+  const secondary = [
+    ...(user ? [ideas] : []),
+    { href: '/civic-questions', label: t('bottom_participate_civic'), icon: ChatBubbleLeftRightIcon },
+    { href: '/positions', label: tPositions('heading'), icon: ClipboardDocumentListIcon },
+    { href: '/elections/political-parties', label: tOrganizations('parties'), icon: BuildingOffice2Icon },
+    { href: '/organizations', label: tOrganizations('title'), icon: BuildingOffice2Icon },
+  ];
+
+  const row = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+  const renderAction = ({ href, label, icon: Icon }, highlighted) => (
+    <Link
+      key={href}
+      href={href}
+      onClick={onClose}
+      className={[row, highlighted ? 'bg-blue-50 text-blue-900 hover:bg-blue-100' : 'text-charcoal hover:bg-ivory'].join(' ')}
+    >
+      <Icon className="h-5 w-5 shrink-0 text-blue-600" aria-hidden="true" />
+      {label}
+    </Link>
+  );
+
+  return (
+    <div className="space-y-2">
+      {primary.map(action => renderAction(action, true))}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="participate-more"
+        onClick={() => setExpanded(open => !open)}
+        className={[row, 'justify-between bg-ivory text-charcoal hover:bg-sand'].join(' ')}
+      >
+        {t('more')}
+        <ChevronDownIcon className={expanded ? 'h-5 w-5 rotate-180' : 'h-5 w-5'} aria-hidden="true" />
+      </button>
+      <div id="participate-more" hidden={!expanded}>
+        {expanded && secondary.map(action => renderAction(action, false))}
+      </div>
+    </div>
   );
 }

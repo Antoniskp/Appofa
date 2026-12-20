@@ -125,15 +125,26 @@ describe('MobileBottomNav', () => {
     expect(sheet.getAttribute('aria-modal')).toBe('true');
   });
 
-  test('action sheet contains links to polls, civic-questions, suggestions', async () => {
+  test.each([false, true])('shows three quick actions and resets More on reopen (member: %s)', async member => {
+    mockAuthUser = member ? { username: 'demo' } : null;
+    mockPathname = '/contribute/ai';
+    await render();
     const btn = container.querySelector('button[aria-haspopup="dialog"]');
-    await act(async () => {
-      btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const sheet = container.querySelector('[role="dialog"]');
-    expect(sheet.querySelector('a[href="/polls"]')).toBeTruthy();
-    expect(sheet.querySelector('a[href="/civic-questions"]')).toBeTruthy();
-    expect(sheet.querySelector('a[href="/suggestions"]')).toBeTruthy();
+    await act(async () => btn.click());
+    const links = () => Array.from(container.querySelectorAll('[role="dialog"] a'), a => a.getAttribute('href'));
+    const primary = ['/polls', member ? '/suggestions/new' : '/suggestions', '/feedback?from=%2Fcontribute%2Fai'];
+    expect(links()).toEqual(primary);
+    const more = container.querySelector('button[aria-controls="participate-more"]');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(links()).toEqual([
+      ...primary, ...(member ? ['/suggestions'] : []),
+      '/civic-questions', '/positions', '/elections/political-parties', '/organizations',
+    ]);
+    await act(async () => container.querySelector('[role="dialog"] button[aria-label]').click());
+    await act(async () => btn.click());
+    expect(links()).toEqual(primary);
   });
 
   test('action sheet does NOT show suggestions/new for guests', async () => {
