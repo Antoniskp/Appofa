@@ -39,7 +39,8 @@ const sections = [
   {
     id: 'trust', Icon: ShieldCheckIcon, legacy: [2, 3],
     pages: [
-      ['about', '/about'], ['mission', '/mission'], ['transparency', '/transparency'],
+      ['about', '/about'], ['mission', '/mission'], ['directDemocracy', '/amesi-dimokratia'],
+      ['transparency', '/transparency'],
       ['responsibilities', '/platform/responsibilities'], ['security', '/platform/security'], ['cost', '/platform/cost'],
     ],
   },

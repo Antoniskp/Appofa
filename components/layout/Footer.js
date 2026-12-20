@@ -39,6 +39,7 @@ export default function Footer({ copyrightYear }) {
       links: [
         { href: '/about', label: t('about'), type: 'internal' },
         { href: '/mission', label: t('mission'), type: 'internal' },
+        { href: '/amesi-dimokratia', label: t('direct_democracy'), type: 'internal' },
         { href: '/transparency', label: t('transparency'), type: 'internal' },
         { href: '/platform', label: d('platform'), type: 'internal' },
         { href: '/privacy', label: t('privacy'), type: 'internal' },

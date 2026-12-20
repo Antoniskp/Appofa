@@ -1,4 +1,24 @@
 {
+  "directDemocracy": {
+    "title": "Direct democracy in Greece",
+    "description": "Explore the Thessaloniki referendum campaign, see how an online poll differs from a referendum, write a local proposal or suggest a speaker.",
+    "intro": "Who decides how your city uses an open space? In a direct democracy, citizens themselves decide a specific issue. A referendum is one way to do that.",
+    "invitation": "Would you like to speak about direct democracy?",
+    "exampleTitle": "The call for a local referendum in Thessaloniki",
+    "example": "Should the Thessaloniki International Fair grounds become a metropolitan park? In 2026, the organising committee reported that over 23,000 residents had requested a referendum. Their signatures tell us how many wanted a vote. They do not tell us how many would have voted for the park.",
+    "source": "Ethnos coverage of the city council decision (Greek)",
+    "distinction": "An Appofasi poll records the views of participants. It is neither an official referendum nor a representative sample of residents.",
+    "proposalTitle": "How to write a proposal for your municipality",
+    "question": "Name the place and the change. Instead of asking “Do we want more green space?”, ask “Should the municipal car park by the square become a park?”",
+    "evidence": "Link to the municipal plan if one exists. What would it cost? What other uses have residents suggested? Identify unanswered questions.",
+    "followUp": "Say who will receive the proposal and when you will update participants on the response.",
+    "propose": "Write a proposal",
+    "polls": "Explore polls",
+    "volunteer": "Have you organised a citizen initiative? Would you like to host a discussion or take a leadership role at Appofasi? Write to us with the subject “Direct democracy”. Tell us which issue you would tackle first and who you would involve.",
+    "recommend": "To suggest a speaker, share a public talk or article and a question you would like them to answer. Please leave out private contact details. A suggestion implies no acceptance or endorsement by the person.",
+    "contact": "Contact the team",
+    "team": "Explore the Dream Team for Greece"
+  },
   "aboutPage": {
     "title": "About Appofasi",
     "description": "Meet the people behind Appofasi, learn how it started and see how to propose solutions and vote on issues in your area.",
@@ -233,6 +253,10 @@
       "about": {
         "title": "About us",
         "description": "Meet the team behind Appofasi."
+      },
+      "directDemocracy": {
+        "title": "Direct democracy",
+        "description": "Local referendums, proposals and an invitation to speakers."
       },
       "mission": {
         "title": "Our mission",
@@ -1626,6 +1650,7 @@
     "help_title": "Help",
     "faq": "FAQ",
     "become_moderator": "Become Moderator",
+    "direct_democracy": "Direct democracy",
     "info_title": "Information",
     "about": "About us",
     "transparency": "Transparency",

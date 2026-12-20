@@ -14,10 +14,21 @@ jest.mock('next/link', () => {
 });
 
 const PlatformPage = require('../app/(statics)/platform/page').default;
+const DemocracyPage = require('../app/(statics)/amesi-dimokratia/page').default;
 const FeaturesPage = require('../app/(statics)/platform/features/page').default;
 const RolesPage = require('../app/(statics)/platform/roles/page').default;
 
 describe('/platform links', () => {
+  test('the democracy guide leads to the invitation and existing participation tools', () => {
+    const page = document.createElement('div');
+    page.innerHTML = renderToStaticMarkup(React.createElement(DemocracyPage));
+    expect(page.querySelector('h1').textContent).toBe('Άμεση δημοκρατία στην Ελλάδα');
+    expect(page.querySelector('#participate')).toBeTruthy();
+    for (const href of ['#participate', '/contact#contact-form', '/suggestions/new', '/polls', '/dream-team/gr']) {
+      expect(page.querySelector(`a[href="${href}"]`)).toBeTruthy();
+    }
+  });
+
   test('keeps the original directory, adds the voting guide and puts help first', () => {
     const page = document.createElement('div');
     page.innerHTML = renderToStaticMarkup(React.createElement(PlatformPage));
@@ -31,7 +42,7 @@ describe('/platform links', () => {
       '/instructions', '/platform/install-app', '/faq', '/platform/participation', '/suggestions',
       '/platform/badges', '/platform/features', '/platform/modules', '/platform/flows', '/platform/roles',
       '/platform/objects', '/map', '/contribute', '/become-moderator', '/reporters', '/about', '/mission',
-      '/transparency', '/platform/responsibilities', '/platform/security', '/platform/cost',
+      '/amesi-dimokratia', '/transparency', '/platform/responsibilities', '/platform/security', '/platform/cost',
       '/platform/technology', '/github-files', '/platform/production-rules', '/rules', '/privacy',
       '/terms', '/contact',
     ].sort());

@@ -1,5 +1,6 @@
 import { pageMetadata, serializeJsonLd, SITE_URL } from '@/lib/seo';
 import sitemap from '@/app/sitemap';
+import { generateMetadata as democracyMetadata } from '@/app/(statics)/amesi-dimokratia/page';
 import robots from '@/app/robots';
 import { generateMetadata as newsMetadata } from '@/app/news/[id]/page';
 import { generateMetadata as articleMetadata } from '@/app/articles/[id]/page';
@@ -94,6 +95,15 @@ test.each([
   const metadata = await generate({ params: Promise.resolve(params) });
   expect(metadata.alternates.canonical).toBe(SITE_URL + path);
   expect(global.fetch.mock.calls[0][1].signal).toBeDefined();
+});
+
+test('the direct democracy guide is discoverable at its canonical URL', async () => {
+  global.fetch = jest.fn(async () => ({ ok: false }));
+  const metadata = await democracyMetadata();
+  const canonical = `${SITE_URL}/amesi-dimokratia`;
+  expect(metadata.alternates.canonical).toBe(canonical);
+  expect(metadata.openGraph.url).toBe(canonical);
+  expect((await sitemap()).map(entry => entry.url)).toContain(canonical);
 });
 
 test('video metadata and the sitemap use the same detail URL', async () => {
