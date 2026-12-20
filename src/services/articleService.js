@@ -410,7 +410,8 @@ const createArticle = async (userId, userRole, articleData) => {
 
       const article = await Article.create({
         title: titleResult.value,
-        content: contentResult.value ?? null,
+        // Linked videos may omit the description, but Articles.content is NOT NULL.
+        content: contentResult.value ?? '',
         summary: summaryResult.value,
         category: categoryResult.value,
         status: resolvedStatus,

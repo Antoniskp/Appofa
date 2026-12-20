@@ -59,6 +59,8 @@ test('returns to the play button when the active TikTok video ends', async () =>
   expect(playerUrl.pathname).toBe(`/player/v1/${videoId}`);
   expect(playerUrl.searchParams.get('rel')).toBe('0');
   expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+  expect(iframe.getAttribute('allow')).toContain('fullscreen');
+  expect(iframe.hasAttribute('allowfullscreen')).toBe(false);
   expect(container.querySelector('a').href).toBe(sourceUrl);
   const playerWindow = iframe.contentWindow;
 
@@ -74,6 +76,15 @@ test('returns to the play button when the active TikTok video ends', async () =>
   expect(document.activeElement).toBe(playButton);
   await act(async () => playButton.click());
   expect(container.querySelector('iframe')).not.toBe(iframe);
+});
+
+test('preserves manual playback after autoplay denial and links out on a playback failure', async () => {
+  const iframe = await play({ sourceUrl, embedUrl: legacyEmbed });
+  await playerMessage(iframe.contentWindow, 'onPlayerError', { errorCode: 3002 });
+  expect(container.querySelector('iframe')).toBe(iframe);
+  await playerMessage(iframe.contentWindow, 'onPlayerError', { errorCode: 3001 });
+  expect(container.querySelector('iframe')).toBeNull();
+  expect(container.querySelector('a').href).toBe(sourceUrl);
 });
 
 test('keeps a slideshow open when its soundtrack ends', async () => {

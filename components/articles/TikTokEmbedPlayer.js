@@ -80,7 +80,9 @@ export default function TikTokEmbedPlayer({
   const tArticles = useTranslations('articles');
   const [playing, setPlaying] = useState(false);
   const [failedCover, setFailedCover] = useState(null);
+  const [playerFailed, setPlayerFailed] = useState(false);
   const hasCover = thumbnailUrl && thumbnailUrl !== failedCover;
+  const showPlayer = !playerFailed && (playing || (previewWithoutCover && !hasCover));
   const iframeRef = useRef(null);
   const previewRef = useRef(null);
   const restoreFocus = useRef(false);
@@ -89,10 +91,11 @@ export default function TikTokEmbedPlayer({
 
   useEffect(() => {
     setPlaying(false);
+    setPlayerFailed(false);
   }, [embedUrl, sourceUrl]);
 
   useEffect(() => {
-    if (!playing || !videoId || isPhotoUrl) return;
+    if (!showPlayer || !videoId) return;
     let isPhotoPost = false;
 
     function handlePlayerMessage({ origin, source, data }) {
@@ -100,6 +103,12 @@ export default function TikTokEmbedPlayer({
       if (!iframe || origin !== TIKTOK_ORIGIN || source !== iframe.contentWindow ||
           data?.['x-tiktok-player'] !== true) return;
 
+      // Autoplay errors still allow manual playback inside the frame.
+      if (data.type === 'onPlayerError' && [1001, 2001, 3001].includes(data.value?.errorCode)) {
+        setPlayerFailed(true);
+        return;
+      }
+      if (!playing || isPhotoUrl) return;
       if (data.type === 'onImageChange') isPhotoPost = true;
       if (!isPhotoPost && data.type === 'onStateChange' && data.value === 0) {
         restoreFocus.current = document.activeElement === iframe;
@@ -109,7 +118,7 @@ export default function TikTokEmbedPlayer({
 
     window.addEventListener('message', handlePlayerMessage);
     return () => window.removeEventListener('message', handlePlayerMessage);
-  }, [playing, videoId, isPhotoUrl]);
+  }, [showPlayer, playing, videoId, isPhotoUrl]);
 
   useEffect(() => {
     if (!playing && restoreFocus.current) {
@@ -118,11 +127,11 @@ export default function TikTokEmbedPlayer({
     }
   }, [playing]);
 
-  if (!videoId) {
+  if (!videoId || playerFailed) {
     return (
       <FallbackLink
         sourceUrl={sourceUrl}
-        thumbnailUrl={thumbnailUrl}
+        thumbnailUrl={hasCover ? thumbnailUrl : null}
         title={title}
         authorName={authorName}
         variant={fallbackVariant}
@@ -150,7 +159,7 @@ export default function TikTokEmbedPlayer({
   return (
     <div className={className}>
       <div className="flex justify-center bg-black">
-        {playing || (previewWithoutCover && !hasCover) ? (
+        {showPlayer ? (
           <div style={frameStyle}>
             <iframe
               ref={iframeRef}
@@ -159,7 +168,6 @@ export default function TikTokEmbedPlayer({
               style={iframeStyle}
               sandbox="allow-scripts allow-same-origin"
               allow="autoplay; encrypted-media; fullscreen"
-              allowFullScreen
             />
           </div>
         ) : (

@@ -798,6 +798,26 @@ describe('News Application Integration Tests', () => {
       expect(response.body.data.article.embedUrl).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0');
     });
 
+    test('publishes a TikTok without an author, cover or description using non-null content', async () => {
+      const csrfToken = 'csrf-admin-create-tiktok';
+      setCsrfToken(csrfToken, adminUserId);
+      const response = await request(app)
+        .post('/api/articles')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set(csrfHeaderFor(csrfToken))
+        .send({
+          title: 'protothema.gr on TikTok', content: '', summary: '',
+          type: 'video', status: 'published',
+          sourceUrl: 'https://www.tiktok.com/@protothema.gr/video/7704638628303097121?_r=1&_t=ZN-9COPFaNZalC',
+          sourceProvider: 'tiktok',
+          embedUrl: 'https://www.tiktok.com/embed/v2/7704638628303097121',
+          sourceMeta: { videoKind: 'news', title: 'protothema.gr on TikTok', authorName: null, thumbnailUrl: null },
+        });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.article).toMatchObject({ content: '', sourceProvider: 'tiktok', status: 'published' });
+    });
+
     test('should list video articles via type filter', async () => {
       const response = await request(app)
         .get('/api/articles?type=video&status=published');
