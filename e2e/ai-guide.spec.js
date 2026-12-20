@@ -62,9 +62,12 @@ for (const [locale, width] of [['el', 390], ['en', 1280], ['ro', 360]]) {
     }
     await area.fill('');
     await page.evaluate(() => { window.blockCopy = true; });
-    await page.getByText(text.tasks[5][0], { exact: true }).click();
-    await copy.last().click();
-    await expect(page.locator('textarea[readonly]')).toHaveValue([text.ask, text.tasks[5][1], text.rules].join('\n\n'));
+    const [label, task] = text.tasks.at(-1);
+    const summary = page.getByText(label, { exact: true });
+    const localTask = page.locator('details').filter({ has: summary });
+    await summary.click();
+    await localTask.getByRole('button', { name: text.copy, exact: true }).click();
+    await expect(localTask.locator('textarea[readonly]')).toHaveValue([text.ask, task, text.rules].join('\n\n'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
