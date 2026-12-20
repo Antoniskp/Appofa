@@ -75,9 +75,12 @@ export default function TikTokEmbedPlayer({
   placeholderMinHeight,
   showMeta = true,
   showSourceLink = true,
+  previewWithoutCover = false,
 }) {
   const tArticles = useTranslations('articles');
   const [playing, setPlaying] = useState(false);
+  const [failedCover, setFailedCover] = useState(null);
+  const hasCover = thumbnailUrl && thumbnailUrl !== failedCover;
   const iframeRef = useRef(null);
   const previewRef = useRef(null);
   const restoreFocus = useRef(false);
@@ -147,11 +150,11 @@ export default function TikTokEmbedPlayer({
   return (
     <div className={className}>
       <div className="flex justify-center bg-black">
-        {playing ? (
+        {playing || (previewWithoutCover && !hasCover) ? (
           <div style={frameStyle}>
             <iframe
               ref={iframeRef}
-              src={buildTikTokEmbedUrl(videoId)}
+              src={buildTikTokEmbedUrl(videoId, playing)}
               title={title || tArticles('tiktok_video')}
               style={iframeStyle}
               sandbox="allow-scripts allow-same-origin"
@@ -175,9 +178,10 @@ export default function TikTokEmbedPlayer({
               }
             }}
           >
-            {thumbnailUrl ? (
+            {hasCover ? (
               <Image
                 src={thumbnailUrl}
+                onError={() => setFailedCover(thumbnailUrl)}
                 alt={title || tArticles('tiktok_video_thumbnail')}
                 width={720}
                 height={1280}

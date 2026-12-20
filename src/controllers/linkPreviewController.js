@@ -370,26 +370,28 @@ const fetchTikTokOEmbed = async (originalUrl) => {
 
 // Public page metadata is needed when oEmbed returns only player markup.
 const parseTikTokPage = (body, videoId) => {
+  const metadata = readOpenGraph(body);
   for (const match of body.matchAll(/<script\b[^>]*\bid=["'](?:__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE)["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       const state = JSON.parse(match[1]);
-      const item = state.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct
-        || state.ItemModule?.[videoId];
+      const detail = state.__DEFAULT_SCOPE__?.['webapp.video-detail'];
+      const item = detail?.itemInfo?.itemStruct || state.ItemModule?.[videoId];
       if (item && String(item.id) === videoId) {
         const authorName = item.author?.nickname || item.author?.uniqueId;
+        const shareTitle = detail?.itemInfo?.itemStruct === item && detail.statusCode === 0
+          ? detail.shareMeta?.title?.trim() : null;
         return {
-          title: truncate(item.desc || (authorName ? `TikTok · ${authorName}` : null)),
+          title: truncate(item.desc?.trim() || metadata['og:description'] || (authorName ? `TikTok · ${authorName}` : shareTitle)),
           authorName: truncate(authorName),
-          thumbnailUrl: item.video?.cover || null,
+          thumbnailUrl: item.video?.cover || item.video?.originCover || item.imagePost?.images?.[0]?.imageURL?.urlList?.[0] || metadata['og:image'] || null,
           videoId,
         };
       }
     } catch { /* Ignore non-JSON scripts. */ }
   }
-  const metadata = readOpenGraph(body);
   // Do not use generic page titles (login, captcha, or TikTok home page).
-  if (!videoId || !metadata['og:description']) return {};
-  return { title: truncate(metadata['og:description']), thumbnailUrl: metadata['og:image'] || null, videoId };
+  if (!videoId || !(metadata['og:description'] || metadata['og:image'])) return {};
+  return { title: truncate(metadata['og:description']) || null, thumbnailUrl: metadata['og:image'] || null, videoId };
 };
 
 function decodeHtml(value) {
@@ -477,11 +479,13 @@ const buildPreview = async (urlObj, provider, originalUrl) => {
 
   let meta = {};
 
+  const directId = provider === 'tiktok' && extractTikTokVideoId(urlObj);
+  const lookupUrl = directId ? normalizeUrl(urlObj, provider) : originalUrl;
   const fetchOEmbed = async () => {
     if (provider === 'youtube') {
       return fetchYouTubeOEmbed(originalUrl);
     } else if (provider === 'tiktok') {
-      return fetchTikTokOEmbed(originalUrl);
+      return fetchTikTokOEmbed(lookupUrl);
     }
     return {};
   };
@@ -507,17 +511,20 @@ const buildPreview = async (urlObj, provider, originalUrl) => {
     }
   }
 
-  if (provider === 'tiktok' && !meta.title) {
+  if (provider === 'tiktok' && (!meta.title || !meta.thumbnailUrl || (!directId && !meta.videoId))) {
     try {
-      const page = await safeFetch(originalUrl, 0, true);
+      const page = await safeFetch(lookupUrl, 0, true);
       const resolved = validateAndParseUrl(page.url);
       if (resolved.provider !== 'tiktok') throw new Error('Unexpected TikTok redirect');
       const videoId = extractTikTokVideoId(resolved.urlObj);
+      if (videoId && directId && videoId !== directId) throw new Error('Unexpected TikTok video');
       const pageMeta = parseTikTokPage(page.body, videoId);
-      if (videoId && !extractTikTokVideoId(urlObj)) {
+      if (videoId && !directId) {
         try {
           const canonicalMeta = await fetchTikTokOEmbed(normalizeUrl(resolved.urlObj, 'tiktok'));
-          meta = { ...meta, ...canonicalMeta };
+          for (const [key, value] of Object.entries(canonicalMeta)) {
+            if (!meta[key] && value) meta[key] = value;
+          }
         } catch { /* Page metadata can still supply autocomplete. */ }
       }
       for (const [key, value] of Object.entries(pageMeta)) {
@@ -613,7 +620,7 @@ const getLinkPreview = async (req, res) => {
         }
       }
 
-      if (!cached.title || (cached.provider === 'tiktok' && !resolvedEmbedUrl)) {
+      if (!cached.title || (cached.provider === 'tiktok' && (!resolvedEmbedUrl || !cached.thumbnailUrl))) {
         await LinkPreviewCache.destroy({
           where: { normalizedUrl: cacheKey }
         });
@@ -642,7 +649,7 @@ const getLinkPreview = async (req, res) => {
     // Upsert into cache
     const expiresAt = new Date(Date.now() + CACHE_TTL_MS);
     // A provider failure must not suppress autofill for the full cache TTL.
-    if (preview.title) await LinkPreviewCache.upsert({
+    if (preview.title && (provider !== 'tiktok' || (preview.thumbnailUrl && preview.embedUrl))) await LinkPreviewCache.upsert({
       normalizedUrl: cacheKey,
       provider: preview.provider,
       title: preview.title,

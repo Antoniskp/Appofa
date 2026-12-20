@@ -29,6 +29,19 @@ async function play(props) {
   return container.querySelector('iframe');
 }
 
+test.each([null, 'https://example.com/expired.jpg'])('form shows a paused player for missing or broken cover %s', async thumbnailUrl => {
+  await act(async () => root.render(React.createElement(TikTokEmbedPlayer, {
+    sourceUrl, embedUrl: legacyEmbed, previewWithoutCover: true, thumbnailUrl,
+  })));
+  if (thumbnailUrl) {
+    expect(container.querySelector('iframe')).toBeNull();
+    await act(async () => container.querySelector('img').dispatchEvent(new Event('error')));
+  }
+  const url = new URL(container.querySelector('iframe').src);
+  expect(url.pathname).toBe(`/player/v1/${videoId}`);
+  expect(url.searchParams.get('autoplay')).toBe('0');
+});
+
 async function playerMessage(source, type, value, overrides) {
   await act(async () => {
     window.dispatchEvent(new MessageEvent('message', {

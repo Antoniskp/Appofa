@@ -168,6 +168,7 @@ export default function VideoEmbedField({
     if (preview.provider === 'tiktok') {
       return (
         <TikTokEmbedPlayer
+          previewWithoutCover
           embedUrl={preview.embedUrl}
           sourceUrl={preview.url}
           title={preview.title || tArticles('tiktok_video')}

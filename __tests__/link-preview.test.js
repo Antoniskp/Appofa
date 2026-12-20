@@ -568,7 +568,7 @@ describe('POST /api/link-preview', () => {
         statusCode: 200,
         headers: {},
         on(event, handler) {
-          if (event === 'data') handler(JSON.stringify({ title }));
+          if (event === 'data') handler(JSON.stringify({ title, thumbnail_url: title ? 'https://example.com/cover.jpg' : null }));
           if (event === 'end') handler();
           return response;
         }
@@ -715,6 +715,12 @@ describe('POST /api/link-preview', () => {
       expect(firstRes.body.data.provider).toBe('tiktok');
       expect(firstRes.body.data.embedUrl).toBeNull();
       expect(firstRes.body.data.cached).toBe(false);
+      expect(await LinkPreviewCache.findOne({ where: { normalizedUrl: 'https://www.tiktok.com/ZMstaleShortlink/' } })).toBeNull();
+      await LinkPreviewCache.create({
+        normalizedUrl: 'https://www.tiktok.com/ZMstaleShortlink/', provider: 'tiktok',
+        title: 'Legacy entry', thumbnailUrl: 'https://example.com/cover.jpg',
+        expiresAt: new Date(Date.now() + 86400000)
+      });
 
       const secondRes = await request(app)
         .post('/api/link-preview')
@@ -725,7 +731,8 @@ describe('POST /api/link-preview', () => {
       expect(secondRes.body.data.provider).toBe('tiktok');
       expect(secondRes.body.data.embedUrl).toBe('https://www.tiktok.com/embed/v2/2222222222222222222');
       expect(secondRes.body.data.cached).toBe(false);
-      expect(requestCount).toBe(2);
+      // The first short link also needs a page lookup for its missing ID.
+      expect(requestCount).toBe(3);
 
       const refreshedCache = await LinkPreviewCache.findOne({
         where: { normalizedUrl: 'https://www.tiktok.com/ZMstaleShortlink/' }
