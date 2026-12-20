@@ -78,14 +78,21 @@ test('publishes a video to the originating topic after signing in', async ({ pag
 
   await page.getByRole('textbox', { name: new RegExp(en.articles.video_url) }).fill(url);
   await page.getByLabel(en.videos.kind_label).selectOption('educational');
-  const extraTags = page.getByRole('combobox', { name: new RegExp(en.videos.open_tags) });
-  await extraTags.fill('rent');
+  const extraTags = page.getByRole('combobox', { name: en.videos.tags_mentions, exact: true });
+  await extraTags.fill('#rent');
   await extraTags.press('Enter');
+  for (const name of ['Public Person', 'Civic Policy Lab']) {
+    await extraTags.fill(`@${name}`);
+    await page.getByRole('option').filter({ hasText: name }).click();
+  }
   const published = page.waitForResponse(response => response.url().endsWith('/api/articles') && response.request().method() === 'POST');
   await page.getByRole('button', { name: en.articles.publish_video, exact: true }).click();
   const response = await published;
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON().tags).toEqual(['housing policy', 'rent']);
+  const { data: { article } } = await response.json();
+  expect(article.linkedPeople.map(person => person.slug)).toEqual(['public-person']);
+  expect(article.linkedOrganizations.map(org => org.slug)).toEqual(['civic-policy-lab']);
 
   await expect(page).toHaveURL(/\/topics\/public-housing$/);
   await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', /^\/videos\/\d+-how-public-housing-works$/);
