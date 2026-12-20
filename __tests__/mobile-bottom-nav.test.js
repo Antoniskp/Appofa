@@ -1,5 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
-/* global document, KeyboardEvent, MouseEvent */
+/* global document, window, KeyboardEvent, MouseEvent */
 
 const React = require('react');
 const { act } = require('react');
@@ -173,6 +173,27 @@ describe('MobileBottomNav', () => {
       closeBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  test('crossing the desktop breakpoint closes the sheet and restores scrolling', async () => {
+    const original = window.matchMedia;
+    const media = { matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() };
+    window.matchMedia = jest.fn(() => media);
+    const previousOverflow = document.body.style.overflow;
+    try {
+      const button = container.querySelector('button[aria-haspopup="dialog"]');
+      await act(async () => button.click());
+      expect(document.body.style.overflow).toBe('hidden');
+      expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 768px)');
+      const listener = media.addEventListener.mock.calls[0][1];
+      media.matches = true;
+      await act(async () => listener());
+      expect(container.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.style.overflow).toBe(previousOverflow);
+      expect(media.removeEventListener).toHaveBeenCalledWith('change', listener);
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   test('action sheet closes on Escape key', async () => {

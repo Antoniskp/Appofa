@@ -24,7 +24,7 @@ import {
 const EXPLORE_ROOTS = ['/news', '/articles', '/analyses', '/videos', '/topics', '/live', '/map'];
 
 // Route groups that belong to the "Participate" tab (used for active-state only)
-const PARTICIPATE_ROOTS = ['/polls', '/civic-questions', '/suggestions', '/dream-team', '/organizations', '/positions'];
+const PARTICIPATE_ROOTS = ['/polls', '/civic-questions', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 function getFocusableElements(container) {
@@ -113,12 +113,19 @@ export default function MobileBottomNav() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [sheetOpen]);
 
-  // Body scroll-lock while action sheet is open
+  // When md:hidden takes effect, release both the focus trap and scroll lock.
   useEffect(() => {
     if (!sheetOpen) return;
+    const desktop = window.matchMedia?.('(min-width: 768px)');
+    const closeOnDesktop = () => {
+      if (desktop?.matches) setSheetOpen(false);
+    };
+    desktop?.addEventListener('change', closeOnDesktop);
+    closeOnDesktop();
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      desktop?.removeEventListener('change', closeOnDesktop);
       document.body.style.overflow = prev;
     };
   }, [sheetOpen]);
@@ -138,7 +145,7 @@ export default function MobileBottomNav() {
   const iconClass = (active) =>
     ['h-5 w-5 transition-colors', active ? 'text-blue-700' : 'text-gray-600'].join(' ');
 
-  const tabLabelClass = 'max-w-full whitespace-nowrap leading-tight';
+  const tabLabelClass = 'max-w-full text-center text-balance break-words leading-tight';
 
   return (
     <>
@@ -155,10 +162,10 @@ export default function MobileBottomNav() {
             <span className={tabLabelClass} aria-hidden="true">{t('bottom_home')}</span>
           </Link>
 
-          {/* Explore */}
-          <Link href="/news" aria-label={t('bottom_explore')} aria-current={isExploreActive ? 'page' : undefined} className={tabClass(isExploreActive)}>
+          {/* News */}
+          <Link href="/news" aria-label={t('news')} aria-current={isExploreActive ? 'page' : undefined} className={tabClass(isExploreActive)}>
             <NewspaperIcon className={iconClass(isExploreActive)} aria-hidden="true" />
-            <span className={tabLabelClass} aria-hidden="true">{t('bottom_explore')}</span>
+            <span className={tabLabelClass} aria-hidden="true">{t('news')}</span>
           </Link>
 
           {/* Participate â€“ centre action */}
@@ -183,7 +190,8 @@ export default function MobileBottomNav() {
             </span>
             <span
               className={[
-                'text-[10px] font-semibold leading-tight transition-colors',
+                tabLabelClass,
+                'text-[10px] font-semibold transition-colors',
                 isParticipateActive ? 'text-blue-700' : 'text-blue-600',
               ].join(' ')}
               aria-hidden="true"
@@ -217,9 +225,9 @@ export default function MobileBottomNav() {
               <span className={tabLabelClass} aria-hidden="true">{t('bottom_you')}</span>
             </Link>
           ) : (
-            <LoginLink aria-label={t('bottom_you')} className={tabClass(false)}>
-              <UserCircleIcon className="h-6 w-6 text-gray-500" aria-hidden="true" />
-              <span aria-hidden="true">{t('bottom_you')}</span>
+            <LoginLink aria-label={t('login')} className={tabClass(false)}>
+              <UserCircleIcon className={iconClass(false)} aria-hidden="true" />
+              <span className={tabLabelClass} aria-hidden="true">{t('login')}</span>
             </LoginLink>
           )}
         </div>
@@ -230,7 +238,7 @@ export default function MobileBottomNav() {
         <>
           {/* Backdrop */}
           <div
-            className="md:hidden fixed inset-0 bg-black/40 z-40"
+            className="md:hidden fixed inset-0 bg-black/40 z-[610]"
             aria-hidden="true"
             onClick={handleCloseSheet}
           />
@@ -242,17 +250,12 @@ export default function MobileBottomNav() {
             aria-modal="true"
             aria-labelledby="participate-sheet-title"
             tabIndex={-1}
-            className="md:hidden fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-xl"
+            className="md:hidden fixed inset-x-0 bottom-0 z-[620] max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-xl"
             style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
           >
-            {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-gray-200" aria-hidden="true" />
-            </div>
-
             <div className="px-4 pb-4">
               {/* Header */}
-              <div className="flex items-center justify-between mb-4">
+              <div className="sticky top-0 flex items-center justify-between bg-white py-2">
                 <h2
                   id="participate-sheet-title"
                   className="text-base font-semibold text-blue-900"

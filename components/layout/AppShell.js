@@ -48,9 +48,7 @@ export default function AppShell({ children, copyrightYear }) {
       <TopNav />
       <EmailVerificationNotice />
       <BrowsingLimitNotice />
-      {/* mobile-safe-bottom adds padding-bottom on mobile only to prevent content
-          from being hidden behind the fixed MobileBottomNav bar */}
-      <main id="main-content" tabIndex={-1} className="flex-grow mobile-safe-bottom">
+      <main id="main-content" tabIndex={-1} className="flex-grow">
         {children}
       </main>
       <Footer copyrightYear={copyrightYear} />
