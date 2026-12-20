@@ -1,4 +1,11 @@
 {
+  "additionalRolesBySlug": {
+    "europe": [
+      { "key": "eu_parliament_president", "title": "Πρόεδρος του Ευρωπαϊκού Κοινοβουλίου", "titleEn": "President of the European Parliament", "order": 3 },
+      { "key": "european_council_president", "title": "Πρόεδρος του Ευρωπαϊκού Συμβουλίου", "titleEn": "President of the European Council", "order": 4 },
+      { "key": "eu_commission_president", "title": "Πρόεδρος της Ευρωπαϊκής Επιτροπής", "titleEn": "President of the European Commission", "order": 5 }
+    ]
+  },
   "roles": {
     "international": [
       { "key": "secretary_general", "title": "Γενικός Γραμματέας", "titleEn": "Secretary General", "order": 1 },

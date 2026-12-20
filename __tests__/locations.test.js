@@ -1088,6 +1088,34 @@ describe('Location API Tests', () => {
     });
   });
 
+  it('saves and lists the three EU presidencies only on Europe', async () => {
+    const europe = await Location.create({ name: 'Europe', slug: 'europe', type: 'international' });
+    const earth = await Location.create({ name: 'Earth', slug: 'earth', type: 'international' });
+    const admin = await User.findOne({ where: { username: 'admin' } });
+    const keys = ['eu_parliament_president', 'european_council_president', 'eu_commission_president'];
+    const roles = keys.map(roleKey => ({ roleKey, userId: admin.id }));
+    const save = location => {
+      const csrf = `csrf-eu-roles-${location.id}-${Date.now()}`;
+      storeCsrfToken(csrf, admin.id);
+      return request(app).put(`/api/locations/${location.id}/roles`)
+        .set('Cookie', [`auth_token=${adminToken}`, `csrf_token=${csrf}`])
+        .set('x-csrf-token', csrf)
+        .send({ roles });
+    };
+    const list = async location => {
+      const { body } = await request(app).get(`/api/locations/${location.id}/roles`).expect(200);
+      return body.roles;
+    };
+
+    expect((await list(europe)).map(r => r.key)).toEqual(['secretary_general', 'coordinator', ...keys]);
+    await save(europe).expect(200);
+    expect((await list(europe)).slice(2)).toMatchObject(
+      keys.map(key => ({ key, assignment: { userId: admin.id } }))
+    );
+    expect((await list(earth)).map(r => r.key)).toEqual(['secretary_general', 'coordinator']);
+    await save(earth).expect(400);
+  });
+
   describe('Prefecture parliamentarian location roles', () => {
     let prefecture;
     let parliamentarianA;

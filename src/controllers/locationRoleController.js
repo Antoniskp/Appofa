@@ -54,11 +54,13 @@ async function syncLocationRoleToHolder(roleKey, userId, countryCode = 'GR') {
 // ---------------------------------------------------------------------------
 
 /**
- * Get the predefined role definitions for a given location tier.
+ * The public listing and assignment editor must use the same set of offices.
  * Returns an empty array for unknown tiers.
  */
-const getRoleDefinitions = (locationType) => {
-  return (locationRolesConfig.roles[locationType] || []).slice().sort((a, b) => a.order - b.order);
+const getRoleDefinitions = ({ type, slug }) => {
+  const shared = locationRolesConfig.roles[type] || [];
+  const extra = type === 'international' && locationRolesConfig.additionalRolesBySlug[slug];
+  return [...shared, ...(Array.isArray(extra) ? extra : [])].sort((a, b) => a.order - b.order);
 };
 
 const groupAssignmentsByRoleKey = (assignments) => {
@@ -84,12 +86,12 @@ exports.getRoles = async (req, res) => {
   try {
     const { locationId } = req.params;
 
-    const location = await Location.findByPk(locationId, { attributes: ['id', 'type', 'code'] });
+    const location = await Location.findByPk(locationId, { attributes: ['id', 'type', 'code', 'slug'] });
     if (!location) {
       return res.status(404).json({ success: false, message: 'Location not found' });
     }
 
-    const definitions = getRoleDefinitions(location.type);
+    const definitions = getRoleDefinitions(location);
 
     const assignments = await LocationRole.findAll({
       where: { locationId },
@@ -169,7 +171,7 @@ exports.upsertRoles = async (req, res) => {
       return res.status(400).json({ success: false, message: '"roles" must be an array' });
     }
 
-    const location = await Location.findByPk(locationId, { attributes: ['id', 'type', 'code'] });
+    const location = await Location.findByPk(locationId, { attributes: ['id', 'type', 'code', 'slug'] });
     if (!location) {
       return res.status(404).json({ success: false, message: 'Location not found' });
     }
@@ -189,7 +191,7 @@ exports.upsertRoles = async (req, res) => {
       }
     }
 
-    const definitions = getRoleDefinitions(location.type);
+    const definitions = getRoleDefinitions(location);
     const validKeys = new Set(definitions.map((d) => d.key));
     const defByKey = Object.fromEntries(definitions.map((d) => [d.key, d]));
 
