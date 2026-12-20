@@ -1,7 +1,7 @@
 const { resolveMapArea, resolveMapLayer, mapLayerHref } = require('../lib/map-layers');
 
 test('map URLs support every public layer and normalize invalid query values', () => {
-  for (const layer of ['cameras', 'live', 'news', 'events', 'issues', 'polls']) expect(resolveMapLayer(layer)).toBe(layer);
+  for (const layer of ['cameras', 'live', 'news', 'videos', 'events', 'issues', 'polls']) expect(resolveMapLayer(layer)).toBe(layer);
   expect(resolveMapLayer('political')).toBe('parliamentarians');
   expect(resolveMapLayer(['news', 'live'])).toBe('parliamentarians');
   expect(resolveMapLayer('unknown')).toBe('parliamentarians');

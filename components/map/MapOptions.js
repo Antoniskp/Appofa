@@ -63,7 +63,7 @@ export default function MapOptions({ layers, filters, tile, onApply, onClose }) 
         {field('issueStatus', m('status'), t('activeIssues'), value => m('statuses.' + value))}
       </>}
       {selected.includes('cameras') && field('camera', t('cameraState'), t('allCameras'), value => t(value))}
-      {(selected.includes('issues') || selected.includes('news')) && field('days', t('published'), m('allDates'), days => m('lastDays', { days: Number(days) }))}
+      {(selected.includes('issues') || selected.includes('news') || selected.includes('videos')) && field('days', t('published'), m('allDates'), days => m('lastDays', { days: Number(days) }))}
       {(selected.includes('polls') || selected.includes('events')) && field('within', t('upcoming'), m('allDates'), days => t('nextDays', { days: Number(days) }))}
     </div>
     <label className="flex items-center gap-2 border-t border-brand-border pt-4 text-sm">

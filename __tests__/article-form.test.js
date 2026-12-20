@@ -1,6 +1,9 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
 /* global document, HTMLInputElement */
 
+jest.mock('@/components/map/LocationPickerMap', () => ({ onChange }) =>
+  require('react').createElement('button', { type: 'button', id: 'place-pin',
+    onClick: () => onChange({ lat: 38.0123456, lng: 23.75 }) }));
 const React = require('react');
 const { act } = require('react');
 
@@ -148,10 +151,12 @@ describe('ArticleForm Component', () => {
     const scenePhotos = container.querySelector('input[name="hasScenePhotos"]');
     expect(scenePhotos.checked).toBe(false);
     await act(async () => scenePhotos.click());
+    await act(async () => container.querySelector('button[aria-controls^="article-map-"]').click());
+    await act(async () => container.querySelector('#place-pin').click());
     await act(async () => {
       container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft', hasScenePhotos: true }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: 'news', status: 'draft', mapLat: 38.012346, mapLng: 23.75, hasScenePhotos: true }));
     await act(async () => root.unmount());
   });
 

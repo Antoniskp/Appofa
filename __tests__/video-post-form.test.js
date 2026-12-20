@@ -1,5 +1,8 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
 /* global document, HTMLInputElement, KeyboardEvent */
+jest.mock('@/components/map/LocationPickerMap', () => ({ onChange }) =>
+  require('react').createElement('button', { type: 'button', id: 'place-pin',
+    onClick: () => onChange({ lat: 38.0123456, lng: 23.75 }) }));
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -75,9 +78,11 @@ test('waits for the replacement preview and sends the selected location with the
   await act(async () => jest.advanceTimersByTime(700));
   expect(publish.disabled).toBe(false);
   await act(async () => container.querySelector('#select-test-location').click());
+  await act(async () => container.querySelector('button[aria-controls^="article-map-"]').click());
+  await act(async () => container.querySelector('#place-pin').click());
   await act(async () => publish.click());
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
-    sourceUrl: secondUrl, title: 'Second video', locationId: 8,
+    sourceUrl: secondUrl, title: 'Second video', mapLat: 38.012346, mapLng: 23.75, locationId: 8,
   }));
   expect(mockPush).toHaveBeenCalledWith('/articles/17');
 });

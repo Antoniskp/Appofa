@@ -265,6 +265,16 @@ const canModeratorManageArticle = async (articleId, moderatorUserId, transaction
 // Service functions
 // ---------------------------------------------------------------------------
 
+function articlePin(type, { mapLat, mapLng }) {
+  if (type !== 'news' && type !== 'video') return { mapLat: null, mapLng: null };
+  if (mapLat === undefined && mapLng === undefined) return {};
+  if (mapLat === null && mapLng === null) return { mapLat, mapLng };
+  if (!Number.isFinite(mapLat) || Math.abs(mapLat) > 90 || !Number.isFinite(mapLng) || Math.abs(mapLng) > 180) {
+    return null;
+  }
+  return { mapLat, mapLng };
+}
+
 /**
  * Create a new article.
  * @param {number} userId - ID of the authenticated creator
@@ -368,6 +378,8 @@ const createArticle = async (userId, userRole, articleData) => {
     }
 
     const articleType = typeResult.value || 'personal';
+    const pin = articlePin(articleType, articleData);
+    if (!pin) return { success: false, status: 400, message: 'Invalid map coordinates.' };
     const scenePhotos = normalizeBoolean(articleData.hasScenePhotos, 'hasScenePhotos');
     if (scenePhotos.error) return { success: false, status: 400, message: scenePhotos.error };
 
@@ -405,6 +417,7 @@ const createArticle = async (userId, userRole, articleData) => {
         authorId: userId,
         publishedAt: resolvedStatus === 'published' ? new Date() : null,
         type: articleType,
+        ...pin,
         bannerImageUrl: coverImageResult.value?.bannerUrl || (bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL),
         coverImageId: coverImage?.id ?? null,
         hasScenePhotos: articleType === 'news' && scenePhotos.value === true,
@@ -749,6 +762,9 @@ const updateArticle = (articleId, user, updateData) => (
     }
 
     const effectiveType = typeResult.value || article.type;
+    const pin = articlePin(effectiveType, updateData);
+    if (!pin) return { success: false, status: 400, message: 'Invalid map coordinates.' };
+    article.set(pin);
     const scenePhotos = normalizeBoolean(updateData.hasScenePhotos, 'hasScenePhotos');
     if (scenePhotos.error) return { success: false, status: 400, message: scenePhotos.error };
     if (effectiveType !== 'news') article.hasScenePhotos = false;

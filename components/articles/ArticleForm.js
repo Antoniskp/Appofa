@@ -15,6 +15,7 @@ import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
+import ArticleMapPin from './ArticleMapPin';
 import VideoTagInput from './VideoTagInput';
 import ProfileLinkFields from './ProfileLinkFields';
 import { locationAPI, tagAPI } from '@/lib/api';
@@ -96,6 +97,8 @@ export default function ArticleForm({
         bannerImageCredit: article.coverImage?.credit || '',
         hasScenePhotos: article.hasScenePhotos === true,
         type: article.type || 'personal',
+        mapLat: article.mapLat,
+        mapLng: article.mapLng,
         category: article.category || '',
         tags: Array.isArray(article.tags) ? article.tags : [],
         linkedPeople: article.linkedPeople || [],
@@ -278,13 +281,15 @@ export default function ArticleForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting || isEmbedUnresolved) return;
-    const { approved, coverImageId, hasScenePhotos, linkedPeople, linkedOrganizations, ...rest } = formData;
+    const { mapLat, mapLng, approved, coverImageId, hasScenePhotos, linkedPeople, linkedOrganizations, ...rest } = formData;
     onSubmit({
       ...rest,
       coverImageId: coverImageId ? Number(coverImageId) : null,
       newsApproved: approved,
       ...(rest.type === 'news' && { hasScenePhotos }),
       ...(['news', 'video'].includes(rest.type) && {
+        mapLat, mapLng,
+        ...(!article?.id && newLocationId && newLocation?.type !== 'international' && { locationId: newLocationId }),
         personIds: linkedPeople.map(({ id }) => id),
         organizationIds: linkedOrganizations.map(({ id }) => id),
       }),
@@ -917,7 +922,10 @@ export default function ArticleForm({
         </div>
       )}
 
-      {/* Locations Section - Only show in edit mode when article.id exists */}
+      {['news', 'video'].includes(formData.type) && (
+        <ArticleMapPin pin={formData} defaultCenter={newLocation || linkedLocations[0]}
+          onChange={pin => setFormData(previous => ({ ...previous, ...pin }))} />
+      )}
       {article?.id ? (
         <div className="border-t pt-4">
           <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -974,8 +982,13 @@ export default function ArticleForm({
             </button>
           </div>
         </div>
+      ) : ['news', 'video'].includes(formData.type) ? (
+        <div>
+          <span className="block text-sm font-medium mb-2">{tArticles('location')}</span>
+          <CascadingLocationSelector value={newLocationId} onChange={setNewLocationId}
+            placeholder={tArticles('select_location')} allowClear />
+        </div>
       ) : (
-        /* Create mode - show informational message about locations */
         <div className="border-t pt-4">
           <label className="block text-sm font-medium text-gray-700 mb-2">
             {tArticles('locations')}

@@ -8,7 +8,7 @@ const point = item => item?.lat != null && item?.lng != null && item.lat !== '' 
   && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))
   && Math.abs(Number(item.lat)) <= 90 && Math.abs(Number(item.lng)) <= 180;
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const empty = () => ({ issues: 0, polls: 0, cameras: 0, news: 0, live: 0, events: 0 });
+const empty = () => ({ issues: 0, polls: 0, cameras: 0, news: 0, videos: 0, live: 0, events: 0 });
 const watchUrl = pin => {
   try {
     const url = new URL(pin.canonicalUrl || pin.sourceUrl);
@@ -24,7 +24,7 @@ exports.list = async (req, res) => {
   const values = ['north', 'south', 'east', 'west'].map(key => req.query[key]);
   const hasBounds = values.some(value => value !== undefined);
   if ((locationId !== undefined && (typeof locationId !== 'string' || !/^\d+$/.test(locationId) || !Number.isSafeInteger(Number(locationId)) || Number(locationId) < 1))
-    || (marker !== undefined && (typeof marker !== 'string' || !/^(issue|poll|camera|news|event|live)-\d{1,10}([:-]\d{1,10})?$/.test(marker)))
+    || (marker !== undefined && (typeof marker !== 'string' || !/^(issue|poll|camera|news|video|event|live)-\d{1,10}([:-]\d{1,10})?$/.test(marker)))
     || (search !== undefined && (typeof search !== 'string' || search.length > 100))
     || !layers.length || new Set(layers).size !== layers.length || layers.some(kind => !Object.hasOwn(empty(), kind))
     || Object.entries(filterOptions).some(([key, options]) => req.query[key] !== undefined && !options.includes(req.query[key]))
@@ -82,12 +82,17 @@ exports.list = async (req, res) => {
       ...(until ? { deadline: { [Op.gt]: now, [Op.lte]: until } }
         : { [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: now } }] }) };
     const groupCount = (model, where) => model.findAll({ where, attributes: ['locationId', [fn('COUNT', col('id')), 'count']], group: ['locationId'], raw: true });
-    const [issueCounts, pollCounts, sections, areaRows, newsArticles, livePins, eventRows] = await Promise.all([
+    const [issueCounts, pollCounts, sections, areaRows, articles, livePins, eventRows] = await Promise.all([
       groupCount(Suggestion, issueWhere), groupCount(Poll, pollWhere),
       LocationSection.findAll({ where: { locationId: { [Op.in]: ids }, type: 'webcams', isPublished: true }, attributes: ['id', 'locationId', 'content'], order: [['id', 'ASC']] }),
       Location.findAll({ where: { parent_id: rootId, type: { [Op.ne]: 'electoral_district' } }, attributes: [...fields, 'boundary_geojson', 'bounding_box'], raw: true }),
-      Article.findAll({ where: { type: 'news', status: 'published', newsApprovedAt: since ? { [Op.gte]: since } : { [Op.ne]: null } },
-        attributes: ['id', 'title', 'newsApprovedAt'], order: [['newsApprovedAt', 'DESC'], ['id', 'DESC']], raw: true }),
+      Article.findAll({
+        where: { status: 'published', [Op.or]: [
+          { type: 'news', newsApprovedAt: since ? { [Op.gte]: since } : { [Op.ne]: null } },
+          { type: 'video', mapLat: { [Op.ne]: null }, mapLng: { [Op.ne]: null }, ...(since && { publishedAt: { [Op.gte]: since } }) },
+        ] },
+        attributes: ['id', 'type', 'title', 'mapLat', 'mapLng'],
+        order: [['newsApprovedAt', 'DESC'], ['publishedAt', 'DESC'], ['id', 'DESC']], raw: true }),
       VideoPin.findAll({ where: { contentType: 'live', status: 'approved',
         [Op.and]: [
           { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] },
@@ -102,11 +107,32 @@ exports.list = async (req, res) => {
         order: [['start', 'ASC'], ['id', 'ASC']],
       }),
     ]);
-    const newsLinks = newsArticles.length ? await LocationLink.findAll({
-      where: { entity_type: 'article', entity_id: { [Op.in]: newsArticles.map(article => article.id) }, location_id: { [Op.in]: ids } },
+    const links = articles.length ? await LocationLink.findAll({
+      where: { entity_type: 'article', entity_id: { [Op.in]: articles.map(article => article.id) } },
       attributes: ['entity_id', 'location_id'], raw: true,
     }) : [];
     const byId = new Map(all.map(location => [location.id, location]));
+    const linkedAreas = new Map();
+    for (const link of links) {
+      if (!linkedAreas.has(link.entity_id)) linkedAreas.set(link.entity_id, []);
+      linkedAreas.get(link.entity_id).push(link.location_id);
+    }
+    const scopeIds = new Set(ids);
+    const editorialPins = articles.flatMap(article => {
+      const kind = article.type === 'video' ? 'videos' : 'news';
+      const base = { articleId: article.id, title: article.title, kind, href: `/${kind}/${article.id}` };
+      const exact = { lat: article.mapLat, lng: article.mapLng };
+      const areaIds = (linkedAreas.get(article.id) || [country.id]).filter(id => scopeIds.has(id));
+      if (!areaIds.length) return [];
+      if (point(exact)) {
+        return [{ ...base, ...exact, areaIds, id: `${article.type}-${article.id}`, approximate: false, location: byId.get(areaIds[0]) }];
+      }
+      if (kind !== 'news' || !linkedAreas.has(article.id)) return [];
+      return areaIds.map(id => {
+        const location = byId.get(id);
+        return { ...base, areaIds: [id], id: `news-${article.id}-${id}`, location, lat: location.lat, lng: location.lng, approximate: true };
+      });
+    });
     const cameras = sections.flatMap(section => (Array.isArray(section.content?.webcams) ? section.content.webcams : []).map((camera, index) => {
       const exact = point(camera);
       const source = byId.get(section.locationId);
@@ -124,10 +150,21 @@ exports.list = async (req, res) => {
     cameras.forEach(camera => { counts.get(camera.locationId).cameras += 1; });
     livePins.forEach(pin => { counts.get(pin.locationId || country.id).live += 1; });
     eventPins.forEach(event => { counts.get(event.locationId).events += 1; });
-    const summarize = scope => scope.reduce((total, id) => {
-      for (const key of Object.keys(total)) total[key] += counts.get(id)?.[key] || 0;
+    const summarize = scope => {
+      const total = empty();
+      for (const id of scope) {
+        for (const key of Object.keys(total)) total[key] += counts.get(id)?.[key] || 0;
+      }
+      const included = new Set(scope);
+      const stories = new Set();
+      for (const pin of editorialPins) {
+        if (!pin.areaIds.some(id => included.has(id))) continue;
+        if (pin.kind === 'news') stories.add(pin.articleId);
+        else total.videos++;
+      }
+      total.news = stories.size;
       return total;
-    }, { ...empty(), news: new Set(newsLinks.filter(link => scope.includes(link.location_id)).map(link => link.entity_id)).size });
+    };
     const totals = summarize(ids);
     // Some municipalities have no geometry at all, even when their webcams have exact pins.
     const scopePoints = scope => {
@@ -209,15 +246,11 @@ exports.list = async (req, res) => {
           })).filter(visiblePoint);
           total = visible.length;
           items = visiblePage(visible);
-        } else if (layer === 'news' || layer === 'live') {
+        } else if (['news', 'videos', 'live'].includes(layer)) {
           const candidates = layer === 'live' ? livePins.filter(pin => watchUrl(pin)).map(pin => ({
             id: `live-${pin.id}`, title: pin.title, lat: pin.lat, lng: pin.lng, expiresAt: pin.expiresAt, kind: 'live',
             location: byId.get(pin.locationId) || country, href: watchUrl(pin) }))
-            : newsArticles.flatMap(article => newsLinks.filter(link => link.entity_id === article.id).map(link => {
-              const location = byId.get(link.location_id);
-              return { id: `news-${article.id}-${link.location_id}`, title: article.title, kind: 'news',
-                lat: location?.lat, lng: location?.lng, location, approximate: true, href: `/news/${article.id}` };
-            }));
+            : editorialPins.filter(pin => pin.kind === layer).map(({ areaIds: _areas, articleId: _id, ...pin }) => pin);
           const visible = candidates.filter(visiblePoint);
           total = visible.length;
           items = visiblePage(visible);

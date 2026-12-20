@@ -33,7 +33,7 @@ afterAll(async () => { await sequelize.close(); });
 test('national summaries roll up descendants and exclude nonpublic and inactive content', async () => {
   const response = await request(app).get('/map');
   expect(response.status).toBe(200);
-  expect(response.body.totals).toEqual({ issues: 1, polls: 1, cameras: 2, news: 0, live: 0, events: 0 });
+  expect(response.body.totals).toEqual({ issues: 1, polls: 1, cameras: 2, news: 0, videos: 0, live: 0, events: 0 });
   expect(response.body.areas[0]).toMatchObject({ id: region.id, lat: 38, lng: 23.7, totals: response.body.totals });
   expect(response.body.items).toEqual([]);
 });
@@ -171,4 +171,43 @@ test('camera search skips electoral districts sharing an island name', async () 
   const north = await Location.create({ name: 'North Corfu', slug: 'north-corfu', type: 'municipality', parent_id: region.id });
   const response = await request(app).get('/map').query({ search: 'corfu', layer: 'cameras' });
   expect(response.body.locations.map(place => place.id)).toEqual([north.id]);
+});
+
+test('exact editorial pins work without area links and replace approximate pins', async () => {
+  const [story, video] = await Article.bulkCreate([
+    { title: 'Pinned story', type: 'news', newsApprovedAt: new Date() },
+    { title: 'Pinned video', type: 'video' },
+    { title: 'Private video', type: 'video', status: 'draft' },
+    { title: 'Unapproved story', type: 'news' },
+  ].map(item => ({ status: 'published', authorId: author.id, mapLat: 38.02, mapLng: 23.75, ...item })));
+  await LocationLink.bulkCreate([town, region].map(area => ({
+    entity_type: 'article', entity_id: story.id, location_id: area.id,
+  })));
+  const query = { layer: 'news,videos', detail: true, ...bounds };
+  const { body } = await request(app).get('/map').query(query).expect(200);
+  expect(body.totals.videos).toBe(1);
+  expect(body.items.filter(item => !item.approximate)).toEqual([
+    expect.objectContaining({ id: `news-${story.id}`, lat: 38.02, lng: 23.75 }),
+    expect.objectContaining({ kind: 'videos', href: `/videos/${video.id}`, lat: 38.02, lng: 23.75 }),
+  ]);
+  const scoped = await request(app).get('/map').query({ ...query, locationId: town.id }).expect(200);
+  expect(scoped.body.totals.videos).toBe(0);
+  expect(scoped.body.items.filter(item => item.href === `/news/${story.id}`)).toHaveLength(1);
+});
+
+test.each(['news', 'video'])('%s pins persist through edits and can be cleared', async type => {
+  const { createArticle, updateArticle } = require('../src/services/articleService');
+  const pin = { mapLat: 38.01, mapLng: 23.72 };
+  const result = await createArticle(author.id, author.role, {
+    type, title: 'A story on the map', content: 'A longer description', status: 'draft', ...pin,
+  });
+  expect(result).toMatchObject({ success: true, data: { article: pin } });
+  const id = result.data.article.id;
+  expect(await updateArticle(id, author, { mapLat: 34 })).toMatchObject({ status: 400 });
+  expect(await updateArticle(id, author, { ...pin, mapLng: 181 })).toMatchObject({ status: 400 });
+  expect(await updateArticle(id, author, { title: 'Updated story on the map' })).toMatchObject({ success: true });
+  expect(await Article.findByPk(id)).toMatchObject(pin);
+  const cleared = { mapLat: null, mapLng: null };
+  expect(await updateArticle(id, author, cleared)).toMatchObject({ success: true });
+  expect(await Article.findByPk(id)).toMatchObject(cleared);
 });

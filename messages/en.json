@@ -1428,6 +1428,11 @@
     "select_location": "Select location",
     "add_location": "Add",
     "note_label": "Note:",
+    "add_pin": "Pin on map",
+    "edit_pin": "Move pin",
+    "remove_pin": "Remove pin",
+    "hide_map": "Hide map",
+    "pin_hint": "Click the map or drag the pin. This point will be public when the post is published.",
     "locations_note": "Locations can be added after creating the article. You will be redirected to edit page to link locations.",
     "saving": "Saving...",
     "creating": "Creating...",
@@ -5269,6 +5274,7 @@
       "polls": "Purple votes",
       "cameras": "Teal cameras",
       "news": "Blue news",
+      "videos": "Orange videos",
       "live": "Red live streams",
       "events": "Green events"
     },
@@ -5277,6 +5283,7 @@
       "polls": "Open vote",
       "cameras": "Open camera",
       "news": "Read news",
+      "videos": "Watch video",
       "live": "Watch stream",
       "events": "Open event"
     },
@@ -5296,6 +5303,7 @@
     "pageDescription": "Find your representatives and see what’s happening in your area.",
     "live": "Live streams",
     "news": "News",
+    "videos": "Videos",
     "openMap": "Open the full map",
     "widgetHint": "Explore more: cameras, live streams, news, problems and votes.",
     "widgetDescription": "Meet the people who represent you today and those asking for your vote."

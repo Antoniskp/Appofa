@@ -1428,6 +1428,11 @@
     "select_location": "Selectează locația",
     "add_location": "Adaugă",
     "note_label": "Notă:",
+    "add_pin": "Marchează pe hartă",
+    "edit_pin": "Mută punctul",
+    "remove_pin": "Elimină punctul",
+    "hide_map": "Ascunde harta",
+    "pin_hint": "Apasă pe hartă sau trage punctul. Punctul va fi public după publicare.",
     "locations_note": "Locațiile pot fi adăugate după crearea articolului. Vei fi redirecționat către pagina de editare pentru asocierea locațiilor.",
     "saving": "Se salvează...",
     "creating": "Se creează...",
@@ -5269,6 +5274,7 @@
       "polls": "Voturi mov",
       "cameras": "Camere turcoaz",
       "news": "Știri albastre",
+      "videos": "Videoclipuri portocalii",
       "live": "Transmisiuni roșii",
       "events": "Evenimente verzi"
     },
@@ -5277,6 +5283,7 @@
       "polls": "Deschide votul",
       "cameras": "Deschide camera",
       "news": "Citește știrea",
+      "videos": "Vezi videoclipul",
       "live": "Urmărește transmisia",
       "events": "Deschide evenimentul"
     },
@@ -5296,6 +5303,7 @@
     "pageDescription": "Găsește-ți reprezentanții și vezi ce se întâmplă în zona ta.",
     "live": "Transmisiuni live",
     "news": "Știri",
+    "videos": "Videoclipuri",
     "openMap": "Deschide harta completă",
     "widgetHint": "Explorează camere, transmisiuni live, știri, probleme și voturi.",
     "widgetDescription": "Cunoaște persoanele care te reprezintă astăzi și pe cele care îți cer votul."

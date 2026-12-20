@@ -20,8 +20,8 @@ const MapReport = dynamic(() => import('@/components/map/MapReport'));
 const Canvas = dynamic(() => import('./HomeMapCanvas'), { ssr: false, loading: MapExplorerLoading });
 const EMPTY = [];
 const ALL_PIN_BOUNDS = { north: 90, south: -90, east: 180, west: -180 };
-const LAYERS = ['issues', 'polls', 'cameras', 'news', 'live', 'events'];
-const ICONS = { issues: MapPinIcon, polls: HandRaisedIcon, cameras: VideoCameraIcon, parliamentarians: BuildingLibraryIcon, news: NewspaperIcon, live: SignalIcon, events: CalendarDaysIcon };
+const LAYERS = ['issues', 'polls', 'cameras', 'news', 'videos', 'live', 'events'];
+const ICONS = { issues: MapPinIcon, polls: HandRaisedIcon, cameras: VideoCameraIcon, parliamentarians: BuildingLibraryIcon, news: NewspaperIcon, videos: VideoCameraIcon, live: SignalIcon, events: CalendarDaysIcon };
 const LAYER_LINKS = { cameras: '/cameras', live: '/live' };
 
 function areaFocus(area) {
@@ -78,7 +78,7 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
   // Camera clusters are useful even at country zoom, including islands without area markers.
   const cameraOnly = kinds === 'cameras';
   const pinBounds = wholeArea ? ALL_PIN_BOUNDS
-    : cameraOnly ? bounds || ALL_PIN_BOUNDS
+    : cameraOnly || layers.includes('news') || layers.includes('videos') ? bounds || ALL_PIN_BOUNDS
       : bounds && bounds.north - bounds.south < 1.5 ? bounds : null;
   const detail = Boolean(pinBounds);
   const requestKey = JSON.stringify([rootId, kinds, pinBounds, retry, restored?.marker, filters]);
@@ -295,7 +295,7 @@ export default function ExploreLocationsMap({ prefectures = EMPTY, homeLocationI
         </select>
       </label>
     </div>
-    <div className="hidden grid-cols-7 gap-1 px-2 py-1.5 md:grid" role="group" aria-label={t('layers')}>
+    <div className="hidden grid-cols-8 gap-1 px-2 py-1.5 md:grid" role="group" aria-label={t('layers')}>
       {MAP_LAYERS.map(kind => {
         const Icon = ICONS[kind];
         return <button key={kind} type="button" aria-pressed={layers.includes(kind)} onClick={() => changeLayer(kind)}

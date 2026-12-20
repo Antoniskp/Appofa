@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import ArticleMapPin from './ArticleMapPin';
 import VideoTagInput from './VideoTagInput';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
@@ -35,6 +36,7 @@ export default function VideoPostForm({ topicTag, topicHref }) {
   const [tagSuggestions, setTagSuggestions] = useState([]);
   const tagSearchRef = useRef(0);
   const [videoKind, setVideoKind] = useState('');
+  const [pin, setPin] = useState({});
   const [linkedLocationId, setLinkedLocationId] = useState(null);
   const [previewData, setPreviewData] = useState(null);
   const [embedStatus, setEmbedStatus] = useState('idle');
@@ -101,6 +103,7 @@ export default function VideoPostForm({ topicTag, topicHref }) {
         status: 'published',
         category: category || undefined,
         locationId: linkedLocationId,
+        ...pin,
         personIds: profiles.linkedPeople.map(({ id }) => id),
         organizationIds: profiles.linkedOrganizations.map(({ id }) => id),
         tags: topicTag ? [topicTag, ...tags] : tags,
@@ -257,6 +260,8 @@ export default function VideoPostForm({ topicTag, topicHref }) {
           allowClear={true}
         />
       </div>
+
+      <ArticleMapPin pin={pin} onChange={setPin} />
 
       {/* 6 ── Submit ─────────────────────────────────────────────── */}
       <div className="pt-2">

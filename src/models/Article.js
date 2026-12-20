@@ -39,6 +39,8 @@ const Article = sequelize.define('Article', {
     },
     onDelete: 'SET NULL'
   },
+  mapLat: { type: DataTypes.DOUBLE, allowNull: true },
+  mapLng: { type: DataTypes.DOUBLE, allowNull: true },
   hasScenePhotos: {
     type: DataTypes.BOOLEAN,
     allowNull: false,
