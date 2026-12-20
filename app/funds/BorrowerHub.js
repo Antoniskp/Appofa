@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslations, useFormatter } from 'next-intl';
-import { ShieldCheckIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ShieldCheckIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '@/lib/auth-context';
 import { apiRequest } from '@/lib/api/client';
-import { bands, priorities, minimum } from '@/lib/borrowers.json';
+import { bands, priorities } from '@/lib/borrowers.json';
 
 const panel = 'rounded-2xl border border-brand-border bg-white p-5 sm:p-7';
 const input = 'mt-2 block w-full rounded-xl border border-stone-300 bg-white p-3 text-base';
@@ -43,22 +43,17 @@ function Group({ group, signedIn, busy, onSave }) {
   const t = useTranslations('borrowerHub');
   const [priority, setPriority] = useState(group.membership?.priority ?? null);
   const [band, setBand] = useState(group.membership?.band ?? null);
-  const peak = Math.max(1, ...group.reports);
   return (
     <form onSubmit={event => { event.preventDefault(); onSave({ priority, band }); }}>
-      <fieldset disabled={busy || !signedIn} className="grid min-w-0 gap-5 lg:grid-cols-2">
+      <fieldset disabled={busy || !signedIn} className={`grid min-w-0 gap-5 ${signedIn ? 'lg:grid-cols-2' : ''}`}>
         <section className={panel}>
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-xl font-bold">{t('actions')}</h2>
-            <span className="text-sm text-stone-600">{t('votes')}</span>
-          </div>
+          <h2 className="text-xl font-bold">{t('actions')}</h2>
           <p className="my-4 text-sm text-stone-600">{t('vote')}</p>
-          {priorities.map((key, index) => (
+          {priorities.map(key => (
             <label key={key} className={`mb-2 flex min-h-14 items-center gap-3 rounded-xl border p-3 ${priority === key ? 'border-teal-700 bg-teal-50' : 'border-stone-200'}`}>
               <input className="size-4 shrink-0 accent-teal-800" type="radio" name="priority"
                 checked={priority === key} onChange={() => setPriority(key)} />
-              <span className="flex-1">{t(key)}</span>
-              <strong>{group.votes[index] ?? '—'}</strong>
+              <span>{t(key)}</span>
             </label>
           ))}
           {signedIn && <label className="flex min-h-11 items-center gap-3 px-3 text-sm">
@@ -67,26 +62,17 @@ function Group({ group, signedIn, busy, onSave }) {
             {t('clear')}
           </label>}
         </section>
-        <section className={panel}>
-          <h2 className="text-xl font-bold">{t('results')}</h2>
-          <p className="my-4 text-sm text-stone-600">{t('note')}</p>
-          <div className="text-right text-xs font-medium text-stone-600">{t('reports')}</div>
-          {bands.map((label, index) => (
-            <div key={label} className="flex items-center gap-4 py-2 text-sm tabular-nums">
-              <span className="w-20">{label}</span>
-              <div className="h-2 flex-1 rounded bg-stone-100">
-                <div className="h-full rounded bg-teal-700" style={{ width: (group.reports[index] / peak * 100) + '%' }} />
-              </div>
-              <strong className="min-w-6 text-right">{group.reports[index] ?? '—'}</strong>
-            </div>
-          ))}
-          {signedIn && <label className="mt-4 block text-sm font-medium">{t('report')}
-            <select className={input} value={band ?? ''} onChange={event => setBand(event.target.value === '' ? null : Number(event.target.value))}>
-              <option value="">{t('none')}</option>
-              {bands.map((label, index) => <option key={label} value={index}>{label}</option>)}
-            </select>
-          </label>}
-        </section>
+        {signedIn && (
+          <section className={panel}>
+            <h2 className="text-xl font-bold">{t('results')}</h2>
+            <label className="mt-4 block text-sm font-medium">{t('report')}
+              <select className={input} value={band ?? ''} onChange={event => setBand(event.target.value === '' ? null : Number(event.target.value))}>
+                <option value="">{t('none')}</option>
+                {bands.map((label, index) => <option key={label} value={index}>{label}</option>)}
+              </select>
+            </label>
+          </section>
+        )}
       </fieldset>
       <div className="mt-5 flex flex-wrap items-center gap-4">
         {signedIn ? <>
@@ -146,12 +132,11 @@ function Groups({ signedIn }) {
               <span className="flex items-center justify-between text-lg font-bold">{row.servicer}
                 {row.membership && <CheckCircleIcon className="size-5" aria-label={t('mine')} aria-hidden={false} />}
               </span>
-              <span className="text-sm">{t('members')} · {row.members ?? '—'}</span>
             </button>
           ))}
         </div>
         <p className="mb-5 flex gap-2 text-sm leading-6 text-stone-700">
-          <LockClosedIcon className="mt-1 size-4 shrink-0" />{t('privacy', { min: minimum })}
+          <LockClosedIcon className="mt-1 size-4 shrink-0" />{t('privacy')}
         </p>
         <Group key={group.servicer + Boolean(group.membership)} group={group} signedIn={signedIn} busy={busy} onSave={save} />
       </>}
@@ -163,7 +148,7 @@ function Groups({ signedIn }) {
   );
 }
 
-export default function BorrowerHub() {
+export default function BorrowerHub({ calendarTitle, children }) {
   const { user, loading } = useAuth();
   const t = useTranslations('borrowerHub');
   return (
@@ -172,11 +157,15 @@ export default function BorrowerHub() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('title')}</h1>
           <p className="mt-4 max-w-2xl leading-7 text-teal-50">{t('intro')}</p>
+          {calendarTitle && <a href="#calendar" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 font-semibold text-teal-950 hover:bg-teal-50">
+            <CalendarDaysIcon className="size-5 shrink-0" />{calendarTitle}
+          </a>}
         </div>
         <ShieldCheckIcon className="hidden size-28 shrink-0 text-teal-200 sm:block" />
       </header>
       {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
       <Calculator key={'calculator-' + (user?.id ?? 'guest')} />
+      {children}
     </div>
   );
 }

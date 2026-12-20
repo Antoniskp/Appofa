@@ -23,6 +23,7 @@ const CATEGORY_STYLES = {
   meeting: { dot: 'bg-sky-700', label: 'bg-sky-50 text-sky-900' },
   culture: { dot: 'bg-fuchsia-700', label: 'bg-fuchsia-50 text-fuchsia-900' },
   action: { dot: 'bg-rose-700', label: 'bg-rose-50 text-rose-900' },
+  borrowers: { dot: 'bg-teal-800', label: 'bg-teal-100 text-teal-950' },
   other: { dot: 'bg-slate-600', label: 'bg-slate-100 text-slate-800' },
   benefits: { dot: 'bg-amber-700', label: 'bg-amber-50 text-amber-900' },
   elections: { dot: 'bg-violet-700', label: 'bg-violet-50 text-violet-900' },
@@ -87,14 +88,15 @@ function CalendarSession(props) {
   return <CalendarContent key={user?.id ?? 'guest'} {...props} user={user} authLoading={loading} />;
 }
 
-function CalendarContent({ locationId: fixedLocationId, initialToday, user, authLoading }) {
+function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, intro, initialToday, user, authLoading }) {
   const t = useTranslations('calendar');
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [localParams, setLocalParams] = useState('');
   const [topicsOpen, setTopicsOpen] = useState(false);
-  const params = new URLSearchParams(fixedLocationId ? localParams : searchParams.toString());
+  const embedded = Boolean(fixedLocationId || fixedCategory);
+  const params = new URLSearchParams(embedded ? localParams : searchParams.toString());
   const getToday = () => fixedLocationId ? new Date().toLocaleDateString('en-CA') : localDateTime(Date.now(), 'Europe/Athens').slice(0, 10);
   const today = useSyncExternalStore(subscribeToCalendarDate, getToday, () => initialToday ?? getToday());
   const currentMonth = today.slice(0, 7);
@@ -117,24 +119,24 @@ function CalendarContent({ locationId: fixedLocationId, initialToday, user, auth
   const view = ['mine', 'review'].includes(params.get('view')) ? params.get('view') : 'public';
   const requestedBrowseCategories = (params.get('categories') || params.get('category') || '').split(',');
   const browseCategories = CALENDAR_CATEGORIES.filter(category => requestedBrowseCategories.includes(category));
-  const browseCategoryParam = browseCategories.join(',');
+  const browseCategoryParam = fixedCategory || browseCategories.join(',');
   const scope = params.get('calendar');
   const personalRequested = !fixedLocationId && !browseCategoryParam && !locationId && view === 'public' &&
     (scope === 'personal' || (!scope && (params.has('showCategories') || params.has('showLocations'))));
-  const hasPersonalCalendar = Boolean(user && !fixedLocationId);
+  const hasPersonalCalendar = Boolean(user && !embedded);
   const personal = hasPersonalCalendar && personalRequested;
   const waitingForAuth = !fixedLocationId && authLoading && (personalRequested || view !== 'public');
-  const showBrowseFilters = !personal && !waitingForAuth;
+  const showBrowseFilters = !fixedCategory && !personal && !waitingForAuth;
   const page = Math.max(1, Math.min(100000, Math.floor(Number(params.get('page'))) || 1));
   const agendaHeading = useRef(null);
   const pendingJump = useRef('');
   function update(changes, { navigate = false } = {}) {
-    const next = new URLSearchParams(fixedLocationId ? localParams : window.location.search);
+    const next = new URLSearchParams(embedded ? localParams : window.location.search);
     Object.entries(changes).forEach(([key, value]) => {
       if (value === '' || value === false || value == null) next.delete(key);
       else next.set(key, String(value));
     });
-    if (fixedLocationId) {
+    if (embedded) {
       setLocalParams(next.toString());
       return;
     }
@@ -145,7 +147,7 @@ function CalendarContent({ locationId: fixedLocationId, initialToday, user, auth
   const setPage = value => update({ page: value });
   const setSelectedDay = value => update({ day: value });
   const selectedLocation = fixedLocationId || locationId;
-  const filtered = Boolean(browseCategoryParam || locationId || (user && view !== 'public') || (selectedLocation && descendants));
+  const filtered = Boolean(browseCategories.length || locationId || (user && view !== 'public') || (selectedLocation && descendants));
   const clearFilters = () => update({ category: '', categories: '', location: '', view: '', descendants: '', page: '' });
   function setBrowseCategories(values) {
     update({ category: values.length === 1 ? values[0] : '', categories: values.length > 1 ? values.join(',') : '', page: '' });
@@ -183,9 +185,12 @@ function CalendarContent({ locationId: fixedLocationId, initialToday, user, auth
     view: effectiveView,
     ...(browseCategoryParam ? { categories: browseCategoryParam } : {}),
     ...(selectedLocation ? { locationId: selectedLocation, descendants } : {}),
-    ...(effectiveView === 'public' && !selectedLocation ? { localEvents: 'account' } : {}),
-  }, [personal, categories, locationIds, effectiveView, browseCategoryParam, selectedLocation, descendants]);
-  const eventFormHref = selectedLocation ? `/events/new?locationId=${encodeURIComponent(selectedLocation)}` : '/events/new';
+    ...(effectiveView === 'public' && !selectedLocation && !fixedCategory ? { localEvents: 'account' } : {}),
+  }, [personal, categories, locationIds, effectiveView, browseCategoryParam, selectedLocation, descendants, fixedCategory]);
+  const eventParams = new URLSearchParams();
+  if (selectedLocation) eventParams.set('locationId', selectedLocation);
+  if (fixedCategory) eventParams.set('category', fixedCategory);
+  const eventFormHref = '/events/new' + (eventParams.size ? '?' + eventParams : '');
   const addHref = user ? eventFormHref : buildAuthPath('/login', eventFormHref);
   const monthView = mode === 'month' || period === 'month';
   const [year, number] = month.split('-').map(Number);
@@ -315,7 +320,7 @@ function CalendarContent({ locationId: fixedLocationId, initialToday, user, auth
   const dateHeading = dateRange && new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' })
     .formatRange(new Date(`${dateRange}T12:00:00Z`), new Date(`${finalDate}T12:00:00Z`))
     .replace(/\s+/g, ' ');
-  const Heading = fixedLocationId ? 'h2' : 'h1';
+  const Heading = embedded ? 'h2' : 'h1';
   const emptyState = <div className="rounded-2xl border border-brand-border bg-white px-5 py-7 sm:px-7">
     <h3 className="text-lg font-semibold">{t(filtered ? 'emptyFiltered' : period === 'upcoming' ? 'emptyUpcoming' : 'empty')}</h3>
     {!dateRange && <p className="mt-1 max-w-md text-sm text-gray-600">{t(personal ? 'emptySourcesHint' : filtered ? 'emptyFilteredHint' : 'emptyHint')}</p>}
@@ -328,11 +333,11 @@ function CalendarContent({ locationId: fixedLocationId, initialToday, user, auth
   return <section aria-labelledby={fixedLocationId ? undefined : 'calendar-title'} className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <Heading id={fixedLocationId ? undefined : 'calendar-title'} className={fixedLocationId ? 'text-2xl font-bold sm:text-3xl' : 'text-4xl font-bold tracking-tight sm:text-5xl'}>{t('title')}</Heading>
-        <p className="mt-2 max-w-xl text-sm text-gray-700 sm:text-base">{t('intro')}</p>
+        <Heading id={fixedLocationId ? undefined : 'calendar-title'} className={embedded ? 'text-2xl font-bold sm:text-3xl' : 'text-4xl font-bold tracking-tight sm:text-5xl'}>{title || t('title')}</Heading>
+        <p className="mt-2 max-w-xl text-sm text-gray-700 sm:text-base">{intro || t('intro')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {!fixedLocationId && <Link href={mapLayerHref('events')} className={SECONDARY_BUTTON}>
+        {!embedded && <Link href={mapLayerHref('events')} className={SECONDARY_BUTTON}>
           <MapPinIcon className="h-4 w-4" aria-hidden="true" />{t('eventsMap')}
         </Link>}
         <Link href={addHref} className={SECONDARY_BUTTON}>{t('suggestEvent')}</Link>

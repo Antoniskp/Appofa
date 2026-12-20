@@ -1,11 +1,10 @@
 const router = require('express').Router();
-const { fn, col } = require('sequelize');
 const Membership = require('../models/BorrowerMembership');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
 const csrf = require('../middleware/csrfProtection');
 const { apiLimiter, authVoteLimiter } = require('../middleware/rateLimiter');
-const { groups, priorities, bands, minimum } = require('../../lib/borrowers.json');
+const { groups, priorities, bands } = require('../../lib/borrowers.json');
 
 router.use((_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -13,29 +12,19 @@ router.use((_req, res, next) => {
 });
 
 async function overview(req, res) {
-  const rows = await Membership.findAll({
-    attributes: ['servicer', 'priority', 'band', [fn('COUNT', col('userId')), 'total']],
-    group: ['servicer', 'priority', 'band'], raw: true,
-  });
   const mine = req.user ? await Membership.findAll({
     where: { userId: req.user.id }, attributes: ['servicer', 'priority', 'band'], raw: true,
   }) : [];
 
-  // Never expose cross-tabulations or small counts, even to group members.
-  const summary = groups.map(servicer => {
-    const entries = rows.filter(row => row.servicer === servicer);
-    function count(field, value) {
-      const n = entries.reduce((sum, row) =>
-        sum + (!field || row[field] === value ? Number(row.total) : 0), 0);
-      return n >= minimum ? n : null;
-    }
-    return {
-      servicer, members: count(),
-      votes: priorities.map(key => count('priority', key)),
-      reports: bands.map((_, index) => count('band', index)),
-      membership: mine.find(row => row.servicer === servicer) || null,
-    };
-  });
+  // Pause all shared counts, independently of group size or recent changes.
+  // Keep the response shape for older clients, without querying other members.
+  const summary = groups.map(servicer => ({
+    servicer,
+    members: null,
+    votes: priorities.map(() => null),
+    reports: bands.map(() => null),
+    membership: mine.find(row => row.servicer === servicer) || null,
+  }));
   res.json({ summary });
 }
 

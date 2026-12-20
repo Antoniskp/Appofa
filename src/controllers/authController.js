@@ -1,3 +1,4 @@
+const { recordAttempt } = require('../services/signInStats');
 const authService = require('../services/authService');
 const oauthService = require('../services/oauthService');
 const emailCodeAuthService = require('../services/emailCodeAuthService');
@@ -471,6 +472,9 @@ const authController = {
       const browserToken = randomBytes(32).toString('hex');
       const { authUrl } = oauthService.initiateGoogleOAuth(mode, browserToken, req.user);
       res.set('Cache-Control', 'no-store');
+      if (mode === 'login') {
+        await recordAttempt('google', browserToken, 'pending', new Date(Date.now() + 10 * 60 * 1000));
+      }
       res.cookie('oauth_google', browserToken, { ...authCookieOptions, maxAge: 10 * 60 * 1000 });
       res.status(200).json({ success: true, data: { authUrl } });
     } catch (error) {
@@ -484,16 +488,19 @@ const authController = {
 
   // Google OAuth callback
   googleCallback: async (req, res) => {
+    const browserToken = getCookie(req, 'oauth_google');
     try {
       const { code, state } = req.query;
-      const result = await oauthService.handleGoogleCallback(code, state, getCookie(req, 'oauth_google'), req.user);
+      const result = await oauthService.handleGoogleCallback(code, state, browserToken, req.user);
       res.clearCookie('oauth_google', { path: '/' });
       if (result.token) {
+        await recordAttempt('google', browserToken, result.isNewUser ? 'signup' : 'login');
         setAuthCookies(res, result.token, result.user.id);
         await claimGuestVotesForRequest(req, res, result.user.id);
       }
       return res.redirect(result.redirectUrl);
     } catch (error) {
+      if (!error.redirectUrl?.includes('invalid_state')) await recordAttempt('google', browserToken, 'failed');
       if (error.redirectUrl) {
         return res.redirect(error.redirectUrl);
       }

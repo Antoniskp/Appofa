@@ -247,7 +247,7 @@ async function handleGoogleCallback(code, state, browserToken, viewer) {
 
     const token = generateToken(user);
     const oauthParam = isNewUser ? 'oauth=1&new=1' : 'oauth=1';
-    return { redirectUrl: `${frontendUrl}/login?${oauthParam}`, user, token };
+    return { redirectUrl: `${frontendUrl}/login?${oauthParam}`, user, token, isNewUser };
   }
 }
 

@@ -1,4 +1,5 @@
 'use strict';
+const { recordAttempt } = require('./signInStats');
 
 /**
  * Passwordless sign-in with a 6-digit code sent by email.
@@ -145,12 +146,14 @@ async function requestEmailCode({ email, locale } = {}) {
     await sendCodeEmail(normalizedEmail, code, locale);
   } catch (error) {
     console.error('[requestEmailCode] SMTP send failed:', error);
+    await recordAttempt('email', record.id, 'failed', record.expiresAt);
     await record.destroy().catch(() => {});
     throw new ServiceError(503, 'The code could not be sent. Please try again.');
   }
 
   const deliveredAt = new Date();
   await record.update({ deliveredAt, expiresAt: new Date(deliveredAt.getTime() + expiresInSeconds * 1000) });
+  await recordAttempt('email', record.id, 'pending', record.expiresAt);
   const nextResendAt = record.createdAt.getTime() + RESEND_COOLDOWN_SECONDS * 1000;
   const nextHourlySlotAt = recentCodes.length === MAX_CODES_PER_HOUR - 1
     ? recentCodes.at(-1).createdAt.getTime() + HOUR_MS
@@ -255,7 +258,9 @@ async function verifyEmailCode({ email, code, locale, newsletterOptIn } = {}) {
     }
   }
 
-  return { user, token: generateToken(user), isNewUser };
+  const token = generateToken(user);
+  await recordAttempt('email', record.id, isNewUser ? 'signup' : 'login');
+  return { user, token, isNewUser };
 }
 
 module.exports = {

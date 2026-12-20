@@ -182,7 +182,8 @@ describe('Auth pages redirect behavior', () => {
 
     const { container, root } = await renderPage(LoginPage);
 
-    expect(container.textContent).toContain('Σύνδεση στον λογαριασμό σας');
+    expect(container.textContent).toContain('Σύνδεση ή εγγραφή');
+    expect(container.textContent).toContain('να δημιουργήσεις λογαριασμό');
     expect(mockRouter.push).not.toHaveBeenCalled();
 
     await act(async () => {

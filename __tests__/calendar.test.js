@@ -36,6 +36,16 @@ beforeEach(async () => {
 });
 afterAll(() => sequelize.close());
 
+test('borrower calendar includes public events across locations and excludes pending and unrelated events', async () => {
+  const topic = { category: 'borrowers' };
+  await create(moderator, { ...topic, locationId: greece.id, title: 'National meeting' }).expect(201);
+  await create(moderator, { ...topic, locationId: parent.id, title: 'Regional meeting' }).expect(201);
+  await create(author, { ...topic, title: 'Awaiting moderation' }).expect(201);
+  await create(moderator, { locationId: greece.id }).expect(201);
+  const result = await request(app).get('/api/calendar?' + range + '&categories=borrowers').expect(200);
+  expect(result.body.data.map(entry => entry.title).sort()).toEqual(['National meeting', 'Regional meeting']);
+});
+
 test('mutations require authentication and CSRF', async () => {
   expect((await request(app).post('/api/calendar/events').send(payload)).status).toBe(401);
   const auth = headers(author); delete auth['x-csrf-token'];

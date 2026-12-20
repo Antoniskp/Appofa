@@ -119,6 +119,11 @@ const visitsData = {
     },
   ],
   trafficSummary: { human: 1, crawler: 1 },
+  loginViews: { human: 3, crawler: 7 },
+  signInStats: {
+    email: { started: 8, completed: 3, newAccounts: 1, failed: 2, expired: 2, pending: 1 },
+    google: { started: 0, completed: 0, newAccounts: 0, failed: 0, expired: 0, pending: 0 },
+  },
   crawlerGroups: [
     { key: 'human', label: 'Human / unknown', trafficType: 'human', visits: 1, lastSeen: '2026-06-20T10:20:30.000Z' },
     { key: 'google', label: 'Google', trafficType: 'crawler', visits: 1, lastSeen: '2026-06-20T10:19:30.000Z' },
@@ -241,6 +246,8 @@ describe('Admin geo page traffic tables', () => {
       await flushPromises();
     });
 
+    expect(container.textContent).toContain('Επιτυχείς επαληθεύσεις3');
+    expect(container.textContent).toContain('Έληξαν χωρίς ολοκλήρωση2');
     expect(container.textContent).toContain('Αναγνωρισμένα ρομπότ');
     expect(container.textContent).toContain('Καταγεγραμμένες προβολές');
     expect(container.textContent).toContain('Εμφανίζονται 1 από 1 ομάδες');

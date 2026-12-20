@@ -1,6 +1,5 @@
 {
   "groups": ["doValue", "Intrum", "Cepal", "QQuant"],
   "priorities": ["negotiation", "representation", "petition"],
-  "bands": ["0–<25%", "25–<50%", "50–<75%", "75–100%"],
-  "minimum": 5
+  "bands": ["0–<25%", "25–<50%", "50–<75%", "75–100%"]
 }

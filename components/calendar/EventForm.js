@@ -15,11 +15,12 @@ import TimezoneSelector from './TimezoneSelector';
 
 const LocationPickerMap = dynamic(() => import('@/components/map/LocationPickerMap'), { ssr: false });
 
-export default function EventForm({ locationId: initialLocationId = '', event, onSaved }) {
+export default function EventForm({ locationId: initialLocationId = '', initialCategory, event, onSaved }) {
   const router = useRouter();
   const t = useTranslations('calendar');
   const { user, loading } = useAuth();
   const [locationId, setLocationId] = useState(event?.locationId || initialLocationId);
+  const [category, setCategory] = useState(event?.category || (EVENT_CATEGORIES.includes(initialCategory) ? initialCategory : 'community'));
   const [allDay, setAllDay] = useState(event?.allDay || false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,6 +63,7 @@ export default function EventForm({ locationId: initialLocationId = '', event, o
   if (loading) return <p>{t('loading')}</p>;
   if (!user) return <LoginLink className="text-blue-700">{t('signIn')}</LoginLink>;
   return <form onSubmit={submit} className="space-y-4">
+    {category === 'borrowers' && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{t('borrowerWarning')}</p>}
     {!event && <div><p className="mb-1">{t('location')}</p><LocationSelector value={locationId} onChange={setLocationId} allowClear={false} searchOnServer placeholder={t('location')} labels={t.raw('locationPicker')} /></div>}
     {input('title', t('eventTitle'), true)}
     <label className="block">{t('description')}<textarea name="description" required maxLength={10000} defaultValue={event?.description} rows={5} className="block w-full rounded-lg border p-2" /></label>
@@ -92,7 +94,7 @@ export default function EventForm({ locationId: initialLocationId = '', event, o
       </div>
     </div>
     {input('organizer', t('organizer'))}{input('sourceUrl', t('sourceUrl'), false, 2048)}
-    <label className="block">{t('category')}<select name="category" defaultValue={event?.category || 'community'} className="block w-full rounded-lg border p-2">{EVENT_CATEGORIES.map(value => <option key={value} value={value}>{t(`categories.${value}`)}</option>)}</select></label>
+    <label className="block">{t('category')}<select name="category" value={category} onChange={e => setCategory(e.target.value)} className="block w-full rounded-lg border p-2">{EVENT_CATEGORIES.map(value => <option key={value} value={value}>{t(`categories.${value}`)}</option>)}</select></label>
     <p className="text-sm text-gray-600">{t('moderationHint')}</p>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     <button disabled={saving || !locationId} className="rounded-lg bg-blue-600 px-5 py-2 text-white disabled:opacity-50">{t(saving ? 'saving' : 'save')}</button>

@@ -161,6 +161,33 @@ describe('Geo Stats Admin API', () => {
     expect(res.body.success).toBe(false);
   });
 
+  it('applies traffic filters to all visit tables and keeps sitewide sign-in counts separate', async () => {
+    const { SignInAttempt } = require('../src/models');
+    const attempt = await SignInAttempt.create({
+      id: 'expired', method: 'email', outcome: 'pending', expiresAt: new Date(Date.now() - 60000),
+    });
+    const bot = await GeoVisit.create({ path: '/login', userAgent: 'HeadlessChrome/128', countryCode: 'GR' });
+    try {
+      const read = trafficType => request(app).get('/api/admin/geo-stats/visits')
+        .query({ trafficType, countryCode: 'GR' }).set('Authorization', 'Bearer ' + adminToken).expect(200);
+      const { body: { data } } = await read('human');
+      expect(data.totalVisits).toBe(1);
+      expect(data.byCountry[0].visits).toBe(1);
+      expect(data.topPaths).toEqual([{ path: '/', visits: 1 }]);
+      expect(data.recentVisits).toHaveLength(1);
+      expect(data.ipGroups).toHaveLength(1);
+      expect(data.loginViews).toEqual({ human: 0, crawler: 1 });
+      expect(data.signInStats.email).toMatchObject({ started: 1, expired: 1, pending: 0 });
+      const bots = (await read('crawler')).body.data;
+      expect(bots.totalVisits).toBe(2);
+      expect(bots.signInStats).toEqual(data.signInStats);
+      expect(bots.recentVisits.every(row => row.trafficType === 'crawler')).toBe(true);
+    } finally {
+      await attempt.destroy();
+      await bot.destroy();
+    }
+  });
+
   it('GET /visits returns aggregated data for period filters', async () => {
     const res = await request(app)
       .get('/api/admin/geo-stats/visits')

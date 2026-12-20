@@ -584,7 +584,8 @@ describe('Frontend smoke tests', () => {
     const LoginPage = require('../app/login/page').default;
     const { container, root } = await renderPage(LoginPage);
 
-    expect(container.textContent).toContain('Σύνδεση στον λογαριασμό σας');
+    expect(container.textContent).toContain('Σύνδεση ή εγγραφή');
+    expect(container.textContent).toContain('να δημιουργήσεις λογαριασμό');
     // Email-code sign-in comes first; the password form stays available below it.
     expect(container.querySelector('input[name="code"], input[name="email"]')).toBeTruthy();
     expect(container.querySelector('form[data-auth-form="password"] input[name="password"]')).toBeTruthy();

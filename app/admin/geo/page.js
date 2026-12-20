@@ -664,11 +664,30 @@ function GeoAdminContent() {
               <p>Η κατηγορία «Άνθρωποι / άγνωστο» σημαίνει ότι δεν αναγνωρίστηκε crawler από το user agent· δεν επιβεβαιώνει ότι ο επισκέπτης είναι άνθρωπος. Διαγραμμένα logs δεν περιλαμβάνονται ούτε στο «Όλο το ιστορικό».</p>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Τύπος επισκεψιμότητας">
+              <span className="text-sm font-medium">Φίλτρο προβολών και πινάκων</span>
+              {TRAFFIC_FILTERS.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => changeActivityFilter(setTrafficFilter, option.key)}
+                  aria-pressed={trafficFilter === option.key}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                    trafficFilter === option.key
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Καταγεγραμμένες προβολές', value: summary.totalVisits },
-                { label: 'Άνθρωποι / άγνωστο', value: summary.realTraffic },
-                { label: 'Αναγνωρισμένα ρομπότ', value: summary.crawlerTraffic },
+                { label: 'Καταγεγραμμένες προβολές με φίλτρο', value: summary.totalVisits },
+                { label: 'Άνθρωποι / άγνωστο συνολικά', value: summary.realTraffic },
+                { label: 'Αναγνωρισμένα ρομπότ συνολικά', value: summary.crawlerTraffic },
                 { label: 'Μοναδικές Χώρες', value: summary.uniqueCountries },
               ].map((card) => (
                 <div key={card.label} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
@@ -677,6 +696,50 @@ function GeoAdminContent() {
                 </div>
               ))}
             </div>
+
+            {!showVisitsSkeleton && (
+              <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+                <h2 className="font-semibold">Σύνδεση και εγγραφή</h2>
+                {visits?.loginViews && (
+                  <p className="text-sm text-gray-700">
+                    Προβολές /login · Άνθρωποι / άγνωστο <strong>{visits.loginViews.human}</strong>
+                    {' · '}Ρομπότ <strong>{visits.loginViews.crawler}</strong>
+                  </p>
+                )}
+                <p className="text-sm text-gray-600">
+                  Προσπάθειες σε όλη την πλατφόρμα που ξεκίνησαν στην επιλεγμένη περίοδο από την έναρξη καταγραφής.
+                  Τα φίλτρα επισκέψεων δεν εφαρμόζονται. Κάθε νέα αποστολή μετρά ξεχωριστά.
+                </p>
+                {visits?.signInStats ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {['email', 'google'].map((method) => {
+                      const stats = visits.signInStats[method];
+                      const email = method === 'email';
+                      return (
+                        <div className="rounded-lg bg-gray-50 p-4" key={method}>
+                          <h3 className="font-semibold">{email ? 'Κωδικός μέσω email' : 'Google'}</h3>
+                          <dl className="mt-2 space-y-1 text-sm">
+                            {[
+                              [email ? 'Αιτήματα αποστολής' : 'Έναρξη σύνδεσης', stats.started],
+                              [email ? 'Επιτυχείς επαληθεύσεις' : 'Επιτυχείς συνδέσεις', stats.completed],
+                              ['Από αυτές, νέοι λογαριασμοί', stats.newAccounts],
+                              [email ? 'Αποτυχίες αποστολής' : 'Αποτυχίες επιστροφής', stats.failed],
+                              ['Έληξαν χωρίς ολοκλήρωση', stats.expired],
+                              ['Σε εξέλιξη', stats.pending],
+                            ].map(([label, count]) => (
+                              <div className="flex justify-between gap-2" key={label}>
+                                <dt>{label}</dt><dd className="font-semibold tabular-nums">{count}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : <p role="status">Τα στατιστικά σύνδεσης δεν είναι διαθέσιμα.</p>}
+                <p className="text-xs text-gray-500">Μια ληγμένη προσπάθεια μπορεί να οφείλεται σε εγκατάλειψη, νέα αποστολή ή καθυστέρηση του email. Δεν επιβεβαιώνει παράδοση στα εισερχόμενα.</p>
+              </section>
+            )}
 
             {showVisitsSkeleton ? (
               <div className="bg-white border border-gray-200 rounded-xl p-6">
@@ -692,29 +755,14 @@ function GeoAdminContent() {
                         {groupVisits
                           ? `Εμφανίζονται ${recentRows.length} από ${visits?.activityGroupCount || 0} ομάδες της περιόδου (έως 100). Οι προβολές μετρώνται για ολόκληρη την περίοδο.`
                           : `Εμφανίζονται ${filteredRecentVisits.length} από τις ${visits?.recentVisits?.length || 0} πιο πρόσφατες εγγραφές (έως 100).`}
-                        {' '}Το φίλτρο τύπου αφορά μόνο αυτόν τον πίνακα, όχι τα σύνολα παραπάνω.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2" aria-label="Traffic filter">
+                    <div className="flex flex-wrap gap-2" aria-label="Ομαδοποίηση">
                       <label className="flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={groupVisits} onChange={(event) => changeActivityFilter(setGroupVisits, event.target.checked)} />
                         Ομαδοποίηση ανά λογαριασμό ή ανώνυμη IP
                       </label>
-                      {TRAFFIC_FILTERS.map((option) => (
-                        <button
-                          key={option.key}
-                          type="button"
-                          onClick={() => changeActivityFilter(setTrafficFilter, option.key)}
-                          aria-pressed={trafficFilter === option.key}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
-                            trafficFilter === option.key
-                              ? 'border-blue-600 bg-blue-50 text-blue-700'
-                              : 'border-gray-300 text-gray-600 hover:bg-gray-50'
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
+
                     </div>
                   </div>
                   <div className="overflow-x-auto">

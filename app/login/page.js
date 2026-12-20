@@ -135,12 +135,6 @@ function LoginForm() {
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             {tAuth('login_title')}
           </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
-            {tAuth('or')}{' '}
-            <Link href={registerHref} className="font-medium text-blue-600 hover:text-blue-500">
-              {tAuth('create_new_account')}
-            </Link>
-          </p>
         </div>
 
         {showSessionExpired && (
@@ -151,7 +145,7 @@ function LoginForm() {
         )}
 
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-          <p className="mb-5 text-sm leading-6 text-gray-600">{tAuth('quick_subtitle')}</p>
+          <p className="mb-5 text-sm leading-6 text-gray-600">{tAuth(oauthConfig.google ? 'signup_here_google' : 'signup_here_email')}</p>
           <QuickSignIn
             onSuccess={handleCodeSignIn}
             onPendingChange={(pending) => { codeSignInOwnsRedirect.current = pending; }}
@@ -208,6 +202,11 @@ function LoginForm() {
             )}
           </div>
         </details>
+        <p className="mt-2 text-center text-sm text-gray-600">
+          <Link href={registerHref} className="font-medium text-blue-600 hover:text-blue-500">
+            {tAuth('other_signup_options')}
+          </Link>
+        </p>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+const { getSignInStats } = require('../services/signInStats');
 const express = require('express');
 const crypto = require('crypto');
 const { resolveSession } = require('../services/sessionService');
@@ -88,7 +89,7 @@ const CRAWLER_USER_AGENT_PATTERNS = [
   { key: 'discord', label: 'Discord', pattern: /(discordbot)/i },
   { key: 'ahrefs', label: 'Ahrefs', pattern: /(ahrefsbot)/i },
   { key: 'semrush', label: 'Semrush', pattern: /(semrushbot)/i },
-  { key: 'generic', label: 'Other crawlers', pattern: /(bot|crawler|spider|scraper|preview|fetcher|indexer|monitoring|uptime)/i },
+  { key: 'generic', label: 'Other crawlers', pattern: /(bot|crawl|headlesschrome|lighthouse|phantomjs|spider|scraper|preview|fetcher|indexer|monitoring|uptime)/i },
 ];
 
 const classifyUserAgent = (userAgent) => {
@@ -258,51 +259,21 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
       where.countryCode = String(req.query.countryCode).trim().toUpperCase();
     }
 
-    const [totalVisits, allVisitRows, byCountryRows, topPathRows, recentVisitRows] = await Promise.all([
-      GeoVisit.count({ where }),
+    const [allVisitRows, signInStats] = await Promise.all([
       GeoVisit.findAll({
-        attributes: ['id', 'userId', 'ipAddress', 'path', 'countryCode', 'countryName', 'createdAt', 'isAuthenticated', 'userAgent'],
+        attributes: ['id', 'userId', 'ipAddress', 'path', 'countryCode', 'countryName', 'createdAt', 'isAuthenticated', 'isDiaspora', 'userAgent'],
         include: [{ model: User, as: 'user', attributes: ['username'], required: false }],
         where,
         order: [['createdAt', 'DESC'], ['id', 'DESC']],
       }),
-      GeoVisit.findAll({
-        attributes: [
-          'countryCode',
-          'countryName',
-          [fn('COUNT', col('id')), 'visits'],
-          [fn('SUM', literal('CASE WHEN "isAuthenticated" THEN 1 ELSE 0 END')), 'authenticated'],
-          [fn('SUM', literal('CASE WHEN "isDiaspora" THEN 1 ELSE 0 END')), 'diaspora'],
-        ],
-        where,
-        group: ['countryCode', 'countryName'],
-        order: [[literal('"visits"'), 'DESC']],
-      }),
-      GeoVisit.findAll({
-        attributes: [
-          'path',
-          [fn('COUNT', col('id')), 'visits'],
-        ],
-        where: {
-          ...where,
-          path: {
-            [Op.not]: null,
-            [Op.ne]: '',
-          },
-        },
-        group: ['path'],
-        order: [[literal('"visits"'), 'DESC']],
-        limit: 10,
-      }),
-      GeoVisit.findAll({
-        attributes: ['ipAddress', 'path', 'countryCode', 'countryName', 'createdAt', 'isAuthenticated', 'userId', 'userAgent'],
-        include: [{ model: User, as: 'user', attributes: ['id', 'username'], required: false }],
-        where,
-        order: [['createdAt', 'DESC']],
-        limit: 100,
-      }),
+      getSignInStats(dateFilter).catch(() => null),
     ]);
 
+    const countries = new Map();
+    const paths = new Map();
+    const recentVisitRows = [];
+    let totalVisits = 0;
+    const loginViews = { human: 0, crawler: 0 };
     const trafficTypeCounts = { human: 0, crawler: 0 };
     const crawlerGroupMap = new Map();
     const ipGroupMap = new Map();
@@ -311,27 +282,39 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
     allVisitRows.forEach((row) => {
       const classification = classifyUserAgent(row.userAgent);
       trafficTypeCounts[classification.trafficType] += 1;
-      if (!req.query.trafficType || req.query.trafficType === 'all' || req.query.trafficType === classification.trafficType) {
-        let key = `visit:${row.id}`;
-        if (row.userId) key = `account:${row.userId}`;
-        else if (!row.isAuthenticated && row.ipAddress) key = `ip:${classification.trafficType}:${row.ipAddress}`;
-        let group = activityGroups.get(key);
-        if (!group) {
-          group = { key, viewCount: 0 };
-          activityGroups.set(key, group);
-        }
-        group.viewCount += 1;
-        // Keep the latest visit for visible groups. Fetch individual pages on expansion.
-        if ((group.viewCount === 1 && activityGroups.size <= 100) || key === req.query.expanded) {
-          const visit = { ...classification, path: row.path, createdAt: row.createdAt,
-            ipAddress: row.ipAddress, countryCode: row.countryCode, countryName: row.countryName,
-            username: row.user?.username, isAuthenticated: row.isAuthenticated, userId: row.userId };
-          if (group.viewCount === 1) group.latest = visit;
-          if (key === req.query.expanded) {
-            const offset = Math.max(0, Number(req.query.detailPage) || 0) * 50;
-            if (group.viewCount > offset && group.viewCount <= offset + 50) {
-              (group.details ||= []).push(visit);
-            }
+      if (row.path === '/login') loginViews[classification.trafficType] += 1;
+      if (['human', 'crawler'].includes(req.query.trafficType) && req.query.trafficType !== classification.trafficType) return;
+
+      totalVisits += 1;
+      if (recentVisitRows.length < 100) recentVisitRows.push(row);
+      const country = countries.get(row.countryCode) || {
+        countryCode: row.countryCode, countryName: row.countryName, visits: 0, authenticated: 0, diaspora: 0,
+      };
+      country.visits += 1;
+      if (row.isAuthenticated) country.authenticated += 1;
+      if (row.isDiaspora) country.diaspora += 1;
+      countries.set(row.countryCode, country);
+      if (row.path) paths.set(row.path, (paths.get(row.path) || 0) + 1);
+
+      let key = `visit:${row.id}`;
+      if (row.userId) key = `account:${row.userId}`;
+      else if (!row.isAuthenticated && row.ipAddress) key = `ip:${classification.trafficType}:${row.ipAddress}`;
+      let group = activityGroups.get(key);
+      if (!group) {
+        group = { key, viewCount: 0 };
+        activityGroups.set(key, group);
+      }
+      group.viewCount += 1;
+      // Keep the latest visit for visible groups. Fetch individual pages on expansion.
+      if ((group.viewCount === 1 && activityGroups.size <= 100) || key === req.query.expanded) {
+        const visit = { ...classification, path: row.path, createdAt: row.createdAt,
+          ipAddress: row.ipAddress, countryCode: row.countryCode, countryName: row.countryName,
+          username: row.user?.username, isAuthenticated: row.isAuthenticated, userId: row.userId };
+        if (group.viewCount === 1) group.latest = visit;
+        if (key === req.query.expanded) {
+          const offset = Math.max(0, Number(req.query.detailPage) || 0) * 50;
+          if (group.viewCount > offset && group.viewCount <= offset + 50) {
+            (group.details ||= []).push(visit);
           }
         }
       }
@@ -378,17 +361,11 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
         activityGroups: Array.from(activityGroups.values()).slice(0, 100).map(({ key, latest, viewCount, details }) =>
           ({ ...latest, key, viewCount, details })),
         totalVisits,
-        byCountry: byCountryRows.map((row) => ({
-          countryCode: row.countryCode,
-          countryName: row.countryName,
-          visits: toInt(row.get('visits')),
-          authenticated: toInt(row.get('authenticated')),
-          diaspora: toInt(row.get('diaspora')),
-        })),
-        topPaths: topPathRows.map((row) => ({
-          path: row.path,
-          visits: toInt(row.get('visits')),
-        })),
+        byCountry: Array.from(countries.values()).sort((a, b) => b.visits - a.visits),
+        topPaths: Array.from(paths, ([path, visits]) => ({ path, visits }))
+          .sort((a, b) => b.visits - a.visits).slice(0, 10),
+        signInStats,
+        loginViews,
         trafficSummary: {
           human: trafficTypeCounts.human,
           crawler: trafficTypeCounts.crawler,

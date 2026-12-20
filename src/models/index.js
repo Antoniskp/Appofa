@@ -648,6 +648,7 @@ module.exports = {
   IssueFollow: require('./IssueFollow'),
   ProposalDigestPreference: require('./ProposalDigestPreference'),
   EmailLoginCode: require('./EmailLoginCode'),
+  SignInAttempt: require('./SignInAttempt'),
   FailedSignIn: require('./FailedSignIn'),
   sequelize,
   User,

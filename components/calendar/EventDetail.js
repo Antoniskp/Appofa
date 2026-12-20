@@ -48,7 +48,9 @@ export default function EventDetail({ id }) {
   const event = result.data;
   const formatDate = value => new Date(value).toLocaleDateString(locale, { timeZone: 'UTC', dateStyle: 'long' });
   return <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-    <Link href="/calendar" className="text-blue-700">← {t('back')}</Link>
+    {event.category === 'borrowers'
+      ? <Link href="/funds#calendar" className="text-blue-700">← {t('borrowerCalendar')}</Link>
+      : <Link href="/calendar" className="text-blue-700">← {t('back')}</Link>}
     <h1 className="break-words text-3xl font-bold">{event.title}</h1>
     <p className="font-semibold">{t(`statuses.${event.status}`)}</p>
     <p>{event.allDay

@@ -1,4 +1,7 @@
 {
+  "borrowerCalendar": "Calendarul debitorilor",
+  "borrowerIntro": "Întâlniri publice, sesiuni de informare și acțiuni colective din întreaga Grecie.",
+  "borrowerWarning": "Evenimentele publicate sunt publice. Nu include numele debitorilor, adresele de domiciliu sau detalii despre credite.",
   "locationPicker": {
     "search": "Caută localități…",
     "loading": "Se încarcă localitățile…",
@@ -121,6 +124,7 @@
     "meeting": "Întâlnire",
     "culture": "Cultură",
     "action": "Acțiune",
+    "borrowers": "Debitori",
     "other": "Altele",
     "benefits": "Indemnizații",
     "elections": "Alegeri",

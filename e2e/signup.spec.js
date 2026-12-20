@@ -90,6 +90,14 @@ test('signup suggests municipalities from device location and waits for confirma
   await expect(page).toHaveURL(HOME_LOCATION_URL);
 });
 
+test('login explains signup without a password and keeps the return link', async ({ page }) => {
+  await page.goto('/login?next=%2Fpolls');
+  await expect(page.getByRole('heading', { name: en.auth.login_title })).toBeVisible();
+  await expect(page.getByText(en.auth.signup_here_email)).toBeVisible();
+  await expect(page.getByRole('link', { name: en.auth.other_signup_options })).toHaveAttribute('href', '/register?next=%2Fpolls');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('password sign-in keeps the form open while correcting credentials', async ({ page }) => {
   await page.goto('/login');
   const form = await openPasswordForm(page, en.auth.use_password_instead);

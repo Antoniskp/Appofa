@@ -1,3 +1,4 @@
+const { getSignInStats } = require('../src/services/signInStats');
 const request = require('supertest');
 const axios = require('axios');
 const { sequelize, User } = require('../src/models');
@@ -92,6 +93,11 @@ describe('OAuth Integration Tests', () => {
         const replay = await request(app).get(callback).set('Cookie', cookie.split(';')[0]).expect(302);
         expect(replay.headers.location).toContain('error=invalid_state');
         expect(axios.post).toHaveBeenCalledTimes(1);
+        if (provider === 'google') {
+          expect((await getSignInStats()).google).toEqual({
+            started: 1, pending: 0, completed: 1, newAccounts: 0, expired: 0, failed: 0,
+          });
+        }
         await account.destroy();
       } finally { process.env = previous; }
     });

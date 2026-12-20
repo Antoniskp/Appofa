@@ -22,7 +22,11 @@ describe('/platform links', () => {
   test('the democracy guide leads to the invitation and existing participation tools', () => {
     const page = document.createElement('div');
     page.innerHTML = renderToStaticMarkup(React.createElement(DemocracyPage));
-    expect(page.querySelector('h1').textContent).toBe('Άμεση δημοκρατία στην Ελλάδα');
+    expect(page.querySelector('h1').textContent).toBe('Παρατηρητήριο Άμεσης Δημοκρατίας');
+    const cases = page.querySelector('#referendum').closest('section');
+    expect(cases.querySelector('a[href^="https://www.ethnos.gr/"]')).toBeTruthy();
+    expect(cases.querySelector('a[href^="https://www.ypes.gr/"]').closest('article').textContent).toContain('61,31%');
+    expect(page.querySelector('#institutions').closest('section').querySelector('a[href^="https://www.hellenicparliament.gr/"]')).toBeTruthy();
     expect(page.querySelector('#participate')).toBeTruthy();
     for (const href of ['#participate', '/contact#contact-form', '/suggestions/new', '/polls', '/dream-team/gr']) {
       expect(page.querySelector(`a[href="${href}"]`)).toBeTruthy();

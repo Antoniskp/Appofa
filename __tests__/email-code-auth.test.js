@@ -1,3 +1,4 @@
+const { getSignInStats } = require('../src/services/signInStats');
 const request = require('supertest');
 const express = require('express');
 
@@ -44,6 +45,7 @@ describe('email code sign-in', () => {
   test('creates a verified account for a new address and signs in', async () => {
     const sent = await requestCode('New.Person@Example.com');
     expect(sent.status).toBe(200);
+    expect((await getSignInStats()).email).toMatchObject({ started: 1, pending: 1, completed: 0 });
     expect(sent.body.data.cooldownSeconds).toBe(60);
     expect(sendMail).toHaveBeenCalledTimes(1);
     expect(sendMail.mock.calls[0][0].to).toBe('new.person@example.com');
@@ -54,6 +56,7 @@ describe('email code sign-in', () => {
 
     const res = await verifyCode('new.person@example.com', lastCode());
     expect(res.status).toBe(201);
+    expect((await getSignInStats()).email).toMatchObject({ started: 1, pending: 0, completed: 1, newAccounts: 1 });
     expect(res.body.data.isNewUser).toBe(true);
     expect(cookieValue(res, 'auth_token')).toBeTruthy();
     expect(cookieValue(res, 'csrf_token')).toBeTruthy();
@@ -148,6 +151,7 @@ describe('email code sign-in', () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect((await requestCode(email)).status).toBe(503);
+      expect((await getSignInStats()).email).toMatchObject({ started: 2, failed: 1, pending: 1 });
       expect(await EmailLoginCode.count({ where: { email } })).toBe(1);
       expect((await verifyCode(email, original)).status).toBe(201);
     } finally {

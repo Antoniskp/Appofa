@@ -1,4 +1,7 @@
 {
+  "borrowerCalendar": "Borrowers’ calendar",
+  "borrowerIntro": "Public meetings, information sessions and collective actions across Greece.",
+  "borrowerWarning": "Published events are public. Leave out borrowers’ names, home addresses and loan details.",
   "locationPicker": {
     "search": "Search locations…",
     "loading": "Loading locations…",
@@ -121,6 +124,7 @@
     "meeting": "Meeting",
     "culture": "Culture",
     "action": "Action",
+    "borrowers": "Borrowers",
     "other": "Other",
     "benefits": "Benefits",
     "elections": "Elections",
