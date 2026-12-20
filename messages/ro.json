@@ -1,4 +1,24 @@
 {
+  "directDemocracy": {
+    "title": "Democrația directă în Grecia",
+    "description": "Descoperă campania pentru referendum din Salonic, află cum se deosebește un sondaj online de un referendum, scrie o propunere locală sau recomandă un vorbitor.",
+    "intro": "Cine decide cum va fi folosit un spațiu liber din orașul tău? Într-o democrație directă, cetățenii înșiși decid asupra unei probleme concrete. Referendumul este una dintre modalitățile prin care pot face acest lucru.",
+    "invitation": "Vrei să vorbești despre democrația directă?",
+    "exampleTitle": "Cererea de organizare a unui referendum local în Salonic",
+    "example": "Ar trebui amenajat un parc metropolitan pe terenul Târgului Internațional din Salonic? În 2026, comitetul de organizare a anunțat că peste 23.000 de locuitori au cerut un referendum. Semnăturile arată câți oameni au cerut organizarea votului. Nu ne spun câți ar fi votat în favoarea parcului.",
+    "source": "Reportajul publicației Ethnos despre decizia consiliului local (în greacă)",
+    "distinction": "Un sondaj pe Appofasi reflectă opiniile participanților. Nu este un referendum oficial, iar participanții nu constituie un eșantion reprezentativ al populației locale.",
+    "proposalTitle": "Cum să scrii o propunere pentru localitatea ta",
+    "question": "Precizează locul și schimbarea propusă. În loc de „Vrem mai mult spațiu verde?”, întreabă „Ar trebui transformată parcarea municipală de lângă piață într-un parc?”.",
+    "evidence": "Adaugă un link către planul primăriei, dacă există. Cât ar costa proiectul? Ce alte utilizări propun locuitorii? Notează întrebările rămase fără răspuns.",
+    "followUp": "Precizează cui vei trimite propunerea și când îi vei informa pe participanți despre răspunsul primit.",
+    "propose": "Scrie o propunere",
+    "polls": "Vezi sondajele",
+    "volunteer": "Ai organizat o inițiativă cetățenească? Ai vrea să moderezi o discuție sau să îți asumi un rol de conducere în echipa Appofasi? Scrie-ne un mesaj cu subiectul „Democrație directă”. Spune-ne cu ce problemă ai începe și pe cine ai implica.",
+    "recommend": "Pentru a recomanda un vorbitor, trimite-ne un link către o prezentare publică sau un articol și o întrebare la care ai vrea să răspundă. Te rugăm să omiți datele de contact private. Recomandarea nu înseamnă că persoana a acceptat invitația sau că susține Appofasi.",
+    "contact": "Contactează echipa",
+    "team": "Descoperă Dream Team pentru Grecia"
+  },
   "aboutPage": {
     "title": "Despre Appofasi",
     "description": "Află cum a apărut Appofasi, cine lucrează la platformă și cum poți propune soluții și vota în chestiuni care privesc comunitatea ta.",
@@ -233,6 +253,10 @@
       "about": {
         "title": "Despre noi",
         "description": "Cunoaște echipa din spatele Appofasi."
+      },
+      "directDemocracy": {
+        "title": "Democrație directă",
+        "description": "Referendumuri locale, propuneri și o invitație pentru vorbitori."
       },
       "mission": {
         "title": "Misiunea noastră",
@@ -1626,6 +1650,7 @@
     "help_title": "Ajutor",
     "faq": "Întrebări frecvente",
     "become_moderator": "Devino moderator",
+    "direct_democracy": "Democrație directă",
     "info_title": "Informații",
     "about": "Despre noi",
     "transparency": "Transparență",
