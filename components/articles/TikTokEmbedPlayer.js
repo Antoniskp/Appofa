@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { buildTikTokEmbedUrl, extractTikTokVideoId, TIKTOK_ORIGIN } from '@/lib/utils/tiktokEmbed';
+import { buildTikTokEmbedUrl, extractTikTokVideoId, isExpiredTikTokCover, TIKTOK_ORIGIN } from '@/lib/utils/tiktokEmbed';
 
 function PlayIcon() {
   return (
@@ -81,7 +81,7 @@ export default function TikTokEmbedPlayer({
   const [playing, setPlaying] = useState(false);
   const [failedCover, setFailedCover] = useState(null);
   const [playerFailed, setPlayerFailed] = useState(false);
-  const hasCover = thumbnailUrl && thumbnailUrl !== failedCover;
+  const hasCover = thumbnailUrl && thumbnailUrl !== failedCover && !isExpiredTikTokCover(thumbnailUrl);
   const showPlayer = !playerFailed && (playing || (previewWithoutCover && !hasCover));
   const iframeRef = useRef(null);
   const previewRef = useRef(null);

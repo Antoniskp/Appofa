@@ -1,5 +1,6 @@
 'use client';
 import { defaultArticleImage, articleBannerImage } from '@/lib/utils/articleImage';
+import { isExpiredTikTokCover } from '@/lib/utils/tiktokEmbed';
 
 import { editorialPreview } from '@/lib/utils/editorialPreview';
 import { ImageCard, ImageTopCard } from '@/components/ui/Card';
@@ -91,9 +92,9 @@ export default function ArticleCard({ article, variant = 'grid', imageSizes }) {
   // border accent and "Watch on …" label make it clear this is a video article.
   // Clicking navigates to the detail page where the full embed renders with autoplay.
   if (isVideoArticle) {
-    const thumbnailUrl =
-      article.sourceMeta?.thumbnailUrl ||
-      articleBannerImage(article);
+    const cover = article.sourceMeta?.thumbnailUrl;
+    const thumbnailUrl = cover && !(article.sourceProvider === 'tiktok' && isExpiredTikTokCover(cover))
+      ? cover : articleBannerImage(article);
     const isYouTube = article.sourceProvider === 'youtube';
     const providerLabel = VIDEO_PROVIDER_NAMES[article.sourceProvider];
     const accentClass = {

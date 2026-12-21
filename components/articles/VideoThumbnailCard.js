@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 import { editorialPath } from '@/lib/utils/editorialPath';
+import { isExpiredTikTokCover } from '@/lib/utils/tiktokEmbed';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import { useFormatter, useTranslations } from 'next-intl';
 
@@ -66,9 +67,11 @@ export default function VideoThumbnailCard({ article, variant }) {
   const videoTitle = title || sourceMeta?.title || tArticles('video');
   const banner = articleBannerImage(article);
   const cover = article.coverImage?.variants?.thumbnail?.url || (banner !== defaultArticleImage(article) && banner);
-  const useCoverFallback = isHomepage || sourceProvider === 'facebook';
+  const isTikTok = sourceProvider === 'tiktok';
+  const useCoverFallback = isHomepage || sourceProvider === 'facebook' || isTikTok;
   const thumbnail = useCoverFallback
-    ? [sourceMeta?.thumbnailUrl, cover].find(src => src && !failedThumbnails.includes(src))
+    ? [sourceMeta?.thumbnailUrl, cover].find(src =>
+      src && !failedThumbnails.includes(src) && !(isTikTok && isExpiredTikTokCover(src)))
     : sourceMeta?.thumbnailUrl;
   const authorName = sourceMeta?.authorName || author?.username || null;
   const articleHref = editorialPath({ id, title, type: 'video' });
@@ -94,9 +97,11 @@ export default function VideoThumbnailCard({ article, variant }) {
             onLoad={isHomepage ? () => setLoadedThumbnail(thumbnail) : undefined}
             onError={useCoverFallback ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
           />
+        ) : isTikTok ? (
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-teal-800 via-slate-900 to-rose-800" />
         ) : (
           !isHomepage && <div className="w-full h-full flex items-center justify-center bg-gray-900">
-            <span className="text-white text-3xl">{sourceProvider === 'tiktok' ? '♪' : '▶'}</span>
+            <span className="text-white text-3xl">▶</span>
           </div>
         )}
 
