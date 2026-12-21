@@ -15,7 +15,7 @@ import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
-import MunicipalOverview from '@/components/locations/MunicipalOverview';
+import MunicipalOverview, { MunicipalCandidates, MunicipalOrganizations, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
 import MunicipalNav from '@/components/locations/MunicipalNav';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
@@ -151,7 +151,6 @@ export default function LocationDetailPage() {
   const [isSubmittingMapIssue, setIsSubmittingMapIssue] = useState(false);
   const [isReportingMapIssue, setIsReportingMapIssue] = useState(false);
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
-  const [organizationCount, setOrganizationCount] = useState(null);
   const [activityCount, setActivityCount] = useState(null);
 
   const locationRequest = useRef(0);
@@ -207,7 +206,6 @@ export default function LocationDetailPage() {
       onSuccess: async (loc) => {
         const requestId = ++locationRequest.current;
         // Reset secondary state to prevent stale data from previous location
-        setOrganizationCount(null);
         setActivityCount(null);
         setEntities({ articles: [], users: [], polls: [], usersCount: 0, unclaimed: [], unclaimedCount: 0 });
         setSuggestions([]);
@@ -332,6 +330,9 @@ export default function LocationDetailPage() {
       }
     }
   );
+
+  const overview = useMunicipalOverview(location?.type === 'municipality' ? location.id : null, mapRefreshKey);
+  const organizationCount = overview.data?.organizationCount;
 
   // Redirect numeric-ID URLs to canonical slug URLs
   useEffect(() => {
@@ -684,8 +685,10 @@ export default function LocationDetailPage() {
       ...VALID_TABS.filter(tab => !preferredAlwaysVisibleTabs.includes(tab) && TAB_COUNTS[tab] > 0),
       ...preferredAlwaysVisibleTabs,
     ].sort((a, b) => VALID_TABS.indexOf(a) - VALID_TABS.indexOf(b));
+  const primaryTabs = ['polls', 'news', 'events'];
   const visibleTabs = isMunicipality
-    ? allVisibleTabs.filter(tab => !['recent', 'suggestions'].includes(tab) || tab === rawTab)
+    ? [...primaryTabs, ...allVisibleTabs.filter(tab => !primaryTabs.includes(tab) &&
+      (!['recent', 'suggestions'].includes(tab) || tab === rawTab))]
     : allVisibleTabs;
   // If current active tab is hidden, fall back to first visible tab
   const resolvedActiveTab = visibleTabs.includes(activeTab)
@@ -729,15 +732,15 @@ export default function LocationDetailPage() {
     { href: '#location-wall', label: 'Συζήτηση' },
   ];
 
-  const RoleHeading = isMunicipality ? 'h3' : 'h2';
   const roleSection = (
     <div id="location-roles" className="space-y-3 scroll-mt-24">
-      <RoleHeading className={isMunicipality ? 'text-base font-semibold text-slate-900' : 'text-lg font-semibold text-gray-900'}>
+      <h2 className={isMunicipality ? 'text-xl font-semibold text-slate-950' : 'text-lg font-semibold text-gray-900'}>
         {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
-      </RoleHeading>
+      </h2>
       <LocationRoles key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
         showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
       <RepresentativeDirectories location={location} />
+      {isMunicipality && !secondaryLoading && <MunicipalCandidates location={location} candidates={candidates} />}
     </div>
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
@@ -764,6 +767,56 @@ export default function LocationDetailPage() {
       loading={secondaryLoading}
       compactNavigation
     />
+  );
+
+  const dashboard = (
+    <LocationDashboard
+      hasMap={showMainLocationMap}
+      key={location.id}
+      location={location}
+      polls={activePolls}
+      news={newsArticles}
+      usersCount={entities.usersCount}
+      sections={sections}
+      loading={secondaryLoading}
+    />
+  );
+  const participation = (
+    <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
+      <h2 className="text-lg font-semibold text-gray-900">{isMunicipality ? tMunicipality('participation') : 'Συμμετοχή και δραστηριότητα'}</h2>
+      <LocationTabs
+        location={location}
+        scope={searchParams.get('scope') || ''}
+        onScopeChange={scope => {
+          const url = new URL(window.location.href);
+          if (scope) url.searchParams.set('scope', scope);
+          else url.searchParams.delete('scope');
+          url.hash = 'location-content';
+          window.history.replaceState(null, '', url);
+        }}
+        activeTab={resolvedActiveTab}
+        onTabChange={handleTabChange}
+        activePolls={activePolls}
+        newsArticles={newsArticles}
+        regularArticles={regularArticles}
+        entities={entities}
+        suggestions={suggestions}
+        candidates={candidates}
+        isAuthenticated={isAuthenticated}
+        locationIdentifier={location.slug || location.id}
+        locationId={location.id}
+        canManageLocations={canManageLocations()}
+        TAB_LABELS={TAB_LABELS}
+        visibleTabs={visibleTabs}
+        loading={secondaryLoading}
+        electionData={{
+          locationId: location.id,
+          locationType: location.type,
+          isAuthenticated,
+          currentUserId: user?.id ?? null,
+        }}
+      />
+    </div>
   );
 
   return (
@@ -812,6 +865,25 @@ export default function LocationDetailPage() {
                 hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
             ) : <LocationPageNav items={pageNavItems} />}
 
+            {isMunicipality && (
+              <div id="municipal-overview" className="scroll-mt-24">
+                {dashboard}
+                <MunicipalOverview overview={overview} />
+              </div>
+            )}
+
+            {isMunicipality && (
+              <MunicipalActivity
+                onCount={setActivityCount}
+                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
+                locationId={location.id}
+                refreshKey={mapRefreshKey}
+                mapAvailable={showMainLocationMap}
+                mapOpen={municipalMapOpen}
+                onMapToggle={() => setMunicipalMap(municipalMapOpen ? null : 'issues')}
+              />
+            )}
+
             <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
               <div>
                 <h2 id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
@@ -825,23 +897,23 @@ export default function LocationDetailPage() {
               </div>
             </section>
 
-            <LocationDashboard
-              hasMap={showMainLocationMap}
-              key={location.id}
-              location={location}
-              polls={activePolls}
-              news={newsArticles}
-              usersCount={entities.usersCount}
-              sections={sections}
-              loading={secondaryLoading}
-            />
+            {isMunicipality ? (
+              <>
+                {participation}
+                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                  {roleSection}
+                </div>
+                <MunicipalOrganizations overview={overview} />
+              </>
+            ) : dashboard}
 
             {isMunicipality && (
-              <MunicipalOverview key={`overview-${location.id}`} location={location} refreshKey={mapRefreshKey}
-                onOrganizationCount={setOrganizationCount}
-                candidates={candidates} loadingCandidates={secondaryLoading}>
-                {roleSection}
-              </MunicipalOverview>
+              <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-4 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
+                {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
+                  ? <LocationSections sections={municipalContacts} compact />
+                  : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
+              </section>
             )}
 
             {/* One explorer for local activity and the area's hierarchy. */}
@@ -969,68 +1041,13 @@ export default function LocationDetailPage() {
               </div>
             )}
 
-            {isMunicipality && (
-              <MunicipalActivity
-                onCount={setActivityCount}
-                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
-                locationId={location.id}
-                refreshKey={mapRefreshKey}
-                mapAvailable={showMainLocationMap}
-                mapOpen={municipalMapOpen}
-                onMapToggle={() => setMunicipalMap(municipalMapOpen ? null : 'issues')}
-              />
-            )}
-
-            {isMunicipality && (
-              <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-4 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-                <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
-                {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
-                  ? <LocationSections sections={municipalContacts} compact />
-                  : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
-              </section>
-            )}
             {isMunicipality && announcements.length > 0 && (
               <div id="location-announcements" className="mb-6 scroll-mt-24">
                 <LocationSections sections={announcements} />
               </div>
             )}
 
-            {/* Tabbed content — participation-first placement */}
-            <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
-              <h2 className="text-lg font-semibold text-gray-900">{isMunicipality ? tMunicipality('participation') : 'Συμμετοχή και δραστηριότητα'}</h2>
-              <LocationTabs
-                location={location}
-                scope={searchParams.get('scope') || ''}
-                onScopeChange={scope => {
-                  const url = new URL(window.location.href);
-                  if (scope) url.searchParams.set('scope', scope);
-                  else url.searchParams.delete('scope');
-                  url.hash = 'location-content';
-                  window.history.replaceState(null, '', url);
-                }}
-                activeTab={resolvedActiveTab}
-                onTabChange={handleTabChange}
-                activePolls={activePolls}
-                newsArticles={newsArticles}
-                regularArticles={regularArticles}
-                entities={entities}
-                suggestions={suggestions}
-                candidates={candidates}
-                isAuthenticated={isAuthenticated}
-                locationIdentifier={location.slug || location.id}
-                locationId={location.id}
-                canManageLocations={canManageLocations()}
-                TAB_LABELS={TAB_LABELS}
-                visibleTabs={visibleTabs}
-                loading={secondaryLoading}
-                electionData={{
-                  locationId: location.id,
-                  locationType: location.type,
-                  isAuthenticated,
-                  currentUserId: user?.id ?? null,
-                }}
-              />
-            </div>
+            {!isMunicipality && participation}
 
             <div id="location-wall" className="mb-8 scroll-mt-36 bg-white rounded-lg shadow-sm p-6">
               <CommentsThread

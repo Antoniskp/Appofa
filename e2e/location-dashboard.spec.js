@@ -28,13 +28,15 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   const activity = page.getByRole('region', { name: 'Issues and proposals' });
   const overview = page.getByRole('region', { name: 'Municipal overview' });
   await expect(overview.getByText('1 upvote')).toBeVisible();
-  await expect(overview.getByRole('link', { name: 'e2e-mayor' })).toBeVisible();
-  await expect(overview.getByRole('link', { name: /test-councillor.*2030/ })).toBeVisible();
-  await overview.getByText('Municipal council (1)').click();
-  await expect(overview.getByText('Municipal councillor', { exact: true })).toBeVisible();
+  const people = page.locator('#location-roles');
+  await expect(people.getByRole('link', { name: 'e2e-mayor' })).toBeVisible();
+  await expect(people.getByRole('link', { name: /test-councillor.*2030/ })).toBeVisible();
+  await people.getByText('Municipal council (1)').click();
+  await expect(people.getByText('Municipal councillor', { exact: true })).toBeVisible();
   await expect(overview.getByRole('link', { name: /Replace the faulty lamp/ })).toHaveAttribute('href', /\/suggestions\/\d+#solution-\d+$/);
   await expect(overview.getByRole('link', { name: /Pothole repaired/ })).toHaveAttribute('href', /#proposal-progress$/);
-  await expect(overview.getByRole('link', { name: 'Civic Policy Lab' })).toHaveAttribute('href', '/organizations/civic-policy-lab');
+  const organizations = page.getByRole('region', { name: 'Local organizations' });
+  await expect(organizations.getByRole('link', { name: 'Civic Policy Lab' })).toHaveAttribute('href', '/organizations/civic-policy-lab');
   await expect(dashboard.getByText('Neighbourhood gathering')).toBeVisible();
   await expect(dashboard.getByRole('link', { name: 'Town hall hours this week' })).toBeVisible();
   await expect(dashboard.getByRole('link', { name: 'Improve our local park' }).locator('..').locator('time')).toBeVisible();
@@ -72,6 +74,26 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await page.goto('/locations/test-municipality?map=list');
   const nav = page.getByRole('navigation', { name: 'Municipality page navigation' });
   const link = name => nav.getByRole('link', { name });
+  await expect(link('Organizations 1')).toBeVisible();
+  await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
+  // Resolve shared participation links to their individual tabs in document order.
+  const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => {
+    const url = new URL(anchor.href);
+    return url.hash === '#location-content' ? 'tab-' + url.searchParams.get('tab') : url.hash.slice(1);
+  }));
+  expect(targets).toEqual([
+    'municipal-overview', 'location-issues', 'location-questions',
+    'tab-polls', 'tab-news', 'tab-events', 'location-roles', 'location-organizations', 'location-map',
+  ]);
+  const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
+  expect(targets).toEqual(pageOrder);
+  await link('Issues').click();
+  await expect(link('Issues')).toHaveAttribute('aria-current', 'location');
+  await link('Polls').click();
+  await expect(page.locator('#tab-polls')).toHaveAttribute('aria-selected', 'true');
+  await expect(link('Polls')).toHaveAttribute('aria-current', 'location');
+  await link('People').click();
+  await expect(link('People')).toHaveAttribute('aria-current', 'location');
   await link('Organizations 1').click();
   await expect(page).toHaveURL(/#location-organizations$/);
   await expect(link('Organizations 1')).toHaveAttribute('aria-current', 'location');
@@ -80,7 +102,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(link('Council')).toHaveAttribute('aria-current', 'location');
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
-  await expect(page).toHaveURL(/map=issues#location-map$/);
+  await expect(page).toHaveURL(/map=issues&tab=polls#location-map$/);
   await link('Events').click();
   await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
   await expect(link('Events')).toHaveAttribute('aria-current', 'location');

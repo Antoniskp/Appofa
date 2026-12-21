@@ -5,17 +5,16 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
-// Document order differs from shortcut order. The participation tabs share one target.
+// Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
-  'location-questions', 'municipal-highlights-title', 'municipal-overview',
-  'location-organizations', 'location-roles', 'location-map', 'location-issues',
-  'location-contacts', 'location-content', 'location-wall', 'location-local-info',
+  'municipal-overview', 'location-issues', 'location-questions', 'location-content',
+  'location-roles', 'location-organizations', 'location-map', 'location-wall', 'location-local-info',
 ];
 
 export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
   const t = useTranslations('municipality');
   const params = useSearchParams();
-  const [section, setSection] = useState('municipal-overview');
+  const [section, setSection] = useState(sections[0]);
   const [expanded, setExpanded] = useState(false);
   const bar = useRef(null);
   const strip = useRef(null);
@@ -25,7 +24,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     let frame;
     function update() {
       frame = null;
-      let current = 'municipal-overview';
+      let current = sections[0];
       for (const id of sections) {
         const node = document.getElementById(id);
         if (!node || node.hidden) continue;
@@ -33,7 +32,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
         // Account for section scroll margins plus the global 2rem scroll padding.
         if (rect.height && rect.top <= 180) current = id;
       }
-      setSection(current === 'municipal-highlights-title' ? 'municipal-overview' : current);
+      setSection(current);
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
@@ -78,10 +77,11 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     { id: 'municipal-overview', label: t('shortcuts.overview') },
     { id: 'location-issues', label: t('shortcuts.issues'), count: counts.activity },
     { id: 'location-questions', label: t('shortcuts.council') },
+    tabLink('polls', labels.polls),
+    tabLink('news', labels.news),
+    tabLink('events', labels.events),
     { id: 'location-roles', label: t('shortcuts.people') },
     { id: 'location-organizations', label: t('shortcuts.organizations'), count: counts.organizations },
-    tabLink('events', labels.events),
-    tabLink('news', labels.news),
   ];
   if (hasMap) {
     const query = new URLSearchParams(params.toString());
@@ -90,7 +90,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
   }
   const more = [
     { id: 'location-contacts', label: t('services') },
-    ...['polls', 'articles', 'users', 'unclaimed', 'candidates', 'elections']
+    ...['articles', 'users', 'unclaimed', 'candidates', 'elections']
       .filter(tab => labels[tab]).map(tab => tabLink(tab, labels[tab])),
     { id: 'location-wall', label: t('discussion') },
     { id: 'location-local-info', label: t('shortcuts.local') },
