@@ -10,7 +10,7 @@ import { useToast } from '@/components/ToastProvider';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { usePermissions } from '@/hooks/usePermissions';
 import LocationSections from '@/components/LocationSections';
-import LocationRoles, { RepresentativeDirectories } from '@/components/LocationRoles';
+import LocationRoles, { isGreekMepSection, RepresentativeDirectories } from '@/components/LocationRoles';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
@@ -695,7 +695,7 @@ export default function LocationDetailPage() {
     ? activeTab
     : (isMunicipality ? 'polls' : (visibleTabs[0] ?? DEFAULT_TAB));
 
-  const bodySections = sections.filter(s => s.isPublished);
+  const bodySections = sections.filter(s => s.isPublished && !isGreekMepSection(location, s));
 
   // Merge all news_sources sections into a single one to prevent duplicate boxes
   const mergedBodySections = (() => {
