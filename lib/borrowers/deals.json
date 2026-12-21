@@ -42,6 +42,9 @@
   {
     "date": "2021-06-22",
     "bank": "Alpha · Galaxy",
+    "servicer": "Cepal Hellas",
+    "scope": "Galaxy II Funding DAC",
+    "servicerHref": "https://cepal.gr/omilos/chartofylakia/",
     "buyer": "Foxford Capital L5 DAC",
     "type": "galaxy",
     "millions": 10800,
@@ -58,5 +61,53 @@
     "percent": 26,
     "basis": "company",
     "href": "https://www.piraeusgroup.gr/el/grafeio-typoy/anakoinwseis-kai-deltia-typou/2022-12-Agreement-for-the-sale-of-a-leasing-NPE-portfolio-Project-Sunshine"
+  },
+  {
+    "date": "2020-12-28",
+    "bank": "Πειραιώς / Piraeus · Phoenix",
+    "buyer": "Intrum AB",
+    "type": "phoenix",
+    "millions": 1920,
+    "percent": 30,
+    "basis": "mezzanine",
+    "href": "https://www.piraeusgroup.gr/en/press-office/news-announcements/2020-12-press-release-28-12-2020",
+    "servicer": "Intrum Hellas",
+    "servicerHref": "https://www.piraeusgroup.gr/-/jssmedia/Com/Consolidated-Companies/2020/Phoenix-NPL-Finance-DAC.pdf#page=15"
+  },
+  {
+    "date": "2021-12-17",
+    "bank": "Εθνική / NBG · Frontier",
+    "buyer": "Bain Capital Credit / Fortress Investment Group / doValue Greece",
+    "type": "frontier",
+    "millions": 6000,
+    "percent": 95,
+    "basis": "share",
+    "href": "https://www.nbg.gr/-/jssmedia/Files/Group/enhmerwsh-ependutwn/Annual-reports-and-offering-circulars/pillar-3-q2-2025-site.pdf#page=112",
+    "servicer": "doValue Greece",
+    "servicerHref": "https://www.nbg.gr/en/group/press-office/reports/national-bank-of-greece-enters-into-a-definitive-agreement-with-bain-capital--fortress-and-dovalue-for-the-disposal-of-a-portfolio-of-non-performing-exposures--project-frontier--20501"
+  },
+  {
+    "date": "2024-02-16",
+    "bank": "Εθνική / NBG · Frontier II",
+    "buyer": "Bracebridge Capital LLC",
+    "type": "bracebridge",
+    "millions": 1000,
+    "percent": 95,
+    "basis": "share",
+    "href": "https://www.nbg.gr/-/jssmedia/Files/Group/enhmerwsh-ependutwn/Annual-reports-and-offering-circulars/pillar-3-q2-2025-site.pdf#page=112",
+    "servicer": "doValue Greece",
+    "servicerHref": "https://www.nbg.gr/-/jssmedia/Files/Group/Press-office/Press-office-releases/R-29-07-22-frontier-en/NBG_Frontier-II_Signing_Press-Release_EN.pdf#page=1"
+  },
+  {
+    "date": "2025-05-09",
+    "bank": "Εθνική / NBG · Frontier III",
+    "buyer": "Bracebridge Capital LLC",
+    "type": "bracebridge",
+    "millions": 700,
+    "percent": 95,
+    "basis": "share",
+    "href": "https://www.nbg.gr/-/jssmedia/Files/Group/enhmerwsh-ependutwn/Annual-reports-and-offering-circulars/pillar-3-q2-2025-site.pdf#page=112",
+    "servicer": "doValue Greece",
+    "servicerHref": "https://www.nbg.gr/-/jssmedia/Files/Group/Press-office/Press-office-releases/R-27-02-25-frontierIII/NBG_Frontier_III_Signing_Press_Release_EN.pdf?rev=a9fb40bbd66f49b386ff486b6f8ff383#page=1"
   }
 ]

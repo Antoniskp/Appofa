@@ -1,7 +1,16 @@
 import { getLocale } from 'next-intl/server';
 import sources from '@/lib/borrowers/sources.json';
 import dates from '@/lib/borrowers/dates.json';
-import { DealExplorer, RequestLetter } from './LoanTools';
+import { DecisionLibrary, DealExplorer, RequestLetter } from './LoanTools';
+
+const decisions = [
+  { key: 'ruling26', date: '2026-06-04', number: '6/2026' },
+  { key: 'ruling23', date: '2023-02-16', number: '1/2023' },
+  { key: 'ibercaja', date: '2022-05-17', number: 'C-600/19', celex: '62019CJ0600' },
+  { key: 'piraeus', date: '2021-12-21', number: 'C-243/20', celex: '62020CJ0243' },
+  { key: 'lexitor', date: '2019-09-11', number: 'C-383/18', celex: '62018CJ0383' },
+  { key: 'aziz', date: '2013-03-14', number: 'C-415/11', celex: '62011CJ0415' },
+];
 
 const link = 'font-semibold text-teal-900 underline decoration-teal-600/50 underline-offset-4 hover:text-copper';
 const panel = 'scroll-mt-24 rounded-2xl border border-brand-border bg-white p-5 sm:p-7';
@@ -19,7 +28,7 @@ export default async function LoanGuide() {
   return <section className="space-y-5" aria-label={t.guide}>
     <nav className="flex flex-wrap gap-2" aria-label={t.guide}>
       {['sales', 'trace', 'rights', 'court', 'help'].map(key =>
-        <a key={key} href={'#' + key} className="inline-flex min-h-11 items-center rounded-full border border-teal-800 bg-white px-4 text-sm font-semibold text-teal-950 hover:bg-teal-50">{t[key]}</a>)}
+        <a key={key} href={'#' + key} className="inline-flex min-h-11 items-center rounded-full border border-teal-800 bg-white px-4 text-sm font-semibold text-teal-950 hover:bg-teal-50">{key === 'court' ? t.library.title : t[key]}</a>)}
     </nav>
     <aside className="rounded-xl border-l-4 border-amber-600 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
       {t.urgent} <Source name="track" label={t.track} /> · <a href="#help" className={link}>{t.help}</a>
@@ -50,6 +59,17 @@ export default async function LoanGuide() {
       </section>
     </div>
     <section id="court" className={panel}>
+      <h2 className={heading}>{t.library.title}</h2>
+      <DecisionLibrary labels={t.library} decisions={decisions.map(({ key, date, number, celex }) => {
+        const [title, summary] = t.rules[key] ?? t.judgments[key];
+        return {
+          date, number, title, summary, displayDate: format.format(new Date(date)),
+          court: celex ? t.library.eu : t.library.gr,
+          href: celex
+            ? `https://eur-lex.europa.eu/legal-content/${locale.toUpperCase()}/TXT/?uri=CELEX%3A${celex}`
+            : sources[key],
+        };
+      })} />
       <h2 className={heading}>{t.court}</h2>
       <p className="my-3 max-w-4xl leading-7">{t.courtHint}</p>
       <div className="mb-4 flex flex-wrap gap-4"><Source name="track" label={t.track} /><Source name="docket" label={t.docket} /></div>

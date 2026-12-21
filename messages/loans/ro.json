@@ -8,9 +8,49 @@
   "urgent": "Ai primit o somație de plată sau o notificare de licitație? Notează data comunicării și cere imediat ajutor juridic. Verifică termenele fără a aștepta răspunsul administratorului.",
   "saleTitle": "Cât au plătit cumpărătorii pentru creditele neperformante?",
   "caution": "Anunțurile privesc portofolii întregi. Nu arată dacă a fost inclus creditul tău, cât a costat separat sau ce sumă va accepta creditorul.",
+  "library": {
+    "title": "Biblioteca de hotărâri judecătorești",
+    "search": "Numărul cauzei, lege, subiect sau an",
+    "court": "Instanță",
+    "gr": "Curtea Supremă a Greciei",
+    "eu": "Curtea de Justiție a UE (CJUE)",
+    "full": "Textul integral",
+    "dates": "Data hotărârii sau a publicării",
+    "note": "Hotărâri selectate pentru debitori. Hotărârile CJUE interpretează dreptul UE. Consultă un avocat pentru aplicarea lor în cazul tău.",
+    "all": "Toate",
+    "reset": "Resetează filtrele",
+    "empty": "Niciun rezultat"
+  },
+  "judgments": {
+    "ibercaja": [
+      "Ibercaja Banco · Executare silită și despăgubiri",
+      "După vânzarea și transferul imobilului către un terț, controlul clauzelor abuzive în cursul executării poate fi limitat dacă debitorul consumator poate cere despăgubiri într-un proces separat."
+    ],
+    "piraeus": [
+      "Piraeus Bank · Credit în franci elvețieni",
+      "Directiva 93/13 exclude clauzele care reproduc o normă națională aplicabilă dacă părțile nu au convenit altfel."
+    ],
+    "lexitor": [
+      "Lexitor · Rambursarea anticipată a creditului de consum",
+      "La rambursarea anticipată în temeiul Directivei 2008/48, reducerea costului total al creditului vizează toate categoriile de costuri impuse consumatorului."
+    ],
+    "aziz": [
+      "Aziz · Protecție provizorie în executarea ipotecară",
+      "Instanța care examinează clauzele abuzive trebuie să poată suspenda executarea când acest lucru este necesar pentru a asigura eficacitatea hotărârii sale."
+    ]
+  },
   "deals": {
-    "search": "Caută după bancă, cumpărător, proiect sau an",
-    "dates": "Anunțuri bancare selectate după data publicării",
+    "search": "Caută după bancă, cumpărător, administrator, proiect sau an",
+    "dates": "Data anunțului sau a finalizării",
+    "servicer": "Administrator de credite",
+    "note": "Administratorii sunt afișați când există o sursă. Mandatul se poate schimba. Verifică ultima notificare privind creditul tău.",
+    "all": "Toate",
+    "reset": "Resetează filtrele",
+    "empty": "Niciun rezultat",
+    "phoenix": "Acord de vânzare a obligațiunilor mezanin din securitizarea Phoenix.",
+    "mezzanine": "Procentul obligațiunilor mezanin vizate de acord. Nu reprezintă un preț.",
+    "frontier": "National Bank of Greece a finalizat securitizarea. Cumpărătorii sunt afiliați ai celor trei grupuri.",
+    "bracebridge": "National Bank of Greece a finalizat securitizarea. Fondurile administrate de Bracebridge Capital au cumpărat obligațiunile.",
     "consumer": "Acord de vânzare a creditelor de consum negarantate.",
     "mixed": "Acord pentru circa 53.000 de credite de retail, firme mici și leasing. Creanțe totale de 1,7 miliarde €.",
     "cairo": "Vânzare finalizată a unei părți din obligațiunile mezanin și subordonate ale securitizării.",

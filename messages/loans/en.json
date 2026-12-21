@@ -8,9 +8,49 @@
   "urgent": "Served with a payment order or auction notice? Record the service date and seek immediate legal review. Check deadlines without waiting for the servicer to reply.",
   "saleTitle": "What did buyers pay for distressed loans?",
   "caution": "These announcements cover whole portfolios. They cannot establish whether your loan was included, its individual price or what your creditor will accept in settlement.",
+  "library": {
+    "title": "Court decision library",
+    "search": "Case number, law, topic or year",
+    "court": "Court",
+    "gr": "Greek Supreme Court",
+    "eu": "EU Court of Justice (CJEU)",
+    "full": "Full judgment",
+    "dates": "Judgment or publication date",
+    "note": "Selected judgments for borrowers. EU judgments interpret EU law. Ask a lawyer how a ruling applies to your case.",
+    "all": "All",
+    "reset": "Reset filters",
+    "empty": "No matches"
+  },
+  "judgments": {
+    "ibercaja": [
+      "Ibercaja Banco · Foreclosure and compensation",
+      "After sale and transfer to a third party, review of unfair terms in enforcement proceedings may be limited if the consumer can seek compensation in separate proceedings."
+    ],
+    "piraeus": [
+      "Piraeus Bank · Swiss franc loan",
+      "Directive 93/13 excludes a term that mirrors a national rule that would apply if the parties had not agreed otherwise."
+    ],
+    "lexitor": [
+      "Lexitor · Early repayment of consumer credit",
+      "For early repayment under Directive 2008/48, the reduction in the total cost of credit covers every category of cost charged to the consumer."
+    ],
+    "aziz": [
+      "Aziz · Interim protection in mortgage enforcement",
+      "A court reviewing unfair terms must be able to suspend enforcement when necessary to make its judgment effective."
+    ]
+  },
   "deals": {
-    "search": "Search by bank, buyer, project or year",
-    "dates": "Selected bank disclosures by announcement date",
+    "search": "Search by bank, buyer, servicer, project or year",
+    "dates": "Announcement or completion date",
+    "servicer": "Servicer",
+    "note": "Servicers appear where documented. Assignments may change. Check your latest loan notice.",
+    "all": "All",
+    "reset": "Reset filters",
+    "empty": "No matches",
+    "phoenix": "Agreement to sell mezzanine notes in the Phoenix securitisation.",
+    "mezzanine": "Share of mezzanine notes covered by the agreement. This figure describes the stake only.",
+    "frontier": "National Bank of Greece completed the securitisation with affiliates of the three groups as buyers.",
+    "bracebridge": "National Bank of Greece completed the securitisation. Funds managed by Bracebridge Capital bought the notes.",
     "consumer": "Agreement to sell unsecured consumer loans.",
     "mixed": "Agreement covering around 53,000 retail, small business and leasing loans. Total claims €1.7 billion.",
     "cairo": "Completed sale of part of the mezzanine and junior notes issued in the securitisation.",
