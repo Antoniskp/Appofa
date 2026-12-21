@@ -6,6 +6,8 @@ const { createRoot } = require('react-dom/client');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+
 jest.mock('next/link', () => {
   const React = require('react');
   return {
@@ -31,6 +33,8 @@ jest.mock('@/components/LocationSections', () => {
 });
 
 const LocationHeader = require('../components/locations/LocationHeader').default;
+const MunicipalNav = require('../components/locations/MunicipalNav').default;
+const LocationContributionPrompt = require('../components/locations/LocationContributionPrompt').default;
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
 
 const renderComponent = async (Component, props) => {
@@ -60,11 +64,41 @@ describe('Location UI localized names', () => {
     expect(container.textContent).toContain('Δήμος');
     expect(container.querySelectorAll('a[href^="/suggestions/new"]')).toHaveLength(1);
     expect(container.querySelector('a[href="/suggestions/new?locationId=101"]')).toBeTruthy();
-    expect(container.querySelector('a[href="/locations/athens/improve"]').textContent).toContain('Βελτίωσε αυτή τη σελίδα');
-    expect(container.querySelector('a[href="/creators?locationId=101"]').textContent).toBe('Δημιουργοί TikTok');
+    expect(container.querySelector('a[href$="/improve"], a[href^="/creators"]')).toBeNull();
+    expect(container.querySelector('h1').parentElement.querySelector('button[aria-label="Κοινοποίηση"] svg')).toBeTruthy();
     await act(async () => container.querySelector('button[aria-label="Επεξεργασία τοποθεσίας"]').click());
     expect(onEdit).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
+  });
+
+  test('offers page improvements alongside local contributions', async () => {
+    const { container, root } = await renderComponent(LocationContributionPrompt, {
+      location: { id: 101, slug: 'athens', name: 'Αθήνα' },
+    });
+    expect(container.querySelector('a[href="/locations/athens/improve"]').textContent).toBe('Βελτίωσε αυτή τη σελίδα');
+    await act(async () => root.unmount());
+  });
+
+  test('groups services, council and representatives under one municipal shortcut', async () => {
+    const originalObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    const section = document.createElement('section');
+    section.id = 'location-contacts';
+    section.getBoundingClientRect = () => ({ top: -100, height: 900 });
+    document.body.appendChild(section);
+    try {
+      const { container, root } = await renderComponent(MunicipalNav, {
+        counts: {}, labels: { polls: 'Ψηφοφορίες', news: 'Ειδήσεις', events: 'Εκδηλώσεις' },
+      });
+      const links = container.querySelectorAll('a[href="#location-contacts"], a[href="#location-roles"], a[href="#location-questions"]');
+      expect(links).toHaveLength(1);
+      expect(links[0].textContent).toBe('Ο Δήμος');
+      expect(links[0].getAttribute('aria-current')).toBe('location');
+      expect(links[0].closest('[hidden]')).toBeNull();
+      await act(async () => root.unmount());
+    } finally {
+      globalThis.ResizeObserver = originalObserver;
+    }
   });
 
   test('renders breadcrumbs with local-name preference and fallback to name', async () => {
@@ -111,7 +145,7 @@ describe('Location UI localized names', () => {
         location: { id: 1, type: 'country', code: 'GR', name: 'Ελλάδα', population: 10432481 },
         imageError: false, canManageLocations: () => false,
       });
-      await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Κοινοποίηση').click());
+      await act(async () => container.querySelector('button[aria-label="Κοινοποίηση"]').click());
       expect(share).toHaveBeenCalledWith({ title: 'Ελλάδα', url: window.location.href });
       expect(container.querySelector('a[href*="statistics.gr"]').textContent).toContain('2021 (προσωρινά στοιχεία)');
       await act(async () => root.unmount());

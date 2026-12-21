@@ -11,6 +11,7 @@ export default function LocationContributionPrompt({ location }) {
       <h3 className="font-semibold text-gray-900">{t('together')}</h3>
       <p className="mt-2 text-sm text-gray-600">{t(location.description ? 'invitation' : 'emptyDescription')}</p>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-700">
+        <Link className="py-2 hover:underline" href={href}>{t('improve')}</Link>
         <Link className="py-2 hover:underline" href={`/contribute/ai?place=${encodeURIComponent(location.name_local || location.name || '')}`}>{t('aiGuide')} →</Link>
         <Link className="py-2 hover:underline" href={`${href}?field=description`}>{t(location.description ? 'correct' : 'firstDescription')}</Link>
         <Link className="py-2 hover:underline" href={`${href}?kind=source${location.description ? '' : '&field=wikipedia_url'}`}>{t('sourceAction')}</Link>

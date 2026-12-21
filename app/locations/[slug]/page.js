@@ -732,11 +732,28 @@ export default function LocationDetailPage() {
     { href: '#location-wall', label: 'Συζήτηση' },
   ];
 
+  const SectionHeading = isMunicipality ? 'h3' : 'h2';
+  const councilQuestions = (
+    <section aria-labelledby="location-questions" className={isMunicipality
+      ? "flex flex-wrap items-center justify-between gap-3 border-y border-slate-200 py-5"
+      : "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5"}>
+      <div>
+        <SectionHeading id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
+          {tQuestions(location.type === 'country' ? 'area.parliament' : isMunicipality ? 'area.municipality' : location.type === 'prefecture' ? 'area.region' : 'list.title')}
+        </SectionHeading>
+        <p className="mt-1 max-w-xl text-sm text-slate-700">{tQuestions('area.explain')}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 text-sm font-semibold">
+        <Link href={`/civic-questions?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800">{tQuestions('area.ballot')}</Link>
+        <Link href={`/civic-questions?locationId=${location.id}&status=closed`} className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-white px-4 text-blue-800 hover:bg-blue-100">{tQuestions('area.results')}</Link>
+      </div>
+    </section>
+  );
   const roleSection = (
     <div id="location-roles" className="space-y-3 scroll-mt-24">
-      <h2 className={isMunicipality ? 'text-xl font-semibold text-slate-950' : 'text-lg font-semibold text-gray-900'}>
+      <SectionHeading className="text-lg font-semibold text-gray-900">
         {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
-      </h2>
+      </SectionHeading>
       <LocationRoles key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
         showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
       <RepresentativeDirectories location={location} />
@@ -884,36 +901,24 @@ export default function LocationDetailPage() {
               />
             )}
 
-            <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
-              <div>
-                <h2 id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
-                  {tQuestions(location.type === 'country' ? 'area.parliament' : isMunicipality ? 'area.municipality' : location.type === 'prefecture' ? 'area.region' : 'list.title')}
-                </h2>
-                <p className="mt-1 max-w-xl text-sm text-slate-700">{tQuestions('area.explain')}</p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-sm font-semibold">
-                <Link href={`/civic-questions?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800">{tQuestions('area.ballot')}</Link>
-                <Link href={`/civic-questions?locationId=${location.id}&status=closed`} className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-white px-4 text-blue-800 hover:bg-blue-100">{tQuestions('area.results')}</Link>
-              </div>
-            </section>
-
             {isMunicipality ? (
               <>
                 {participation}
-                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                  <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
+                  {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
+                    ? <LocationSections sections={municipalContacts} compact />
+                    : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
+                  {councilQuestions}
                   {roleSection}
-                </div>
+                </section>
                 <MunicipalOrganizations overview={overview} />
               </>
-            ) : dashboard}
-
-            {isMunicipality && (
-              <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-4 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-                <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
-                {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
-                  ? <LocationSections sections={municipalContacts} compact />
-                  : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
-              </section>
+            ) : (
+              <>
+                {councilQuestions}
+                {dashboard}
+              </>
             )}
 
             {/* One explorer for local activity and the area's hierarchy. */}

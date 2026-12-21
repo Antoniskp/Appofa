@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useTranslations } from 'next-intl';
-import { MapPinIcon, PencilIcon } from '@heroicons/react/24/outline';
+import { MapPinIcon, PencilIcon, ShareIcon } from '@heroicons/react/24/outline';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
-import { TIKTOK_CREATOR_LOCATION_TYPES } from '@/config/tiktokCreators';
+
+const iconClass = 'inline-flex size-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900';
 
 const TYPE_LABELS = { country: 'Χώρα', prefecture: 'Νομός / Περιφέρεια', municipality: 'Δήμος', electoral_district: 'Εκλογική περιφέρεια', international: 'Διεθνές' };
 
 export default function LocationHeader({ location, imageError, setImageError, canManageLocations, onEdit, municipalityActions }) {
-  const t = useTranslations('locationImprovements');
-  const tCreators = useTranslations('tiktokCreators');
   const [shareState, setShareState] = useState('');
   const name = location.name_local || location.name;
   const isCyprusDistrict = location.type === 'prefecture' &&
@@ -50,10 +48,20 @@ export default function LocationHeader({ location, imageError, setImageError, ca
         {(!image || imageError) && <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-blue-100/70 text-blue-700"><MapPinIcon className="h-9 w-9" aria-hidden="true" /></div>}
         <div className="min-w-0">
           {!municipalityActions && <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-700">Η τοπική σου κοινότητα</p>}
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-4xl font-bold text-gray-950 break-words">{name}</h1>
-            {canManageLocations() && <button type="button" onClick={onEdit} aria-label="Επεξεργασία τοποθεσίας" className="p-2 text-gray-500 hover:text-gray-900"><PencilIcon className="h-4 w-4" /></button>}
+          <div className="flex flex-wrap items-center gap-x-1">
+            <h1 className="min-w-0 text-2xl sm:text-4xl font-bold text-gray-950 break-words">{name}</h1>
+            <div className="flex">
+              {canManageLocations() && (
+                <button type="button" onClick={onEdit} aria-label="Επεξεργασία τοποθεσίας" title="Επεξεργασία τοποθεσίας" className={iconClass}>
+                  <PencilIcon className="size-4" aria-hidden="true" />
+                </button>
+              )}
+              <button type="button" onClick={share} aria-label="Κοινοποίηση" title="Κοινοποίηση" className={iconClass}>
+                <ShareIcon className="size-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
+          {shareState && <span role="status" className="text-xs text-gray-500">{shareState}</span>}
           <p className="mt-2 text-sm text-gray-500">{typeLabel || 'Περιοχή'}{population != null && ' · ' + new Intl.NumberFormat('el-GR').format(population) + ' κάτοικοι'}</p>
           {population != null && <p className="mt-1 text-xs text-gray-600">
             {preliminaryGreekCensus ? (
@@ -70,14 +78,9 @@ export default function LocationHeader({ location, imageError, setImageError, ca
           </p>}
         </div>
       </div>
-      {municipalityActions}
-      <div className={`flex flex-wrap items-center gap-3 ${municipalityActions ? 'w-full border-t border-blue-100 pt-3' : 'shrink-0'}`}>
-        {TIKTOK_CREATOR_LOCATION_TYPES.includes(location.type) && <Link href={`/creators?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">{tCreators('title')}</Link>}
-        <Link href={`/locations/${location.slug || location.id}/improve`} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><PencilIcon className="h-4 w-4" aria-hidden="true" />{t('improve')}</Link>
-        {!municipalityActions && <Link href={'/suggestions/new?locationId=' + location.id} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Κάνε πρόταση</Link>}
-        <button type="button" onClick={share} className="text-sm text-gray-600 hover:text-gray-950">Κοινοποίηση</button>
-        {shareState && <span role="status" className="text-xs text-gray-500">{shareState}</span>}
-      </div>
+      {municipalityActions || (
+        <Link href={'/suggestions/new?locationId=' + location.id} className="self-start sm:self-auto rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Κάνε πρόταση</Link>
+      )}
     </div>
     {location.description && (
       <details className="mt-5 border-t border-blue-100 pt-3"><summary className="cursor-pointer py-2 text-sm font-medium text-gray-600">Γνώρισε την περιοχή</summary><p className="mt-5 max-w-3xl whitespace-pre-wrap break-words text-sm leading-7 text-gray-700">{location.description}</p></details>
