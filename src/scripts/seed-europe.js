@@ -9,60 +9,18 @@ const districts = [
 ];
 
 // Geographic grouping for navigation, independent of EU membership.
-// Approximate markers based on https://developers.google.com/public-data/docs/canonical/countries_csv
-// Keep the app's established marker positions for Greece, Italy and Cyprus.
-const europeanCountries = [
-  ['AD', 'Andorra', 'Ανδόρα', 42.55, 1.6],
-  ['AL', 'Albania', 'Αλβανία', 41.15, 20.17],
-  ['AM', 'Armenia', 'Αρμενία', 40.07, 45.04],
-  ['AT', 'Austria', 'Αυστρία', 47.52, 14.55],
-  ['AZ', 'Azerbaijan', 'Αζερμπαϊτζάν', 40.14, 47.58],
-  ['BA', 'Bosnia and Herzegovina', 'Βοσνία και Ερζεγοβίνη', 43.92, 17.68],
-  ['BE', 'Belgium', 'Βέλγιο', 50.5, 4.47],
-  ['BG', 'Bulgaria', 'Βουλγαρία', 42.73, 25.49],
-  ['BY', 'Belarus', 'Λευκορωσία', 53.71, 27.95],
-  ['CH', 'Switzerland', 'Ελβετία', 46.82, 8.23],
-  ['CY', 'Cyprus', 'Κύπρος', 35.05, 33.25],
-  ['CZ', 'Czechia', 'Τσεχία', 49.82, 15.47],
-  ['DE', 'Germany', 'Γερμανία', 51.17, 10.45],
-  ['DK', 'Denmark', 'Δανία', 56.26, 9.5],
-  ['EE', 'Estonia', 'Εσθονία', 58.6, 25.01],
-  ['ES', 'Spain', 'Ισπανία', 40.46, -3.75],
-  ['FI', 'Finland', 'Φινλανδία', 61.92, 25.75],
-  ['FR', 'France', 'Γαλλία', 46.23, 2.21],
-  ['GB', 'United Kingdom', 'Ηνωμένο Βασίλειο', 55.38, -3.44],
-  ['GE', 'Georgia', 'Γεωργία', 42.32, 43.36],
-  ['GR', 'Greece', 'Ελλάδα', 39.0742, 21.8243],
-  ['HR', 'Croatia', 'Κροατία', 45.1, 15.2],
-  ['HU', 'Hungary', 'Ουγγαρία', 47.16, 19.5],
-  ['IE', 'Ireland', 'Ιρλανδία', 53.41, -8.24],
-  ['IS', 'Iceland', 'Ισλανδία', 64.96, -19.02],
-  ['IT', 'Italy', 'Ιταλία', 42.8, 12.5],
-  ['LI', 'Liechtenstein', 'Λιχτενστάιν', 47.17, 9.56],
-  ['LT', 'Lithuania', 'Λιθουανία', 55.17, 23.88],
-  ['LU', 'Luxembourg', 'Λουξεμβούργο', 49.82, 6.13],
-  ['LV', 'Latvia', 'Λετονία', 56.88, 24.6],
-  ['MC', 'Monaco', 'Μονακό', 43.75, 7.41],
-  ['MD', 'Moldova', 'Μολδαβία', 47.41, 28.37],
-  ['ME', 'Montenegro', 'Μαυροβούνιο', 42.71, 19.37],
-  ['MK', 'North Macedonia', 'Βόρεια Μακεδονία', 41.61, 21.75],
-  ['MT', 'Malta', 'Μάλτα', 35.94, 14.38],
-  ['NL', 'Netherlands', 'Ολλανδία', 52.13, 5.29],
-  ['NO', 'Norway', 'Νορβηγία', 60.47, 8.47],
-  ['PL', 'Poland', 'Πολωνία', 51.92, 19.15],
-  ['PT', 'Portugal', 'Πορτογαλία', 39.4, -8.22],
-  ['RO', 'Romania', 'Ρουμανία', 45.94, 24.97],
-  ['RS', 'Serbia', 'Σερβία', 44.02, 21.01],
-  ['RU', 'Russia', 'Ρωσία', 61.52, 105.32],
-  ['SE', 'Sweden', 'Σουηδία', 60.13, 18.64],
-  ['SI', 'Slovenia', 'Σλοβενία', 46.15, 15],
-  ['SK', 'Slovakia', 'Σλοβακία', 48.67, 19.7],
-  ['SM', 'San Marino', 'Άγιος Μαρίνος', 43.94, 12.46],
-  ['TR', 'Turkey', 'Τουρκία', 38.96, 35.24],
-  ['UA', 'Ukraine', 'Ουκρανία', 48.38, 31.17],
-  ['VA', 'Vatican City', 'Βατικανό', 41.903, 12.453],
-  ['XK', 'Kosovo', 'Κόσοβο', 42.6, 20.9],
-];
+const europeanCodes = new Set((
+  'AD AL AM AT AZ BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GE GR HR HU IE IS IT LI LT LU LV ' +
+  'MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM TR UA VA XK'
+).split(' '));
+
+// Existing country pages can predate ISO codes and map coordinates.
+const countryDefaults = {
+  albania: { code: 'AL', lat: 41.15, lng: 20.17 },
+  greece: { code: 'GR', lat: 39.0742, lng: 21.8243 },
+  italy: { code: 'IT', lat: 42.8, lng: 12.5 },
+  romania: { code: 'RO', lat: 45.94, lng: 24.97 },
+};
 
 async function seedEurope(Location) {
   return Location.sequelize.transaction(async transaction => {
@@ -93,23 +51,19 @@ async function seedEurope(Location) {
       type: 'international', name: 'Europe', slug: 'europe', ...europeFields,
     }, { transaction });
     const countries = await Location.findAll({ where: { type: 'country' }, transaction });
+    const country = countries.find(row => row.code === 'CY' || row.slug === 'cyprus'
+      || row.name === 'Cyprus' || row.name_local === 'Κύπρος');
+    const defaults = { lat: 35.05, lng: 33.25, map_default_zoom: 8, name_local: 'Κύπρος', code: 'CY' };
+    const cyprus = country ? await fillMissing(country, defaults) : await Location.create({
+      type: 'country', slug: 'cyprus', name: 'Cyprus', ...defaults,
+    }, { transaction });
     const roots = new Set(regions.filter(r => rootSlugs.includes(r.slug) && !r.parent_id).map(r => r.id));
-    let cyprus;
-    for (const [code, name, name_local, lat, lng] of europeanCountries) {
-      const slug = name.toLowerCase().replaceAll(' ', '-');
-      const fields = { code, name_local, lat, lng };
-      if (code === 'CY') fields.map_default_zoom = 8;
-      let country = countries.find(row => row.code?.toUpperCase() === code)
-        || countries.find(row => row.slug === slug || row.name === name || row.name_local === name_local);
-      if (!country) {
-        country = await Location.create({
-          type: 'country', slug, name, parent_id: europe.id, ...fields,
-        }, { transaction });
-      } else if (country.parent_id == null || country.parent_id === europe.id || roots.has(country.parent_id)) {
-        await fillMissing(country, fields);
-        if (country.parent_id !== europe.id) await country.update({ parent_id: europe.id }, { transaction });
+    for (const row of new Set([...countries, cyprus])) {
+      if (row.parent_id != null && row.parent_id !== europe.id && !roots.has(row.parent_id)) continue;
+      if (Object.hasOwn(countryDefaults, row.slug)) await fillMissing(row, countryDefaults[row.slug]);
+      if (row.parent_id !== europe.id && (row === cyprus || europeanCodes.has(row.code?.toUpperCase()))) {
+        await row.update({ parent_id: europe.id }, { transaction });
       }
-      if (code === 'CY') cyprus = country;
     }
     const where = { type: 'prefecture', parent_id: cyprus.id };
     const existing = await Location.findAll({ where, transaction });

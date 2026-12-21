@@ -270,7 +270,6 @@ npm run frontend
 | `npm run lint` | ESLint static analysis |
 | `npm run seed` | Seed database with sample data |
 | `npm run seed:locations` | Seed location hierarchy |
-| `npm run seed:europe` | Add Europe, 50 countries and six Cyprus districts, preserving existing names and map settings |
 | `npm run migrate` | Run all pending migrations |
 | `npm run migrate:up` | Apply next pending migration |
 | `npm run migrate:down` | Rollback last migration |
