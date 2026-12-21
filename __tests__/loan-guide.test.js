@@ -49,6 +49,20 @@ test.each(['en', 'ro', 'el'])('loan guide links every event to evidence and sepa
       expect(row.querySelectorAll('a')).toHaveLength(2);
     }
 
+    const filters = container.querySelectorAll('#sales select');
+    await change(filters[2], '2024');
+    expect(container.querySelectorAll('#sales article')).toHaveLength(1);
+    await change(filters[3], 'consumer');
+    expect(container.querySelectorAll('#sales article')).toHaveLength(0);
+    await act(async () => container.querySelector('#sales button').click());
+    expect(container.querySelectorAll('#sales article')).toHaveLength(cards.length);
+    const template = container.querySelector('#letters select');
+    for (const key of ['statement', 'complaint', 'proposal', 'request']) {
+      await change(template, key);
+      const file = container.querySelector('#letters a[download]');
+      expect(file.download).toBe('appofasi-' + key + '.txt');
+      expect(decodeURIComponent(file.href)).toContain(container.querySelector('textarea').value);
+    }
     const court = container.querySelector('#court');
     const search = court.querySelector('input');
     const select = court.querySelector('select');

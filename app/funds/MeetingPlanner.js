@@ -7,7 +7,9 @@ import { ArrowRightIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outli
 import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
 import { borrowerMeeting } from '@/lib/calendar/borrowerMeeting';
-import { priorities } from '@/lib/borrowers.json';
+import borrowers from '@/lib/borrowers.json';
+
+const { priorities } = borrowers;
 
 export default function MeetingPlanner() {
   const { user, loading } = useAuth();
@@ -29,7 +31,7 @@ export default function MeetingPlanner() {
   }
 
   return (
-    <section id="organize" className="grid scroll-mt-24 overflow-hidden rounded-2xl border border-brand-border bg-white md:grid-cols-5">
+    <section id="organize" className="grid scroll-mt-36 overflow-hidden rounded-2xl border border-brand-border bg-white md:grid-cols-5">
       <div className="bg-teal-950 p-5 text-white sm:p-7 md:col-span-2">
         <h2 className="text-2xl font-bold">{t('planMeeting')}</h2>
         <p className="mt-2 text-sm leading-6 text-teal-100">{t('pickGoal')}</p>

@@ -21,10 +21,14 @@ test('map explorer opens automatically for Ithaca with coordinates and no bounda
   await expect(map).toBeVisible();
   await expect(map.locator('.leaflet-map-pane')).toBeAttached();
   await expect(page).toHaveURL(/\/locations\/ithaca$/);
-  expect((await map.boundingBox()).y).toBeLessThan((await page.locator('#location-issues').boundingBox()).y);
+  const issues = page.locator('#location-issues');
+  const explorer = page.locator('#location-map');
+  await expect(issues).toBeVisible();
+  const issuesBox = await issues.boundingBox();
+  expect((await explorer.boundingBox()).y).toBeGreaterThanOrEqual(issuesBox.y + issuesBox.height);
   // Tile servers may be unreachable in offline CI. Keep the test independent of them.
   await map.locator('.leaflet-tile-loaded').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-  await page.locator('#location-map').screenshot({ path: testInfo.outputPath('ithaca-map.png'), scale: 'css', animations: 'disabled' });
+  await explorer.screenshot({ path: testInfo.outputPath('ithaca-map.png'), scale: 'css', animations: 'disabled' });
 });
 
 test('map explorer links cards and pins, filters without moving the map, and resizes on mobile', async ({ page }, testInfo) => {

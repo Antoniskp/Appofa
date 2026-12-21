@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { validPublication } = require('../services/borrowerObservatory');
 const Membership = require('../models/BorrowerMembership');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
@@ -13,8 +14,14 @@ router.use((_req, res, next) => {
 
 async function overview(req, res) {
   const mine = req.user ? await Membership.findAll({
-    where: { userId: req.user.id }, attributes: ['servicer', 'priority', 'band'], raw: true,
+    where: { userId: req.user.id }, attributes: ['servicer', 'priority', 'band', 'publication'],
   }) : [];
+
+  const choices = mine.map(item => {
+    const row = item.get({ plain: true });
+    if (!row.publication) delete row.publication;
+    return row;
+  });
 
   // Pause all shared counts, independently of group size or recent changes.
   // Keep the response shape for older clients, without querying other members.
@@ -23,7 +30,7 @@ async function overview(req, res) {
     members: null,
     votes: priorities.map(() => null),
     reports: bands.map(() => null),
-    membership: mine.find(row => row.servicer === servicer) || null,
+    membership: choices.find(row => row.servicer === servicer) || null,
   }));
   res.json({ summary });
 }
@@ -31,13 +38,14 @@ async function overview(req, res) {
 router.get('/', apiLimiter, optionalAuth, overview);
 router.put('/:servicer', apiLimiter, auth, authVoteLimiter, csrf, async (req, res) => {
   const { servicer } = req.params;
-  const { priority, band } = req.body || {};
+  const { priority, band, publication = null } = req.body || {};
   if (!groups.includes(servicer) || (priority !== null && !priorities.includes(priority)) ||
       (band !== null && (!Number.isInteger(band) || band < 0 || band >= bands.length)) ||
-      Object.keys(req.body || {}).some(key => !['priority', 'band'].includes(key))) {
+      (publication !== null && (band === null || !validPublication(publication))) ||
+      Object.keys(req.body || {}).some(key => !['priority', 'band', 'publication'].includes(key))) {
     return res.status(400).json({ message: 'Invalid membership.' });
   }
-  await Membership.upsert({ userId: req.user.id, servicer, priority, band });
+  await Membership.upsert({ userId: req.user.id, servicer, priority, band, publication });
   return overview(req, res);
 });
 router.delete('/:servicer', apiLimiter, auth, csrf, async (req, res) => {

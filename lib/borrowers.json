@@ -1,4 +1,9 @@
 {
+  "categories": {
+    "loan": ["home", "consumer", "business", "other"],
+    "debt": ["<25.000", "25.000–<100.000", "100.000–<250.000", "≥250.000"],
+    "term": ["0–12", "13–60", "61–120", "121+"]
+  },
   "groups": ["doValue", "Intrum", "Cepal", "QQuant"],
   "priorities": ["negotiation", "representation", "petition"],
   "bands": ["0–<25%", "25–<50%", "50–<75%", "75–100%"]

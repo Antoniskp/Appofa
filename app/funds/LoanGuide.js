@@ -13,7 +13,7 @@ const decisions = [
 ];
 
 const link = 'font-semibold text-teal-900 underline decoration-teal-600/50 underline-offset-4 hover:text-copper';
-const panel = 'scroll-mt-24 rounded-2xl border border-brand-border bg-white p-5 sm:p-7';
+const panel = 'scroll-mt-36 rounded-2xl border border-brand-border bg-white p-5 sm:p-7';
 const heading = 'text-xl font-bold sm:text-2xl';
 
 function Source({ name, label }) {
@@ -26,13 +26,6 @@ export default async function LoanGuide() {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
 
   return <section className="space-y-5" aria-label={t.guide}>
-    <nav className="flex flex-wrap gap-2" aria-label={t.guide}>
-      {['sales', 'trace', 'rights', 'court', 'help'].map(key =>
-        <a key={key} href={'#' + key} className="inline-flex min-h-11 items-center rounded-full border border-teal-800 bg-white px-4 text-sm font-semibold text-teal-950 hover:bg-teal-50">{key === 'court' ? t.library.title : t[key]}</a>)}
-    </nav>
-    <aside className="rounded-xl border-l-4 border-amber-600 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-      {t.urgent} <Source name="track" label={t.track} /> · <a href="#help" className={link}>{t.help}</a>
-    </aside>
     <section id="sales" className={panel}>
       <h2 className={heading}>{t.saleTitle}</h2>
       <p className="my-3 max-w-4xl leading-7">{t.caution}</p>
@@ -75,7 +68,7 @@ export default async function LoanGuide() {
       <div className="mb-4 flex flex-wrap gap-4"><Source name="track" label={t.track} /><Source name="docket" label={t.docket} /></div>
       {dates.slice().reverse().map(({ source, date, titles }) => {
         const id = source + '-' + date;
-        return <article id={id} key={id} className="grid scroll-mt-24 gap-2 border-t border-brand-border py-3 target:bg-teal-50 sm:grid-cols-[10rem_1fr_auto]">
+        return <article id={id} key={id} className="grid scroll-mt-36 gap-2 border-t border-brand-border py-3 target:bg-teal-50 sm:grid-cols-[10rem_1fr_auto]">
           <time dateTime={date} className="font-bold text-teal-900">{format.format(new Date(date))}</time>
           <span>{titles[locale]}</span><Source name={source} label={t.source} />
         </article>;

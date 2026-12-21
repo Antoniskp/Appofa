@@ -80,3 +80,52 @@ test('restores a member’s own choices and clears them after leaving', async ()
     confirm.mockRestore();
   }
 });
+
+test('compares end-of-month payments with and without interest, including the deposit once', () => {
+  const { quote } = require('../app/funds/Compare');
+  const plan = { principal: '12000', deposit: '2000', rate: '5', months: '24' };
+  const result = quote(plan);
+  expect(result.total).toBeCloseTo(12529.13, 2);
+  expect(result.monthly).toBeCloseTo(438.71, 2);
+  expect(quote({ ...plan, rate: '0', months: '10' })).toEqual({ monthly: 1000, interest: 0, total: 12000 });
+  for (const invalid of [{ months: '1.5' }, { months: '0' }, { deposit: '13000' }, { rate: '-1' }]) {
+    expect(quote({ ...plan, ...invalid })).toBeNull();
+  }
+});
+
+test('returns to the selected servicer and requires a separate opt-in for annual summaries', async () => {
+  const summary = groups.map(servicer => ({ servicer }));
+  apiRequest.mockReset().mockResolvedValue({ summary });
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  window.location.hash = '#groups-QQuant';
+  try {
+    await act(async () => root.render(React.createElement(Hub)));
+    expect(container.querySelector('button[aria-pressed=true]').textContent).toBe('QQuant');
+    const select = container.querySelector('form select');
+    await act(async () => {
+      select.value = '2';
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    const checkbox = container.querySelector('form input[type=checkbox]');
+    expect(checkbox.checked).toBe(false);
+    await act(async () => checkbox.click());
+    expect(container.querySelector('form').checkValidity()).toBe(false);
+    await act(async () => {
+      container.querySelectorAll('form select[required]').forEach((field, i) => {
+        field.value = i === 3 ? '2020' : '0';
+        field.dispatchEvent(new window.Event('change', { bubbles: true }));
+      });
+    });
+    await act(async () => container.querySelector('form button').click());
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/borrowers/QQuant', {
+      method: 'PUT', body: JSON.stringify({ priority: null, band: 2,
+        publication: { consent: true, loan: 0, debt: 0, term: 0, year: 2020 } }),
+    });
+  } finally {
+    window.location.hash = '';
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});

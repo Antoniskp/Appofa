@@ -3,6 +3,7 @@ const request = require('supertest');
 const { DataTypes } = require('sequelize');
 const db = require('../src/config/database');
 const Membership = require('../src/models/BorrowerMembership');
+const publishMigration = require('../src/migrations/20261221000000-borrower-observatory');
 const migration = require('../src/migrations/20261220000000-create-borrower-memberships');
 const { storeCsrfToken } = require('../src/utils/csrf');
 
@@ -21,9 +22,11 @@ beforeAll(async () => {
   await query.createTable('Users', { id: { type: DataTypes.INTEGER, primaryKey: true } });
   await query.bulkInsert('Users', [1,2,3,4,5,6].map(id => ({ id })));
   await migration.up(query, DataTypes);
+  await publishMigration.up(query, DataTypes);
   storeCsrfToken('test', 1);
 });
 afterAll(async () => {
+  await publishMigration.down(query);
   await migration.down(query);
   await db.close();
 });
@@ -76,4 +79,36 @@ test('withholds all shared counts for guests and members, including after saves 
   expect(await Membership.count()).toBe(5);
   const after = await request(app).get('/groups').expect(200);
   expect(after.body.summary).toEqual(guest.body.summary);
+});
+
+const { annualSummary } = require('../src/services/borrowerObservatory');
+const publication = { consent: true, year: 2020, debt: 0, loan: 1, term: 2 };
+
+test('only accepts explicit aggregate consent with complete ranges and supports withdrawal', async () => {
+  const put = data => request(app).put('/groups/Cepal').set(headers).send({ ...report, ...data });
+  for (const invalid of [{ consent: false }, { year: 9999 }, { loan: 8 }, { amount: 12500 }]) {
+    await put({ publication: { ...publication, ...invalid } }).expect(400);
+  }
+  await put({ publication, band: null }).expect(400);
+  const own = await put({ publication }).expect(200);
+  expect(own.body.summary[2].membership.publication).toEqual(publication);
+  const other = await request(app).get('/groups').set('member', '2').expect(200);
+  expect(other.body.summary[2].membership).toBeNull();
+  expectPaused(other.body.summary);
+  const withdrawn = await put({}).expect(200);
+  expect(withdrawn.body.summary[2].membership).not.toHaveProperty('publication');
+  expect((await Membership.findOne({ where: { userId: 1, servicer: 'Cepal' } })).publication).toBeNull();
+});
+
+test('annual distributions exclude private reports and suppress sparse breakdowns', () => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({
+    servicer: 'Cepal', band: i % 4, publication: { ...publication, loan: i === 0 ? 0 : 1 },
+  }));
+  expect(annualSummary([...rows.slice(1), { ...rows[0], publication: null }], 2020)).toEqual([]);
+  expect(annualSummary(rows, 2021)).toEqual([]);
+  expect(annualSummary(rows, 2020)).toEqual([{
+    year: 2020, servicer: 'Cepal', sample: 20, distributions: { band: [5, 5, 5, 5] },
+  }]);
+  rows[0].band = 1;
+  expect(annualSummary(rows, 2020)).toEqual([]);
 });

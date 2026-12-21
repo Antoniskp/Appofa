@@ -1,12 +1,17 @@
 'use client';
 
+import Observatory, { PublicationFields } from './Observatory';
+import Compare from './Compare';
+import { buildAuthPath } from '@/lib/auth-redirect';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslations, useFormatter } from 'next-intl';
-import { CalendarDaysIcon, ShieldCheckIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '@/lib/auth-context';
 import { apiRequest } from '@/lib/api/client';
-import { bands, priorities } from '@/lib/borrowers.json';
+import borrowers from '@/lib/borrowers.json';
+
+const { bands, priorities } = borrowers;
 
 const panel = 'rounded-2xl border border-brand-border bg-white p-5 sm:p-7';
 const input = 'mt-2 block w-full rounded-xl border border-stone-300 bg-white p-3 text-base';
@@ -35,6 +40,7 @@ function Calculator() {
       <output className="mt-3 block font-bold text-teal-900">
         {claim && offer && (valid ? format.number(1 - offer / claim, { style: 'percent', maximumFractionDigits: 2 }) : t('invalid'))}
       </output>
+      {claim && offer && valid && <p>{t('amount')} · {format.number(claim - offer, { style: 'currency', currency: 'EUR' })}</p>}
     </section>
   );
 }
@@ -42,9 +48,10 @@ function Calculator() {
 function Group({ group, signedIn, busy, onSave }) {
   const t = useTranslations('borrowerHub');
   const [priority, setPriority] = useState(group.membership?.priority ?? null);
+  const [publication, setPublication] = useState(group.membership?.publication ?? null);
   const [band, setBand] = useState(group.membership?.band ?? null);
   return (
-    <form onSubmit={event => { event.preventDefault(); onSave({ priority, band }); }}>
+    <form onSubmit={event => { event.preventDefault(); onSave(publication ? { priority, band, publication } : { priority, band }); }}>
       <fieldset disabled={busy || !signedIn} className={`grid min-w-0 gap-5 ${signedIn ? 'lg:grid-cols-2' : ''}`}>
         <section className={panel}>
           <h2 className="text-xl font-bold">{t('actions')}</h2>
@@ -66,11 +73,15 @@ function Group({ group, signedIn, busy, onSave }) {
           <section className={panel}>
             <h2 className="text-xl font-bold">{t('results')}</h2>
             <label className="mt-4 block text-sm font-medium">{t('report')}
-              <select className={input} value={band ?? ''} onChange={event => setBand(event.target.value === '' ? null : Number(event.target.value))}>
+              <select className={input} value={band ?? ''} onChange={event => {
+                setBand(event.target.value === '' ? null : Number(event.target.value));
+                setPublication(null);
+              }}>
                 <option value="">{t('none')}</option>
                 {bands.map((label, index) => <option key={label} value={index}>{label}</option>)}
               </select>
             </label>
+            {band !== null && <PublicationFields value={publication} onChange={setPublication} />}
           </section>
         )}
       </fieldset>
@@ -79,7 +90,7 @@ function Group({ group, signedIn, busy, onSave }) {
           <button className={primary} disabled={busy}>{t(group.membership ? 'save' : 'join')} · {group.servicer}</button>
           {group.membership && <button className="min-h-11 text-sm text-red-800 underline" type="button" disabled={busy}
             onClick={() => { if (window.confirm(t('confirm'))) onSave(null); }}>{t('leave')}</button>}
-        </> : <Link className={primary} href="/login?next=/funds">{t('login')}</Link>}
+        </> : <Link className={primary} href={buildAuthPath('/login', '/funds#groups-' + group.servicer)}>{t('login')}</Link>}
       </div>
     </form>
   );
@@ -99,7 +110,9 @@ function Groups({ signedIn }) {
     apiRequest('/api/borrowers', { cache: 'no-store' }).then(data => {
       if (!active) return;
       setSummary(data.summary);
-      setSelected(Math.max(0, data.summary.findIndex(row => row.membership)));
+      const requested = data.summary.findIndex(row => window.location.hash === '#groups-' + row.servicer);
+      setSelected(requested >= 0 ? requested : Math.max(0, data.summary.findIndex(row => row.membership)));
+      if (requested >= 0) document.getElementById('groups')?.scrollIntoView?.();
       setStatus('');
     }).catch(() => { if (active) setStatus('error'); });
     return () => { active = false; };
@@ -148,33 +161,21 @@ function Groups({ signedIn }) {
   );
 }
 
-export default function BorrowerHub({ guide, calendarTitle, planner, plannerTitle, children }) {
+export default function BorrowerHub({ intro, guide, planner, children }) {
   const { user, loading } = useAuth();
   const t = useTranslations('borrowerHub');
   return (
-    <div className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6">
-      <header className="flex items-center justify-between gap-6 rounded-3xl bg-[#163d38] p-6 text-white sm:p-10">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('title')}</h1>
-          <p className="mt-4 max-w-2xl leading-7 text-teal-50">{t('intro')}</p>
-          {planner && <a href="#organize" className="mr-3 mt-5 inline-flex min-h-11 items-center rounded-xl bg-teal-200 px-4 py-2 font-semibold text-teal-950 hover:bg-teal-100">{plannerTitle}</a>}
-          {calendarTitle && <a href="#calendar" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 font-semibold text-teal-950 hover:bg-teal-50">
-            <CalendarDaysIcon className="size-5 shrink-0" />{calendarTitle}
-          </a>}
-          <div className="mt-3 flex flex-wrap gap-x-5 text-sm font-semibold text-teal-50">
-            <a href="#groups" className="py-2 underline underline-offset-4">{t('groups')}</a>
-            <a href="#calculator" className="py-2 underline underline-offset-4">{t('calc')}</a>
-          </div>
-        </div>
-        <ShieldCheckIcon className="hidden size-28 shrink-0 text-teal-200 sm:block" />
-      </header>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      {intro}
+      <div id="groups" className="scroll-mt-36">
+        {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
+      </div>
+      <div id="calculator" className="scroll-mt-36"><Calculator key={user?.id ?? 'guest'} /></div>
+      <Compare key={'compare-' + (user?.id ?? 'guest')} />
+      <Observatory />
       {guide}
       {planner}
       {children}
-      <div id="groups" className="scroll-mt-24">
-        {loading ? <p>{t('loading')}</p> : <Groups key={user?.id ?? 'guest'} signedIn={Boolean(user)} />}
-      </div>
-      <div id="calculator" className="scroll-mt-24"><Calculator key={user?.id ?? 'guest'} /></div>
     </div>
   );
 }
