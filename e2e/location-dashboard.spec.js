@@ -82,8 +82,8 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     return url.hash === '#location-content' ? 'tab-' + url.searchParams.get('tab') : url.hash.slice(1);
   }));
   expect(targets).toEqual([
-    'municipal-overview', 'location-issues', 'location-questions',
-    'tab-polls', 'tab-news', 'tab-events', 'location-roles', 'location-organizations', 'location-map',
+    'municipal-overview', 'location-issues', 'tab-polls', 'tab-news', 'tab-events',
+    'location-contacts', 'location-organizations', 'location-map',
   ]);
   const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
   expect(targets).toEqual(pageOrder);
@@ -92,14 +92,22 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await link('Polls').click();
   await expect(page.locator('#tab-polls')).toHaveAttribute('aria-selected', 'true');
   await expect(link('Polls')).toHaveAttribute('aria-current', 'location');
-  await link('People').click();
-  await expect(link('People')).toHaveAttribute('aria-current', 'location');
+  await link('Municipality').click();
+  await expect(page).toHaveURL(/#location-contacts$/);
+  await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+  const municipality = page.getByRole('region', { name: 'Municipality and services' });
+  await expect(municipality.locator('#location-questions')).toBeVisible();
+  await expect(municipality.locator('#location-roles')).toBeVisible();
   await link('Organizations 1').click();
   await expect(page).toHaveURL(/#location-organizations$/);
   await expect(link('Organizations 1')).toHaveAttribute('aria-current', 'location');
   await expect.poll(() => nav.evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(0);
-  await link('Council').click();
-  await expect(link('Council')).toHaveAttribute('aria-current', 'location');
+  for (const id of ['location-questions', 'location-roles']) {
+    await page.goto(new URL('#' + id, page.url()).href);
+    await page.reload();
+    await expect(page.locator('#' + id)).toBeInViewport();
+    await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+  }
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
   await expect(page).toHaveURL(/map=issues&tab=polls#location-map$/);

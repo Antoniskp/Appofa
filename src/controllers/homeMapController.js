@@ -67,7 +67,9 @@ exports.list = async (req, res) => {
     const rootId = locationId ? Number(locationId) : country.id;
     if (!countryIds.has(rootId)) return res.status(404).json({ success: false, message: 'Location not found.' });
     const ids = descendants(rootId);
-    const root = await Location.findByPk(rootId, { attributes: [...fields, 'boundary_geojson', 'bounding_box'], raw: true });
+    const mapFields = [...fields, 'bounding_box'];
+    const boundaryFields = [...mapFields, 'boundary_geojson'];
+    const root = await Location.findByPk(rootId, { attributes: rootId === country.id ? mapFields : boundaryFields, raw: true });
     // SQLite raw JSON columns are strings; consumers need a bounds object.
     if (typeof root.bounding_box === 'string') {
       try { root.bounding_box = JSON.parse(root.bounding_box); } catch { root.bounding_box = null; }
@@ -85,7 +87,8 @@ exports.list = async (req, res) => {
     const [issueCounts, pollCounts, sections, areaRows, articles, livePins, eventRows] = await Promise.all([
       groupCount(Suggestion, issueWhere), groupCount(Poll, pollWhere),
       LocationSection.findAll({ where: { locationId: { [Op.in]: ids }, type: 'webcams', isPublished: true }, attributes: ['id', 'locationId', 'content'], order: [['id', 'ASC']] }),
-      Location.findAll({ where: { parent_id: rootId, type: { [Op.ne]: 'electoral_district' } }, attributes: [...fields, 'boundary_geojson', 'bounding_box'], raw: true }),
+      Location.findAll({ where: { parent_id: rootId, type: { [Op.ne]: 'electoral_district' } },
+        attributes: detail === 'true' ? mapFields : boundaryFields, raw: true }),
       Article.findAll({
         where: { status: 'published', [Op.or]: [
           { type: 'news', newsApprovedAt: since ? { [Op.gte]: since } : { [Op.ne]: null } },

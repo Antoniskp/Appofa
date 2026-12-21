@@ -5,6 +5,8 @@ const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
 const BaseMap = require('../components/map/BaseMap').default;
+const HomeMapCanvas = require('../components/locations/HomeMapCanvas').default;
+const L = require('leaflet');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,6 +25,36 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   jest.restoreAllMocks();
+});
+
+test('activity map preserves paths on hover and only outlines a selected area in pin mode', async () => {
+  const svg = L.Browser.svg;
+  L.Browser.svg = true;
+  const tiles = jest.spyOn(L, 'tileLayer');
+  const boundary = { type: 'Polygon', coordinates: [[[23, 38], [24, 38], [24, 39], [23, 38]]] };
+  const area = { id: 2, name: 'Attica', type: 'prefecture', boundary_geojson: boundary };
+  const props = { areas: [area], location: { type: 'country', boundary_geojson: boundary }, layer: 'issues', items: [] };
+  const draw = async changes => act(async () => root.render(React.createElement(HomeMapCanvas, { ...props, ...changes })));
+  const paths = () => container.querySelectorAll('.leaflet-overlay-pane path');
+  try {
+    await draw({});
+    expect(tiles).toHaveBeenCalledTimes(1);
+    expect(paths()).toHaveLength(1);
+    const path = paths()[0];
+    await draw({ hoveredId: 'area-2' });
+    expect(paths()[0]).toBe(path);
+    expect(path.getAttribute('stroke-width')).toBe('2.5');
+    await draw({});
+    expect(path.getAttribute('stroke-width')).toBe('1');
+    await draw({ detail: true });
+    expect(paths()).toHaveLength(0);
+    await draw({ detail: true, location: area, tileMode: 'satellite' });
+    expect(tiles).toHaveBeenCalledTimes(2);
+    expect(paths()).toHaveLength(1);
+    expect(paths()[0].getAttribute('fill')).toBe('none');
+  } finally {
+    L.Browser.svg = svg;
+  }
 });
 
 test('keeps Leaflet container classes and the basemap when expanding and closing repeatedly', async () => {

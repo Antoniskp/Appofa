@@ -35,10 +35,14 @@ test('national summaries roll up descendants and exclude nonpublic and inactive 
   expect(response.status).toBe(200);
   expect(response.body.totals).toEqual({ issues: 1, polls: 1, cameras: 2, news: 0, videos: 0, live: 0, events: 0 });
   expect(response.body.areas[0]).toMatchObject({ id: region.id, lat: 38, lng: 23.7, totals: response.body.totals });
+  expect(response.body.location).not.toHaveProperty('boundary_geojson');
+  expect(response.body.areas[0]).toHaveProperty('boundary_geojson');
   expect(response.body.items).toEqual([]);
 });
 test('detail feeds expose only public map fields and apply viewport bounds', async () => {
   const response = await request(app).get('/map').query({ locationId: region.id, detail: true, ...bounds });
+  expect(response.body.location).toHaveProperty('boundary_geojson');
+  expect(response.body.areas[0]).not.toHaveProperty('boundary_geojson');
   expect(response.body.items).toHaveLength(1);
   expect(response.body.items[0]).toMatchObject({ title: 'Public open issue', kind: 'issues', lat: 38, lng: 23.7 });
   expect(response.body.items[0]).not.toHaveProperty('authorId');

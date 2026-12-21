@@ -318,6 +318,7 @@ export default function BaseMap({
   clusterRadius = 44,
   overlays = [],
   polygonLayers = [],
+  highlightedLayerId,
   className = 'h-64 w-full rounded-lg overflow-hidden',
   scrollWheelZoom = false,
   zoomAnimation = true,
@@ -339,7 +340,7 @@ export default function BaseMap({
   onResetView,
 }) {
   const t = useTranslations('homeMap');
-  const initialMapOptionsRef = useRef({ scrollWheelZoom, zoomAnimation, zoomSnap, interactive, tileMode });
+  const initialMapOptionsRef = useRef({ scrollWheelZoom, zoomAnimation, zoomSnap, interactive });
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   // Layer groups for dynamic updates
@@ -354,7 +355,7 @@ export default function BaseMap({
   onMarkerClickRef.current = onMarkerClick;
   const onMarkersReadyRef = useRef(onMarkersReady);
   onMarkersReadyRef.current = onMarkersReady;
-  const tileLayerRef = useRef(null);
+  const polygonById = useRef(new Map());
   const onViewportChangeRef = useRef(onViewportChange);
   onViewportChangeRef.current = onViewportChange;
   const [isExpanded, setIsExpanded] = useState(false);
@@ -398,12 +399,6 @@ export default function BaseMap({
     const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.invalidateSize?.()) : null;
     resizeObserver?.observe(mapContainerRef.current);
 
-    // Tile layer — shared OpenStreetMap defaults, or the selected satellite layer.
-    // Attribution is required by both OSM (ODbL) and CARTO's terms of service.
-    // We remove the default "Leaflet" prefix to keep it minimal while staying compliant.
-    const initialTile = getTileModeConfig(initialOptions.tileMode);
-    tileLayerRef.current = L.tileLayer(initialTile.url, initialTile).addTo(map);
-
     // Remove the default "Leaflet" prefix — attribution links remain (legally required).
     map.attributionControl?.setPrefix(false);
 
@@ -426,7 +421,6 @@ export default function BaseMap({
       markersLayerRef.current = null;
       overlaysLayerRef.current = null;
       polyLayersGroupRef.current = null;
-      tileLayerRef.current = null;
     };
   }, [viewRef]);  // Stable ref: map is initialised once; scrollWheelZoom/interactive aren't reactive
 
@@ -439,12 +433,13 @@ export default function BaseMap({
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !tileLayerRef.current) return;
+    if (!map) return;
     const nextTile = getTileModeConfig(tileMode);
-    map.removeLayer?.(tileLayerRef.current);
-    tileLayerRef.current = L.tileLayer(nextTile.url, nextTile).addTo(map);
-    map.attributionControl?.setPrefix(false);
-  }, [tileMode]);
+    const tiles = L.tileLayer(nextTile.url, nextTile).addTo(map);
+    return () => {
+      if (mapInstanceRef.current === map) map.removeLayer?.(tiles);
+    };
+  }, [tileMode, viewRef]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -647,6 +642,7 @@ export default function BaseMap({
     const group = polyLayersGroupRef.current;
     if (!map || !group) return;
     group.clearLayers();
+    polygonById.current.clear();
 
     polygonLayers.forEach((layerDef) => {
       if (!layerDef || !layerDef.geojson) return;
@@ -736,6 +732,7 @@ export default function BaseMap({
       });
 
       geoLayer.addTo(group);
+      if (layerDef.id) polygonById.current.set(layerDef.id, { geoLayer, hoverStyle });
 
       // Expose imperative controls after layer is built so callers can apply
       // external highlight (e.g. pill hover → polygon highlight) without
@@ -759,6 +756,14 @@ export default function BaseMap({
       }
     });
   }, [polygonLayers]);
+
+  // List hover should restyle just one area, preserving all Leaflet paths.
+  useEffect(() => {
+    const entry = polygonById.current.get(highlightedLayerId);
+    if (!entry) return;
+    entry.geoLayer.setStyle(entry.hoverStyle);
+    return () => entry.geoLayer.resetStyle();
+  }, [highlightedLayerId, polygonLayers]);
 
   const wrapperClassName = isExpanded
     ? 'fixed inset-3 z-[2000] rounded-xl bg-white p-2 shadow-2xl'

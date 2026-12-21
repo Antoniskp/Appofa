@@ -38,12 +38,12 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
     };
   }), [detail, items, areas, selectedId, hoveredId, layer, loading, t, counts, layerName]);
   const polygons = useMemo(() => {
-    const layers = onPick ? [] : areas.flatMap(area => {
+    // Pin views have no area-count legend. Keep only the selected local outline.
+    const layers = detail || onPick ? [] : areas.flatMap(area => {
       const geojson = normalizeMapBoundary(area.boundary_geojson);
       if (!geojson) return [];
-      const hovered = hoveredId === `area-${area.id}`;
       return [{ id: `home-area-${area.id}`, geojson,
-        style: { color: hovered ? '#80462f' : '#b5a598', weight: hovered ? 2.5 : 1,
+        style: { color: '#b5a598', weight: 1,
           fillColor: loading || !area.totals ? '#cbd5e1' : colorForCount(counts(area)), fillOpacity: 0.55 },
         hoverStyle: { color: '#80462f', weight: 2.5, fillOpacity: 0.65 },
         getTooltip: () => escape(area.name_local || area.name), fitBoundsOnClick: false,
@@ -51,14 +51,16 @@ export default function HomeMapCanvas({ areas, items, location, layer, detail, l
         onFeatureHover: feature => onHover(feature ? `area-${area.id}` : null),
       }];
     });
+    if (layers.length || location?.type === 'country') return layers;
     const boundary = normalizeMapBoundary(location?.boundary_geojson);
     if (boundary) layers.push({ id: 'home-selected-boundary', geojson: boundary,
-      interactive: false, style: { color: '#80462f', weight: 2.5, fillOpacity: 0.02 } });
+      interactive: false, style: { color: '#80462f', weight: 2, fill: false } });
     return layers;
-  }, [areas, location, counts, loading, hoveredId, onMarkerClick, onHover, onPick]);
+  }, [areas, location, counts, loading, detail, onMarkerClick, onHover, onPick]);
   const draft = point ? [{ ...point, variant: 'selected', issueType: 'other', iconColor: '#80462f' }] : [];
   return <BaseMap center={[38.5, 23.8]} zoom={6} bounds={COUNTRY_BOUNDS} markers={onPick ? draft : markers} onMapClick={onPick}
-    polygonLayers={polygons} viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} clusterMarkers={detail} clusterRadius={28} className={onPick ? 'isolate h-full w-full map-picking' : 'isolate h-full w-full'}
+    polygonLayers={polygons} highlightedLayerId={hoveredId?.startsWith('area-') ? `home-${hoveredId}` : null}
+    viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} clusterMarkers={detail} clusterRadius={28} className={onPick ? 'isolate h-full w-full map-picking' : 'isolate h-full w-full'}
     onMarkerClick={onMarkerClick} onMarkerHover={onHover} onViewportChange={onViewportChange}
     focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={onResetView} tileMode={tileMode}
     ariaLabel={label} showResetControl showFullscreenControl={!onPick} controlLabels={controlLabels} />;
