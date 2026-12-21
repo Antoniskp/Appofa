@@ -11,7 +11,7 @@ import { formatDate } from '@/lib/utils/formatDate';
 const EMPTY_FILTERS = { area: '', category: '', olderThan: '', page: 1 };
 const controlClass = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800';
 
-export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onMapToggle }) {
+export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onMapToggle, onCount }) {
   const t = useTranslations('municipality');
   const mapText = useTranslations('mapExplorer');
   const progressText = useTranslations('democracy');
@@ -22,7 +22,11 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
     const result = await suggestionAPI.getMunicipalActivity(locationId, { ...filters, view });
     if (!result?.success) throw new Error(result?.message || 'Activity unavailable');
     return result;
-  }, [locationId, view, filters, refreshKey]);
+  }, [locationId, view, filters, refreshKey], {
+    onSuccess: result => {
+      if (!view && !filters.area && !filters.category && !filters.olderThan) onCount?.(result.pagination?.total);
+    },
+  });
   const queue = view === 'needs-response';
   const setFilter = (key, value) => setFilters({ ...filters, page: 1, [key]: value });
   const updateView = value => {

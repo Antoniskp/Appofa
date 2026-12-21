@@ -42,7 +42,8 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(activity.getByRole('button', { name: 'Needs a response' })).toHaveCount(0);
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer).toBeVisible();
-  await expect(page.getByRole('link', { name: 'View on map', exact: true })).toHaveAttribute('href', '#location-map');
+  const nav = page.getByRole('navigation', { name: 'Municipality page navigation' });
+  await expect(nav.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute('href', '#location-map');
   await page.getByRole('link', { name: 'Contact the municipality' }).click();
   await expect(page).toHaveURL(/#location-contacts$/);
   await expect(page.getByRole('region', { name: 'Municipality and services' }).getByRole('link', { name: '+302100000000' })).toHaveAttribute('href', 'tel:+302100000000');
@@ -65,6 +66,36 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
   await dashboard.getByRole('link', { name: 'Full calendar' }).click();
   await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('location dashboard navigation follows sections, opens tabs and restores shared links', async ({ page }) => {
+  await page.goto('/locations/test-municipality?map=list');
+  const nav = page.getByRole('navigation', { name: 'Municipality page navigation' });
+  const link = name => nav.getByRole('link', { name });
+  await link('Organizations 1').click();
+  await expect(page).toHaveURL(/#location-organizations$/);
+  await expect(link('Organizations 1')).toHaveAttribute('aria-current', 'location');
+  await expect.poll(() => nav.evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(0);
+  await link('Council').click();
+  await expect(link('Council')).toHaveAttribute('aria-current', 'location');
+  await link('Map').click();
+  await expect(page.locator('#location-map')).toBeVisible();
+  await expect(page).toHaveURL(/map=issues#location-map$/);
+  await link('Events').click();
+  await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
+  await expect(link('Events')).toHaveAttribute('aria-current', 'location');
+  await link('News').click();
+  await expect(page).toHaveURL(/tab=news#location-content$/);
+  await page.reload();
+  await expect(page.locator('#tab-news')).toHaveAttribute('aria-selected', 'true');
+  await expect(link('News')).toHaveAttribute('aria-current', 'location');
+  const more = nav.getByRole('button', { name: 'More' });
+  await more.click();
+  await expect(link('Discussion')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(link('Discussion')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('agenda distinguishes failures from an empty calendar and supports retry', async ({ page }) => {

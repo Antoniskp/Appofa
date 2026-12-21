@@ -5005,6 +5005,16 @@
     "optional": "προαιρετικό"
   },
   "municipality": {
+    "shortcuts": {
+      "overview": "Επισκόπηση",
+      "issues": "Ζητήματα",
+      "council": "Συμβούλιο",
+      "people": "Πρόσωπα",
+      "organizations": "Φορείς",
+      "map": "Χάρτης",
+      "more": "Περισσότερα",
+      "local": "Τοπικές πληροφορίες"
+    },
     "mayor": "Δήμαρχος",
     "deputy_mayor": "Αντιδήμαρχος",
     "council_president": "Πρόεδρος δημοτικού συμβουλίου",

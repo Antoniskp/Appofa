@@ -16,6 +16,7 @@ import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import MunicipalOverview from '@/components/locations/MunicipalOverview';
+import MunicipalNav from '@/components/locations/MunicipalNav';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
 import LocationTabs from '@/components/locations/LocationTabs';
@@ -85,19 +86,19 @@ export function shouldShowMainLocationMap({ location, children = [], secondaryLo
   return hasOwnGeometry || hasChildGeometry;
 }
 
-function LocationPageNav({ items, label, compact = false }) {
+function LocationPageNav({ items }) {
   if (!items.length) return null;
 
   return (
     <nav
-      aria-label={label || 'Πλοήγηση σελίδας τοποθεσίας'}
-      className={compact ? 'mb-4 border-b border-slate-200' : 'sticky top-16 z-[500] mb-6 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur'}
+      aria-label="Πλοήγηση σελίδας τοποθεσίας"
+      className="sticky top-16 z-[500] mb-6 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur"
     >
       <div className="flex items-center gap-3 overflow-x-auto">
-        {!compact && <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
           Σελίδα
-        </span>}
-        <div className={`flex items-center gap-x-3 ${compact ? 'flex-wrap' : 'min-w-max'}`}>
+        </span>
+        <div className="flex items-center gap-x-3 min-w-max">
           {items.map((item) => (
             <a
               key={item.href}
@@ -150,6 +151,8 @@ export default function LocationDetailPage() {
   const [isSubmittingMapIssue, setIsSubmittingMapIssue] = useState(false);
   const [isReportingMapIssue, setIsReportingMapIssue] = useState(false);
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
+  const [organizationCount, setOrganizationCount] = useState(null);
+  const [activityCount, setActivityCount] = useState(null);
 
   const locationRequest = useRef(0);
   const mapNavigationTarget = useRef(null);
@@ -204,6 +207,8 @@ export default function LocationDetailPage() {
       onSuccess: async (loc) => {
         const requestId = ++locationRequest.current;
         // Reset secondary state to prevent stale data from previous location
+        setOrganizationCount(null);
+        setActivityCount(null);
         setEntities({ articles: [], users: [], polls: [], usersCount: 0, unclaimed: [], unclaimedCount: 0 });
         setSuggestions([]);
         setCandidates([]);
@@ -593,7 +598,7 @@ export default function LocationDetailPage() {
       window.history.replaceState(null, '', url);
       return;
     }
-    if (section.startsWith('location-')) {
+    if (section.startsWith('location-') || section === 'municipal-overview') {
       const target = document.getElementById(section);
       target?.scrollIntoView?.();
       if (mapNavigationTarget.current === section) {
@@ -601,7 +606,7 @@ export default function LocationDetailPage() {
         mapNavigationTarget.current = null;
       }
     }
-  }, [loading, secondaryLoading, location, municipalMapOpen]);
+  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount]);
 
   if (loading) {
     return (
@@ -716,14 +721,7 @@ export default function LocationDetailPage() {
   const localSections = isMunicipality
     ? mergedBodySections.filter(section => !['official_links', 'contacts', 'announcements'].includes(section.type))
     : mergedBodySections;
-  const pageNavItems = isMunicipality ? [
-    { href: '#municipal-overview', label: tMunicipality('overview') },
-    { href: '#location-roles', label: tMunicipality('representatives') },
-    ...(showMainLocationMap && municipalMapOpen ? [{ href: '#location-map', label: tMunicipality('showMap') }] : []),
-    { href: '#location-issues', label: tMunicipality('activity') },
-    { href: '#location-content', label: tMunicipality('participation') },
-    { href: '#location-wall', label: tMunicipality('discussion') },
-  ] : [
+  const pageNavItems = [
     ...(showMainLocationMap ? [{ href: '#location-map', label: 'Χάρτης' }] : []),
     { href: '#location-content', label: 'Δραστηριότητα' },
     { href: '#location-roles', label: 'Εκπρόσωποι' },
@@ -807,11 +805,16 @@ export default function LocationDetailPage() {
           <>
             {!isMunicipality && hierarchyNavigation}
 
-            <LocationPageNav items={pageNavItems} compact={isMunicipality} label={isMunicipality ? tMunicipality('navigation') : undefined} />
+            {isMunicipality ? (
+              <MunicipalNav key={`navigation-${location.id}`} activeTab={resolvedActiveTab}
+                labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
+                counts={{ organizations: organizationCount, activity: activityCount }}
+                hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
+            ) : <LocationPageNav items={pageNavItems} />}
 
             <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
               <div>
-                <h2 id="location-questions" className="text-lg font-semibold text-slate-950">
+                <h2 id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
                   {tQuestions(location.type === 'country' ? 'area.parliament' : isMunicipality ? 'area.municipality' : location.type === 'prefecture' ? 'area.region' : 'list.title')}
                 </h2>
                 <p className="mt-1 max-w-xl text-sm text-slate-700">{tQuestions('area.explain')}</p>
@@ -835,6 +838,7 @@ export default function LocationDetailPage() {
 
             {isMunicipality && (
               <MunicipalOverview key={`overview-${location.id}`} location={location} refreshKey={mapRefreshKey}
+                onOrganizationCount={setOrganizationCount}
                 candidates={candidates} loadingCandidates={secondaryLoading}>
                 {roleSection}
               </MunicipalOverview>
@@ -967,6 +971,7 @@ export default function LocationDetailPage() {
 
             {isMunicipality && (
               <MunicipalActivity
+                onCount={setActivityCount}
                 key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
                 locationId={location.id}
                 refreshKey={mapRefreshKey}

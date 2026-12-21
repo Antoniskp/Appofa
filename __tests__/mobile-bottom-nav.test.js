@@ -125,14 +125,14 @@ describe('MobileBottomNav', () => {
     expect(sheet.getAttribute('aria-modal')).toBe('true');
   });
 
-  test.each([false, true])('shows three quick actions and resets More on reopen (member: %s)', async member => {
+  test.each([false, true])('shows media shortcuts before quick actions and resets More on reopen (member: %s)', async member => {
     mockAuthUser = member ? { username: 'demo' } : null;
     mockPathname = '/contribute/ai';
     await render();
     const btn = container.querySelector('button[aria-haspopup="dialog"]');
     await act(async () => btn.click());
     const links = () => Array.from(container.querySelectorAll('[role="dialog"] a'), a => a.getAttribute('href'));
-    const primary = ['/polls', member ? '/suggestions/new' : '/suggestions', '/suggestions/new/report'];
+    const primary = ['/cameras', '/videos/new', '/polls', member ? '/suggestions/new' : '/suggestions', '/suggestions/new/report'];
     expect(links()).toEqual(primary);
     const more = container.querySelector('button[aria-controls="participate-more"]');
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -145,6 +145,15 @@ describe('MobileBottomNav', () => {
     await act(async () => container.querySelector('[role="dialog"] button[aria-label]').click());
     await act(async () => btn.click());
     expect(links()).toEqual(primary);
+  });
+
+  test.each(['/cameras', '/videos/new', '/videos/42'])('highlights one tab for %s', async pathname => {
+    mockPathname = pathname;
+    await render();
+    const news = container.querySelector('a[href="/news"]');
+    const participate = container.querySelector('button[aria-haspopup="dialog"]');
+    expect(news.hasAttribute('aria-current')).toBe(pathname === '/videos/42');
+    expect(participate.querySelector('.bg-blue-700') !== null).toBe(pathname !== '/videos/42');
   });
 
   test('action sheet does NOT show suggestions/new for guests', async () => {

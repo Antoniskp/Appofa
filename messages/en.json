@@ -5005,6 +5005,16 @@
     "optional": "optional"
   },
   "municipality": {
+    "shortcuts": {
+      "overview": "Overview",
+      "issues": "Issues",
+      "council": "Council",
+      "people": "People",
+      "organizations": "Organizations",
+      "map": "Map",
+      "more": "More",
+      "local": "Local information"
+    },
     "mayor": "Mayor",
     "deputy_mayor": "Deputy mayor",
     "council_president": "Council president",

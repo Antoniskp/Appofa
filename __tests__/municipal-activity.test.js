@@ -67,7 +67,18 @@ test('overview ranks public issues by positive votes and scopes solutions, proje
   expect(data.solutions.map(solution => solution.excerpt)).toEqual(['Repair Already answered', 'Repair Waiting for reply']);
   expect(data.projects).toEqual([expect.objectContaining({ id: project.id, stage: 'completed' })]);
   expect(data.organizations).toEqual([{ name: 'club', slug: 'club' }]);
+  expect(data.organizationCount).toBe(1);
   expect(JSON.stringify(data)).not.toMatch(/authorId|history|userId/);
+});
+
+test('organization total includes public entries beyond the six preview links', async () => {
+  await Organization.bulkCreate(Array.from({ length: 7 }, (_, index) => ({
+    name: 'Group ' + index, slug: 'group-' + index, locationId: town.id,
+    isPublic: true, type: 'organization', createdByUserId: users.resident.id,
+  })));
+  const { body: { data } } = await request(app).get(pathFor('overview')).expect(200);
+  expect(data.organizations).toHaveLength(6);
+  expect(data.organizationCount).toBeGreaterThanOrEqual(7);
 });
 
 test('public activity includes the location tree, protects the author, and shows response links only where a response exists', async () => {
@@ -81,6 +92,7 @@ test('public activity includes the location tree, protects the author, and shows
   expect(result.body.data.map(item => item.id)).not.toContain(outside.id);
   expect(result.body.data.find(item => item.id === waiting.id)).not.toHaveProperty('authorId');
   const proposals = await request(app).get(pathFor('proposals')).expect(200);
+  expect(proposals.body.pagination.total).toBe(1);
   expect(proposals.body.data.map(item => item.title)).toEqual(['An idea for the town']);
 });
 

@@ -31,12 +31,12 @@ async function publicOverview(ids) {
       attributes: ['id', 'title', 'updatedAt', [json('progress.stage'), 'stage']],
       order: recent, limit: 3,
     }),
-    Organization.findAll({
+    Organization.findAndCountAll({
       where: { locationId: ids, isPublic: true }, attributes: ['name', 'slug'],
       order: [['name', 'ASC'], ['id', 'ASC']], limit: 6,
     }),
   ]);
-  return { issues, solutions, projects, organizations };
+  return { issues, solutions, projects, organizations: organizations.rows, organizationCount: organizations.count };
 }
 
 exports.list = async (req, res) => {
@@ -96,7 +96,7 @@ exports.list = async (req, res) => {
       };
     });
     return res.json({
-      success: true, data, areas, canRespond, pagination: { page: currentPage, totalPages: Math.ceil(count / PAGE_SIZE) },
+      success: true, data, areas, canRespond, pagination: { page: currentPage, total: count, totalPages: Math.ceil(count / PAGE_SIZE) },
     });
   } catch (error) {
     console.error('Municipal activity error:', error.message);

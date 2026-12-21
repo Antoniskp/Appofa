@@ -5005,6 +5005,16 @@
     }
   },
   "municipality": {
+    "shortcuts": {
+      "overview": "Prezentare",
+      "issues": "Probleme",
+      "council": "Consiliu",
+      "people": "Persoane",
+      "organizations": "Organizații",
+      "map": "Hartă",
+      "more": "Mai multe",
+      "local": "Informații locale"
+    },
     "mayor": "Primar",
     "deputy_mayor": "Viceprimar",
     "council_president": "Președintele consiliului local",

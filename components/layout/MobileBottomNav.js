@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/auth-context';
 import LoginLink from '@/components/ui/LoginLink';
 import {
   HomeIcon,
+  VideoCameraIcon,
+  LinkIcon,
   BuildingOffice2Icon,
   NewspaperIcon,
   PlusCircleIcon,
@@ -25,7 +27,7 @@ import {
 const EXPLORE_ROOTS = ['/news', '/articles', '/analyses', '/videos', '/topics', '/live', '/map'];
 
 // Route groups that belong to the "Participate" tab (used for active-state only)
-const PARTICIPATE_ROOTS = ['/polls', '/civic-questions', '/funds', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
+const PARTICIPATE_ROOTS = ['/cameras', '/videos/new', '/polls', '/civic-questions', '/funds', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 function getFocusableElements(container) {
@@ -54,8 +56,8 @@ export default function MobileBottomNav() {
     [pathname]
   );
   const isHomeActive = pathname === '/';
-  const isExploreActive = EXPLORE_ROOTS.some(isPathActive);
   const isParticipateActive = PARTICIPATE_ROOTS.some(isPathActive);
+  const isExploreActive = !isParticipateActive && EXPLORE_ROOTS.some(isPathActive);
   const isMyAreaActive = isPathActive(myAreaHref);
   const isYouActive = isPathActive('/profile');
   const feedbackHref = pathname === '/feedback' ? '/feedback' : '/feedback?from=' + encodeURIComponent(pathname);
@@ -285,6 +287,7 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
   const tOrganizations = useTranslations('organizations');
   const tPositions = useTranslations('positions');
   const report = useTranslations('localReport');
+  const topics = useTranslations('topics');
   const [expanded, setExpanded] = useState(false);
   const ideas = { href: '/suggestions', label: t('bottom_participate_ideas'), icon: LightBulbIcon };
   const primary = [
@@ -303,6 +306,7 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
   ];
 
   const row = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+  const shortcut = 'flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl bg-blue-50 px-2 py-2 text-center text-sm font-medium leading-tight text-blue-900 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
   const renderAction = ({ href, label, icon: Icon }, highlighted) => (
     <Link
       key={href}
@@ -317,6 +321,16 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
 
   return (
     <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/cameras" onClick={onClose} className={shortcut}>
+          <VideoCameraIcon className="h-5 w-5 text-blue-600" aria-hidden="true" />
+          {t('cameras')}
+        </Link>
+        <Link href="/videos/new" onClick={onClose} className={shortcut}>
+          <LinkIcon className="h-5 w-5 text-blue-600" aria-hidden="true" />
+          {topics('addVideo')}
+        </Link>
+      </div>
       {primary.map(action => renderAction(action, true))}
       <button
         type="button"

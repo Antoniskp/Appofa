@@ -23,7 +23,7 @@ module.exports = defineConfig({
     {
       name: 'mobile',
       testMatch: ['**/signup.spec.js', '**/participation.spec.js', '**/location-dashboard.spec.js', '**/map-explorer.spec.js', '**/homepage-map.spec.js'],
-      grep: /signup|homepage action controls use the en locale|location dashboard provides useful routes and a scoped agenda|map explorer|homepage local map/,
+      grep: /signup|homepage action controls use the en locale|location dashboard (provides useful routes and a scoped agenda|navigation)|map explorer|homepage local map/,
       use: { ...devices['Pixel 7'] },
     },
   ],

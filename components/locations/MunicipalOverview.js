@@ -30,7 +30,7 @@ function SummaryList({ icon: Icon, title, rows, empty }) {
   );
 }
 
-export default function MunicipalOverview({ location, refreshKey, candidates, loadingCandidates, children }) {
+export default function MunicipalOverview({ location, refreshKey, candidates, loadingCandidates, onOrganizationCount, children }) {
   const t = useTranslations('municipality');
   const tc = useTranslations('candidates');
   const progress = useTranslations('democracy');
@@ -39,7 +39,7 @@ export default function MunicipalOverview({ location, refreshKey, candidates, lo
     const result = await suggestionAPI.getMunicipalActivity(location.id, { view: 'overview' });
     if (!result?.success) throw new Error('Overview unavailable');
     return result.data;
-  }, [location.id, refreshKey]);
+  }, [location.id, refreshKey], { onSuccess: result => onOrganizationCount?.(result.organizationCount) });
   const registrations = candidates.filter(item => item.status === 'approved' && item.candidate);
   return (
     <section id="municipal-overview" aria-labelledby="municipal-overview-title"
@@ -72,7 +72,7 @@ export default function MunicipalOverview({ location, refreshKey, candidates, lo
                 detail: `${progress('stage_' + item.stage)} · ${formatDate(item.updatedAt, locale)}`,
               }))} />
           </div>
-          <div>
+          <div id="location-organizations" className="scroll-mt-24">
             <h3 className="font-semibold text-slate-950">{t('organizations')}</h3>
             {data.organizations.length ? (
               <ul className="mt-2 flex flex-wrap gap-2">
