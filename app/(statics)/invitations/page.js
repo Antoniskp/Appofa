@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Image from 'next/image';
+import PlatformTown from '@/components/PlatformTown';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import { getTranslations } from 'next-intl/server';
 import { publicPageMetadata } from '@/lib/route-metadata';
@@ -24,7 +24,7 @@ function InvitationCard({ role, copy }) {
               {copy.startHere} <ArrowRightIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
             </span>
           </div>
-          <Image unoptimized src="/images/platform-town.svg" width={540} height={270} alt="" className="mx-auto w-full max-w-[16rem] sm:max-w-none" />
+          <PlatformTown className="mx-auto w-full max-w-[16rem] sm:max-w-none" />
         </Link>
       </li>
     );

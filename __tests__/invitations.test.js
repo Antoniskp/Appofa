@@ -38,6 +38,11 @@ test('six navigable categories feature the citizen invitation first and include 
   expect(links).toHaveLength(16);
   expect(links[0].getAttribute('href')).toBe('/invitations/citizens');
   expect(links[0].textContent).toContain(copy.startHere);
+  const town = links[0].querySelector('svg[viewBox="0 0 540 270"]');
+  expect(town.getAttribute('aria-hidden')).toBe('true');
+  for (const shape of town.querySelectorAll('use')) {
+    expect(town.querySelector(shape.getAttribute('href'))).toBeTruthy();
+  }
   expect(links.map(link => link.getAttribute('href')).sort()).toEqual(Object.keys(invitations).map(invitationPath).sort());
 });
 
@@ -71,11 +76,21 @@ test.each(roles)('%s offers an account destination and a guest contribution rout
   expect(html).toContain('href="/invitations"');
   expect(html).toContain('href="#join"');
   expect(html).toContain('name="email"');
-  expect(html).toContain(`href="/register?next=${encodeURIComponent(destination)}"`);
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  const join = container.querySelector('#join');
+  const next = encodeURIComponent(destination);
+  expect(join.querySelector('a').getAttribute('href')).toBe(`/register?next=${next}`);
+  expect(join.querySelector('a').textContent).toBe(copy.account.register);
+  expect(join.querySelector('a[href^="/login"]').getAttribute('href')).toBe(`/login?next=${next}`);
+  expect(join.querySelector('details:not([open]) form')).toBeTruthy();
   for (const link of links) expect(html).toContain(`href="${link}"`);
   useAuth.mockReturnValue({ user: { id: 1 } });
   const signedIn = renderToStaticMarkup(page);
-  expect(signedIn).toContain(`href="${destination}"`);
+  container.innerHTML = signedIn;
+  expect(container.querySelector('#join a').getAttribute('href')).toBe(destination);
+  expect(container.querySelector('#join a').textContent).toBe(copy[role].action);
+  expect(signedIn).not.toContain('/register?');
   expect(signedIn).not.toContain('name="email"');
   const metadata = invitationRoles.includes(role)
     ? await generateMetadata({ params: Promise.resolve({ role }) })
@@ -88,7 +103,7 @@ test.each(['el', 'en', 'ro'])('every %s invitation has tasks and matching resour
   expect(Object.keys(text.categories)).toEqual(Object.keys(copy.categories));
   expect(text.startHere).toBeTruthy();
   for (const role of roles) {
-    for (const key of ['title', 'summary', 'headline', 'intro', 'first', 'action', 'prompt', 'access']) {
+    for (const key of ['title', 'summary', 'headline', 'intro', 'first', 'action', 'access']) {
       expect(text[role][key]).toBeTruthy();
     }
     expect(text[role].links).toHaveLength(invitations[role].links.length);
@@ -113,7 +128,8 @@ test.each([null, { username: 'test', email: 'account@example.org' }])('retains t
       form.elements.namedItem('name').value = 'Test';
       form.elements.email.value = 'guest@example.org';
     }
-    form.elements.task.value = tasks[1];
+    expect(form.elements.task.required).toBe(false);
+    if (user) form.elements.task.value = tasks[1];
     form.elements.message.value = 'Check the source';
     const send = () => act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     await send();
@@ -122,7 +138,7 @@ test.each([null, { username: 'test', email: 'account@example.org' }])('retains t
     await send();
     expect(messageAPI.create).toHaveBeenLastCalledWith(expect.objectContaining({
       type: 'contact', email: user?.email || 'guest@example.org', message: 'Check the source',
-      subject: expect.stringContaining(copy.economists.title), metadata: { invitation: 'economists', task: tasks[1] },
+      subject: expect.stringContaining(copy.economists.title), metadata: { invitation: 'economists', task: user ? tasks[1] : copy.form.other },
     }));
     expect(container.querySelector('[role=status]').textContent).toBe(copy.form.sent);
   } finally {

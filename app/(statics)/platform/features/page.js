@@ -4,6 +4,7 @@ import {
   ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, MapIcon,
 } from '@heroicons/react/24/outline';
 import { publicPageMetadata } from '@/lib/route-metadata';
+import PlatformTown from '@/components/PlatformTown';
 import FeatureDirectory from './FeatureDirectory';
 
 export const generateMetadata = publicPageMetadata(
@@ -47,7 +48,7 @@ export default function FeaturesPage() {
             </Link>
           </div>
         </div>
-        <div aria-hidden="true" className="hidden aspect-[2/1] bg-[url('/images/platform-town.svg')] bg-contain bg-center bg-no-repeat lg:block" />
+        <PlatformTown className="hidden w-full lg:block" />
       </header>
 
       <FeatureDirectory />

@@ -5,26 +5,26 @@
   "example": "Un reporter discută cu chiriașii despre chirii. O economistă compară chiriile cu veniturile, iar un programator actualizează graficul. O juristă explică un proiect de lege. Un creator de pe TikTok adună întrebări, iar liderii politici prezintă soluțiile și echipele care le vor pune în practică.",
   "more": "Alte moduri de a contribui",
   "invitation": "Invitație deschisă",
-  "join": "Vreau să ajut",
+  "join": "Cum pot participa?",
   "account": {
-    "register": "Creează un cont",
+    "title": "Participă în ritmul tău",
+    "register": "Creează un cont și implică-te",
     "login": "Autentificare"
   },
   "start": "Un prim pas",
   "tasks": "Cum poți contribui",
   "form": {
-    "title": "Spune-ne ce ai vrea să faci",
+    "title": "Trimite un mesaj echipei",
     "privacy": "Poți scrie echipei Appofasi fără cont. Folosește doar surse publice. Nu trimite documente confidențiale sau date personale ale altora.",
-    "subject": "Colaborare",
-    "task": "Unde vrei să ajuți?",
-    "choose": "Alege o activitate",
-    "other": "Altceva",
+    "subject": "Invitație deschisă",
+    "task": "Subiect (opțional)",
+    "other": "Mesaj general",
     "name": "Nume complet",
     "email": "E-mail de contact",
-    "message": "Ce propui să faci?",
+    "message": "Mesajul tău",
     "send": "Trimite echipei",
     "sending": "Se trimite…",
-    "sent": "Echipa Appofasi a primit mesajul tău. Îți mulțumim pentru ajutor!",
+    "sent": "Echipa Appofasi a primit mesajul tău. Îți mulțumim!",
     "invalid": "Completează câmpurile obligatorii fără a introduce doar spații.",
     "error": "Mesajul nu a fost trimis. Verifică datele și încearcă din nou."
   },
@@ -64,7 +64,6 @@
         "Votează, compară soluții și urmărește rezultatele. Distribuie o decizie publică ce arată evoluția."
       ]
     ],
-    "prompt": "Scrie-ne despre zona ta și cum poți ajuta, chiar dacă ai timp doar pentru o corectură.",
     "access": "Mesajul ajunge la echipă. Pentru discuții publice, autentifică-te și trimite o propunere."
   },
   "students": {
@@ -92,7 +91,6 @@
         "Caută o problemă locală pe telefon. Spune unde te-ai blocat și ce ai schimba."
       ]
     ],
-    "prompt": "Ce te interesează? Propune ceva ce poți încerca în acest semestru.",
     "access": "Distribuie doar materiale pe care le poți publica. Omite datele colegilor și răspunsurile care îi pot identifica."
   },
   "greeks-abroad": {
@@ -120,7 +118,6 @@
         "Propune o localitate pentru un test și un criteriu de evaluare a reușitei."
       ]
     ],
-    "prompt": "În ce țară ai găsit o practică utilă? Trimite un link public și o scurtă descriere.",
     "access": "Pentru discuții publice, trimite o propunere și explică diferențele dintre cele două locuri."
   },
   "healthcare": {
@@ -148,7 +145,6 @@
         "Propune o schimbare în organizarea îngrijirii și un indicator pentru evaluarea accesului."
       ]
     ],
-    "prompt": "Ce serviciu sau informație publică poți verifica? Trimite sursa și îmbunătățirea propusă.",
     "access": "Invitația privește serviciile și politicile publice de sănătate. Nu trimite date despre pacienți, istorice, analize sau solicitări de sfaturi medicale personale."
   },
   "researchers": {
@@ -176,7 +172,6 @@
         "Propune ce măsurăm înainte și după o schimbare și cu ce comparăm rezultatul."
       ]
     ],
-    "prompt": "Ce întrebare sau lucrare ai vrea să examinezi? Include un link sau un DOI.",
     "access": "Pentru o analiză publică, autentifică-te și declară orice legătură cu instituția sau studiul evaluat."
   },
   "public-servants": {
@@ -204,7 +199,6 @@
         "Transformă un termen dificil într-o instrucțiune practică, folosind un exemplu ipotetic."
       ]
     ],
-    "prompt": "Ce procedură vrei să explici sau să îmbunătățești? Trimite pagina oficială și modificarea propusă.",
     "access": "Participi în nume personal. Omite documentele interne, datele cetățenilor și informațiile din sistemele de serviciu."
   },
   "local-government": {
@@ -233,7 +227,6 @@
         "Publică o actualizare cu dată, sursă și pasul următor. Explică întârzierile."
       ]
     ],
-    "prompt": "Despre ce localitate sau regiune este vorba? Trimite decizia publică și tema de discuție.",
     "access": "Sondajele sunt consultative. Mesajul nu confirmă funcția și nu conferă dreptul de a reprezenta o instituție."
   },
   "statisticians": {
@@ -261,7 +254,6 @@
         "Verifică bazele de calcul, perioadele comparate și prezentarea procentelor și a valorilor absolute."
       ]
     ],
-    "prompt": "Trimite un sondaj sau grafic, problema observată și o formulare ori corectură propusă.",
     "access": "Sondajele deschise reflectă opiniile participanților. Participarea singură nu asigură reprezentativitatea eșantionului."
   },
   "educators": {
@@ -289,7 +281,6 @@
         "Propune o activitate în care grupurile examinează soluții diferite și își justifică alegerea."
       ]
     ],
-    "prompt": "Ce concept sau activitate ai vrea să prezinți? Precizează grupa de vârstă vizată.",
     "access": "Trimite materiale proprii. Omite numele, fotografiile și lucrările prin care pot fi identificați elevii."
   },
   "engineers": {
@@ -317,7 +308,6 @@
         "Compară un proiect publicat cu stadiul lucrărilor și formulează întrebări pentru autoritate."
       ]
     ],
-    "prompt": "Trimite locul sau un studiu public și explică aspectul tehnic pe care îl poți examina.",
     "access": "Distinge observațiile de pe teren de estimări și de avizele tehnice oficiale."
   },
   "reporters": {
@@ -353,7 +343,6 @@
       "În formularul pentru știri, alege o categorie și adaugă textul și sursele. Trimite știrea spre verificare și asociaz-o localității vizate.",
       "Trimite rapid corecturile. Explică la final ce s-a schimbat și când."
     ],
-    "prompt": "Ce zonă sau temă urmărești? Propune un reportaj și explică modul în care vei verifica informațiile.",
     "access": "Ai nevoie de cont pentru a trimite știri. Știrile sunt verificate înainte de publicare. Folosește acest formular pentru a propune o colaborare."
   },
   "technologists": {
@@ -382,7 +371,6 @@
         "Încearcă o acțiune pe telefon sau doar cu tastatura. Explică unde te-ai blocat și cum ai rezolva problema."
       ]
     ],
-    "prompt": "Spune-ne în ce domeniu lucrezi și ce problemă sau set de date te interesează. Include un link către pagina relevantă sau problema de pe GitHub, dacă există.",
     "access": "Poți propune o corectură fără acces la server. Echipa verifică modificările înainte de a le aplica. Nu trimite parole sau chei de acces."
   },
   "economists": {
@@ -410,7 +398,6 @@
         "Estimează costul unei măsuri și arată pe cine afectează. Explică cum se schimbă estimarea dacă modifici o ipoteză importantă."
       ]
     ],
-    "prompt": "Ce indicator sau măsură ai vrea să analizezi? Pentru o corectură, include pagina, sursa, perioada și valorile comparate.",
     "access": "Echipa verifică propunerile înainte de actualizarea datelor. Pentru a publica o analiză, autentifică-te și alege Analiză în formularul pentru un articol nou."
   },
   "legal-professionals": {
@@ -438,7 +425,6 @@
         "Arată printr-un exemplu ipotetic cine este afectat. Distinge între proiect, text adoptat și interpretarea ta."
       ]
     ],
-    "prompt": "Ce ramură de drept cunoști? Include o referință oficială sau descrie o lacună și explică cum poți ajuta. Evită detaliile cazurilor reale.",
     "access": "Biblioteca necesită un e-mail verificat și un serviciu online disponibil. Poți trimite aici propuneri pentru verificare chiar și atunci când biblioteca este offline. Pentru un text public, alege Analiză într-un articol nou."
   },
   "creators": {

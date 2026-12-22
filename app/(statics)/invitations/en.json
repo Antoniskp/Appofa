@@ -5,26 +5,26 @@
   "example": "A reporter speaks to tenants about rent. An economist compares rents with incomes, and a developer keeps the chart up to date. A legal researcher explains a proposed bill. A TikTok creator collects questions, and political leaders share their proposals and the teams they trust to deliver them.",
   "more": "Other ways to contribute",
   "invitation": "Open invitation",
-  "join": "Offer to help",
+  "join": "How can I get involved?",
   "account": {
-    "register": "Create account",
+    "title": "Take part at your own pace",
+    "register": "Sign up and get involved",
     "login": "Sign in"
   },
-  "start": "A first assignment",
+  "start": "Where to start",
   "tasks": "How you can contribute",
   "form": {
-    "title": "What would you like to take on?",
+    "title": "Message the team",
     "privacy": "You can contact the Appofasi team without an account. Use public sources only. Leave out confidential documents and other people’s personal details.",
-    "subject": "Volunteer",
-    "task": "How would you like to help?",
-    "choose": "Choose a task",
-    "other": "Something else",
+    "subject": "Open invitation",
+    "task": "Topic (optional)",
+    "other": "General message",
     "name": "Full name",
     "email": "Contact email",
-    "message": "What do you propose to do?",
+    "message": "Your message",
     "send": "Send to the team",
     "sending": "Sending…",
-    "sent": "The Appofasi team received your message. Thank you for offering to help!",
+    "sent": "The Appofasi team received your message. Thank you!",
     "invalid": "Please enter text in all required fields.",
     "error": "Your message could not be sent. Check the details and try again."
   },
@@ -64,7 +64,6 @@
         "Vote, compare solutions and follow up. Share a public decision showing what happened."
       ]
     ],
-    "prompt": "Tell us about your area and how you can help, even if you only have time for one correction.",
     "access": "This message goes to the team. To discuss your idea publicly, sign in and submit a proposal."
   },
   "students": {
@@ -92,7 +91,6 @@
         "Try finding a local issue on your phone. Describe where you got stuck and what you would change."
       ]
     ],
-    "prompt": "What interests you? Suggest something you could try this term.",
     "access": "Share only material you can publish. Leave out classmates’ details and identifiable responses."
   },
   "greeks-abroad": {
@@ -120,7 +118,6 @@
         "Suggest a municipality for a small trial and a way to judge whether it worked."
       ]
     ],
-    "prompt": "Where did you find a useful practice? Send a public link and a short description.",
     "access": "To discuss the idea publicly, submit a proposal and explain the differences between the two places."
   },
   "healthcare": {
@@ -148,7 +145,6 @@
         "Propose a change to how care is organised and a measure of whether access improves."
       ]
     ],
-    "prompt": "Which service or public information could you check? Share the source and your proposed improvement.",
     "access": "This invitation concerns public services and health policy. Do not send patient details, histories, test results or requests for personal medical advice."
   },
   "researchers": {
@@ -176,7 +172,6 @@
         "Propose what to measure before and after a change and what to compare it with."
       ]
     ],
-    "prompt": "What research question or paper would you like to examine? Include a link or DOI.",
     "access": "To publish an analysis, sign in and disclose any connection to the institution or study you assess."
   },
   "public-servants": {
@@ -204,7 +199,6 @@
         "Translate a confusing term into practical instructions with a hypothetical example."
       ]
     ],
-    "prompt": "Which procedure could you explain or improve? Include the official page and your proposed change.",
     "access": "Contribute in a personal capacity. Leave out internal documents, citizens’ details and information from staff systems."
   },
   "local-government": {
@@ -233,7 +227,6 @@
         "Share a dated update with a source and the next step. Explain any delays."
       ]
     ],
-    "prompt": "Which municipality or region is involved? Send the public decision and what you would like to discuss.",
     "access": "Polls are advisory. Sending this message does not verify your office or grant authority to represent a public body."
   },
   "statisticians": {
@@ -261,7 +254,6 @@
         "Check denominators, comparison periods and how percentages and counts are presented."
       ]
     ],
-    "prompt": "Share a poll or chart, the issue you spotted and a suggested wording or correction.",
     "access": "Open polls record participants’ views. Participation alone does not ensure a representative sample."
   },
   "educators": {
@@ -289,7 +281,6 @@
         "Design an activity where groups consider different solutions and explain their choices."
       ]
     ],
-    "prompt": "What concept or activity could you share? Tell us the age group it suits.",
     "access": "Send your own material for discussion. Leave out students’ names, photographs and identifiable work."
   },
   "engineers": {
@@ -317,7 +308,6 @@
         "Compare a published design with progress on the ground and list questions for the responsible authority."
       ]
     ],
-    "prompt": "Send the location or a public study and explain which technical aspect you could examine.",
     "access": "Distinguish observations on site from estimates and formal engineering assessments."
   },
   "reporters": {
@@ -353,7 +343,6 @@
       "In the news form, pick a category and add the story and sources. Submit it for review and link it to the relevant location.",
       "Submit corrections promptly. At the end of the story, explain what changed and when."
     ],
-    "prompt": "What area or subject do you cover? Pitch a story and explain how you would verify it.",
     "access": "You need an account to submit news. News goes through review before publication. Use this form to pitch a collaboration."
   },
   "technologists": {
@@ -382,7 +371,6 @@
         "Try a task on a phone or with a keyboard alone. Describe where you got stuck and how you would fix it."
       ]
     ],
-    "prompt": "Tell us what you work on and which issue or dataset you would like to take on. Include a relevant page or GitHub issue if you have one.",
     "access": "You can propose a fix without server access. The team reviews proposed changes before applying them. Leave out passwords and access keys."
   },
   "economists": {
@@ -410,7 +398,6 @@
         "Estimate the cost of a proposal and identify who it affects. Show how the estimate changes when a key assumption shifts."
       ]
     ],
-    "prompt": "Which indicator or measure would you like to examine? For a correction, include the page, source, period and values you compared.",
     "access": "The team reviews corrections before updating data. To publish your own analysis, sign in and choose Analysis in the new article form."
   },
   "legal-professionals": {
@@ -438,7 +425,6 @@
         "Use a hypothetical example to show who is affected. Distinguish a bill, an enacted text and your interpretation."
       ]
     ],
-    "prompt": "Which area of law do you know? Include a Gazette reference or a gap you spotted and explain how you can help. Omit details of real cases.",
     "access": "The library requires a verified email and an online service. You can submit database suggestions here for review even when the library is offline. To write publicly, select Analysis in a new article."
   },
   "creators": {

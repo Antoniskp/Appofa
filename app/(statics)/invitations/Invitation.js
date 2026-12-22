@@ -23,7 +23,6 @@ export default async function Invitation({ role }) {
               <a href="#join" className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-copper px-5 py-3 font-semibold text-white hover:bg-blue-600">
                 {copy.join} <ArrowRightIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
               </a>
-              <AccountLinks destination={destination} action={text.action} labels={copy.account} />
             </div>
           </div>
           <section className={`rounded-3xl p-6 text-white sm:p-8 ${color}`}>
@@ -56,14 +55,24 @@ export default async function Invitation({ role }) {
             </details>
           )}
         </section>
-        <section id="join" aria-labelledby="join-title" className="grid scroll-mt-24 gap-6 rounded-3xl bg-sand p-5 sm:p-8 lg:grid-cols-[1fr_1.25fr] lg:gap-12">
-          <div>
-            <h2 id="join-title" className="text-2xl font-semibold">{copy.form.title}</h2>
-            <p className="mt-3 leading-7">{text.prompt}</p>
-            <p className="mt-4 text-sm leading-6 text-slate-700">{text.access}</p>
-            <p className="mt-3 text-sm leading-6 text-slate-700">{copy.form.privacy}</p>
+        <section id="join" aria-labelledby="join-title" className="scroll-mt-24 rounded-3xl bg-sand p-5 sm:p-8">
+          <h2 id="join-title" className="text-2xl font-semibold">{copy.account.title}</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <AccountLinks destination={destination} action={text.action} labels={copy.account} />
           </div>
-          <InterestForm role={role} title={text.title} tasks={text.tasks.map(([title]) => title)} labels={copy.form} />
+          <details className="mt-5 border-t border-brand-border">
+            <summary className="group flex min-h-14 cursor-pointer items-center justify-between gap-4 font-semibold">
+              {copy.form.title}
+              <ChevronDownIcon className="h-5 w-5 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr] lg:gap-12">
+              <div className="space-y-3 text-sm leading-6 text-slate-700">
+                <p>{copy.form.privacy}</p>
+                <p>{text.access}</p>
+              </div>
+              <InterestForm role={role} title={text.title} tasks={text.tasks.map(([title]) => title)} labels={copy.form} />
+            </div>
+          </details>
         </section>
       </div>
     </div>

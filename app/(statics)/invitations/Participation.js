@@ -6,15 +6,16 @@ import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
 import { messageAPI } from '@/lib/api/messages';
 
+const primaryClass = 'inline-flex min-h-12 items-center rounded-xl bg-copper px-5 py-3 font-semibold text-white hover:bg-blue-600';
 const linkClass = 'inline-flex min-h-11 items-center font-semibold text-blue-700 underline underline-offset-4';
 const fieldClass = 'mt-1 block w-full min-w-0 rounded-lg border border-blue-300 bg-white px-3 py-2.5 text-base font-normal';
 
 export function AccountLinks({ destination, action, labels }) {
   const { user } = useAuth();
-  if (user) return <Link href={destination} className={linkClass}>{action}</Link>;
+  if (user) return <Link href={destination} className={primaryClass}>{action}</Link>;
   return (
     <>
-      <Link href={buildAuthPath('/register', destination)} className={linkClass}>{labels.register}</Link>
+      <Link href={buildAuthPath('/register', destination)} className={primaryClass}>{labels.register}</Link>
       <Link href={buildAuthPath('/login', destination)} className={linkClass}>{labels.login}</Link>
     </>
   );
@@ -29,7 +30,7 @@ export function InterestForm({ role, title, tasks, labels }) {
     event.preventDefault();
     if (pending || loading) return;
     const fields = new FormData(event.currentTarget);
-    const task = fields.get('task');
+    const task = fields.get('task') || labels.other;
     const message = fields.get('message').trim();
     const name = fields.get('name')?.trim() || user?.username;
     const email = fields.get('email')?.trim() || user?.email;
@@ -58,10 +59,9 @@ export function InterestForm({ role, title, tasks, labels }) {
     <form onSubmit={submit} className="min-w-0 space-y-4 text-sm font-semibold">
       <label className="block">
         {labels.task}
-        <select required disabled={pending} name="task" defaultValue="" className={fieldClass}>
-          <option value="" disabled>{labels.choose}</option>
+        <select disabled={pending} name="task" defaultValue="" className={fieldClass}>
+          <option value="">{labels.other}</option>
           {tasks.map(task => <option key={task}>{task}</option>)}
-          <option>{labels.other}</option>
         </select>
       </label>
       {!user && (
