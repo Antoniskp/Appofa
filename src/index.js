@@ -135,6 +135,7 @@ const startServer = async () => {
     const { startOnboardingFollowupScheduler } = require('./jobs/onboardingFollowupScheduler');
     const { startFailedSignInCleanup } = require('./services/failedSignInService');
     startNotificationCleanupJob();
+    require('./jobs/tiktokCoverScheduler').startTikTokCoverScheduler();
     startNewsletterCampaignScheduler();
     startProposalDigestScheduler();
     startOnboardingFollowupScheduler();

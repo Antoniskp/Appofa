@@ -3933,31 +3933,52 @@
   },
   "politicalLeaders": {
     "title": "An open invitation to political leaders",
-    "headline": "Who would you choose for Greece’s next government?",
-    "intro": "Use Appofasi’s Dream Team to propose a prime minister and ministers from across the political spectrum. Explain the programme you want them to deliver.",
-    "invitation": "We invite party leaders, political movements and independent candidates to join forces. Work with citizens to find common ground on policies and the people you trust to put them into practice.",
+    "headline": "Who would you choose as ministers?",
+    "intro": "Show citizens the government you would form for Greece. Choose a prime minister and ministers in Appofasi’s Dream Team and make your team public.",
+    "invitation": "Who would you trust to lead the Ministry of Health? What would you ask them to do first? Explain your choice and see whom citizens prefer for each ministry.",
     "create": "Build your Dream Team",
     "join": "Join to build your Dream Team",
     "login": "Sign in",
     "explore": "Compare public teams",
     "results": "See citizens’ choices",
     "advisory": "Dream Team votes are advisory. They do not elect a government.",
-    "cooperation": "From individual proposals to a shared programme",
+    "programme": "Your programme and candidates",
+    "policies": {
+      "title": "Your party’s positions",
+      "detail": "Authorised representatives can publish and revise official positions. See how many people support each version and where other parties agree with you.",
+      "action": "Compare positions",
+      "more": "Find your party"
+    },
     "proposal": {
-      "title": "What would you change first?",
-      "detail": "Publish each proposal separately under its topic. Describe who it affects, what it will cost and when people can expect results.",
+      "title": "One proposal at a time",
+      "detail": "Describe a measure, who it affects, what it costs and when it would take effect. Citizens can vote for or against it.",
       "action": "Submit a proposal"
     },
-    "policies": {
-      "title": "Where do you agree?",
-      "detail": "Compare party positions on the same issue. Pick a measure you could support together and explain where you disagree.",
-      "action": "Compare policy positions"
+    "candidates": {
+      "title": "Candidates by constituency",
+      "detail": "Publish an article listing your candidates for each constituency. Include a link to each candidate’s public profile and one local priority they want to tackle.",
+      "action": "Write an article",
+      "more": "Browse candidates"
     },
-    "team": {
-      "title": "Who would deliver it?",
-      "detail": "Create a new team in Dream Team and make it public so everyone can find it. Citizens can also vote for their preferred person in each role.",
-      "action": "Vote by role"
+    "research": "What you can learn before taking a position",
+    "issues": {
+      "title": "What concerns local residents?",
+      "detail": "Before visiting a constituency, check the map for problems residents have reported. Pick specific places to visit with them.",
+      "action": "View issues on the map"
     },
+    "poll": {
+      "title": "Which solution do people prefer?",
+      "detail": "If the budget covers just one improvement, which would residents choose? Set out the options and ask them in a poll.",
+      "action": "Create a poll"
+    },
+    "people": {
+      "title": "Who has relevant experience?",
+      "detail": "Look up candidates, specialists and members of other parties in the people directory. Review their public roles and experience before inviting them to work with you.",
+      "action": "Search people"
+    },
+    "exampleTitle": "The last bus leaves before the shift ends. What would you do?",
+    "example": "Ask workers what time would suit them. Propose a three-month trial of a later service, including the cost and who would run it. After three months, report how many people used it and whether you recommend keeping it.",
+    "participation": "Votes reflect the views of people who participate on Appofasi. They are not a representative opinion survey.",
     "independence": "You can take part in Appofasi without joining a party or supporting the founding initiative.",
     "initiative": "Learn about the founding initiative"
   },

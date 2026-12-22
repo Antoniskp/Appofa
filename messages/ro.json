@@ -3933,31 +3933,52 @@
   },
   "politicalLeaders": {
     "title": "Invitație deschisă liderilor politici",
-    "headline": "Pe cine propuneți pentru viitorul guvern al Greciei?",
-    "intro": "În Dream Team de pe Appofasi, propuneți un prim-ministru și miniștri din întregul spectru politic. Prezentați programul pe care doriți să îl pună în aplicare.",
-    "invitation": "Invităm liderii partidelor și ai mișcărilor politice și candidații independenți să își unească forțele. Identificați împreună cu cetățenii politicile și persoanele pe care le puteți susține în comun.",
+    "headline": "Pe cine ați alege ca miniștri?",
+    "intro": "Prezentați guvernul pe care îl propuneți pentru Grecia. În Dream Team de pe Appofasi, alegeți premierul și miniștrii și faceți publică echipa.",
+    "invitation": "Cui i-ați încredința Ministerul Sănătății? Care ar fi prima sarcină? Explicați alegerea și vedeți pe cine preferă cetățenii pentru fiecare minister.",
     "create": "Creați propria echipă",
     "join": "Înscrieți-vă pentru a crea o echipă",
     "login": "Autentificați-vă",
     "explore": "Comparați echipele publice",
     "results": "Vedeți alegerile cetățenilor",
     "advisory": "Voturile din Dream Team sunt consultative. Ele nu aleg un guvern.",
-    "cooperation": "De la propuneri individuale la un program comun",
+    "programme": "Programul și candidații dumneavoastră",
+    "policies": {
+      "title": "Pozițiile partidului",
+      "detail": "Reprezentanții autorizați pot publica și actualiza pozițiile oficiale. Vedeți câte persoane susțin fiecare versiune și unde aveți puncte comune cu alte partide.",
+      "action": "Comparați pozițiile",
+      "more": "Găsiți partidul"
+    },
     "proposal": {
-      "title": "Ce ați schimba mai întâi?",
-      "detail": "Publicați fiecare propunere separat, pe teme. Explicați pe cine afectează, cât va costa și când se vor vedea rezultatele.",
+      "title": "Câte o propunere pe rând",
+      "detail": "Descrieți o măsură, pe cine vizează, cât costă și când ar intra în vigoare. Cetățenii pot vota pentru sau împotrivă.",
       "action": "Trimiteți o propunere"
     },
-    "policies": {
-      "title": "Unde sunteți de acord?",
-      "detail": "Comparați pozițiile partidelor pe aceeași temă. Alegeți o măsură pe care o puteți susține împreună și explicați unde aveți opinii diferite.",
-      "action": "Comparați pozițiile politice"
+    "candidates": {
+      "title": "Candidați pe circumscripții electorale",
+      "detail": "Publicați într-un articol lista candidaților din fiecare circumscripție. Adăugați pentru fiecare candidat un link către profilul public și o prioritate locală.",
+      "action": "Scrieți un articol",
+      "more": "Vedeți candidații"
     },
-    "team": {
-      "title": "Cine îl va pune în aplicare?",
-      "detail": "În Dream Team, creați o echipă nouă și faceți-o publică pentru a o distribui. Cetățenii pot vota și ei persoana preferată pentru fiecare funcție.",
-      "action": "Votați pentru fiecare funcție"
+    "research": "Ce puteți afla înainte de a lua o poziție",
+    "issues": {
+      "title": "Ce îi preocupă pe localnici?",
+      "detail": "Înainte de o vizită în circumscripție, consultați pe hartă problemele semnalate de locuitori. Alegeți locurile pe care să le vizitați împreună.",
+      "action": "Vedeți problemele pe hartă"
     },
+    "poll": {
+      "title": "Ce soluție preferă cetățenii?",
+      "detail": "Dacă bugetul permite o singură intervenție, ce ar alege locuitorii? Prezentați opțiunile și cereți-le părerea printr-un sondaj.",
+      "action": "Creați un sondaj"
+    },
+    "people": {
+      "title": "Cine are experiență în domeniu?",
+      "detail": "Căutați candidați, specialiști și membri ai altor partide în directorul de persoane. Consultați funcțiile publice și experiența lor înainte de a le propune o colaborare.",
+      "action": "Căutați persoane"
+    },
+    "exampleTitle": "Ultimul autobuz pleacă înainte de sfârșitul turei. Ce faceți?",
+    "example": "Întrebați angajații ce oră le convine. Propuneți o cursă de seară pentru o perioadă de probă de trei luni, precizând costul și operatorul. La final, publicați numărul de călători și spuneți dacă recomandați păstrarea cursei.",
+    "participation": "Voturile reflectă opiniile participanților de pe Appofasi. Ele nu constituie un sondaj reprezentativ.",
     "independence": "Puteți participa pe Appofasi fără a vă înscrie într-un partid sau a susține inițiativa de înființare.",
     "initiative": "Aflați mai multe despre inițiativă"
   },

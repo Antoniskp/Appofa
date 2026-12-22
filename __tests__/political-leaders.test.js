@@ -14,6 +14,9 @@ test('guests can compare public teams and return to their own team after joining
   const html = renderToStaticMarkup(await PoliticalLeadersPage());
   expect(html).toContain(copy.advisory);
   expect(html).toContain(copy.independence);
+  expect(html).toContain(copy.participation);
+  expect(html.indexOf('id="dream-team"')).toBeLessThan(html.indexOf('id="programme"'));
+  expect(html).toContain('bg-charcoal');
   expect(html).toContain('href="/dream-team/gr?tab=explore"');
   expect(html).toContain('href="/dream-team/gr?tab=results"');
   expect(html).toContain('href="/register?next=%2Fdream-team%2Fgr%3Ftab%3Dformations"');
@@ -26,7 +29,21 @@ test('members can go directly to their formations, propose measures and compare 
   expect(html).toContain('href="/dream-team/gr?tab=formations"');
   expect(html).toContain('href="/suggestions/new"');
   expect(html).toContain('href="/positions"');
+  for (const path of ['/organizations', '/articles/new', '/candidates', '/map?layer=issues', '/polls/create', '/users']) {
+    expect(html).toContain(`href="${path}"`);
+  }
   expect(html).not.toContain('href="/register');
+});
+
+test.each(['el', 'en', 'ro'])('the %s invitation covers publishing and listening to citizens', locale => {
+  const { politicalLeaders } = require(`../messages/${locale}.json`);
+  for (const key of ['policies', 'proposal', 'candidates', 'issues', 'poll', 'people']) {
+    expect(politicalLeaders[key]).toEqual(expect.objectContaining({
+      title: expect.any(String), detail: expect.any(String), action: expect.any(String),
+    }));
+  }
+  expect(politicalLeaders.example).toBeTruthy();
+  expect(politicalLeaders.participation).toBeTruthy();
 });
 
 test('the invitation has its own public title and canonical URL', async () => {
