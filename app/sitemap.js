@@ -17,6 +17,7 @@ const STATIC_ROUTES = [
   ...newsCategories.map(({ value }) => ({ url: getNewsCategoryHref(value), priority: 0.6, changeFrequency: 'daily' })),
   { url: '/articles', priority: 0.8, changeFrequency: 'daily' },
   { url: '/polls', priority: 0.7, changeFrequency: 'daily' },
+  { url: '/quiz', priority: 0.8, changeFrequency: 'weekly' },
   { url: '/live', priority: 0.8, changeFrequency: 'hourly' },
   { url: '/creators', priority: 0.7, changeFrequency: 'daily' },
   ...['suggestions', 'civic-questions', 'parliamentary-consultations', 'founding-initiative', 'analyses', 'organizations', 'topics', 'calendar', 'videos', 'platform', 'cameras', 'positions', 'candidates', 'official-posts', 'progress'].map((route) => ({ url: '/' + route, priority: 0.7, changeFrequency: 'daily' })),

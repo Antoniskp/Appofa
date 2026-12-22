@@ -84,6 +84,7 @@ describe('HomeHero CTA link behavior', () => {
   test.each([null, { username: 'citizen', homeLocation: { id: 1, name: 'Άρτα' } }])('links directly to the AI guide for %j', async user => {
     useAuth.mockReturnValue({ user, loading: false });
     const { container, root } = await renderHero();
+    expect(container.querySelector('a[href="/quiz"]').textContent).toContain(require('../messages/el.json').policyQuiz.cta);
     const card = container.querySelector('a[href="/contribute/ai"]');
     expect(card.textContent).toContain(require('../messages/el.json').static_pages.ai_title);
     await act(async () => root.unmount());

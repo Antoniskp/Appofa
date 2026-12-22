@@ -183,6 +183,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
 
 export default function HomeHero() {
   const t = useTranslations('democracy');
+  const quiz = useTranslations('policyQuiz');
   const journey = useTranslations('signupJourney');
   const actions = useTranslations('homeActions');
   const guide = useTranslations('static_pages');
@@ -250,6 +251,9 @@ export default function HomeHero() {
                 <p className="mt-1">{t('diversityInvitation')}</p>
               </div>}
               <div className="my-7 flex flex-wrap gap-3">
+                <Link href="/quiz" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#ffd09b] px-5 py-3 font-bold text-[#103e40] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#ffdfb9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                  {quiz('cta')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                </Link>
                 {!user && <Link href="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-charcoal shadow-lg transition hover:-translate-y-0.5 hover:bg-ivory hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{journey('register_free')} <ArrowRightIcon className="h-4 w-4" /></Link>}
                 <Link href={user ? areaHref : '/locations'} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-3 font-semibold transition hover:-translate-y-0.5 ${user ? 'bg-white text-charcoal shadow-lg hover:bg-ivory' : 'border border-white/45 bg-white/10 text-white backdrop-blur-sm hover:border-white/80 hover:bg-white/15'}`}>
                   <MapPinIcon className="h-5 w-5" />{areaKey ? 'Δες τα θέματα της περιοχής σου' : user ? 'Επίλεξε την περιοχή σου' : journey('preview_topics')}

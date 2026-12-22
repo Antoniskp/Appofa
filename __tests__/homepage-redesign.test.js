@@ -30,6 +30,7 @@ const mockPositions = jest.fn();
 const mockVote = jest.fn();
 jest.mock('@/lib/api/positions', () => ({ positionAPI: { list: (...args) => mockPositions(...args), vote: (...args) => mockVote(...args) } }));
 const Home = require('../components/home/HomePageClient').default;
+const PolicyQuiz = require('../components/home/PolicyQuiz').default;
 const payload = { suggestions: [{ id: 1, title: 'Public sample proposal' }], polls: [], latestNews: [{ id: 2, title: 'Local news', type: 'news' }], latestArticles: [{ id: 3, title: 'Community article', type: 'articles' }], videos: [{ id: 4, title: 'Community video' }], prefectures: [{ id: 12, name: 'Attica' }], manifestData: [{ slug: 'public-commitment', title: 'Public commitment', randomSupporters: [] }] };
 const quizText = require('../messages/el.json').policyQuiz;
 const policy = (id, title, partyId = 1, categoryId = 1) => ({
@@ -83,6 +84,37 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test('the dedicated quiz shares only its public URL and keeps guest answers through login', async () => {
+    mockPositions.mockResolvedValueOnce({ data: { positions: [
+      policy(1, 'First'), policy(2, 'Second'), policy(3, 'Third'), policy(4, 'Fourth', 2, 2),
+    ] } });
+    const renderQuiz = () => act(async () => root.render(React.createElement(PolicyQuiz, { standalone: true })));
+    await renderQuiz();
+    const round = ['agree', 'unsure', 'disagree', 'unsure'];
+    for (const [index, answer] of round.entries()) {
+      await clickQuizButton(quizText[answer]);
+      await clickQuizButton(index === round.length - 1 ? quizText.see_results : quizText.next);
+    }
+    expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['50%']);
+    expect(container.textContent).toContain(quizText.no_decided_answers);
+    expect(container.querySelector('a[download]').getAttribute('href')).toBe('/quiz/card/el');
+    await clickQuizButton(quizText.share);
+    const url = document.location.origin + '/quiz';
+    expect(container.querySelector('[role="dialog"] input').value).toBe(url);
+    expect(new URL(container.querySelector('a[href^="https://www.facebook.com/"]').href).searchParams.get('u')).toBe(url);
+    const login = container.querySelector('a[href^="/login?"]');
+    expect(new URL(login.href).searchParams.get('next')).toBe('/quiz#policy-vote');
+    expect(new URL(container.querySelector('a[href^="/register?"]').href).searchParams.get('next')).toBe('/quiz#policy-vote');
+    await act(async () => {
+      login.addEventListener('click', event => event.preventDefault(), { once: true });
+      login.click();
+    });
+    mockUser = { id: 17 };
+    await renderQuiz();
+    expect(mockVote).not.toHaveBeenCalled();
+    await clickQuizButton(quizText.save);
+    expect(mockVote).toHaveBeenCalledTimes(4);
+  });
   test('puts the political widget after the hero and before participation, news and polls', async () => {
     await render();
     for (const id of ['original-hero', 'territory-map', 'action-lanes']) expect(container.querySelector('[data-testid="' + id + '"]')).toBeTruthy();

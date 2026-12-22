@@ -8,10 +8,10 @@ import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
 import PartyAgreementResults, { answerLabels } from '@/components/positions/PartyAgreementResults';
 import PolicyExplanation from '@/components/positions/PolicyExplanation';
+import QuizShare from './QuizShare';
 
 const roundSize = 10;
 const draftKey = 'appofasi:policy-quiz:v1';
-const returnPath = '/#policy-vote';
 const answers = [1, -1, 2];
 const button = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-3 text-center text-sm font-semibold hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50';
 const primary = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50';
@@ -65,8 +65,9 @@ function writeDraft(draft) {
   }
 }
 
-function QuizRound({ userId }) {
+function QuizRound({ userId, standalone }) {
   const t = useTranslations('policyQuiz');
+  const returnPath = standalone ? '/quiz#policy-vote' : '/#policy-vote';
   const journey = useTranslations('signupJourney');
   const [attempt, setAttempt] = useState(0);
   const [round, setRound] = useState(null);
@@ -192,8 +193,8 @@ function QuizRound({ userId }) {
   }
 
   return (
-    <article id="policy-vote" className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5 text-charcoal">
-      <h2 className="text-xl font-bold">{t('title')}</h2>
+    <article id="policy-vote" className={`scroll-mt-24 border border-gray-200 bg-white p-5 text-charcoal ${standalone ? 'rounded-2xl shadow-sm sm:p-8' : 'rounded-xl'}`}>
+      <h2 className={standalone ? 'sr-only' : 'text-xl font-bold'}>{t('title')}</h2>
       {loadError ? (
         <div className="mt-3 space-y-3" role="alert">
           <p>{t('load_error')}</p>
@@ -202,11 +203,15 @@ function QuizRound({ userId }) {
       ) : !round ? <p className="mt-3 text-sm text-gray-600" role="status">{t('loading')}</p>
         : !round.questions.length ? <p className="mt-3 text-sm text-gray-600">{t(userId ? 'none_unanswered' : 'none_available')}</p>
           : complete ? (
-            <div className="mt-4 space-y-3">
+            <div className={standalone ? 'space-y-4' : 'mt-4 space-y-3'}>
               <h3 ref={focusTarget} tabIndex={-1} className="text-lg font-semibold">{t('results')}</h3>
               <p className="text-sm text-gray-700">{t('completed', { count: responses.length, total: round.questions.length })}</p>
               {responses.length > 0 && <>
-                <p className="text-sm text-gray-700">{t('agreement_help')}</p>
+                <details className="text-sm text-gray-700">
+                  <summary className="cursor-pointer font-semibold text-teal-800">{t('scoring')}</summary>
+                  <p className="mt-2">{t('agreement_help')}</p>
+                  <p className="mt-2">{t('sample_note')}</p>
+                </details>
                 <PartyAgreementResults answers={responses} />
               </>}
               {saved && <p role="status" className="text-sm text-gray-700">{t('saved', {
@@ -226,17 +231,18 @@ function QuizRound({ userId }) {
               </div>
             </div>
           ) : policy && (
-            <div className="mt-4 space-y-3" key={policy.id}>
+            <div className={standalone ? 'space-y-4' : 'mt-4 space-y-3'} key={policy.id}>
               <div className="flex items-center gap-3 text-sm font-medium text-gray-700">
                 <span>{t('progress', { current: round.step + 1, total: round.questions.length })}</span>
-                <progress aria-label={t('progress_label')} value={round.step + Number(revealed)} max={round.questions.length} className="h-2 min-w-0 flex-1 accent-blue-700" />
+                <progress aria-label={t('progress_label')} value={round.step + Number(revealed)} max={round.questions.length} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-gray-100 accent-teal-700 [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-teal-700" />
               </div>
-              <h3 ref={revealed ? null : focusTarget} tabIndex={revealed ? undefined : -1} className="text-lg font-semibold">{journey('policy_title')}</h3>
-              {!revealed && <p className="text-sm text-gray-700">{t('reveal_help')}</p>}
-              <p className="break-words font-semibold">{policy.title}</p>
+              <h3 ref={revealed ? null : focusTarget} tabIndex={revealed ? undefined : -1} className={standalone ? 'break-words text-xl font-bold sm:text-2xl' : 'text-lg font-semibold'}>{standalone ? policy.title : journey('policy_title')}</h3>
+              {!standalone && !revealed && <p className="text-sm text-gray-700">{t('reveal_help')}</p>}
+              {!standalone && <p className="break-words font-semibold">{policy.title}</p>}
               <p className="whitespace-pre-line break-words">{policy.body}</p>
               {revealed ? (
                 <div className="rounded-lg bg-blue-50 p-3">
+                  <p className="mb-1 text-sm">{t(answerLabels[round.entries[round.step].value])}</p>
                   <p ref={focusTarget} tabIndex={-1} className="break-words font-semibold">{t('publisher', { name: policy.position.organization.name })}</p>
                   {source && <a className={textLink} href={source.originalSourceUrl || source.sourceUrl} target="_blank" rel="noopener noreferrer">{t('source')}</a>}
                   <div className={source ? '' : 'mt-3'}>
@@ -245,8 +251,10 @@ function QuizRound({ userId }) {
                 </div>
               ) : (
                 <>
+                  {standalone && <p className="font-semibold">{journey('policy_title')}</p>}
+                  {userId && <p className="text-sm text-gray-600">{t('autosave')}</p>}
                   <div className="grid gap-2 min-[460px]:grid-cols-3">
-                    {answers.map(value => <button type="button" disabled={saving} className={button} key={value} onClick={() => answer(value)}>{t(answerLabels[value])}</button>)}
+                    {answers.map(value => <button type="button" disabled={saving} className={`${button} ${standalone ? 'min-h-12 border-teal-800/30 bg-teal-50 text-teal-950 hover:bg-teal-100' : ''}`} key={value} onClick={() => answer(value)}>{t(answerLabels[value])}</button>)}
                   </div>
                   <PolicyExplanation policy={policy} />
                   <button type="button" disabled={saving} className={textLink} onClick={advance}>{t('skip')}</button>
@@ -256,11 +264,12 @@ function QuizRound({ userId }) {
           )}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{t(error)}</p>}
       {userId && !saving && <Link className={`${textLink} mt-2`} href="/profile#party-alignment" scroll={false}>{journey('policy_results_link')}</Link>}
+      {(complete || (standalone && policy)) && <div className="mt-5"><QuizShare /></div>}
     </article>
   );
 }
 
-export default function PolicyQuiz() {
+export default function PolicyQuiz({ standalone = false }) {
   const { user, loading } = useAuth();
-  return loading ? <div id="policy-vote" aria-busy="true" /> : <QuizRound key={user?.id ?? 'guest'} userId={user?.id} />;
+  return loading ? <div id="policy-vote" aria-busy="true" /> : <QuizRound key={user?.id ?? 'guest'} userId={user?.id} standalone={standalone} />;
 }

@@ -1,5 +1,6 @@
 import { pageMetadata, serializeJsonLd, SITE_URL } from '@/lib/seo';
 import sitemap from '@/app/sitemap';
+import { generateMetadata as quizMetadata } from '@/app/quiz/page';
 import { generateMetadata as democracyMetadata } from '@/app/(statics)/amesi-dimokratia/page';
 import robots from '@/app/robots';
 import { generateMetadata as newsMetadata } from '@/app/news/[id]/page';
@@ -20,7 +21,7 @@ jest.mock('@/app/articles/[id]/ArticleDetailClient', () => () => null);
 jest.mock('@/app/suggestions/[id]/SuggestionDetailClient', () => () => null);
 jest.mock('@/app/positions/[id]/PositionDetailClient', () => () => null);
 jest.mock('@/app/polls/[id]/PollDetailClient', () => () => null);
-jest.mock('next-intl/server', () => ({ getTranslations: async () => (key) => key }));
+jest.mock('next-intl/server', () => ({ getLocale: async () => 'el', getTranslations: async () => (key) => key }));
 
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; });
@@ -185,10 +186,18 @@ test('sitemap follows capped API pages, deduplicates and omits unknown dates', a
   expect(global.fetch.mock.calls.some(([url]) => url.includes('page=2'))).toBe(true);
 });
 
+test('quiz previews use the public invitation card', async () => {
+  const metadata = await quizMetadata();
+  expect(metadata.alternates.canonical).toBe(SITE_URL + '/quiz');
+  expect(metadata.openGraph.images[0]).toMatchObject({ url: SITE_URL + '/quiz/card/el', width: 1200, height: 630 });
+  expect(metadata.twitter.images).toEqual([SITE_URL + '/quiz/card/el']);
+});
+
 test('sitemap retains public static routes during API outages', async () => {
   global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
   const entries = await sitemap();
   expect(entries.some((entry) => entry.url === `${SITE_URL}/suggestions`)).toBe(true);
+  expect(entries.some((entry) => entry.url === `${SITE_URL}/quiz`)).toBe(true);
   expect(entries.every((entry) => !entry.lastModified)).toBe(true);
 });
 

@@ -5372,6 +5372,16 @@
     "widgetDescription": "Cunoaște persoanele care te reprezintă astăzi și pe cele care îți cer votul."
   },
   "policyQuiz": {
+    "label": "Test politic · Până la 10 întrebări",
+    "headline": "Cu ce partide ești de acord?",
+    "cta": "Fă testul politic",
+    "intro": "Citește fiecare propunere și spune dacă ești de acord. După ce răspunzi, vei vedea partidul și sursa. Poți participa fără cont.",
+    "autosave": "Ești conectat. Fiecare răspuns se salvează în profilul tău.",
+    "scoring": "Cum se calculează procentele?",
+    "sample_note": "Întrebările omise și răspunsurile indecise nu se iau în calcul. Verifică numărul de poziții evaluate pentru fiecare partid. Dacă ai evaluat o singură poziție și ai fost de acord cu ea, vei vedea 100% în această rundă.",
+    "share": "Distribuie testul",
+    "download": "Descarcă invitația",
+    "share_privacy": "Linkul și invitația nu conțin răspunsurile sau rezultatele tale.",
     "title": "Vezi unde ești de acord cu pozițiile partidelor",
     "loading": "Se încarcă propunerile…",
     "load_error": "Propunerile nu au putut fi încărcate.",

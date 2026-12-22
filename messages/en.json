@@ -5372,6 +5372,16 @@
     "widgetDescription": "Meet the people who represent you today and those asking for your vote."
   },
   "policyQuiz": {
+    "label": "Policy quiz · Up to 10 questions",
+    "headline": "Which parties do you agree with?",
+    "cta": "Take the policy quiz",
+    "intro": "Read each proposal and say whether you agree. After you answer, see the party and the source. No account needed.",
+    "autosave": "You’re signed in. Each answer is saved to your profile.",
+    "scoring": "How are the percentages calculated?",
+    "sample_note": "Skipped and undecided answers do not count. If you rated just one position from a party and agreed, you’ll see 100%. This score covers only the positions in this round.",
+    "share": "Share the quiz",
+    "download": "Download invitation",
+    "share_privacy": "The link and card contain no answers or results.",
     "title": "See where you agree with the parties",
     "loading": "Loading proposals…",
     "load_error": "The proposals could not be loaded.",
