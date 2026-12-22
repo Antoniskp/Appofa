@@ -613,23 +613,30 @@ export default function LocationDetailPage() {
         target?.focus({ preventScroll: true });
         mapNavigationTarget.current = null;
       }
-      // Late dashboard content can move a shared anchor after the initial scroll.
-      // Stop correcting as soon as the visitor scrolls away or changes sections.
+      // Reload restoration and layout shifts both change scrollY without user input.
+      // Keep the shared anchor aligned until the visitor takes over.
       if (location.type === 'municipality' && target && typeof ResizeObserver !== 'undefined') {
-        let alignedY = window.scrollY;
-        const alignedTop = target.getBoundingClientRect().top;
-        const observer = new ResizeObserver(() => {
-          if (window.location.hash !== '#' + section || window.scrollY !== alignedY) {
-            observer.disconnect();
-            return;
-          }
+        const controller = new AbortController();
+        const observer = new ResizeObserver(align);
+        function stop() {
+          controller.abort();
+          observer.disconnect();
+        }
+        let alignedTop = target.getBoundingClientRect().top;
+        function align() {
+          if (window.location.hash !== '#' + section || !target.isConnected) return stop();
           if (Math.abs(target.getBoundingClientRect().top - alignedTop) > 1) {
             target.scrollIntoView({ behavior: 'instant' });
-            alignedY = window.scrollY;
+            alignedTop = target.getBoundingClientRect().top;
           }
-        });
+        }
+        const options = { signal: controller.signal, passive: true };
+        for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) {
+          window.addEventListener(event, stop, options);
+        }
+        window.addEventListener('scrollend', align, options);
         observer.observe(document.body);
-        return () => observer.disconnect();
+        return stop;
       }
     }
   }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount]);

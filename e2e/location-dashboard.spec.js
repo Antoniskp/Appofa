@@ -107,13 +107,19 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     await expect(page.locator('#' + id)).toBeInViewport();
     await expect(link(id === 'location-questions' ? 'Overview' : 'Municipality')).toHaveAttribute('aria-current', 'location');
     if (id === 'location-roles') {
-      // Reproduce a poll card finishing layout above the shared anchor.
+      // Browser scroll restoration can overlap with a late poll card render.
       const roles = page.locator('#location-roles');
       const top = () => roles.evaluate(node => Math.round(node.getBoundingClientRect().top));
-      const before = await top();
-      await page.locator('#location-content').evaluate(node => { node.style.paddingBottom = '240px'; });
-      await expect.poll(top).toBe(before);
+      await page.locator('#location-content').evaluate(node => {
+        window.scrollBy({ top: -100, behavior: 'instant' });
+        node.style.paddingBottom = '240px';
+      });
+      await expect.poll(top).toBeLessThan(180);
       await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+      // The anchor must not pull the visitor back after manual navigation.
+      await page.keyboard.press('Home');
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
     }
   }
   await link('Map').click();
