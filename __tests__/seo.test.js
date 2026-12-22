@@ -198,6 +198,7 @@ test('sitemap retains public static routes during API outages', async () => {
   const entries = await sitemap();
   expect(entries.some((entry) => entry.url === `${SITE_URL}/suggestions`)).toBe(true);
   expect(entries.some((entry) => entry.url === `${SITE_URL}/quiz`)).toBe(true);
+  expect(entries.some((entry) => entry.url === `${SITE_URL}/political-leaders`)).toBe(true);
   expect(entries.every((entry) => !entry.lastModified)).toBe(true);
 });
 

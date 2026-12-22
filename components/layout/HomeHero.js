@@ -14,6 +14,7 @@ import { PollVoteGroupTotals } from '@/components/polls/PollVoteBreakdown';
 import { applyPollVoteCounts, getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
 import { 
   ArrowRightIcon,
+  EnvelopeOpenIcon,
   MapPinIcon,
 } from '@heroicons/react/24/outline';
 
@@ -186,6 +187,7 @@ export default function HomeHero() {
   const quiz = useTranslations('policyQuiz');
   const journey = useTranslations('signupJourney');
   const actions = useTranslations('homeActions');
+  const leaders = useTranslations('politicalLeaders');
   const guide = useTranslations('static_pages');
   const { user, loading: authLoading } = useAuth();
   const area = user?.homeLocation;
@@ -250,7 +252,7 @@ export default function HomeHero() {
                 <p className="font-semibold text-sand">{t('diversityTitle')}</p>
                 <p className="mt-1">{t('diversityInvitation')}</p>
               </div>}
-              <div className="my-7 flex flex-wrap gap-3">
+              <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/quiz" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-copper px-5 py-3 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                   {quiz('cta')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
                 </Link>
@@ -260,6 +262,11 @@ export default function HomeHero() {
                 </Link>
                 {user && <Link href="/polls" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/45 bg-white/10 px-5 py-3 font-semibold text-white backdrop-blur-sm transition hover:border-white/80 hover:bg-white/15">Ψήφισε σε ένα θέμα <ArrowRightIcon className="h-4 w-4" /></Link>}
               </div>
+              <Link href="/political-leaders" className="mb-5 mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-white underline decoration-sand/60 underline-offset-4 hover:decoration-white">
+                <EnvelopeOpenIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-sand" />
+                {leaders('title')}
+                <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </Link>
             </div>
             <Link
               href="/contribute/ai"

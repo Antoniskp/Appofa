@@ -3894,6 +3894,36 @@
     "status_suggestions_implemented": "Implemented",
     "status_suggestions_rejected": "Rejected"
   },
+  "politicalLeaders": {
+    "title": "An open invitation to political leaders",
+    "headline": "Who would you choose for Greece’s next government?",
+    "intro": "Use Appofasi’s Dream Team to propose a prime minister and ministers from across the political spectrum. Explain the programme you want them to deliver.",
+    "invitation": "We invite party leaders, political movements and independent candidates to join forces. Work with citizens to find common ground on policies and the people you trust to put them into practice.",
+    "create": "Build your Dream Team",
+    "join": "Join to build your Dream Team",
+    "login": "Sign in",
+    "explore": "Compare public teams",
+    "results": "See citizens’ choices",
+    "advisory": "Dream Team votes are advisory. They do not elect a government.",
+    "cooperation": "From individual proposals to a shared programme",
+    "proposal": {
+      "title": "What would you change first?",
+      "detail": "Publish each proposal separately under its topic. Describe who it affects, what it will cost and when people can expect results.",
+      "action": "Submit a proposal"
+    },
+    "policies": {
+      "title": "Where do you agree?",
+      "detail": "Compare party positions on the same issue. Pick a measure you could support together and explain where you disagree.",
+      "action": "Compare policy positions"
+    },
+    "team": {
+      "title": "Who would deliver it?",
+      "detail": "Create a new team in Dream Team and make it public so everyone can find it. Citizens can also vote for their preferred person in each role.",
+      "action": "Vote by role"
+    },
+    "independence": "You can take part in Appofasi without joining a party or supporting the founding initiative.",
+    "initiative": "Learn about the founding initiative"
+  },
   "foundingInitiative": {
     "nav": "Founding initiative",
     "title": "Help shape a new party",

@@ -3894,6 +3894,36 @@
     "status_suggestions_implemented": "Implementat",
     "status_suggestions_rejected": "Respins"
   },
+  "politicalLeaders": {
+    "title": "Invitație deschisă liderilor politici",
+    "headline": "Pe cine propuneți pentru viitorul guvern al Greciei?",
+    "intro": "În Dream Team de pe Appofasi, propuneți un prim-ministru și miniștri din întregul spectru politic. Prezentați programul pe care doriți să îl pună în aplicare.",
+    "invitation": "Invităm liderii partidelor și ai mișcărilor politice și candidații independenți să își unească forțele. Identificați împreună cu cetățenii politicile și persoanele pe care le puteți susține în comun.",
+    "create": "Creați propria echipă",
+    "join": "Înscrieți-vă pentru a crea o echipă",
+    "login": "Autentificați-vă",
+    "explore": "Comparați echipele publice",
+    "results": "Vedeți alegerile cetățenilor",
+    "advisory": "Voturile din Dream Team sunt consultative. Ele nu aleg un guvern.",
+    "cooperation": "De la propuneri individuale la un program comun",
+    "proposal": {
+      "title": "Ce ați schimba mai întâi?",
+      "detail": "Publicați fiecare propunere separat, pe teme. Explicați pe cine afectează, cât va costa și când se vor vedea rezultatele.",
+      "action": "Trimiteți o propunere"
+    },
+    "policies": {
+      "title": "Unde sunteți de acord?",
+      "detail": "Comparați pozițiile partidelor pe aceeași temă. Alegeți o măsură pe care o puteți susține împreună și explicați unde aveți opinii diferite.",
+      "action": "Comparați pozițiile politice"
+    },
+    "team": {
+      "title": "Cine îl va pune în aplicare?",
+      "detail": "În Dream Team, creați o echipă nouă și faceți-o publică pentru a o distribui. Cetățenii pot vota și ei persoana preferată pentru fiecare funcție.",
+      "action": "Votați pentru fiecare funcție"
+    },
+    "independence": "Puteți participa pe Appofasi fără a vă înscrie într-un partid sau a susține inițiativa de înființare.",
+    "initiative": "Aflați mai multe despre inițiativă"
+  },
   "foundingInitiative": {
     "nav": "Inițiativă de înființare",
     "title": "Contribuie la formarea unui nou partid",
