@@ -13,6 +13,7 @@ import Badge from '@/components/ui/Badge';
 import CivicQuestionVoting from '@/components/civicQuestions/CivicQuestionVoting';
 import CivicQuestionResults from '@/components/civicQuestions/CivicQuestionResults';
 import ConsultationDecision from '@/components/civicQuestions/ConsultationDecision';
+import { DecisionContext, OpinionPrompt, VoteComparison } from '@/components/civicQuestions/DecisionContext';
 import CommentsThread from '@/components/comments/CommentsThread';
 import {
   getCivicQuestionLifecycleStatus,
@@ -144,6 +145,7 @@ export default function CivicQuestionDetailClient() {
           </div>
         </div>
 
+        <DecisionContext question={civicQuestion} />
         {civicQuestion.simplified && (
           <section className={sectionCardClass}>
             <h2 className="text-lg font-semibold text-gray-900 mb-3">{t('detail.simplified')}</h2>
@@ -154,7 +156,7 @@ export default function CivicQuestionDetailClient() {
         <section className="rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-700 space-y-2">
           <p><strong>{t('detail.participation_status')}:</strong> {t(`status.${lifecycleStatus}`)}</p>
           {(civicQuestion.deadline || lifecycleStatus === 'open') && <p>{civicQuestion.deadline ? `${t('card.deadline')}: ${toDisplayDate(civicQuestion.deadline, locale, true)}` : t('card.no_deadline')}</p>}
-          {civicQuestion.sourceStatus && <p><strong>{t(civicQuestion.sourceType === 'parliament' ? 'detail.parliament_stage' : 'detail.source_status')}:</strong> {civicQuestion.sourceStatus}</p>}
+          {civicQuestion.sourceStatus && (consultation || civicQuestion.decisionSummary) && <p><strong>{t(civicQuestion.sourceType === 'parliament' ? 'detail.parliament_stage' : 'detail.source_status')}:</strong> {civicQuestion.sourceStatus}</p>}
           {civicQuestion.sourceCheckedAt && <p>{t('detail.source_checked')}: {toDisplayDate(civicQuestion.sourceCheckedAt, locale)}</p>}
           <p className="text-gray-500">{t('detail.status_help')}</p>
           <a href="#question-sources" className="inline-block text-blue-700 underline">{t('detail.source_origin')}</a>
@@ -180,6 +182,7 @@ export default function CivicQuestionDetailClient() {
           <section className={sectionCardClass} aria-labelledby="participation-question">
             <h2 id="participation-question" className="text-xl font-semibold text-gray-900">{t('detail.vote')}</h2>
             <p className="mt-3 text-lg font-medium text-gray-900">{civicQuestion.title}</p>
+            <OpinionPrompt question={civicQuestion} />
             <p className="mb-4 mt-2 text-sm text-gray-600">{t('detail.vote_help')}</p>
             {canVote
               ? <CivicQuestionVoting civicQuestion={civicQuestion} onVoteSuccess={() => fetchQuestion()} />
@@ -191,6 +194,7 @@ export default function CivicQuestionDetailClient() {
           <h2 className="text-xl font-semibold text-gray-900 mb-4">{t('detail.results')}</h2>
           {!participationOpen && civicQuestion.myVote && <p className="mb-3 font-medium">{t('area.myVote', { choice: t('choices.' + civicQuestion.myVote) })}</p>}
           <CivicQuestionResults civicQuestion={civicQuestion} />
+          <VoteComparison question={civicQuestion} />
           {canEdit && lifecycleStatus === 'closed' && (
             <Link href={'/civic-questions/' + civicQuestion.id + '/edit'} className="mt-4 inline-block font-semibold text-blue-700 underline">{t('area.manage')}</Link>
           )}

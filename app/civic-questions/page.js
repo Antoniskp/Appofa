@@ -15,7 +15,7 @@ import CivicQuestionCard from '@/components/civicQuestions/CivicQuestionCard';
 import LocationScope from '@/components/civicQuestions/LocationScope';
 import { useLocale, useTranslations } from 'next-intl';
 
-const ALL_FILTERS = { status: '', sourceType: '', category: '', location: '', sortBy: 'newest', search: '', myArea: '', closingSoon: '' };
+const ALL_FILTERS = { status: '', decision: '', sourceType: '', category: '', location: '', sortBy: 'newest', search: '', myArea: '', closingSoon: '' };
 const DEFAULT_FILTERS = { ...ALL_FILTERS, status: 'open' };
 const CONTROL_CLASS = 'min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
@@ -52,7 +52,7 @@ function QuestionList({ location, status }) {
     ['sourceType', 'category', 'location'].includes(key) || (key === 'status' && value !== 'open')
   ));
   const filterCount = activeFilters.length;
-  const hasCustomFilters = activeFilters.length > 0 || filters.search || filters.myArea || filters.closingSoon;
+  const hasCustomFilters = activeFilters.length > 0 || filters.search || filters.myArea || filters.closingSoon || filters.decision;
   const showAllIssues = () => updateFilters(ALL_FILTERS);
   const { data: civicQuestions, setData: setCivicQuestions, loading, error, refetch } = useAsyncData(
     async () => {
@@ -90,9 +90,9 @@ function QuestionList({ location, status }) {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 py-5 sm:py-8">
+    <div className="min-h-screen bg-gray-50 py-3 sm:py-8">
       <div className="app-container">
-        <header className="mb-3 sm:mb-5">
+        <header className="mb-1 sm:mb-5">
           {location && <div className="mb-2 flex flex-wrap gap-x-4 text-sm font-semibold text-blue-700">
             <Link href={'/locations/' + (location.slug || location.id)}>← {locationName}</Link>
             <Link className="underline" href="/civic-questions">{t('list.show_all')}</Link>
@@ -104,7 +104,7 @@ function QuestionList({ location, status }) {
             {!location && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
             {(!location || national) && <Link href="/parliamentary-consultations" className="rounded font-semibold text-blue-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{tConsultations('title')} <span aria-hidden="true">→</span></Link>}
           </div>
-          <details className="mt-2">
+          <details className="mt-1 sm:mt-2">
             <summary id="participation-guide" className="w-fit cursor-pointer rounded py-2 text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('guide.title')}</summary>
             <div className="mt-2 rounded-xl border border-gray-200 bg-white p-5">
               <p className="mb-4 text-sm text-gray-700 sm:hidden">{t('list.intro')}</p>
@@ -128,7 +128,7 @@ function QuestionList({ location, status }) {
             </div>
           </details>
         </header>
-        {featured && filters.status === 'open' && (
+        {featured && filters.status === 'open' && !hasCustomFilters && (
           <section aria-labelledby="featured-issue" className="mb-5 rounded-xl border border-blue-200 bg-blue-50 p-5">
             <h2 id="featured-issue" className="text-sm font-semibold text-blue-800">{t('featured.title')}</h2>
             <p className="mt-1 text-sm text-gray-600">{t('featured.reason')}</p>
@@ -138,15 +138,19 @@ function QuestionList({ location, status }) {
         )}
         <section id="issue-list" aria-labelledby="issue-list-heading" className="scroll-mt-6">
           <h2 id="issue-list-heading" className="sr-only">{t('guide.browse_title')}</h2>
-          <div className="mb-3 flex flex-wrap gap-2" aria-label={t('list.quick_filters')}>
+          <div className="mb-2 flex flex-wrap gap-1.5 sm:mb-3 sm:gap-2" role="group" aria-label={t('list.quick_filters')}>
             {[
               { label: t('list.all'), selected: !Object.entries(filters).some(([key, value]) => key !== 'sortBy' && value), values: ALL_FILTERS },
-              { label: t('list.open'), selected: filters.status === 'open' && !filters.closingSoon, values: { status: 'open', closingSoon: '' } },
-              { label: t('area.results'), selected: filters.status === 'closed', values: { status: 'closed', closingSoon: '' } },
-              { label: t('list.sort_closing_soon'), selected: Boolean(filters.closingSoon), values: { status: 'open', closingSoon: 'true', sortBy: 'closing_soon' } },
+              { label: t('list.open'), selected: filters.status === 'open' && !filters.closingSoon, values: { status: 'open', closingSoon: '', decision: '' } },
+              ...['pending', 'decided', 'postponed'].map(decision => ({
+                label: t(`decision.${decision}`), selected: filters.decision === decision, secondary: decision === 'postponed',
+                values: { decision: filters.decision === decision ? '' : decision, status: '', closingSoon: '' },
+              })),
+              { label: t('area.results'), secondary: true, selected: filters.status === 'closed', values: { status: 'closed', closingSoon: '', decision: '' } },
+              { label: t('list.sort_closing_soon'), secondary: true, selected: Boolean(filters.closingSoon), values: { status: 'open', closingSoon: 'true', sortBy: 'closing_soon', decision: '' } },
               ...(!location && user?.homeLocationId ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
-            ].map(({ label, selected, values }) => (
-              <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
+            ].map(({ label, selected, values, secondary }) => (
+              <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-2.5 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3 ${secondary && !filterBarOpen && !selected ? 'hidden sm:block' : ''} ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
             ))}
           </div>
           <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">

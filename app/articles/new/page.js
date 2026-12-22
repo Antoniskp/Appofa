@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
@@ -14,6 +14,7 @@ import { getArticleCreatedMessageKey } from '@/lib/utils/articleTypes';
 function NewArticleContent() {
   const tArticles = useTranslations('articles');
   const router = useRouter();
+  const initialType = useSearchParams().get('type') === 'analysis' ? 'analysis' : 'personal';
   const { addToast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -54,6 +55,7 @@ function NewArticleContent() {
         <div className="rounded-lg bg-white p-6 shadow">
           <ArticleForm
             article={null}
+            initialType={initialType}
             onSubmit={handleSubmit}
             onCancel={() => router.push('/articles')}
             isSubmitting={submitting}
@@ -68,7 +70,9 @@ function NewArticleContent() {
 export default function NewArticlePage() {
   return (
     <ProtectedRoute allowedRoles={['admin', 'editor', 'moderator', 'viewer', 'candidate']}>
-      <NewArticleContent />
+      <Suspense fallback={null}>
+        <NewArticleContent />
+      </Suspense>
     </ProtectedRoute>
   );
 }

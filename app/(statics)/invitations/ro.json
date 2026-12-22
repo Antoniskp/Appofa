@@ -1,0 +1,452 @@
+{
+  "headline": "Cu ce ai vrea să contribui?",
+  "intro": "Alege o invitație și vezi ce poți face chiar azi. O singură verificare, corectură sau explicație poate ajuta un cetățean să își formeze o opinie.",
+  "exampleTitle": "Cum putem lucra împreună pe tema locuințelor?",
+  "example": "Un reporter discută cu chiriașii despre chirii. O economistă compară chiriile cu veniturile, iar un programator actualizează graficul. O juristă explică un proiect de lege. Un creator de pe TikTok adună întrebări, iar liderii politici prezintă soluțiile și echipele care le vor pune în practică.",
+  "more": "Alte moduri de a contribui",
+  "invitation": "Invitație deschisă",
+  "join": "Vreau să ajut",
+  "account": {
+    "register": "Creează un cont",
+    "login": "Autentificare"
+  },
+  "start": "Un prim pas",
+  "tasks": "Cum poți contribui",
+  "form": {
+    "title": "Spune-ne ce ai vrea să faci",
+    "privacy": "Poți scrie echipei Appofasi fără cont. Folosește doar surse publice. Nu trimite documente confidențiale sau date personale ale altora.",
+    "subject": "Colaborare",
+    "task": "Unde vrei să ajuți?",
+    "choose": "Alege o activitate",
+    "other": "Altceva",
+    "name": "Nume complet",
+    "email": "E-mail de contact",
+    "message": "Ce propui să faci?",
+    "send": "Trimite echipei",
+    "sending": "Se trimite…",
+    "sent": "Echipa Appofasi a primit mesajul tău. Îți mulțumim pentru ajutor!",
+    "invalid": "Completează câmpurile obligatorii fără a introduce doar spații.",
+    "error": "Mesajul nu a fost trimis. Verifică datele și încearcă din nou."
+  },
+  "startHere": "Vezi cum poți începe",
+  "categories": {
+    "community": "Cetățeni și comunități",
+    "science": "Știință și expertiză",
+    "governance": "Guvernare și instituții",
+    "economy": "Economie și producție",
+    "education": "Informare și educație",
+    "technology": "Tehnologie și dezvoltare"
+  },
+  "citizens": {
+    "title": "Invitație pentru toți cetățenii și voluntarii",
+    "summary": "Știi ce lipsește în cartierul tău. Propune o soluție, votează într-un sondaj sau ajută la corectarea unei informații. Nu ai nevoie de pregătire specială.",
+    "headline": "Ce ai schimba în cartierul tău?",
+    "intro": "Appofasi este deschis tuturor. Spune ce te încurcă, ascultă ideile vecinilor și urmărește cum evoluează lucrurile.",
+    "first": "Găsește zona ta și caută un subiect de interes. Adaugă o observație utilă la o propunere existentă sau descrie locul, problema și o soluție într-o propunere nouă.",
+    "links": [
+      "Găsește zona ta",
+      "Participă la sondaje",
+      "Urmărește propunerile",
+      "Propune persoane în Dream Team"
+    ],
+    "action": "Trimite o propunere",
+    "tasks": [
+      [
+        "Probleme locale",
+        "Identifică o trecere de pietoni lipsă sau o stație inaccesibilă. Explică pe cine ar ajuta schimbarea."
+      ],
+      [
+        "Verificări voluntare",
+        "Dacă un program sau un link s-a schimbat, trimite pagina și sursa oficială a corecturii."
+      ],
+      [
+        "Participare și responsabilitate",
+        "Votează, compară soluții și urmărește rezultatele. Distribuie o decizie publică ce arată evoluția."
+      ]
+    ],
+    "prompt": "Scrie-ne despre zona ta și cum poți ajuta, chiar dacă ai timp doar pentru o corectură.",
+    "access": "Mesajul ajunge la echipă. Pentru discuții publice, autentifică-te și trimite o propunere."
+  },
+  "students": {
+    "title": "Studenți și cursanți",
+    "summary": "Transformă o lucrare, o cercetare de teren sau un test al aplicației într-o propunere utilă.",
+    "headline": "Cum ar putea lucrarea ta să ajute orașul?",
+    "intro": "Adu pe Appofasi o întrebare de la cursuri. Lucrează individual sau cu colegii și prezintă ce ai aflat.",
+    "first": "Compară orarul autobuzelor cu cel al cursurilor. Identifică un interval fără legătură cu facultatea și propune o schimbare.",
+    "links": [
+      "Explorează subiecte",
+      "Vezi cum poți contribui"
+    ],
+    "action": "Propune o schimbare",
+    "tasks": [
+      [
+        "Viața de student",
+        "Descrie o problemă de transport, cazare sau acces la spațiile de studiu."
+      ],
+      [
+        "Mici cercetări",
+        "Rezumă o lucrare în cuvintele tale. Include metoda, sursele și o întrebare deschisă."
+      ],
+      [
+        "Testarea aplicației",
+        "Caută o problemă locală pe telefon. Spune unde te-ai blocat și ce ai schimba."
+      ]
+    ],
+    "prompt": "Ce te interesează? Propune ceva ce poți încerca în acest semestru.",
+    "access": "Distribuie doar materiale pe care le poți publica. Omite datele colegilor și răspunsurile care îi pot identifica."
+  },
+  "greeks-abroad": {
+    "title": "Greci din diaspora",
+    "summary": "Arată cum funcționează un serviciu acolo unde locuiești și cum ar putea fi testat în Grecia.",
+    "headline": "Ce merită încercat și în Grecia?",
+    "intro": "Experiența ta din două țări poate arăta cum rezolvă alții o problemă comună. Explică ce ar trebui adaptat aici.",
+    "first": "Alege un serviciu municipal pe care îl folosești. Găsește ghidul oficial și compară pașii cu cei dintr-o localitate din Grecia.",
+    "links": [
+      "Găsește comunitatea ta",
+      "Vezi propunerile cetățenilor"
+    ],
+    "action": "Propune un proiect pilot",
+    "tasks": [
+      [
+        "Compararea serviciilor",
+        "Descrie furnizorul, beneficiarii, costul și modul de măsurare a rezultatelor."
+      ],
+      [
+        "Legături cu Grecia",
+        "Descrie o dificultate în folosirea unui serviciu din Grecia de la distanță și propune o procedură mai simplă."
+      ],
+      [
+        "Proiecte pilot locale",
+        "Propune o localitate pentru un test și un criteriu de evaluare a reușitei."
+      ]
+    ],
+    "prompt": "În ce țară ai găsit o practică utilă? Trimite un link public și o scurtă descriere.",
+    "access": "Pentru discuții publice, trimite o propunere și explică diferențele dintre cele două locuri."
+  },
+  "healthcare": {
+    "title": "Medici și profesioniști din sănătate",
+    "summary": "Identifică barierele în accesul la servicii de sănătate și ajută la actualizarea ghidurilor.",
+    "headline": "Unde întâmpină oamenii dificultăți în accesul la îngrijire?",
+    "intro": "Medicii, asistenții, farmaciștii și alți specialiști pot explica modul de funcționare a serviciilor și cum poate fi îmbunătățit accesul.",
+    "first": "Alege o instrucțiune de programare din ghidul de sănătate. Verifică linkul și pașii pe pagina oficială a furnizorului.",
+    "links": [
+      "Citește ghidul de sănătate",
+      "Consultă propuneri"
+    ],
+    "action": "Propune o îmbunătățire",
+    "tasks": [
+      [
+        "Ghiduri de acces",
+        "Semnalează o instrucțiune depășită și include sursa oficială și data verificării."
+      ],
+      [
+        "Lacune în servicii",
+        "Compară datele publice despre acoperirea pe zone și explică ce lipsește din cifre."
+      ],
+      [
+        "Politici de sănătate",
+        "Propune o schimbare în organizarea îngrijirii și un indicator pentru evaluarea accesului."
+      ]
+    ],
+    "prompt": "Ce serviciu sau informație publică poți verifica? Trimite sursa și îmbunătățirea propusă.",
+    "access": "Invitația privește serviciile și politicile publice de sănătate. Nu trimite date despre pacienți, istorice, analize sau solicitări de sfaturi medicale personale."
+  },
+  "researchers": {
+    "title": "Oameni de știință și cercetători",
+    "summary": "Verifică dovezile unei propuneri, explică un studiu sau proiectează o metodă de măsurare a rezultatelor.",
+    "headline": "Ce ne arată dovezile?",
+    "intro": "Ajută cetățenii să înțeleagă ce știm despre o propunere, câtă încredere putem avea în rezultate și ce mai trebuie cercetat.",
+    "first": "Alege o propunere și găsește un studiu relevant. Descrie populația cercetată, rezultatele și aplicabilitatea lor în Grecia.",
+    "links": [
+      "Citește analize",
+      "Găsește o propunere"
+    ],
+    "action": "Scrie o analiză",
+    "tasks": [
+      [
+        "Verificarea dovezilor",
+        "Urmărește citarea până la publicația originală. Verifică dacă susține afirmația concretă."
+      ],
+      [
+        "Explicarea cercetării",
+        "Prezintă printr-un exemplu metoda, rezultatele și o limitare importantă."
+      ],
+      [
+        "Evaluarea rezultatelor",
+        "Propune ce măsurăm înainte și după o schimbare și cu ce comparăm rezultatul."
+      ]
+    ],
+    "prompt": "Ce întrebare sau lucrare ai vrea să examinezi? Include un link sau un DOI.",
+    "access": "Pentru o analiză publică, autentifică-te și declară orice legătură cu instituția sau studiul evaluat."
+  },
+  "public-servants": {
+    "title": "Funcționari publici",
+    "summary": "Explică o procedură, identifică etapele inutile și propune servicii mai simple.",
+    "headline": "Ce drum la ghișeu ar putea fi evitat?",
+    "intro": "Experiența ta în relația cu cetățenii poate clarifica o procedură dificilă și arăta unde se pierde timp.",
+    "first": "Alege o cerere frecventă. Compară ghidul nostru cu procedura publicată și găsește o etapă care necesită explicații mai clare.",
+    "links": [
+      "Consultă ajutorul pentru cetățeni",
+      "Vezi serviciile digitale"
+    ],
+    "action": "Propune o simplificare",
+    "tasks": [
+      [
+        "Verificarea ghidurilor",
+        "Confirmă instituția, documentele și linkul de depunere din surse publice."
+      ],
+      [
+        "Simplificarea procedurilor",
+        "Arată unde se cere aceeași informație de două ori și cum se poate evita repetarea."
+      ],
+      [
+        "Limbaj clar",
+        "Transformă un termen dificil într-o instrucțiune practică, folosind un exemplu ipotetic."
+      ]
+    ],
+    "prompt": "Ce procedură vrei să explici sau să îmbunătățești? Trimite pagina oficială și modificarea propusă.",
+    "access": "Participi în nume personal. Omite documentele interne, datele cetățenilor și informațiile din sistemele de serviciu."
+  },
+  "local-government": {
+    "title": "Primari și aleși locali",
+    "summary": "Prezintă prioritățile zonei, cere părerea locuitorilor și comunică evoluția proiectelor.",
+    "headline": "Cum pot locuitorii urmări un angajament local?",
+    "intro": "Invităm aleșii locali și regionali să explice deciziile, să asculte locuitorii și să prezinte dovezi ale progresului.",
+    "first": "Alege un proiect. Găsește decizia publicată și descrie etapa următoare, autoritatea responsabilă și data estimată.",
+    "links": [
+      "Găsește localitatea sau regiunea",
+      "Citește întrebările cetățenilor",
+      "Urmărește progresul"
+    ],
+    "action": "Creează un sondaj",
+    "tasks": [
+      [
+        "Priorități locale",
+        "Prezintă două opțiuni fezabile cu costurile, limitele și zonele afectate."
+      ],
+      [
+        "Dialog cu locuitorii",
+        "Pune o întrebare neutră și explică modul de analizare a răspunsurilor."
+      ],
+      [
+        "Evoluția proiectelor",
+        "Publică o actualizare cu dată, sursă și pasul următor. Explică întârzierile."
+      ]
+    ],
+    "prompt": "Despre ce localitate sau regiune este vorba? Trimite decizia publică și tema de discuție.",
+    "access": "Sondajele sunt consultative. Mesajul nu confirmă funcția și nu conferă dreptul de a reprezenta o instituție."
+  },
+  "statisticians": {
+    "title": "Statisticieni și specialiști în sondaje",
+    "summary": "Verifică formularea întrebărilor și ce concluzii permit răspunsurile.",
+    "headline": "Cine a răspuns și ce voci lipsesc?",
+    "intro": "Ajută cititorii să interpreteze sondajele responsabil și autorii să reducă riscul de distorsionare.",
+    "first": "Alege un sondaj și reformulează întrebarea fără a sugera răspunsul preferat. Verifică dacă opțiunile se suprapun.",
+    "links": [
+      "Vezi sondajele",
+      "Verifică indicatorii economici"
+    ],
+    "action": "Creează un sondaj",
+    "tasks": [
+      [
+        "Formularea întrebărilor",
+        "Împarte o întrebare dublă în două și propune variante de răspuns echilibrate."
+      ],
+      [
+        "Verificarea eșantionului",
+        "Explică cine putea participa și cum limitează autoselecția concluziile."
+      ],
+      [
+        "Interpretarea rezultatelor",
+        "Verifică bazele de calcul, perioadele comparate și prezentarea procentelor și a valorilor absolute."
+      ]
+    ],
+    "prompt": "Trimite un sondaj sau grafic, problema observată și o formulare ori corectură propusă.",
+    "access": "Sondajele deschise reflectă opiniile participanților. Participarea singură nu asigură reprezentativitatea eșantionului."
+  },
+  "educators": {
+    "title": "Profesori și educatori",
+    "summary": "Creează explicații, întrebări de înțelegere și activități despre participarea civică.",
+    "headline": "Cum ai explica la clasă o decizie publică?",
+    "intro": "Cadrele didactice de la toate nivelurile pot transforma un subiect dificil într-o ocazie de cercetare și dialog.",
+    "first": "Alege o hotărâre locală. Scrie un scurt rezumat și două întrebări care ajută cititorii să distingă faptele de opinii.",
+    "links": [
+      "Explorează resurse educaționale",
+      "Vezi exemple de sondaje"
+    ],
+    "action": "Creează un sondaj",
+    "tasks": [
+      [
+        "Materiale didactice",
+        "Explică o noțiune cu un exemplu cotidian, o sursă publică și un mic glosar."
+      ],
+      [
+        "Lectură critică",
+        "Compară două titluri despre același eveniment și arată cum se verifică sursa inițială."
+      ],
+      [
+        "Dialog la clasă",
+        "Propune o activitate în care grupurile examinează soluții diferite și își justifică alegerea."
+      ]
+    ],
+    "prompt": "Ce concept sau activitate ai vrea să prezinți? Precizează grupa de vârstă vizată.",
+    "access": "Trimite materiale proprii. Omite numele, fotografiile și lucrările prin care pot fi identificați elevii."
+  },
+  "engineers": {
+    "title": "Ingineri și arhitecți",
+    "summary": "Evaluează lucrări publice, verifică accesibilitatea și compară soluții tehnice.",
+    "headline": "Cum va funcționa proiectul pentru cei care îl folosesc?",
+    "intro": "Ajută locuitorii să citească o propunere tehnică, să înțeleagă opțiunile și să urmărească implementarea.",
+    "first": "Alege un traseu de la o stație la o clădire publică. Identifică unde se întrerupe accesul și ce trebuie investigat.",
+    "links": [
+      "Deschide harta",
+      "Urmărește propunerile"
+    ],
+    "action": "Propune o intervenție",
+    "tasks": [
+      [
+        "Accesibilitate",
+        "Descrie un obstacol concret pentru pietoni sau utilizatorii de scaune rulante și localizează-l pe hartă."
+      ],
+      [
+        "Compararea soluțiilor",
+        "Compară două opțiuni după cost, întreținere și durată de viață. Precizează ipotezele."
+      ],
+      [
+        "Analiza lucrărilor",
+        "Compară un proiect publicat cu stadiul lucrărilor și formulează întrebări pentru autoritate."
+      ]
+    ],
+    "prompt": "Trimite locul sau un studiu public și explică aspectul tehnic pe care îl poți examina.",
+    "access": "Distinge observațiile de pe teren de estimări și de avizele tehnice oficiale."
+  },
+  "reporters": {
+    "title": "Jurnaliști și redactori",
+    "summary": "Relatează despre decizii locale, verifică afirmațiile și urmărește ce s-a realizat.",
+    "headline": "Ce s-a întâmplat după anunț?",
+    "intro": "Dacă urmărești evenimentele din comunitate sau cercetezi un subiect în profunzime, ajută cititorii Appofasi să afle ce a promis o instituție, ce a decis și ce a realizat.",
+    "first": "Găsește o hotărâre a consiliului local despre un proiect din cartier. Compară calendarul cu situația de azi și cere un răspuns instituției responsabile.",
+    "links": [
+      "Citește știrile",
+      "Citește regulile comunității"
+    ],
+    "action": "Scrie un reportaj",
+    "tasks": [
+      [
+        "Reportaje locale",
+        "Explică ce se schimbă, unde și pentru cine. Include linkul către decizie și opiniile persoanelor afectate."
+      ],
+      [
+        "Verificarea afirmațiilor",
+        "Găsește declarația originală. Verifică cifrele, datele și contextul. Arată ce se confirmă și ce rămâne incert."
+      ],
+      [
+        "Urmărirea evoluțiilor",
+        "Revino asupra subiectului la expirarea termenului. Include un link către articolul inițial și semnalează corecturile."
+      ]
+    ],
+    "guideTitle": "Ghid de redactare și trimitere",
+    "guidelines": [
+      "Verifică fiecare afirmație din cel puțin două surse independente. Semnalează incertitudinile și separă faptele de opinii.",
+      "Scrie un text original în greacă modernă, cu un titlu precis și un rezumat scurt. Evită senzaționalismul, argoul, promovarea partidelor și publicitatea.",
+      "Folosește materialele altora numai cu permisiune și menționarea sursei. Protejează-ți sursele.",
+      "În formularul pentru știri, alege o categorie și adaugă textul și sursele. Trimite știrea spre verificare și asociaz-o localității vizate.",
+      "Trimite rapid corecturile. Explică la final ce s-a schimbat și când."
+    ],
+    "prompt": "Ce zonă sau temă urmărești? Propune un reportaj și explică modul în care vei verifica informațiile.",
+    "access": "Ai nevoie de cont pentru a trimite știri. Știrile sunt verificate înainte de publicare. Folosește acest formular pentru a propune o colaborare."
+  },
+  "technologists": {
+    "title": "Dezvoltatori și specialiști în tehnologie",
+    "summary": "Dezvoltă funcții, testează accesibilitatea și ajută la actualizarea datelor publice.",
+    "headline": "Ce ai îmbunătăți la Appofasi?",
+    "intro": "Dacă scrii cod, proiectezi interfețe sau lucrezi cu date, ajută-ne să facem platforma mai ușor de folosit și mai fiabilă pentru toți.",
+    "first": "Alege pagina unei localități. Verifică o informație dintr-o sursă oficială. Trimite-ne linkul paginii, valoarea veche, valoarea nouă și data verificării.",
+    "links": [
+      "Ghid de contribuție și GitHub",
+      "Tehnologiile platformei",
+      "Fișierele proiectului"
+    ],
+    "action": "Raportează o problemă",
+    "tasks": [
+      [
+        "Dezvoltare și testare",
+        "Alege o problemă de pe GitHub, reproduce-o local și propune o mică modificare cu un test care confirmă rezolvarea."
+      ],
+      [
+        "Actualizarea datelor",
+        "Identifică sursa unui set de date publice. Propune verificări pentru duplicate, înregistrări lipsă și schimbări de format."
+      ],
+      [
+        "Utilizare și accesibilitate",
+        "Încearcă o acțiune pe telefon sau doar cu tastatura. Explică unde te-ai blocat și cum ai rezolva problema."
+      ]
+    ],
+    "prompt": "Spune-ne în ce domeniu lucrezi și ce problemă sau set de date te interesează. Include un link către pagina relevantă sau problema de pe GitHub, dacă există.",
+    "access": "Poți propune o corectură fără acces la server. Echipa verifică modificările înainte de a le aplica. Nu trimite parole sau chei de acces."
+  },
+  "economists": {
+    "title": "Economiști și analiști",
+    "summary": "Verifică indicatori, propune actualizări și explică ce înseamnă cifrele în viața de zi cu zi.",
+    "headline": "Ce înseamnă cifrele pentru o familie?",
+    "intro": "Ajută-ne să explicăm cum evoluează prețurile, veniturile și cheltuielile publice. Arată-le cititorilor cum ai ajuns la o concluzie și cum o pot verifica.",
+    "first": "Deschide indicatorul șomajului pe pagina de economie. Compară valoarea pentru Grecia cu aceeași perioadă pe Eurostat. Dacă există diferențe, verifică dacă sursa a revizuit datele.",
+    "links": [
+      "Verifică indicatorii economici",
+      "Citește analize"
+    ],
+    "action": "Scrie o analiză",
+    "tasks": [
+      [
+        "Actualizarea indicatorilor",
+        "Include codul seriei, zona, perioada și unitatea de măsură. Notează valoarea veche și cea actualizată și trimite linkul sursei."
+      ],
+      [
+        "Analiza tendințelor",
+        "Compară perioade echivalente și explică metoda. Separă schimbările nominale de cele reale și semnalează datele lipsă."
+      ],
+      [
+        "Evaluarea propunerilor",
+        "Estimează costul unei măsuri și arată pe cine afectează. Explică cum se schimbă estimarea dacă modifici o ipoteză importantă."
+      ]
+    ],
+    "prompt": "Ce indicator sau măsură ai vrea să analizezi? Pentru o corectură, include pagina, sursa, perioada și valorile comparate.",
+    "access": "Echipa verifică propunerile înainte de actualizarea datelor. Pentru a publica o analiză, autentifică-te și alege Analiză în formularul pentru un articol nou."
+  },
+  "legal-professionals": {
+    "title": "Avocați și specialiști în drept",
+    "summary": "Ajută la crearea bazei de date juridice, urmărește modificările și explică legile pe înțelesul tuturor.",
+    "headline": "Ce se schimbă când se modifică un articol de lege?",
+    "intro": "Invităm avocați, cercetători, notari, studenți și alte persoane care lucrează cu texte juridice să lege fiecare prevedere de sursa și istoricul ei.",
+    "first": "Alege o modificare legislativă. Găsește numerele Monitorului Oficial al Greciei în care au apărut legea și modificarea, identifică articolele și explică ce s-a schimbat și de când.",
+    "links": [
+      "Vezi consultările parlamentare",
+      "Acces la biblioteca juridică"
+    ],
+    "action": "Scrie o analiză juridică",
+    "tasks": [
+      [
+        "Evidența legislației",
+        "Propune o înregistrare lipsă cu numărul, anul și titlul legii, seria și numărul publicației oficiale, linkul textului oficial și domeniul."
+      ],
+      [
+        "Istoricul modificărilor",
+        "Leagă articolul de prevederea care îl modifică sau îl abrogă. Verifică data intrării în vigoare și dispozițiile tranzitorii."
+      ],
+      [
+        "Explicații pe înțelesul tuturor",
+        "Arată printr-un exemplu ipotetic cine este afectat. Distinge între proiect, text adoptat și interpretarea ta."
+      ]
+    ],
+    "prompt": "Ce ramură de drept cunoști? Include o referință oficială sau descrie o lacună și explică cum poți ajuta. Evită detaliile cazurilor reale.",
+    "access": "Biblioteca necesită un e-mail verificat și un serviciu online disponibil. Poți trimite aici propuneri pentru verificare chiar și atunci când biblioteca este offline. Pentru un text public, alege Analiză într-un articol nou."
+  },
+  "creators": {
+    "title": "Creatori pe TikTok",
+    "summary": "Propune un profil, conectează publicul cu o localitate și distribuie sondaje și transmisiuni în direct."
+  },
+  "political-leaders": {
+    "title": "Lideri politici",
+    "summary": "Prezintă propuneri, compară politici și arată prin Dream Team în cine ai încredere pentru fiecare funcție."
+  }
+}

@@ -29,10 +29,12 @@ function Assembly() {
 
 export default async function PoliticalLeadersPage() {
   const t = await getTranslations('politicalLeaders');
+  const platform = await getTranslations('platformGuide');
 
   return (
     <div className="bg-ivory text-charcoal">
       <div className="app-container max-w-6xl py-8 sm:py-12">
+        <Link href="/invitations" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">← {platform('pages.invitations.title')}</Link>
         <header className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
           <div>
             <p className="font-semibold text-blue-600">{t('title')}</p>

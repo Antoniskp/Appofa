@@ -1,0 +1,452 @@
+{
+  "headline": "What would you like to contribute?",
+  "intro": "Pick an invitation to find something you can do today. A single fact check, correction or explanation can help someone make up their mind.",
+  "exampleTitle": "How could we work together on housing?",
+  "example": "A reporter speaks to tenants about rent. An economist compares rents with incomes, and a developer keeps the chart up to date. A legal researcher explains a proposed bill. A TikTok creator collects questions, and political leaders share their proposals and the teams they trust to deliver them.",
+  "more": "Other ways to contribute",
+  "invitation": "Open invitation",
+  "join": "Offer to help",
+  "account": {
+    "register": "Create account",
+    "login": "Sign in"
+  },
+  "start": "A first assignment",
+  "tasks": "How you can contribute",
+  "form": {
+    "title": "What would you like to take on?",
+    "privacy": "You can contact the Appofasi team without an account. Use public sources only. Leave out confidential documents and other people’s personal details.",
+    "subject": "Volunteer",
+    "task": "How would you like to help?",
+    "choose": "Choose a task",
+    "other": "Something else",
+    "name": "Full name",
+    "email": "Contact email",
+    "message": "What do you propose to do?",
+    "send": "Send to the team",
+    "sending": "Sending…",
+    "sent": "The Appofasi team received your message. Thank you for offering to help!",
+    "invalid": "Please enter text in all required fields.",
+    "error": "Your message could not be sent. Check the details and try again."
+  },
+  "startHere": "See how to get started",
+  "categories": {
+    "community": "Citizens and communities",
+    "science": "Science and expertise",
+    "governance": "Governance and institutions",
+    "economy": "Economy and production",
+    "education": "Information and education",
+    "technology": "Technology and development"
+  },
+  "citizens": {
+    "title": "An invitation to all citizens and volunteers",
+    "summary": "You know what your neighbourhood needs. Suggest a solution, vote in a poll or help correct a local listing. No specialist knowledge needed.",
+    "headline": "What would you change in your neighbourhood?",
+    "intro": "Everyone is welcome at Appofasi. Share a problem you encounter, listen to your neighbours’ ideas and follow what happens next.",
+    "first": "Find your area and look up an issue you care about. Add a useful observation to an existing proposal or describe the place, problem and possible solution in a new one.",
+    "links": [
+      "Find your area",
+      "Take part in a poll",
+      "Track proposals",
+      "Suggest people for Dream Team"
+    ],
+    "action": "Submit a proposal",
+    "tasks": [
+      [
+        "Neighbourhood issues",
+        "Identify a missing crossing or an inaccessible bus stop. Explain who would benefit from a change."
+      ],
+      [
+        "Volunteer fact checks",
+        "If opening hours or a link have changed, send us the page and the official source for the correction."
+      ],
+      [
+        "Participation and accountability",
+        "Vote, compare solutions and follow up. Share a public decision showing what happened."
+      ]
+    ],
+    "prompt": "Tell us about your area and how you can help, even if you only have time for one correction.",
+    "access": "This message goes to the team. To discuss your idea publicly, sign in and submit a proposal."
+  },
+  "students": {
+    "title": "Students and trainees",
+    "summary": "Turn coursework, field research or a test of the app into a useful proposal.",
+    "headline": "How could your coursework help your town?",
+    "intro": "Bring a question from your studies to Appofasi. Work independently or with classmates and share what you learn.",
+    "first": "Compare published bus timetables with class hours. Identify a gap in service to your campus and suggest a change.",
+    "links": [
+      "Explore topics",
+      "Find ways to contribute"
+    ],
+    "action": "Suggest a change",
+    "tasks": [
+      [
+        "Student life",
+        "Document a problem with transport, housing or access to study spaces."
+      ],
+      [
+        "Small research projects",
+        "Summarise a project in your own words. Include your method, sources and an open question."
+      ],
+      [
+        "App testing",
+        "Try finding a local issue on your phone. Describe where you got stuck and what you would change."
+      ]
+    ],
+    "prompt": "What interests you? Suggest something you could try this term.",
+    "access": "Share only material you can publish. Leave out classmates’ details and identifiable responses."
+  },
+  "greeks-abroad": {
+    "title": "Greeks abroad",
+    "summary": "Show how a service works where you live and how it could be tested in Greece.",
+    "headline": "What should we try in Greece?",
+    "intro": "Your experience in two countries can show us how others tackle a shared problem. Explain what would need to change here.",
+    "first": "Pick a municipal service you use. Find its official guide and compare the steps with those in a Greek municipality.",
+    "links": [
+      "Find your community",
+      "Browse citizen proposals"
+    ],
+    "action": "Propose a pilot",
+    "tasks": [
+      [
+        "Service comparisons",
+        "Describe who provides the service, who uses it, what it costs and how results are measured."
+      ],
+      [
+        "Connections with Greece",
+        "Describe a difficulty using a Greek service from abroad and suggest a simpler process."
+      ],
+      [
+        "Local pilots",
+        "Suggest a municipality for a small trial and a way to judge whether it worked."
+      ]
+    ],
+    "prompt": "Where did you find a useful practice? Send a public link and a short description.",
+    "access": "To discuss the idea publicly, submit a proposal and explain the differences between the two places."
+  },
+  "healthcare": {
+    "title": "Doctors and healthcare professionals",
+    "summary": "Identify barriers to care and help update public guides to health services.",
+    "headline": "Where do people struggle to find care?",
+    "intro": "Doctors, nurses, pharmacists and other healthcare professionals can explain how services work and where access could improve.",
+    "first": "Choose one appointment instruction in the health guide. Check the link and steps against the provider’s official page.",
+    "links": [
+      "Read the health guide",
+      "Browse proposals"
+    ],
+    "action": "Suggest an improvement",
+    "tasks": [
+      [
+        "Access guides",
+        "Flag outdated guidance and include the official source and date checked."
+      ],
+      [
+        "Service gaps",
+        "Compare published coverage data across areas and describe what the figures leave out."
+      ],
+      [
+        "Health policy",
+        "Propose a change to how care is organised and a measure of whether access improves."
+      ]
+    ],
+    "prompt": "Which service or public information could you check? Share the source and your proposed improvement.",
+    "access": "This invitation concerns public services and health policy. Do not send patient details, histories, test results or requests for personal medical advice."
+  },
+  "researchers": {
+    "title": "Scientists and researchers",
+    "summary": "Check the evidence behind a proposal, explain a study or design a way to measure results.",
+    "headline": "What does the evidence tell us?",
+    "intro": "Help citizens understand what we know about a proposal, how confident we can be and what still needs research.",
+    "first": "Pick a proposal and find a relevant published study. Describe the population studied, the findings and whether they apply in Greece.",
+    "links": [
+      "Read analyses",
+      "Find a proposal"
+    ],
+    "action": "Write an analysis",
+    "tasks": [
+      [
+        "Evidence checks",
+        "Trace a citation to the original paper. Check whether it supports the specific claim."
+      ],
+      [
+        "Research summaries",
+        "Use a simple example to explain the method, findings and one major limitation."
+      ],
+      [
+        "Outcome evaluation",
+        "Propose what to measure before and after a change and what to compare it with."
+      ]
+    ],
+    "prompt": "What research question or paper would you like to examine? Include a link or DOI.",
+    "access": "To publish an analysis, sign in and disclose any connection to the institution or study you assess."
+  },
+  "public-servants": {
+    "title": "Public servants",
+    "summary": "Explain a procedure, identify unnecessary steps and suggest simpler public services.",
+    "headline": "Which trip to a public office could people avoid?",
+    "intro": "Your experience helping citizens can make a complex procedure easier to follow and reveal where people lose time.",
+    "first": "Choose a common application. Compare our guide with the published procedure and identify one step that needs a clearer explanation.",
+    "links": [
+      "Browse citizen help",
+      "Explore digital services"
+    ],
+    "action": "Propose a simpler process",
+    "tasks": [
+      [
+        "Guide checks",
+        "Verify the responsible office, required documents and submission link using public sources."
+      ],
+      [
+        "Simpler procedures",
+        "Show where someone has to give the same information twice and how to avoid the repetition."
+      ],
+      [
+        "Plain language",
+        "Translate a confusing term into practical instructions with a hypothetical example."
+      ]
+    ],
+    "prompt": "Which procedure could you explain or improve? Include the official page and your proposed change.",
+    "access": "Contribute in a personal capacity. Leave out internal documents, citizens’ details and information from staff systems."
+  },
+  "local-government": {
+    "title": "Mayors and local officials",
+    "summary": "Share local priorities, ask residents for input and report on progress.",
+    "headline": "How can residents follow a local commitment?",
+    "intro": "We invite elected municipal and regional officials to explain decisions, listen to residents and report back with evidence.",
+    "first": "Choose a project. Find the published decision and describe the next milestone, responsible authority and expected date.",
+    "links": [
+      "Find your municipality or region",
+      "Read citizens’ questions",
+      "Follow progress"
+    ],
+    "action": "Create a poll",
+    "tasks": [
+      [
+        "Local priorities",
+        "Describe two feasible options, their costs, constraints and the areas affected."
+      ],
+      [
+        "Community dialogue",
+        "Ask a neutral question and explain how you will consider the answers."
+      ],
+      [
+        "Project updates",
+        "Share a dated update with a source and the next step. Explain any delays."
+      ]
+    ],
+    "prompt": "Which municipality or region is involved? Send the public decision and what you would like to discuss.",
+    "access": "Polls are advisory. Sending this message does not verify your office or grant authority to represent a public body."
+  },
+  "statisticians": {
+    "title": "Statisticians and polling specialists",
+    "summary": "Review how questions are phrased and what conclusions the answers support.",
+    "headline": "Who answered and whose voices are missing?",
+    "intro": "Help readers interpret polls responsibly and help authors reduce bias.",
+    "first": "Pick a poll and rewrite the question without hinting at a preferred answer. Check for overlapping options.",
+    "links": [
+      "Browse polls",
+      "Check economic indicators"
+    ],
+    "action": "Design a poll",
+    "tasks": [
+      [
+        "Question design",
+        "Split a double question into two and suggest balanced response options."
+      ],
+      [
+        "Sample review",
+        "Explain who could participate and how self-selection limits the conclusions."
+      ],
+      [
+        "Interpreting results",
+        "Check denominators, comparison periods and how percentages and counts are presented."
+      ]
+    ],
+    "prompt": "Share a poll or chart, the issue you spotted and a suggested wording or correction.",
+    "access": "Open polls record participants’ views. Participation alone does not ensure a representative sample."
+  },
+  "educators": {
+    "title": "Teachers and educators",
+    "summary": "Create explanations, comprehension questions and activities about civic participation.",
+    "headline": "How would you explain a public decision in class?",
+    "intro": "Educators at every level can turn a complex issue into an opportunity for inquiry, questions and discussion.",
+    "first": "Choose a council decision. Write a short summary and two questions that help readers separate facts from opinions.",
+    "links": [
+      "Explore education resources",
+      "Browse sample polls"
+    ],
+    "action": "Create a poll",
+    "tasks": [
+      [
+        "Learning materials",
+        "Explain one concept with an everyday example, a public source and a short glossary."
+      ],
+      [
+        "Critical reading",
+        "Compare two headlines about the same event and show how to check the original source."
+      ],
+      [
+        "Classroom discussions",
+        "Design an activity where groups consider different solutions and explain their choices."
+      ]
+    ],
+    "prompt": "What concept or activity could you share? Tell us the age group it suits.",
+    "access": "Send your own material for discussion. Leave out students’ names, photographs and identifiable work."
+  },
+  "engineers": {
+    "title": "Engineers and architects",
+    "summary": "Assess public projects, check accessibility and compare technical solutions.",
+    "headline": "How will a project work for the people using it?",
+    "intro": "Help residents read a technical proposal, understand the options and follow implementation.",
+    "first": "Choose a route from a bus stop to a public building. Identify where access breaks down and what needs investigation.",
+    "links": [
+      "Open the map",
+      "Track proposals"
+    ],
+    "action": "Propose an improvement",
+    "tasks": [
+      [
+        "Accessibility",
+        "Describe a specific obstacle for pedestrians or wheelchair users and locate it on the map."
+      ],
+      [
+        "Comparing options",
+        "Compare two options on cost, maintenance and service life. State your assumptions."
+      ],
+      [
+        "Project review",
+        "Compare a published design with progress on the ground and list questions for the responsible authority."
+      ]
+    ],
+    "prompt": "Send the location or a public study and explain which technical aspect you could examine.",
+    "access": "Distinguish observations on site from estimates and formal engineering assessments."
+  },
+  "reporters": {
+    "title": "Reporters and editors",
+    "summary": "Cover local decisions, check claims and follow up on what actually happened.",
+    "headline": "What happened after the announcement?",
+    "intro": "Whether you cover a neighbourhood or follow a subject in depth, join Appofasi to show people what an authority promised, what it decided and what it delivered.",
+    "first": "Find a council decision about a project near you. Compare the timetable with what you see today and ask the responsible authority for a response.",
+    "links": [
+      "Read the news",
+      "Read the community rules"
+    ],
+    "action": "Write a story",
+    "tasks": [
+      [
+        "Local reporting",
+        "Explain what changes, where and for whom. Link to the decision and include the voices of the people affected."
+      ],
+      [
+        "Fact-checking",
+        "Locate the original statement. Check figures, dates and context. Identify what the evidence confirms and what remains uncertain."
+      ],
+      [
+        "Following up",
+        "Revisit a story when a deadline passes. Link the update to the original report and make any corrections clear."
+      ]
+    ],
+    "guideTitle": "Reporting and submission guidelines",
+    "guidelines": [
+      "Check each claim against at least two independent sources. Identify uncertainty and distinguish facts from comment.",
+      "Write original copy in clear modern Greek with an accurate headline and short summary. Avoid sensationalism, slang, partisan promotion and advertising.",
+      "Use third-party material only with permission and proper credit. Protect your sources.",
+      "In the news form, pick a category and add the story and sources. Submit it for review and link it to the relevant location.",
+      "Submit corrections promptly. At the end of the story, explain what changed and when."
+    ],
+    "prompt": "What area or subject do you cover? Pitch a story and explain how you would verify it.",
+    "access": "You need an account to submit news. News goes through review before publication. Use this form to pitch a collaboration."
+  },
+  "technologists": {
+    "title": "Developers and technologists",
+    "summary": "Build features, test accessibility and help keep public datasets up to date.",
+    "headline": "What would you improve in Appofasi?",
+    "intro": "If you write code, design interfaces or work with data, join us in making the platform easier to use and more reliable for everyone.",
+    "first": "Pick a municipality page. Verify one detail against an official source. Send us the page link, the old and new values and the date you checked them.",
+    "links": [
+      "Contribution guide and GitHub",
+      "Platform technology",
+      "Project files"
+    ],
+    "action": "Report an issue",
+    "tasks": [
+      [
+        "Development and testing",
+        "Pick a GitHub issue, reproduce it locally and propose a small change with a test that demonstrates the fix."
+      ],
+      [
+        "Data maintenance",
+        "Trace a public dataset to its source. Suggest checks for duplicates, missing records and changes to the file format."
+      ],
+      [
+        "Usability and accessibility",
+        "Try a task on a phone or with a keyboard alone. Describe where you got stuck and how you would fix it."
+      ]
+    ],
+    "prompt": "Tell us what you work on and which issue or dataset you would like to take on. Include a relevant page or GitHub issue if you have one.",
+    "access": "You can propose a fix without server access. The team reviews proposed changes before applying them. Leave out passwords and access keys."
+  },
+  "economists": {
+    "title": "Economists and analysts",
+    "summary": "Verify indicators, propose updates and explain what the numbers mean in daily life.",
+    "headline": "What do the numbers mean for a household?",
+    "intro": "Help explain how prices, incomes and public spending are changing. Show readers how you reached your conclusion and how they can check it.",
+    "first": "Open the unemployment indicator on the economy page. Compare the value for Greece with the same period on Eurostat. If they differ, check for a revision at the source.",
+    "links": [
+      "Check economic indicators",
+      "Read analyses"
+    ],
+    "action": "Write an analysis",
+    "tasks": [
+      [
+        "Indicator updates",
+        "Include the series code, geography, period and unit. Record the previous value, the updated one and a link to the source."
+      ],
+      [
+        "Trend analysis",
+        "Compare equivalent periods and explain your method. Distinguish nominal changes from real ones and flag any gaps."
+      ],
+      [
+        "Policy evaluation",
+        "Estimate the cost of a proposal and identify who it affects. Show how the estimate changes when a key assumption shifts."
+      ]
+    ],
+    "prompt": "Which indicator or measure would you like to examine? For a correction, include the page, source, period and values you compared.",
+    "access": "The team reviews corrections before updating data. To publish your own analysis, sign in and choose Analysis in the new article form."
+  },
+  "legal-professionals": {
+    "title": "Lawyers and legal professionals",
+    "summary": "Help build the legal database, trace amendments and explain laws in plain language.",
+    "headline": "What changes when a law is amended?",
+    "intro": "We invite lawyers, legal researchers, notaries, students and anyone working with legislation to connect each provision to its source and history.",
+    "first": "Choose one amendment. Find the original and amending Government Gazette issues, identify the relevant articles and briefly explain what changed and when it took effect.",
+    "links": [
+      "Explore parliamentary consultations",
+      "Legal Library access"
+    ],
+    "action": "Write a legal analysis",
+    "tasks": [
+      [
+        "Legislation records",
+        "Suggest a missing entry with the law number, year, title, Government Gazette series and issue number, official text link and subject."
+      ],
+      [
+        "Amendment history",
+        "Link an article to the provision that amends or repeals it. Verify the effective date and any transitional provisions."
+      ],
+      [
+        "Plain-language explanations",
+        "Use a hypothetical example to show who is affected. Distinguish a bill, an enacted text and your interpretation."
+      ]
+    ],
+    "prompt": "Which area of law do you know? Include a Gazette reference or a gap you spotted and explain how you can help. Omit details of real cases.",
+    "access": "The library requires a verified email and an online service. You can submit database suggestions here for review even when the library is offline. To write publicly, select Analysis in a new article."
+  },
+  "creators": {
+    "title": "TikTok creators",
+    "summary": "Suggest a profile, connect your audience with a place and share polls and live streams."
+  },
+  "political-leaders": {
+    "title": "Political leaders",
+    "summary": "Present your proposals, compare policies and use Dream Team to show whom you trust in each role."
+  }
+}

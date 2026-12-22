@@ -28,6 +28,7 @@ import { useTranslations } from 'next-intl';
 export default function ArticleForm({
   article = null,
   fixedType,
+  initialType = 'personal',
   onSubmit,
   onCancel,
   onDelete,
@@ -56,7 +57,7 @@ export default function ArticleForm({
     bannerImageCaption: '',
     bannerImageCredit: '',
     hasScenePhotos: false,
-    type: fixedType || 'personal',
+    type: fixedType || initialType,
     category: '',
     tags: [],
     linkedPeople: [],

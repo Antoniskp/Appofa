@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Badge from '@/components/ui/Badge';
 import LoginLink from '@/components/ui/LoginLink';
 import CivicQuestionVoting from './CivicQuestionVoting';
+import { DecisionContext, OpinionPrompt, VoteComparison } from './DecisionContext';
 import { useLocale, useTranslations } from 'next-intl';
 import { getCivicQuestionLifecycleStatus, getCivicQuestionStatusBadgeVariant } from './statusUtils';
 
@@ -11,9 +12,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
   const t = useTranslations('civicQuestions');
   const locale = useLocale();
   const lifecycleStatus = getCivicQuestionLifecycleStatus(civicQuestion);
-  const locationName = (locale === 'el' && civicQuestion.location?.name_local) || civicQuestion.location?.name;
-  // The complete status, including dates and references after a dash, remains on the detail page.
-  const sourceStage = civicQuestion.sourceStatus?.split(/\s[—–]\s/)[0];
+  const consultation = civicQuestion.parliamentaryConsultation;
   const titleId = `civic-question-${civicQuestion.id}-title`;
   const participationOpen = lifecycleStatus === 'open' || lifecycleStatus === 'closing_soon';
   const resultsAllowed = civicQuestion.canViewResults !== false && (
@@ -35,24 +34,27 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
   return (
     <article
       aria-labelledby={titleId}
-      className="flex h-full min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      className="flex h-full min-w-0 flex-col rounded-xl border border-gray-200 bg-white shadow-sm [overflow-wrap:anywhere]"
     >
-      <div className="flex flex-wrap gap-2 mb-3">
-        <Badge variant="primary">{t(`source_types.${civicQuestion.sourceType}`)}</Badge>
-        <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
-        {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
+      <DecisionContext question={civicQuestion} compact />
+      <div className="p-4 sm:p-5">
+        {consultation && <Badge variant="primary">{consultation.publisherName}</Badge>}
+        <h3 id={titleId} className="text-lg font-semibold text-gray-900 leading-snug"><Link href={`/civic-questions/${civicQuestion.id}`} aria-labelledby={titleId} className="rounded hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">{civicQuestion.title}</Link></h3>
+        {civicQuestion.simplified && !civicQuestion.decisionSummary && (
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-600">{civicQuestion.simplified}</p>
+        )}
+        {civicQuestion.category && <p className="mt-2 text-xs text-gray-600">{civicQuestion.category}</p>}
       </div>
-      <h3 id={titleId} className="text-lg font-semibold text-gray-900 leading-snug"><Link href={`/civic-questions/${civicQuestion.id}`} aria-labelledby={titleId} className="rounded hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">{civicQuestion.title}</Link></h3>
-      {civicQuestion.simplified && (
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-600">{civicQuestion.simplified}</p>
-      )}
-      {civicQuestion.category && <p className="mt-3 text-sm text-gray-600">{civicQuestion.category}</p>}
-      {sourceStage && <p className="mt-3 text-sm text-gray-700"><span className="font-medium">{t(civicQuestion.sourceType === 'parliament' ? 'detail.parliament_stage' : 'detail.source_status')}:</span> {sourceStage}</p>}
-      <div className="mt-auto pt-4">
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600">
+      <div className="mt-auto border-t border-gray-100 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-semibold text-slate-900">{t('decision.citizens')}</h4>
+          <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
+          {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
+        </div>
+        {participationOpen && <OpinionPrompt question={civicQuestion} />}
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600">
           {hasResults && <span>{t('participation_count', { count: totalVotes })}</span>}
           {civicQuestion.deadline && <span>{t('card.deadline')}: {new Date(civicQuestion.deadline).toLocaleDateString(locale)}</span>}
-          {locationName && civicQuestion.sourceType !== 'parliament' && <span>{locationName}</span>}
         </div>
         <div className="mt-3 space-y-3">
           {hasResults ? <>
@@ -63,6 +65,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
               {choices.map(choice => <span key={choice} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${colors[choice]}`} />{choiceLabel(choice)} {Math.round(share(choice))}%</span>)}
             </div> : <p className="text-xs text-gray-500">{t('card.no_votes')}</p>}
           </> : <p className="text-xs text-gray-500">{t(civicQuestion?.resultsVisibility === 'after_deadline' ? 'area.delayed' : 'results_unavailable')}</p>}
+          {hasResults && <VoteComparison question={civicQuestion} />}
           {participationOpen && <CivicQuestionVoting civicQuestion={civicQuestion} onVoteSuccess={onVoteSuccess} compact disabled={!user} showCounts={hasResults} />}
           {!user && participationOpen && <LoginLink className="block text-sm font-medium text-blue-700 hover:underline">{t('detail.login_vote')}</LoginLink>}
           {user && participationOpen && civicQuestion.voteRestriction === 'locals_only' && <p className="text-xs text-gray-500">{t('card.local_voting')}</p>}

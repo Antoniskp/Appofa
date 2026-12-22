@@ -1,6 +1,7 @@
 'use strict';
 
 const { Op } = require('sequelize');
+const { decisionStage, decisionWhere, validateDecision } = require('./civicDecision');
 const {
   CivicQuestion,
   CivicQuestionVote,
@@ -161,6 +162,7 @@ const attachVoteData = async (question, userId = null) => {
 
   return {
     ...question,
+    decisionStage: decisionStage(question),
     voteCounts,
     totalVotes,
     percentages,
@@ -465,6 +467,10 @@ const listCivicQuestions = async (query, user) => {
       where.locationId = { [Op.in]: await getAncestorLocationIds(record.homeLocationId, true) };
     }
 
+    const decision = normalizeEnum(query.decision, ['pending', 'decided', 'postponed'], 'Decision');
+    if (decision.error) return { success: false, status: 400, message: decision.error };
+    if (decision.value) where[Op.and] = [...(where[Op.and] || []), decisionWhere(decision.value)];
+
     const sourceTypeFilter = normalizeEnum(query.sourceType, SOURCE_TYPES, 'Source type');
     if (sourceTypeFilter.error) return { success: false, status: 400, message: sourceTypeFilter.error };
     if (sourceTypeFilter.value) where.sourceType = sourceTypeFilter.value;
@@ -496,6 +502,7 @@ const listCivicQuestions = async (query, user) => {
           { title: { [searchOperator]: `%${search}%` } },
           { officialTitle: { [searchOperator]: `%${search}%` } },
           { simplified: { [searchOperator]: `%${search}%` } },
+          { decisionSummary: { [searchOperator]: `%${search}%` } },
           { sourceName: { [searchOperator]: `%${search}%` } },
         ];
       }
@@ -679,13 +686,15 @@ const getCivicQuestionById = async (id, user) => {
   }
 };
 
-const createCivicQuestion = async (userId, payload, parliamentaryConsultation) => {
+const createCivicQuestion = async (userId, payload, parliamentaryConsultation, role) => {
   try {
     const validated = await validateCreatePayload(payload);
     if (validated.error) {
       return { success: false, status: 400, message: validated.error };
     }
 
+    const decision = validateDecision(payload, validated.value, {}, role);
+    if (decision.error) return { success: false, status: 400, message: decision.error };
     const created = await CivicQuestion.create({
       ...validated.value,
       creatorId: userId,
@@ -736,6 +745,8 @@ const updateCivicQuestion = async (id, userId, userRole, payload) => {
       return { success: false, status: 400, message: validated.error };
     }
 
+    const decision = validateDecision(payload, validated.value, question.toJSON(), userRole);
+    if (decision.error) return { success: false, status: 400, message: decision.error };
     const nextVisibility = validated.value.visibility !== undefined
       ? validated.value.visibility
       : question.visibility;

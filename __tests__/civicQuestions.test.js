@@ -501,6 +501,61 @@ describe('Civic Questions API', () => {
     expect(closed.body.data.map(q => q.id)).toEqual([rows[0].id]);
   });
 
+  test('official decisions filter independently of participation before pagination', async () => {
+    const category = 'decision filter';
+    const rows = await CivicQuestion.bulkCreate([
+      { title: 'Council outcome', sourceStatus: 'Εγκρίθηκε στις 23/11/2026 · Ομοφωνία' },
+      { title: 'Council opinion', sourceStatus: 'Ομόφωνη αρνητική γνωμοδότηση στις 27/10/2026', status: 'closed' },
+      { title: 'Unknown agenda', sourceStatus: 'Ημερήσια διάταξη · Δεν έχει επαληθευτεί τελική απόφαση' },
+      { title: 'Draft budget', sourceStatus: 'Ολοκλήρωση επεξεργασίας προσχεδίου' },
+      { title: 'Council override', decisionStatus: 'unknown', sourceStatus: 'Εγκρίθηκε στις 23/11/2026' },
+      { title: 'Future vote', decisionStatus: 'pending' },
+      { title: 'Deferred vote', decisionStatus: 'postponed' },
+      { title: 'Published law', sourceStatus: 'Ολοκλήρωση — Ν. 5362, ΦΕΚ 199 Α΄/26.11.2026', status: 'closed' },
+      { title: 'Restricted vote', decisionStatus: 'approved', visibility: 'private' },
+    ].map(row => ({ category, creatorId: creator.id, ...row })));
+    const list = async query => (await request(app).get('/api/civic-questions').query({ category, ...query }).expect(200)).body;
+    const decided = await list({ decision: 'decided', limit: 1 });
+    expect(decided.pagination.total).toBe(3);
+    expect(decided.data).toHaveLength(1);
+    expect((await list({ decision: 'decided', status: 'open' })).data).toMatchObject([{ id: rows[0].id, decisionStage: 'approved' }]);
+    expect((await list({ decision: 'decided', status: 'closed', search: 'opinion' })).data).toMatchObject([{ id: rows[1].id, decisionStage: 'negative_opinion' }]);
+    expect((await list({ decision: 'pending' })).data).toMatchObject([{ id: rows[5].id }]);
+    expect((await list({ decision: 'postponed' })).data).toMatchObject([{ id: rows[6].id }]);
+    await request(app).get('/api/civic-questions?decision=bogus').expect(400);
+  });
+
+  test('stores decisions, requires a verified matching tally and clears stale comparisons', async () => {
+    const admin = await registerAndLogin('civic_reviewer', 'admin');
+    const send = (user, payload, id) => {
+      const csrf = 'csrf-review-' + user.id;
+      const headers = csrfHeadersFor(csrf, user.id);
+      return (id ? request(app).put('/api/civic-questions/' + id) : request(app).post('/api/civic-questions'))
+        .set('Authorization', 'Bearer ' + user.token)
+        .set('Cookie', ['auth_token=' + user.token, ...headers.Cookie]).set('x-csrf-token', csrf).send(payload);
+    };
+    const fields = {
+      title: 'Approve the new timetable?', originalLink: 'https://example.org/council',
+      decisionStatus: 'approved', decisionDate: '2026-10-10', decisionSummary: 'The new timetable was approved.',
+    };
+    const officialVotes = { for: 8, against: 3, abstain: 0, verified: true, sameMotion: true };
+    const result = await send(creator, fields).expect(201);
+    const id = result.body.data.id;
+    expect(result.body.data).toMatchObject({ ...fields, decisionStage: 'approved', status: 'open' });
+    await send(creator, { officialVotes }, id).expect(400);
+    await send(admin, { originalLink: null }, id).expect(400);
+    await send(admin, { decisionDate: '2026-02-30' }, id).expect(400);
+    for (const invalid of [{ sameMotion: false }, { verified: false }, { against: -1 }, { abstain: 0.1 }]) {
+      await send(admin, { officialVotes: { ...officialVotes, ...invalid } }, id).expect(400);
+    }
+    const updated = await send(admin, { officialVotes }, id).expect(200);
+    expect(updated.body.data.officialVotes).toEqual(officialVotes);
+    const edited = await send(creator, { title: 'A different question?' }, id).expect(200);
+    expect(edited.body.data.officialVotes).toBeNull();
+    const pending = await send(creator, { decisionStatus: 'pending' }, id).expect(200);
+    expect(pending.body.data).toMatchObject({ decisionDate: null, decisionSummary: null, decisionStage: 'pending' });
+  });
+
   test('my-area filter includes ancestors and still respects visibility', async () => {
     const parent = await Location.create({ name: 'Parent Region', slug: 'civic-parent-region', type: 'prefecture' });
     await localLocation.update({ parent_id: parent.id });

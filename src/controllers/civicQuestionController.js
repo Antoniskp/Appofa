@@ -38,7 +38,7 @@ const civicQuestionController = {
   },
 
   createCivicQuestion: async (req, res) => {
-    const result = await civicQuestionService.createCivicQuestion(req.user.id, req.body);
+    const result = await civicQuestionService.createCivicQuestion(req.user.id, req.body, undefined, req.user.role);
     if (!result.success) {
       return res.status(result.status).json({ success: false, message: result.message });
     }

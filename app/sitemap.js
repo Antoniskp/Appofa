@@ -3,6 +3,7 @@ import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories'
 import { editorialPath } from '@/lib/utils/editorialPath';
 
 import { SITE_URL } from '@/lib/seo';
+import { invitationPath, invitationRoles } from '@/lib/invitationRoutes';
 
 // The CI build has no production API. Render on demand and cache the individual fetches.
 export const revalidate = 0;
@@ -30,6 +31,11 @@ const STATIC_ROUTES = [
   { url: '/contribute', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/contribute/ai', priority: 0.7, changeFrequency: 'monthly' },
   { url: '/political-leaders', priority: 0.7, changeFrequency: 'monthly' },
+  { url: '/invitations', priority: 0.7, changeFrequency: 'monthly' },
+  ...invitationRoles.map(role => ({ url: invitationPath(role), priority: role === 'citizens' ? 0.8 : 0.6, changeFrequency: 'monthly' })),
+  { url: '/technologists', priority: 0.6, changeFrequency: 'monthly' },
+  { url: '/economists', priority: 0.6, changeFrequency: 'monthly' },
+  { url: '/legal-professionals', priority: 0.6, changeFrequency: 'monthly' },
   { url: '/become-moderator', priority: 0.4, changeFrequency: 'monthly' },
   { url: '/categories', priority: 0.6, changeFrequency: 'weekly' },
   { url: '/citizen-help', priority: 0.6, changeFrequency: 'monthly' },

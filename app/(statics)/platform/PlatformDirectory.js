@@ -33,7 +33,7 @@ const sections = [
   {
     id: 'team', Icon: UserGroupIcon, legacy: [4],
     pages: [
-      ['contribute', '/contribute'], ['moderate', '/become-moderator'], ['report', '/reporters'],
+      ['invitations', '/invitations'], ['contribute', '/contribute'], ['moderate', '/become-moderator'], ['report', '/reporters'],
     ],
   },
   {

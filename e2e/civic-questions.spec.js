@@ -17,6 +17,10 @@ for (const width of [390, 1440]) {
     const energyTitle = 'Συμφωνείτε με τις αλλαγές στην αγορά ηλεκτρικής ενέργειας και την προστασία των καταναλωτών;';
     const energy = page.getByRole('link', { name: energyTitle, exact: true });
     await expect(energy).toBeVisible();
+    const decided = page.getByRole('article', { name: energyTitle });
+    await expect(decided.getByText(el.decision.approved, { exact: true })).toBeVisible();
+    await expect(decided.getByText(el.decision.after, { exact: true })).toBeVisible();
+    await expect(page.getByText(el.decision.before, { exact: true })).toBeVisible();
     // Visitors can see the first topic before scrolling past onboarding copy.
     expect((await page.locator('a[aria-labelledby^="civic-question-"]').first().boundingBox()).y).toBeLessThan(600);
     await expect(page.getByText(el.featured.empty)).toHaveCount(0);
@@ -34,7 +38,14 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: el.list.filters, exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`parliament-topics-${width}.png`) });
+    await page.getByRole('button', { name: el.decision.pending, exact: true }).click();
+    await expect(page.getByText(el.decision.before, { exact: true })).toBeVisible();
+    await expect(energy).toHaveCount(0);
+    await page.getByRole('button', { name: el.decision.decided, exact: true }).click();
+    await expect(energy).toBeVisible();
+    await expect(page.getByText(el.decision.before, { exact: true })).toHaveCount(0);
     await energy.click();
+    await expect(page.getByText(el.decision.approved, { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: el.detail.vote, exact: true }).getByText(energyTitle, { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: el.detail.login_vote, exact: true })).toBeVisible();
     // Closing-soon topics still offer their ballot after sign-in.

@@ -49,7 +49,7 @@ export default function LegalLibraryLink({ user, loading }) {
   const label = t('legal_library');
 
   return (
-    <div className="text-sm text-brand-border">
+    <div id="legal-library" className="scroll-mt-24 text-sm text-brand-border">
       <div className="inline-flex flex-wrap items-center gap-x-2">
         {canOpen ? (
           <a className="transition-colors hover:text-white hover:underline" href="/laws">{label}</a>

@@ -11,6 +11,7 @@ export default function Footer({ copyrightYear }) {
   const t = useTranslations('footer');
   const d = useTranslations('democracy');
   const feedback = useTranslations('feedback');
+  const platform = useTranslations('platformGuide');
   const { user, loading } = useAuth();
   const footerColumns = [
     {
@@ -30,6 +31,7 @@ export default function Footer({ copyrightYear }) {
         { href: '/instructions', label: t('instructions'), type: 'internal' },
         { href: '/rules', label: t('rules'), type: 'internal' },
         { href: '/contribute', label: t('contribute'), type: 'internal' },
+        { href: '/invitations', label: platform('pages.invitations.title'), type: 'internal' },
         { href: '/feedback', label: feedback('title'), type: 'internal' },
         { href: '/become-moderator', label: t('become_moderator'), type: 'internal' },
       ],

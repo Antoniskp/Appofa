@@ -85,7 +85,7 @@ describe('/platform links', () => {
     expect(links('section a').sort()).toEqual([
       '/instructions', '/platform/install-app', '/faq', '/platform/participation', '/suggestions',
       '/platform/badges', '/platform/features', '/platform/modules', '/platform/flows', '/platform/roles',
-      '/platform/objects', '/map', '/contribute', '/become-moderator', '/reporters', '/about', '/mission',
+      '/platform/objects', '/map', '/invitations', '/contribute', '/become-moderator', '/reporters', '/about', '/mission',
       '/amesi-dimokratia', '/transparency', '/platform/responsibilities', '/platform/security', '/platform/cost',
       '/platform/technology', '/github-files', '/platform/production-rules', '/rules', '/privacy',
       '/terms', '/contact',

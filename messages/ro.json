@@ -391,9 +391,13 @@
         "title": "Devino moderator",
         "description": "Află ce face moderatorul unei comunități locale."
       },
+      "invitations": {
+        "title": "Invitații deschise la colaborare",
+        "description": "Appofasi este deschis tuturor. Află cum poți contribui prin experiența de zi cu zi sau prin cunoștințele tale de specialitate."
+      },
       "report": {
         "title": "Jurnaliști și redactori",
-        "description": "Citește instrucțiunile și află cum poți aplica."
+        "description": "Propune un reportaj și consultă ghidul pentru trimiterea știrilor."
       },
       "about": {
         "title": "Despre noi",
@@ -798,8 +802,8 @@
     "notifications": "Notificări",
     "home_aria": "Acasă Appofasi",
     "brand_alt": "Appofasi",
-    "civic_questions": "Întrebări civice",
-    "civic_polls": "Întrebări civice",
+    "civic_questions": "Teme și decizii",
+    "civic_polls": "Teme și decizii",
     "information": "Informații",
     "participation": "Participare",
     "community": "Comunitate",
@@ -821,7 +825,7 @@
     "bottom_participate_sheet_title": "Participare",
     "bottom_participate_vote": "Votează în sondaje",
     "borrowers": "Debitori și fonduri",
-    "bottom_participate_civic": "Întrebări civice",
+    "bottom_participate_civic": "Teme și decizii",
     "bottom_participate_ideas": "Vezi idei și probleme",
     "bottom_participate_suggest": "Trimite o idee",
     "bottom_participate_close": "Închide",
@@ -3425,6 +3429,39 @@
     "specialist_mode": "Specialiști afișați în ordinea relevanței"
   },
   "civicQuestions": {
+    "decision": {
+      "approved": "Aprobat",
+      "rejected": "Respins",
+      "pending": "În așteptarea deciziei",
+      "postponed": "Amânat",
+      "negative_opinion": "Aviz negativ",
+      "positive_opinion": "Aviz pozitiv",
+      "decided": "Decizie luată",
+      "unknown": "Fără decizie confirmată",
+      "citizens": "Opinia cetățenilor",
+      "source": "Sursa oficială",
+      "after": "Decizia a fost luată. Îți poți exprima în continuare opinia aici.",
+      "afterOpinion": "Consiliul și-a dat avizul. Spune ce părere ai despre poziția sa.",
+      "beforeCouncil": "Spune-ți părerea înainte de decizie. Sperăm că reprezentanții din consiliu vor ține cont de opiniile cetățenilor.",
+      "before": "Spune-ți părerea înainte de decizie. Sperăm că reprezentanții tăi vor ține cont de ea.",
+      "tally": "Votul oficial",
+      "for": "Pentru",
+      "against": "Împotrivă",
+      "abstain": "Abțineri",
+      "aligned": "Majoritatea participanților sunt de acord cu decizia.",
+      "opposed": "Majoritatea participanților nu sunt de acord cu decizia.",
+      "noMajority": "Nu există o majoritate absolută pentru sau împotriva deciziei între participanți.",
+      "heading": "Decizie oficială",
+      "outcome": "Etapă sau rezultat",
+      "auto": "Folosește etapa din sursă",
+      "help": "Adaugă linkul sursei oficiale pentru a indica etapa sau rezultatul. Participarea pe platformă se stabilește separat.",
+      "summary": "Ce a decis instituția?",
+      "date": "Data deciziei",
+      "compare": "Compară votul oficial cu opinia cetățenilor",
+      "verified": "Am verificat rezultatele, inclusiv abținerile, în sursa oficială.",
+      "sameMotion": "Întrebarea se referă exact la aceeași propunere, iar „De acord” înseamnă vot pentru.",
+      "emptyVotes": "Introdu cel puțin un vot pentru sau împotrivă."
+    },
     "source_types": {
       "parliament": "Parliament",
       "european_commission": "European Commission",
@@ -3541,11 +3578,11 @@
       "empty_title": "Nu au fost găsite teme",
       "empty_description": "Încearcă altă căutare sau vezi toate temele, inclusiv cele închise și arhivate.",
       "create_action": "Adaugă o temă",
-      "title": "Întrebări civice",
-      "intro": "Citește temele, compară argumentele și exprimă-ți opinia.",
+      "title": "Teme și decizii",
+      "intro": "Vezi ce discută și ce decid reprezentanții tăi. Spune-ți părerea înainte sau după luarea unei decizii.",
       "advisory": "Participarea este consultativă și nu obligă Parlamentul sau alte instituții.",
       "all": "Toate",
-      "open": "Deschise",
+      "open": "Deschise participării",
       "browse_open_action": "Vezi subiectele deschise",
       "my_area": "În zona mea",
       "quick_filters": "Filtre rapide",
@@ -3600,7 +3637,7 @@
       "editorial_note": "Rezumatul și argumentele aparțin autorului. Consultă sursa pentru textul oficial.",
       "login_vote": "Autentifică-te pentru a participa",
       "parliament_stage": "Etapa în Parlament",
-      "vote_help": "Alege ce dorești să se întâmple. Îți poți schimba votul până la încheiere. Votul pe Appofasi este consultativ."
+      "vote_help": "Votul tău este consultativ. Îl poți modifica până la încheierea participării."
     },
     "edit": {
       "forbidden": "Nu ai permisiunea de a edita această temă.",

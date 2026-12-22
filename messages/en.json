@@ -391,9 +391,13 @@
         "title": "Become a moderator",
         "description": "Learn what it takes to moderate a local community."
       },
+      "invitations": {
+        "title": "Open invitations to contribute",
+        "description": "Everyone is welcome at Appofasi. Find ways to contribute through everyday experience or specialist knowledge."
+      },
       "report": {
         "title": "Journalists and editors",
-        "description": "Read the guidelines and learn how to apply."
+        "description": "Pitch a story and read the guidelines for submitting news."
       },
       "about": {
         "title": "About us",
@@ -798,8 +802,8 @@
     "notifications": "Notifications",
     "home_aria": "Appofasi home",
     "brand_alt": "Appofasi",
-    "civic_questions": "Civic questions",
-    "civic_polls": "Civic questions",
+    "civic_questions": "Issues and decisions",
+    "civic_polls": "Issues and decisions",
     "information": "Information",
     "participation": "Participation",
     "community": "Community",
@@ -821,7 +825,7 @@
     "bottom_participate_sheet_title": "Participate",
     "bottom_participate_vote": "Vote in polls",
     "borrowers": "Borrowers & funds",
-    "bottom_participate_civic": "Civic questions",
+    "bottom_participate_civic": "Issues and decisions",
     "bottom_participate_ideas": "View ideas & problems",
     "bottom_participate_suggest": "Submit an idea",
     "bottom_participate_close": "Close",
@@ -3425,6 +3429,39 @@
     "specialist_mode": "Showing specialists — sorted by relevance"
   },
   "civicQuestions": {
+    "decision": {
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "pending": "Awaiting a decision",
+      "postponed": "Postponed",
+      "negative_opinion": "Advised against",
+      "positive_opinion": "Advised in favour",
+      "decided": "Decision made",
+      "unknown": "No confirmed decision",
+      "citizens": "Citizen opinion",
+      "source": "Official source",
+      "after": "The decision has been made. You can still share your view here.",
+      "afterOpinion": "The council has given its opinion. Share your view on its position.",
+      "beforeCouncil": "Share your view before the decision. We hope the council will take citizens’ views into account.",
+      "before": "Share your view before the decision. We hope your representatives will take it into account.",
+      "tally": "Official vote",
+      "for": "For",
+      "against": "Against",
+      "abstain": "Abstentions",
+      "aligned": "A majority of participants agree with the decision.",
+      "opposed": "A majority of participants disagree with the decision.",
+      "noMajority": "There is no absolute majority for or against the decision among participants.",
+      "heading": "Official decision",
+      "outcome": "Stage or outcome",
+      "auto": "Use the source stage",
+      "help": "Link the official source to record a stage or outcome. Set participation on the platform separately.",
+      "summary": "What did the institution decide?",
+      "date": "Decision date",
+      "compare": "Compare the official vote with citizen opinion",
+      "verified": "I checked the counts, including abstentions, against the official source.",
+      "sameMotion": "The question covers the exact same motion and “Agree” means voting for it.",
+      "emptyVotes": "Enter at least one vote for or against."
+    },
     "source_types": {
       "parliament": "Parliament",
       "european_commission": "European Commission",
@@ -3433,7 +3470,7 @@
       "other": "Other"
     },
     "status": {
-      "open": "Open",
+      "open": "Open for participation",
       "closing_soon": "Closing soon",
       "closed": "Closed",
       "archived": "Archived"
@@ -3541,8 +3578,8 @@
       "empty_title": "No topics found",
       "empty_description": "Try another search or view all topics, including closed and archived topics.",
       "create_action": "Add a topic",
-      "title": "Civic questions",
-      "intro": "Read the topics, compare the arguments and share your view.",
+      "title": "Issues and decisions",
+      "intro": "See what your representatives discuss and decide. Share your view before or after a decision.",
       "advisory": "Participation is advisory and does not bind Parliament or any other institution.",
       "all": "All",
       "open": "Open",
@@ -3600,7 +3637,7 @@
       "editorial_note": "The author wrote the summary and arguments. Read the source for the official text.",
       "login_vote": "Log in to participate",
       "parliament_stage": "Stage in Parliament",
-      "vote_help": "Choose what you want to happen. You can change your vote until voting closes. Your vote on Appofasi is advisory."
+      "vote_help": "Your vote is advisory. You can change it until participation closes."
     },
     "edit": {
       "forbidden": "You are not allowed to edit this civic question.",

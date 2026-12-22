@@ -34,8 +34,13 @@ export async function generateMetadata() {
 export default async function ContributePage() {
   const tStatic = await getTranslations('static_pages');
   const tFeedback = await getTranslations('feedback');
+  const platform = await getTranslations('platformGuide');
   return (
     <StaticPageLayout title={tStatic('contribute_title')} breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← {tStatic('pages')}</Link>}>
+      <Link href="/invitations" className="block rounded-xl border border-brand-border bg-ivory p-5 hover:border-copper">
+        <h2 className="text-xl font-semibold text-blue-700">{platform('pages.invitations.title')} →</h2>
+        <p className="mt-1 text-gray-700">{platform('pages.invitations.description')}</p>
+      </Link>
       <section className="overflow-hidden rounded-2xl bg-[#163f40] text-white">
         <Link href="/contribute/ai" className="block">
           <Image unoptimized src={communityImage} alt={tStatic('ai_title')} className="h-auto w-full" />

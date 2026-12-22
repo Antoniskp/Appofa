@@ -21,6 +21,10 @@ const CivicQuestion = sequelize.define('CivicQuestion', {
   officialTitle: { type: DataTypes.TEXT, allowNull: true },
   sourceStatus: { type: DataTypes.STRING, allowNull: true },
   sourceCheckedAt: { type: DataTypes.DATE, allowNull: true },
+  decisionStatus: { type: DataTypes.STRING(32), allowNull: true },
+  decisionDate: { type: DataTypes.DATEONLY, allowNull: true },
+  decisionSummary: { type: DataTypes.STRING(400), allowNull: true },
+  officialVotes: { type: DataTypes.JSON, allowNull: true },
   sourceType: {
     type: DataTypes.ENUM('parliament', 'european_commission', 'municipal_council', 'regional_council', 'other'),
     allowNull: false,

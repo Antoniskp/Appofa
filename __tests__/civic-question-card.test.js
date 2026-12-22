@@ -7,7 +7,13 @@ const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) }));
 jest.mock('next/navigation', () => ({ usePathname: () => '/civic-questions' }));
-jest.mock('next-intl', () => ({ useTranslations: () => (key, values) => values?.count !== undefined ? `${key}: ${values.count}` : key, useLocale: () => 'en' }));
+jest.mock('next-intl', () => ({
+  useTranslations: namespace => (key, values) => {
+    const path = namespace === 'civicQuestions.decision' ? 'decision.' + key : key;
+    return values?.count !== undefined ? `${path}: ${values.count}` : path;
+  },
+  useLocale: () => 'en',
+}));
 jest.mock('@/lib/api', () => ({ civicQuestionAPI: { vote: jest.fn() } }));
 const { civicQuestionAPI } = require('@/lib/api');
 const Card = require('../components/civicQuestions/CivicQuestionCard').default;
@@ -69,6 +75,50 @@ describe('Civic question cards', () => {
     expect(container.querySelector('[role="alert"]').textContent).toBe('Voting deadline has passed.');
     expect(onVoteSuccess).not.toHaveBeenCalled();
     expect(buttons().some(button => button.getAttribute('aria-pressed') === 'true')).toBe(false);
+  });
+
+  const decided = {
+    decisionStage: 'approved', decisionDate: '2026-11-23', originalLink: 'https://example.org/decision',
+    decisionSummary: 'New timetable approved.', officialVotes: { for: 8, against: 3, abstain: 0, verified: true, sameMotion: true },
+  };
+  test('a decision stays visible with independent open, closed and hidden participation', async () => {
+    await render(decided);
+    expect(container.textContent).toContain('decision.approved');
+    expect(container.textContent).toContain(decided.decisionSummary);
+    expect(container.textContent).toContain('decision.after');
+    expect(container.querySelector('time').dateTime).toBe(decided.decisionDate);
+    expect(container.textContent).toContain('decision.for 8 (73%)');
+    expect(container.textContent).toContain('decision.aligned');
+    expect(buttons()).toHaveLength(3);
+    await render({ ...decided, status: 'closed', decisionStage: 'rejected' });
+    expect(container.textContent).toContain('decision.opposed');
+    expect(container.textContent).not.toContain('decision.after');
+    expect(buttons()).toHaveLength(0);
+    await render({ ...decided, canViewResults: false });
+    expect(container.textContent).toContain(decided.decisionSummary);
+    expect(container.textContent).not.toContain('decision.tally');
+  });
+
+  test('compares only verified identical motions with a real sample and counts neutral responses', async () => {
+    for (const overrides of [{ officialVotes: { ...decided.officialVotes, verified: false } },
+      { officialVotes: { ...decided.officialVotes, sameMotion: false } }, { resultsVisibility: 'after_vote' },
+      { voteCounts: { agree: 0, disagree: 0, present: 0 } }]) {
+      await render({ ...decided, ...overrides });
+      expect(container.textContent).not.toContain('decision.tally');
+    }
+    await render({ ...decided, voteCounts: { agree: 5, disagree: 3, present: 2 } });
+    expect(container.textContent).toContain('decision.noMajority');
+  });
+
+  test('distinguishes a pending council decision, a recorded opinion and an unverified outcome', async () => {
+    await render({ sourceType: 'municipal_council', decisionStage: 'pending' });
+    expect(container.textContent).toContain('decision.beforeCouncil');
+    await render({ decisionStage: 'negative_opinion' });
+    expect(container.textContent).toContain('decision.afterOpinion');
+    await render({ sourceStatus: 'Agenda item only' });
+    expect(container.textContent).toContain('decision.unknown');
+    expect(container.textContent).not.toContain('decision.before');
+    expect(container.textContent).toContain('Agenda item only');
   });
 
   test('guests get a sign-in link and cannot cast votes', async () => {

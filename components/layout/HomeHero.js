@@ -188,6 +188,7 @@ export default function HomeHero() {
   const journey = useTranslations('signupJourney');
   const actions = useTranslations('homeActions');
   const leaders = useTranslations('politicalLeaders');
+  const platform = useTranslations('platformGuide');
   const guide = useTranslations('static_pages');
   const { user, loading: authLoading } = useAuth();
   const area = user?.homeLocation;
@@ -262,11 +263,16 @@ export default function HomeHero() {
                 </Link>
                 {user && <Link href="/polls" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/45 bg-white/10 px-5 py-3 font-semibold text-white backdrop-blur-sm transition hover:border-white/80 hover:bg-white/15">Ψήφισε σε ένα θέμα <ArrowRightIcon className="h-4 w-4" /></Link>}
               </div>
-              <Link href="/political-leaders" className="mb-5 mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-white underline decoration-sand/60 underline-offset-4 hover:decoration-white">
-                <EnvelopeOpenIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-sand" />
-                {leaders('title')}
-                <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </Link>
+              <div className="mb-5 mt-3 flex flex-wrap items-center gap-x-6 text-white">
+                <Link href="/invitations" className="inline-flex min-h-11 items-center gap-2 font-semibold underline decoration-sand/60 underline-offset-4 hover:decoration-white">
+                  <EnvelopeOpenIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-sand" />
+                  {platform('pages.invitations.title')}
+                  <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                </Link>
+                <Link href="/political-leaders" className="inline-flex min-h-11 items-center text-sm font-semibold text-sand hover:underline">
+                  {leaders('title')}
+                </Link>
+              </div>
             </div>
             <Link
               href="/contribute/ai"

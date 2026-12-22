@@ -88,6 +88,7 @@ describe('HomeHero CTA link behavior', () => {
     const card = container.querySelector('a[href="/contribute/ai"]');
     expect(card.textContent).toContain(require('../messages/el.json').static_pages.ai_title);
     expect(container.querySelector('a[href="/political-leaders"]').textContent).toContain(require('../messages/el.json').politicalLeaders.title);
+    expect(container.querySelector('a[href="/invitations"]').textContent).toContain(require('../messages/el.json').platformGuide.pages.invitations.title);
     await act(async () => root.unmount());
   });
 

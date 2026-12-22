@@ -138,6 +138,16 @@ describe('ArticleForm Component', () => {
     });
   });
 
+  test('an invitation can start an editable analysis draft', async () => {
+    const ArticleForm = require('../components/articles/ArticleForm').default;
+    const { container, root } = await renderComponent(ArticleForm, { initialType: 'analysis' });
+    const type = container.querySelector('select[name="type"]');
+    expect(type.value).toBe('analysis');
+    expect(type.disabled).toBe(false);
+    expect(container.querySelector('select[name="status"]').value).toBe('draft');
+    await act(async () => root.unmount());
+  });
+
   test('the news creation form fixes the type and submits unapproved news for review', async () => {
     const ArticleForm = require('../components/articles/ArticleForm').default;
     const onSubmit = jest.fn();

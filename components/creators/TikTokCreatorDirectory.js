@@ -25,6 +25,7 @@ const benefits = [
 
 export default function TikTokCreatorDirectory({ initialCategory, initialLocationId, initialSearch }) {
   const t = useTranslations('tiktokCreators');
+  const platform = useTranslations('platformGuide');
   const { user } = useAuth();
   const [draft, setDraft] = useState({ q: initialSearch, category: initialCategory, locationId: initialLocationId });
   const [filters, setFilters] = useState(draft);
@@ -75,6 +76,7 @@ export default function TikTokCreatorDirectory({ initialCategory, initialLocatio
 
   return (
     <main className="app-container py-8 sm:py-12">
+      <Link href="/invitations" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">← {platform('pages.invitations.title')}</Link>
       <header className="mb-5 grid overflow-hidden rounded-3xl bg-[#273b34] text-white lg:grid-cols-[1.05fr_1fr]">
         <div className="flex flex-col justify-center p-6 sm:p-9 lg:p-10">
           <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{t('invitationTitle')}</h1>

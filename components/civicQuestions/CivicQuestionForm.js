@@ -30,6 +30,11 @@ export default function CivicQuestionForm({
   const { user } = useAuth();
   const hasAutoFilledLocation = useRef(Boolean(initialLocation));
   const [validationError, setValidationError] = useState('');
+  const [decision, setDecision] = useState(civicQuestion?.decisionStatus || '');
+  const [compare, setCompare] = useState(Boolean(civicQuestion?.officialVotes));
+  const staff = ['admin', 'moderator'].includes(user?.role);
+  const recorded = !['', 'unknown', 'pending'].includes(decision);
+  const comparable = staff && ['approved', 'rejected'].includes(decision);
   const [formData, setFormData] = useState({
     title: '',
     officialTitle: '',
@@ -116,8 +121,24 @@ export default function CivicQuestionForm({
       return;
     }
 
+    const fields = new FormData(e.currentTarget);
+    const tally = comparable && compare ? {
+      for: Number(fields.get('for')),
+      against: Number(fields.get('against')),
+      abstain: Number(fields.get('abstain')),
+      verified: fields.has('verified'),
+      sameMotion: fields.has('sameMotion'),
+    } : null;
+    if (tally && !tally.for && !tally.against) {
+      setValidationError(t('decision.emptyVotes'));
+      return;
+    }
     onSubmit({
       ...formData,
+      decisionStatus: decision || null,
+      decisionSummary: fields.get('decisionSummary') || null,
+      decisionDate: fields.get('decisionDate') || null,
+      ...(staff && { officialVotes: tally }),
       sourceCheckedAt: formData.sourceCheckedAt || null,
       dateAsked: formData.dateAsked ? new Date(formData.dateAsked).toISOString() : null,
       deadline: formData.deadline ? new Date(formData.deadline).toISOString() : null,
@@ -154,7 +175,7 @@ export default function CivicQuestionForm({
         ))}
         <div>
           <label htmlFor="civic-question-original-link" className="block text-sm font-medium text-gray-700">{t('form.original_link')}</label>
-          <input id="civic-question-original-link" name="originalLink" type="url" value={formData.originalLink} onChange={handleInputChange} className="w-full border rounded-lg px-3 py-2" />
+          <input id="civic-question-original-link" name="originalLink" type="url" required={recorded || decision === 'pending'} value={formData.originalLink} onChange={handleInputChange} className="w-full border rounded-lg px-3 py-2" />
         </div>
 
         <div>
@@ -188,6 +209,47 @@ export default function CivicQuestionForm({
           <p className="mt-1 text-xs text-gray-500">{t('form.cons_help')}</p>
         </div>
       </div>
+
+      <fieldset className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+        <legend className="px-1 text-lg font-semibold text-slate-900">{t('decision.heading')}</legend>
+        <label className="block text-sm font-medium">
+          {t('decision.outcome')}
+          <select name="decisionStatus" value={decision} onChange={event => setDecision(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+            <option value="">{t('decision.auto')}</option>
+            {['unknown', 'pending', 'postponed', 'approved', 'rejected', 'positive_opinion', 'negative_opinion', 'decided'].map(value =>
+              <option key={value} value={value}>{t(`decision.${value}`)}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-slate-600">{t('decision.help')}</p>
+        {recorded && <>
+          <label className="block text-sm font-medium">
+            {t('decision.summary')}
+            <textarea name="decisionSummary" required minLength={3} maxLength={400} rows={2} defaultValue={civicQuestion?.decisionSummary || ''} className="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label className="block text-sm font-medium">
+            {t('decision.date')}
+            <input name="decisionDate" type="date" required={comparable && compare} defaultValue={civicQuestion?.decisionDate || ''} className="mt-1 block max-w-full rounded-lg border px-3 py-2" />
+          </label>
+        </>}
+        {comparable && <label className="block text-sm font-medium">
+          <input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)} /> {t('decision.compare')}
+        </label>}
+        {comparable && compare && <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {['for', 'against', 'abstain'].map(key => (
+              <label key={key} className="text-sm font-medium">
+                {t(`decision.${key}`)}
+                <input type="number" required min="0" max="1000000" name={key} defaultValue={civicQuestion?.officialVotes?.[key] ?? ''} className="mt-1 w-full rounded-lg border px-3 py-2" />
+              </label>
+            ))}
+          </div>
+          {['verified', 'sameMotion'].map(key => (
+            <label key={key} className="block text-sm">
+              <input type="checkbox" name={key} required /> {t(`decision.${key}`)}
+            </label>
+          ))}
+        </>}
+      </fieldset>
 
       <div className="bg-white border border-gray-200 rounded-lg p-6 space-y-4">
         <h3 className="text-lg font-semibold text-gray-900">{t('form.settings')}</h3>
