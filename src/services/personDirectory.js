@@ -62,7 +62,7 @@ function validateHistory(input) {
     };
     const start = date('start');
     const end = entry.kind === 'role' ? date('end') : '';
-    if (!start || (end && end < start)) invalid('Invalid date range.');
+    if ((!start && entry.kind !== 'role') || (start && end && end < start)) invalid('Invalid date range.');
     const key = entry.kind === 'role' ? field('key') : '';
     if (entry.kind === 'role' && !roles.has(key)) invalid('Invalid role.');
     const title = field('title', 400);

@@ -12,7 +12,7 @@ const sections = [
     items: [
       { key: 'policies', href: '/positions', Icon: ScaleIcon, more: '/organizations' },
       { key: 'proposal', href: '/suggestions/new', Icon: DocumentTextIcon },
-      { key: 'candidates', href: '/articles/new', Icon: IdentificationIcon, more: '/candidates' },
+      { key: 'candidates', href: '/elections/political-parties', Icon: IdentificationIcon, more: '/candidates' },
     ],
   },
   {

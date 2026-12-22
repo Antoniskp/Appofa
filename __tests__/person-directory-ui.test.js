@@ -14,6 +14,29 @@ jest.mock('@/lib/api', () => ({
 
 const { authAPI } = require('@/lib/api');
 const PersonDirectory = require('../app/users/PersonDirectory').default;
+const PersonHistoryEditor = require('../components/admin/PersonHistoryEditor').default;
+const PersonTimeline = require('../components/profile/public/PersonTimeline').default;
+
+test('only role dates are optional and roles retain sources and known end dates', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const role = { kind: 'role', key: 'journalist', source: 'https://example.org/news' };
+  try {
+    await act(async () => root.render(React.createElement(PersonHistoryEditor, {
+      value: [role, { kind: 'activity' }], onChange: jest.fn(),
+    })));
+    const [job, event] = container.querySelectorAll('fieldset');
+    expect(job.querySelector('input[type=date]').required).toBe(false);
+    expect(event.querySelector('input[type=date]').required).toBe(true);
+    await act(async () => root.render(React.createElement(PersonTimeline, {
+      profile: { publicRoles: [role, { ...role, end: '2021-12-31' }] },
+    })));
+    expect(container.querySelector('ul a[href="https://example.org/news"]')).toBeTruthy();
+    expect(container.querySelector('ol').textContent).toContain('Έως 31/12/2021');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 
 test('role shortcuts replace the previous role and keep the search', async () => {
   window.history.replaceState(null, '', '/users?search=test&role=actor&page=2');

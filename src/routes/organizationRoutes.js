@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const organizationController = require('../controllers/organizationController');
 const cabinet = require('../controllers/partyCabinetController');
+const ballots = require('../controllers/partyBallotController');
 const finances = require('../controllers/organizationFinanceController');
 const authMiddleware = require('../middleware/auth');
 const optionalAuthMiddleware = require('../middleware/optionalAuth');
@@ -17,6 +18,9 @@ router.post('/claims/:claimId/reject', apiLimiter, authMiddleware, checkRole('ad
 router.get('/:id/members/pending', apiLimiter, authMiddleware, organizationController.getPendingMembers);
 router.get('/:id/cabinet', apiLimiter, optionalAuthMiddleware, cabinet.read);
 router.put('/:id/cabinet', apiLimiter, authMiddleware, csrfProtection, cabinet.save);
+router.get('/:id/ballots', apiLimiter, optionalAuthMiddleware, ballots.read);
+router.get('/:id/ballots/people', apiLimiter, authMiddleware, ballots.search);
+router.put('/:id/ballots/:districtId', apiLimiter, authMiddleware, csrfProtection, ballots.save);
 router.get('/:id/finances', apiLimiter, optionalAuthMiddleware, finances.list);
 router.post('/:id/finances', apiLimiter, authMiddleware, csrfProtection, finances.create);
 router.put('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, finances.update);

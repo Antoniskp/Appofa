@@ -29,7 +29,7 @@ test('members can go directly to their formations, propose measures and compare 
   expect(html).toContain('href="/dream-team/gr?tab=formations"');
   expect(html).toContain('href="/suggestions/new"');
   expect(html).toContain('href="/positions"');
-  for (const path of ['/organizations', '/articles/new', '/candidates', '/map?layer=issues', '/polls/create', '/users']) {
+  for (const path of ['/organizations', '/elections/political-parties', '/candidates', '/map?layer=issues', '/polls/create', '/users']) {
     expect(html).toContain(`href="${path}"`);
   }
   expect(html).not.toContain('href="/register');

@@ -39,7 +39,7 @@ export default function PersonHistoryEditor({ value, onChange }) {
             {field('organization', 'Φορέας, κόμμα, μέσο ή ομάδα')}
             {field('area', 'Περιοχή / εκλογική περιφέρεια')}
             {field('subject', 'Θέμα, ειδίκευση ή άθλημα')}
-            {field('start', isRole ? 'Έναρξη' : 'Ημερομηνία', { type: 'date', required: true, max: today })}
+            {field('start', isRole ? 'Έναρξη (προαιρετικά)' : 'Ημερομηνία', { type: 'date', required: !isRole, max: today })}
             {isRole && field('end', 'Λήξη', { type: 'date', min: entry.start, max: today })}
             {field('source', 'Δημόσια πηγή', { type: 'url', required: true, placeholder: 'https://…', maxLength: 2048, pattern: 'https?://.+' })}
             {field('checked', 'Τελευταίος έλεγχος πηγής', { type: 'date', max: today })}

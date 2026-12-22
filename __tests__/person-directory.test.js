@@ -209,7 +209,24 @@ test('filters before paginating across pages', async () => {
   expect(body.data.user.publicRoles[0].key).toBe('professor');
 });
 
+test('a journalist can be created and later marked former without a start date', async () => {
+  const role = { kind: 'role', key: 'journalist', source: 'https://example.org/reporter' };
+  const reporter = await createProfile(person.id, 'moderator', {
+    firstNameEn: 'Test', lastNameEn: 'Reporter', personHistory: [role],
+  });
+  const directory = await getDirectory({ role: 'journalist' });
+  expect(directory.profiles.find(p => p.id === reporter.id)?.first).toMatchObject({
+    start: '', status: 'current', source: role.source,
+  });
+  await updateProfile(person.id, 'moderator', reporter.id, {
+    personHistory: [{ ...role, start: '', end: '2021-12-31' }],
+  });
+  const { body } = await request(app).get('/api/persons/' + reporter.slug).expect(200);
+  expect(body.data.profile.publicRoles[0]).toMatchObject({ start: '', status: 'former', end: '2021-12-31' });
+});
+
 test.each([
+  { kind: 'activity', title: 'Event', start: '' }, { start: '', source: '' },
   { source: 'javascript:bad' }, { source: '' }, { start: '2019-02-29' }, { end: '2000-01-01' },
   { key: 'bad' }, { kind: 'unknown' }, { checked: '9999-12-01' },
 ])('rejects invalid public entry %j', patch => {

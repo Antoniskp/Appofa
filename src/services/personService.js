@@ -810,11 +810,12 @@ async function getPendingClaims(moderatorUserId, moderatorRole, { page = 1, limi
 
 // ─── Search ───────────────────────────────────────────────────────────────────
 
-async function searchPersons(search, limit = 8) {
+async function searchPersons(search, limit = 8, visibilityFilter = {}) {
   if (!search || !search.trim()) return [];
 
   const where = {
     claimStatus: { [Op.ne]: null },
+    ...visibilityFilter,
     [Op.and]: search.trim().split(/\s+/).map(buildNameSearchWhere)
   };
 

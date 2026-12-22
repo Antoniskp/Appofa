@@ -3,13 +3,20 @@ import { period, roleTitle } from '@/lib/personDirectory';
 
 const types = { education: 'Εκπαίδευση', activity: 'Δραστηριότητα', statement: 'Δήλωση', role: 'Ιδιότητα' };
 
+function Source({ item }) {
+  return <>
+    {item.source && <a className="font-medium text-blue-700 underline" href={item.source} rel="noreferrer" target="_blank">Πηγή · {new URL(item.source).hostname} ↗</a>}
+    {item.checked && <span className="text-gray-500">Έλεγχος πηγής · {item.checked.split('-').reverse().join('/')}</span>}
+  </>;
+}
+
 export default function PersonTimeline({ profile }) {
   const roles = profile.publicRoles || [];
   const timeline = [
-    ...roles.filter(r => r.start),
+    ...roles.filter(r => r.start || r.end),
     ...(profile.personHistory || []).filter(r => r.kind !== 'role'),
-  ].sort((a, b) => b.start.localeCompare(a.start));
-  const undated = roles.filter(r => !r.start);
+  ].sort((a, b) => (b.start || b.end).localeCompare(a.start || a.end));
+  const undated = roles.filter(r => !r.start && !r.end);
   if (!roles.length && !timeline.length) return null;
   return (
     <section className="my-4 [overflow-wrap:anywhere]">
@@ -19,6 +26,8 @@ export default function PersonTimeline({ profile }) {
           {undated.map((r, i) => <li key={i} className="text-sm">
             <Link className="font-medium text-blue-700 hover:underline" href={'/users?role=' + encodeURIComponent(r.key)}>{roleTitle(r)}</Link>
             <span className="ml-2 text-xs text-gray-500">{period(r)}</span>
+            {r.subject && <p className="text-gray-600">{r.subject}</p>}
+            {r.source && <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs"><Source item={r} /></div>}
           </li>)}
         </ul>
       </>}
@@ -32,8 +41,7 @@ export default function PersonTimeline({ profile }) {
               <p className="mt-1 text-sm font-semibold text-slate-900">{roleTitle(item)}</p>
               {item.subject && <p className="text-sm text-gray-600">{item.subject}</p>}
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                {item.source && <a className="font-medium text-blue-700 underline" href={item.source} rel="noreferrer" target="_blank">Πηγή · {new URL(item.source).hostname} ↗</a>}
-                {item.checked && <span className="text-gray-500">Έλεγχος πηγής · {item.checked.split('-').reverse().join('/')}</span>}
+                <Source item={item} />
                 {item.key && <Link className="text-blue-700 hover:underline" href={'/users?role=' + encodeURIComponent(item.key)}>Ίδια ιδιότητα →</Link>}
               </div>
             </li>

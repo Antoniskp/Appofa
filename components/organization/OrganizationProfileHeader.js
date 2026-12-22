@@ -155,6 +155,12 @@ export default function OrganizationProfileHeader({
         {party && organization.partyAccess?.claimStatus === 'rejected' && canClaim && (
           <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('party_rejected')}</p>
         )}
+        {tabs.includes('tab_ballots') && (
+          <button type="button" onClick={() => openSection('tab_ballots')} aria-pressed={activeTab === 'tab_ballots'}
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-brand-border px-4 py-3 text-left text-sm font-semibold text-blue-700 hover:bg-ivory aria-pressed:bg-ivory">
+            <span>{t('tab_ballots')}</span><span aria-hidden="true">→</span>
+          </button>
+        )}
         {tabs.includes('tab_cabinet') && (
           <button type="button" onClick={() => openSection('tab_cabinet')} aria-pressed={activeTab === 'tab_cabinet'}
             className="flex w-full items-center justify-between gap-3 rounded-xl border border-brand-border px-4 py-3 text-left text-sm font-semibold text-blue-700 hover:bg-ivory aria-pressed:bg-ivory">

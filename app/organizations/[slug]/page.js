@@ -29,6 +29,7 @@ import { positionAPI } from '@/lib/api/positions';
 import PositionsPanel from '@/components/positions/PositionsPanel';
 import PartyDashboard from '@/components/organization/PartyDashboard';
 import PartyCabinet from '@/components/organization/PartyCabinet';
+import PartyBallots from '@/components/organization/PartyBallots';
 import OrganizationFinances from '@/components/organization/OrganizationFinances';
 import ProfileRelatedVideos from '@/components/articles/ProfileRelatedVideos';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
@@ -276,7 +277,7 @@ export default function OrganizationProfilePage({ params }) {
       const tabKeys = [...BASE_TABS];
       if (organization?.isPublic || canManageMembers) tabKeys.push('tab_finances');
       if (supportsOfficialPosts) tabKeys.push(...OFFICIAL_POST_TABS);
-      if (party && organization.isPublic) tabKeys.push('tab_cabinet');
+      if (party && organization.isPublic) tabKeys.push('tab_cabinet', 'tab_ballots');
       if (representative) tabKeys.push('tab_dashboard');
       return tabKeys.filter((tab) => tab !== 'tab_analytics' || canSeeAnalytics);
     },
@@ -695,12 +696,15 @@ export default function OrganizationProfilePage({ params }) {
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             {contentActionError && <AlertMessage message={contentActionError} />}
             {contentActionSuccess && <AlertMessage tone="success" message={contentActionSuccess} />}
-            {!['tab_roles', 'tab_positions', 'tab_info', 'tab_cabinet', 'tab_dashboard', 'tab_finances'].includes(activeTab) && (
+            {!['tab_roles', 'tab_positions', 'tab_info', 'tab_cabinet', 'tab_ballots', 'tab_dashboard', 'tab_finances'].includes(activeTab) && (
               <h2 className="mb-4 text-xl font-semibold">{t(activeTab)}</h2>
             )}
             {activeTab === 'tab_dashboard' && (
               <PartyDashboard organization={organization} openSection={openSection}
                 onSaved={updated => setOrganization(previous => ({ ...previous, ...updated }))} />
+            )}
+            {activeTab === 'tab_ballots' && (
+              <PartyBallots key={organization.id + '-' + representative} organizationId={organization.id} canEdit={representative} />
             )}
             {activeTab === 'tab_cabinet' && (
               <PartyCabinet key={organization.id + '-' + representative} organizationId={organization.id} canEdit={representative} />

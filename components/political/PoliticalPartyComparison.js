@@ -149,6 +149,10 @@ export default function PoliticalPartyComparison({ parties }) {
                 <time dateTime={reviewed.toISOString()}>{format.dateTime(reviewed, { dateStyle: 'medium', timeZone: 'Europe/Athens' })}</time>
               </p>}
               <div className="mt-auto pt-3">
+                  <Link href={profile + '?tab=tab_ballots'} prefetch={false}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">
+                    {t('tab_ballots')} →
+                  </Link>
                 <Link href={positionPageHref(1, { organization: party.slug })} prefetch={false}
                   aria-label={`Πολιτικές θέσεις · ${party.name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-xs font-medium tabular-nums hover:underline">
                   <span className="text-blue-800">{stats ? stats.positions + (stats.positions === 1 ? ' θέση' : ' θέσεις') : 'Πολιτικές θέσεις'}</span>
