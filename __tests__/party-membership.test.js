@@ -38,9 +38,10 @@ describe('party membership', () => {
 
   test('the card links to the profile once through the party name and logo', async () => {
     await act(async () => root.render(createElement(Comparison, { parties: [mockParty] })));
-    const links = container.querySelectorAll('article a[href^="/organizations/"]');
+    const profile = '/organizations/' + mockParty.slug;
+    const links = container.querySelectorAll(`article a[href="${profile}"]`);
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toBe('/organizations/' + mockParty.slug);
+    expect(container.querySelectorAll(`article a[href="${profile}?tab=tab_ballots"]`)).toHaveLength(1);
     expect(links[0].querySelector('h2').textContent).toBe(mockParty.name);
     expect(links[0].querySelector('img').getAttribute('src')).toBe(mockParty.logo);
     expect(container.querySelector('a[href^="/positions?"]')).not.toBeNull();

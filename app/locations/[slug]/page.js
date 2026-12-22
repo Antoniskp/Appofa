@@ -613,6 +613,24 @@ export default function LocationDetailPage() {
         target?.focus({ preventScroll: true });
         mapNavigationTarget.current = null;
       }
+      // Late dashboard content can move a shared anchor after the initial scroll.
+      // Stop correcting as soon as the visitor scrolls away or changes sections.
+      if (location.type === 'municipality' && target && typeof ResizeObserver !== 'undefined') {
+        let alignedY = window.scrollY;
+        const alignedTop = target.getBoundingClientRect().top;
+        const observer = new ResizeObserver(() => {
+          if (window.location.hash !== '#' + section || window.scrollY !== alignedY) {
+            observer.disconnect();
+            return;
+          }
+          if (Math.abs(target.getBoundingClientRect().top - alignedTop) > 1) {
+            target.scrollIntoView({ behavior: 'instant' });
+            alignedY = window.scrollY;
+          }
+        });
+        observer.observe(document.body);
+        return () => observer.disconnect();
+      }
     }
   }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount]);
 

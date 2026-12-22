@@ -106,6 +106,15 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     await page.reload();
     await expect(page.locator('#' + id)).toBeInViewport();
     await expect(link(id === 'location-questions' ? 'Overview' : 'Municipality')).toHaveAttribute('aria-current', 'location');
+    if (id === 'location-roles') {
+      // Reproduce a poll card finishing layout above the shared anchor.
+      const roles = page.locator('#location-roles');
+      const top = () => roles.evaluate(node => Math.round(node.getBoundingClientRect().top));
+      const before = await top();
+      await page.locator('#location-content').evaluate(node => { node.style.paddingBottom = '240px'; });
+      await expect.poll(top).toBe(before);
+      await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+    }
   }
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
