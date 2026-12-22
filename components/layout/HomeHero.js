@@ -251,7 +251,7 @@ export default function HomeHero() {
                 <p className="mt-1">{t('diversityInvitation')}</p>
               </div>}
               <div className="my-7 flex flex-wrap gap-3">
-                <Link href="/quiz" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#ffd09b] px-5 py-3 font-bold text-[#103e40] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#ffdfb9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                <Link href="/quiz" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-copper px-5 py-3 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                   {quiz('cta')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
                 </Link>
                 {!user && <Link href="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-charcoal shadow-lg transition hover:-translate-y-0.5 hover:bg-ivory hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{journey('register_free')} <ArrowRightIcon className="h-4 w-4" /></Link>}

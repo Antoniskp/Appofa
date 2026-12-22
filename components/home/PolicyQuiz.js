@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { positionAPI } from '@/lib/api/positions';
 import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
+import { blindQuizPolicy } from '@/lib/utils/quizPublisher';
 import PartyAgreementResults, { answerLabels } from '@/components/positions/PartyAgreementResults';
 import PolicyExplanation from '@/components/positions/PolicyExplanation';
 import QuizShare from './QuizShare';
@@ -109,8 +110,9 @@ function QuizRound({ userId, standalone }) {
     }
   }, [round]);
 
-  const policy = round?.questions[round.step];
+  const original = round?.questions[round.step];
   const revealed = Boolean(round?.entries[round.step]?.value);
+  const policy = original && !revealed ? blindQuizPolicy(original) : original;
   const complete = round?.questions.length > 0 && !policy;
   const responses = (round?.entries || []).flatMap((entry, index) => entry ? [{ ...entry, policy: round.questions[index] }] : []);
   const source = revealed ? (policy.sources?.find(item => item.originalSourceUrl) ?? policy.sources?.[0]) : null;
@@ -193,7 +195,7 @@ function QuizRound({ userId, standalone }) {
   }
 
   return (
-    <article id="policy-vote" className={`scroll-mt-24 border border-gray-200 bg-white p-5 text-charcoal ${standalone ? 'rounded-2xl shadow-sm sm:p-8' : 'rounded-xl'}`}>
+    <article id="policy-vote" className={`scroll-mt-24 border border-brand-border bg-white p-5 text-charcoal ${standalone ? 'rounded-2xl shadow-sm sm:p-8' : 'rounded-xl'}`}>
       <h2 className={standalone ? 'sr-only' : 'text-xl font-bold'}>{t('title')}</h2>
       {loadError ? (
         <div className="mt-3 space-y-3" role="alert">
@@ -208,7 +210,7 @@ function QuizRound({ userId, standalone }) {
               <p className="text-sm text-gray-700">{t('completed', { count: responses.length, total: round.questions.length })}</p>
               {responses.length > 0 && <>
                 <details className="text-sm text-gray-700">
-                  <summary className="cursor-pointer font-semibold text-teal-800">{t('scoring')}</summary>
+                  <summary className="cursor-pointer font-semibold text-blue-700">{t('scoring')}</summary>
                   <p className="mt-2">{t('agreement_help')}</p>
                   <p className="mt-2">{t('sample_note')}</p>
                 </details>
@@ -234,7 +236,7 @@ function QuizRound({ userId, standalone }) {
             <div className={standalone ? 'space-y-4' : 'mt-4 space-y-3'} key={policy.id}>
               <div className="flex items-center gap-3 text-sm font-medium text-gray-700">
                 <span>{t('progress', { current: round.step + 1, total: round.questions.length })}</span>
-                <progress aria-label={t('progress_label')} value={round.step + Number(revealed)} max={round.questions.length} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-gray-100 accent-teal-700 [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-teal-700" />
+                <progress aria-label={t('progress_label')} value={round.step + Number(revealed)} max={round.questions.length} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-sand accent-copper [&::-webkit-progress-bar]:bg-sand [&::-webkit-progress-value]:bg-copper" />
               </div>
               <h3 ref={revealed ? null : focusTarget} tabIndex={revealed ? undefined : -1} className={standalone ? 'break-words text-xl font-bold sm:text-2xl' : 'text-lg font-semibold'}>{standalone ? policy.title : journey('policy_title')}</h3>
               {!standalone && !revealed && <p className="text-sm text-gray-700">{t('reveal_help')}</p>}
@@ -254,7 +256,7 @@ function QuizRound({ userId, standalone }) {
                   {standalone && <p className="font-semibold">{journey('policy_title')}</p>}
                   {userId && <p className="text-sm text-gray-600">{t('autosave')}</p>}
                   <div className="grid gap-2 min-[460px]:grid-cols-3">
-                    {answers.map(value => <button type="button" disabled={saving} className={`${button} ${standalone ? 'min-h-12 border-teal-800/30 bg-teal-50 text-teal-950 hover:bg-teal-100' : ''}`} key={value} onClick={() => answer(value)}>{t(answerLabels[value])}</button>)}
+                    {answers.map(value => <button type="button" disabled={saving} className={`${button} ${standalone ? 'min-h-12 border-brand-border bg-ivory text-charcoal hover:border-copper hover:bg-sand' : ''}`} key={value} onClick={() => answer(value)}>{t(answerLabels[value])}</button>)}
                   </div>
                   <PolicyExplanation policy={policy} />
                   <button type="button" disabled={saving} className={textLink} onClick={advance}>{t('skip')}</button>

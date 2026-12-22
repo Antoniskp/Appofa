@@ -25,7 +25,7 @@ export default function QuizShare() {
   }
 
   return (
-    <div className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-[#103e40]">
+    <div className="rounded-xl bg-ivory px-4 py-3 text-sm text-charcoal">
       <div className="flex flex-wrap items-center gap-x-5">
         <button ref={trigger} type="button" onClick={share} className="inline-flex min-h-11 items-center gap-2 font-bold hover:underline">
           <ShareIcon className="h-5 w-5" aria-hidden="true" />{t('share')}

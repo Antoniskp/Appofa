@@ -84,6 +84,27 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test.each([false, true])('hides publisher references in all quiz copy until answering (standalone %s)', async standalone => {
+    const proposal = policy(12, 'Η Νέα Δημοκρατία προτείνει αλλαγές');
+    proposal.position.organization = { id: 2, name: 'ΝΕΑ ΔΗΜΟΚΡΑΤΙΑ', slug: 'nd' };
+    proposal.body = 'Η πρόταση της Νέας Δημοκρατίας για τα λεωφορεία.';
+    proposal.explanation = 'Η Ν.Δ. προτείνει περισσότερα δρομολόγια. https://nd.gr/example';
+    mockPositions.mockResolvedValueOnce({ data: { positions: [proposal] } });
+    if (standalone) await act(async () => root.render(React.createElement(PolicyQuiz, { standalone })));
+    else await render();
+    const card = container.querySelector('#policy-vote');
+    expect(card.textContent).toContain('Το κόμμα προτείνει αλλαγές');
+    expect(card.textContent).toContain('Η πρόταση του κόμματος για τα λεωφορεία.');
+    expect(card.querySelector('details').textContent).toContain('Το κόμμα προτείνει περισσότερα δρομολόγια.');
+    expect(card.textContent).not.toMatch(/Δημοκρατ|Ν\.Δ|nd\.gr/i);
+    await clickQuizButton(quizText.agree);
+    expect(card.textContent).toContain(proposal.title);
+    expect(card.textContent).toContain(proposal.body);
+    expect(card.querySelector('a[href="https://example.org/manifesto"]')).toBeTruthy();
+    await clickQuizButton(quizText.see_results);
+    expect(card.textContent).toContain(proposal.title);
+    expect(card.textContent).toContain(proposal.position.organization.name);
+  });
   test('the dedicated quiz shares only its public URL and keeps guest answers through login', async () => {
     mockPositions.mockResolvedValueOnce({ data: { positions: [
       policy(1, 'First'), policy(2, 'Second'), policy(3, 'Third'), policy(4, 'Fourth', 2, 2),

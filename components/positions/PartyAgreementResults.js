@@ -20,14 +20,14 @@ export default function PartyAgreementResults({ answers }) {
   return (
     <ul className="space-y-3">
       {parties.map(({ party, answers, agreed, decided }) => (
-        <li key={party.id} className="rounded-lg border border-gray-200 p-3 sm:p-4">
+        <li key={party.id} className="rounded-lg border border-brand-border p-3 sm:p-4">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="min-w-0 break-words font-semibold">{party.name}</h3>
-            {decided > 0 && <strong className="text-lg tabular-nums text-teal-800">{Math.round(100 * agreed / decided)}%</strong>}
+            {decided > 0 && <strong className="text-lg tabular-nums text-blue-700">{Math.round(100 * agreed / decided)}%</strong>}
           </div>
           {decided > 0 && (
-            <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100">
-              <div className="h-full rounded-full bg-teal-700" style={{ width: `${100 * agreed / decided}%` }} />
+            <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-sand">
+              <div className="h-full rounded-full bg-copper" style={{ width: `${100 * agreed / decided}%` }} />
             </div>
           )}
           <p className="mt-1 text-sm text-gray-700">
