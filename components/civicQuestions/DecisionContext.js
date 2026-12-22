@@ -9,7 +9,7 @@ const styles = {
   pending: ['info', 'bg-sky-50 border-sky-200'],
   postponed: ['warning', 'bg-amber-50 border-amber-200'],
   positive_opinion: ['purple', 'bg-violet-50 border-violet-200'],
-  negative_opinion: ['purple', 'bg-violet-50 border-violet-200'],
+  negative_opinion: ['danger', 'bg-red-50 border-red-200'],
   decided: ['info', 'bg-cyan-50 border-cyan-200'],
   unknown: ['default', 'bg-slate-50 border-slate-200'],
 };

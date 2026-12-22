@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { municipalMembers } from '@/lib/utils/municipalContacts';
 import RolePersonPhoto from '@/components/organization/RolePersonPhoto';
 import { locationRoleAPI } from '@/lib/api';
 import { UserCircleIcon } from '@heroicons/react/24/outline';
@@ -44,6 +45,7 @@ export function RepresentativeDirectories({ location }) {
 export default function LocationRoles({
   locationId,
   municipalText,
+  profiles = [],
   compact = false,
   showEmptyState = false,
   canManageLocations = false,
@@ -74,17 +76,14 @@ export default function LocationRoles({
   if (loading) return null;
 
   if (municipalText) {
-    const members = roles.flatMap(role => (role.repeatable ? role.assignments : [role.assignment])
-      .filter(item => item?.user && item.isActive !== false)
-      .map(item => ({ key: role.key, user: item.user })));
-    const renderMember = ({ key, user }) => {
-      const name = [user.firstNameNative, user.lastNameNative].filter(Boolean).join(' ') || user.username;
+    const members = municipalMembers(roles, profiles);
+    const renderMember = ({ key, user, name, href, title }) => {
       return (
-        <li key={`${key}-${user.id}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+        <li key={href} className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
           <RolePersonPhoto person={user} name={name} compact />
           <div className="min-w-0 [overflow-wrap:anywhere]">
-            <span className="block text-slate-600">{municipalText(key)}</span>
-            <Link href={user.slug ? `/persons/${user.slug}` : `/users/${user.username || user.id}`}
+            <span className="block text-slate-600">{title || municipalText(key)}</span>
+            <Link href={href}
               className="font-semibold text-blue-800 hover:underline">
               {name}
             </Link>
@@ -93,13 +92,18 @@ export default function LocationRoles({
       );
     };
     const grid = 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3';
-    const officers = members.filter(member => member.key !== 'municipal_council');
-    const council = members.filter(member => member.key === 'municipal_council');
+    const officers = members.filter(member => member.leadership);
+    const council = members.filter(member => !member.leadership);
     return (
       <div>
-        {officers.length > 0 && <ul className={grid}>{officers.map(renderMember)}</ul>}
+        {officers.length > 0 && (
+          <>
+            <h3 className="mb-2 font-semibold">{municipalText('leadership')}</h3>
+            <ul className={grid}>{officers.map(renderMember)}</ul>
+          </>
+        )}
         {council.length > 0 && (
-          <details>
+          <details open>
             <summary className="cursor-pointer py-3 text-sm font-semibold text-blue-800">{municipalText('council')} ({council.length})</summary>
             <ul className={grid}>{council.map(renderMember)}</ul>
           </details>

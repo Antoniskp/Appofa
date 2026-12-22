@@ -4,18 +4,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { locationAPI, locationSectionAPI, suggestionAPI, geoAPI, candidateRegistrationAPI } from '@/lib/api';
+import { civicQuestionAPI, locationAPI, locationSectionAPI, suggestionAPI, geoAPI, candidateRegistrationAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/ToastProvider';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { usePermissions } from '@/hooks/usePermissions';
 import LocationSections from '@/components/LocationSections';
+import { splitMunicipalContacts } from '@/lib/utils/municipalContacts';
 import LocationRoles, { isGreekMepSection, RepresentativeDirectories } from '@/components/LocationRoles';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
-import MunicipalOverview, { MunicipalCandidates, MunicipalOrganizations, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
+import { MunicipalCandidates, MunicipalOrganizations, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
 import MunicipalNav from '@/components/locations/MunicipalNav';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
@@ -331,7 +332,13 @@ export default function LocationDetailPage() {
     }
   );
 
-  const overview = useMunicipalOverview(location?.type === 'municipality' ? location.id : null, mapRefreshKey);
+  const municipalityId = location?.type === 'municipality' ? location.id : null;
+  const { data: ballot } = useAsyncData(async () => {
+    if (!municipalityId) return null;
+    const response = await civicQuestionAPI.getAll({ locationId: municipalityId, status: 'open', limit: 1 });
+    return response.success ? { id: municipalityId, total: response.pagination?.total } : null;
+  }, [municipalityId, user?.id, user?.role]);
+  const overview = useMunicipalOverview(municipalityId, mapRefreshKey);
   const organizationCount = overview.data?.organizationCount;
 
   // Redirect numeric-ID URLs to canonical slug URLs
@@ -601,13 +608,13 @@ export default function LocationDetailPage() {
     }
     if (section.startsWith('location-') || section === 'municipal-overview') {
       const target = document.getElementById(section);
-      target?.scrollIntoView?.();
+      target?.scrollIntoView?.({ behavior: 'instant' });
       if (mapNavigationTarget.current === section) {
         target?.focus({ preventScroll: true });
         mapNavigationTarget.current = null;
       }
     }
-  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount]);
+  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount]);
 
   if (loading) {
     return (
@@ -693,7 +700,7 @@ export default function LocationDetailPage() {
   // If current active tab is hidden, fall back to first visible tab
   const resolvedActiveTab = visibleTabs.includes(activeTab)
     ? activeTab
-    : (isMunicipality ? 'polls' : (visibleTabs[0] ?? DEFAULT_TAB));
+    : (isMunicipality ? 'news' : (visibleTabs[0] ?? DEFAULT_TAB));
 
   const bodySections = sections.filter(s => s.isPublished && !isGreekMepSection(location, s));
 
@@ -716,10 +723,7 @@ export default function LocationDetailPage() {
     };
     return [...otherSections, merged];
   })();
-  const municipalContacts = isMunicipality ? mergedBodySections.filter(section =>
-    (section.type === 'official_links' && section.content?.links?.length)
-    || (section.type === 'contacts' && (section.content?.phones?.length || section.content?.emails?.length))
-  ) : [];
+  const { people, contacts, documents } = splitMunicipalContacts(isMunicipality ? mergedBodySections : []);
   const announcements = mergedBodySections.filter(section => section.type === 'announcements');
   const localSections = isMunicipality
     ? mergedBodySections.filter(section => !['official_links', 'contacts', 'announcements'].includes(section.type))
@@ -734,30 +738,28 @@ export default function LocationDetailPage() {
 
   const SectionHeading = isMunicipality ? 'h3' : 'h2';
   const councilQuestions = (
-    <section aria-labelledby="location-questions" className={isMunicipality
-      ? "flex flex-wrap items-center justify-between gap-3 border-y border-slate-200 py-5"
-      : "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5"}>
+    <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
       <div>
-        <SectionHeading id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
+        <h2 id="location-questions" className="scroll-mt-24 text-lg font-semibold text-slate-950">
           {tQuestions(location.type === 'country' ? 'area.parliament' : isMunicipality ? 'area.municipality' : location.type === 'prefecture' ? 'area.region' : 'list.title')}
-        </SectionHeading>
+        </h2>
         <p className="mt-1 max-w-xl text-sm text-slate-700">{tQuestions('area.explain')}</p>
       </div>
       <div className="flex flex-wrap gap-2 text-sm font-semibold">
-        <Link href={`/civic-questions?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800">{tQuestions('area.ballot')}</Link>
+        <Link href={`/civic-questions?locationId=${location.id}`} className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800">{tQuestions('area.ballot')}{isMunicipality && ballot?.id === location.id && Number.isInteger(ballot.total) && ` (${ballot.total})`}</Link>
         <Link href={`/civic-questions?locationId=${location.id}&status=closed`} className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-white px-4 text-blue-800 hover:bg-blue-100">{tQuestions('area.results')}</Link>
       </div>
     </section>
   );
   const roleSection = (
     <div id="location-roles" className="space-y-3 scroll-mt-24">
-      <SectionHeading className="text-lg font-semibold text-gray-900">
+      <SectionHeading className={isMunicipality ? "sr-only" : "text-lg font-semibold text-gray-900"}>
         {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
       </SectionHeading>
-      <LocationRoles key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
+      <LocationRoles profiles={people} key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
         showEmptyState canManageLocations={canManageLocations()} onEdit={handleEdit} />
       <RepresentativeDirectories location={location} />
-      {isMunicipality && !secondaryLoading && <MunicipalCandidates location={location} candidates={candidates} />}
+      {isMunicipality && !secondaryLoading && <MunicipalCandidates showEmpty={canManageLocations()} location={location} candidates={candidates} />}
     </div>
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
@@ -885,7 +887,7 @@ export default function LocationDetailPage() {
             {isMunicipality && (
               <div id="municipal-overview" className="scroll-mt-24">
                 {dashboard}
-                <MunicipalOverview overview={overview} />
+                {councilQuestions}
               </div>
             )}
 
@@ -906,11 +908,24 @@ export default function LocationDetailPage() {
                 {participation}
                 <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                   <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
-                  {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : municipalContacts.length > 0
-                    ? <LocationSections sections={municipalContacts} compact />
-                    : <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
-                  {councilQuestions}
                   {roleSection}
+                  {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : (
+                    <>
+                      {contacts.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-200 pt-4">
+                          <h3 className="font-semibold">{tMunicipality('contactDetails')}</h3>
+                          <LocationSections sections={contacts} compact />
+                        </div>
+                      )}
+                      {documents.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-200 pt-4">
+                          <h3 className="font-semibold">{tMunicipality('documents')}</h3>
+                          <LocationSections sections={documents} compact />
+                        </div>
+                      )}
+                      {!contacts.length && !documents.length && <p className="text-sm text-slate-600">{tMunicipality('missingContacts')}</p>}
+                    </>
+                  )}
                 </section>
                 <MunicipalOrganizations overview={overview} />
               </>

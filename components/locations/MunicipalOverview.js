@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
-import { HandThumbUpIcon, LightBulbIcon, ClipboardDocumentCheckIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { useTranslations } from 'next-intl';
+import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { suggestionAPI } from '@/lib/api/suggestions';
-import { formatDate } from '@/lib/utils/formatDate';
 import { getDisplayName, getProfileHref } from './LocationCandidatesTab';
 
 function SummaryList({ icon: Icon, title, rows, empty }) {
@@ -51,42 +50,6 @@ function OverviewContent({ overview, children }) {
   return overview.data ? children(overview.data) : null;
 }
 
-export default function MunicipalOverview({ overview }) {
-  const t = useTranslations('municipality');
-  const progress = useTranslations('democracy');
-  const locale = useLocale();
-  return (
-    <section aria-labelledby="municipal-overview-title"
-      className="mb-6 scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 id="municipal-overview-title" className="text-xl font-semibold text-slate-950">{t('overview')}</h2>
-        <a href="#location-issues" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">{t('allActivity')} →</a>
-      </div>
-      <OverviewContent overview={overview}>
-        {data => (
-          <div className="grid gap-3 md:grid-cols-3">
-            <SummaryList icon={HandThumbUpIcon} title={t('supported')} empty={t('noSupport')}
-              rows={data.issues.map(item => ({
-                id: item.id, href: `/suggestions/${item.id}`, title: item.title,
-                detail: t('support', { count: Number(item.support) }),
-              }))} />
-            <SummaryList icon={LightBulbIcon} title={t('solutions')} empty={t('noSolutions')}
-              rows={data.solutions.map(item => ({
-                id: item.id, href: `/suggestions/${item.suggestionId}#solution-${item.id}`,
-                title: item.excerpt, detail: item.suggestion.title,
-              }))} />
-            <SummaryList icon={ClipboardDocumentCheckIcon} title={t('projects')} empty={t('noProjects')}
-              rows={data.projects.map(item => ({
-                id: item.id, href: `/suggestions/${item.id}#proposal-progress`, title: item.title,
-                detail: `${progress('stage_' + item.stage)} · ${formatDate(item.updatedAt, locale)}`,
-              }))} />
-          </div>
-        )}
-      </OverviewContent>
-    </section>
-  );
-}
-
 export function MunicipalOrganizations({ overview }) {
   const t = useTranslations('municipality');
   return (
@@ -108,10 +71,11 @@ export function MunicipalOrganizations({ overview }) {
   );
 }
 
-export function MunicipalCandidates({ location, candidates }) {
+export function MunicipalCandidates({ location, candidates, showEmpty }) {
   const t = useTranslations('municipality');
   const tc = useTranslations('candidates');
   const registrations = candidates.filter(item => item.status === 'approved' && item.candidate);
+  if (!registrations.length && !showEmpty) return null;
   return (
     <div>
       <SummaryList icon={UserGroupIcon} title={t('registrations')} empty={t('noCandidates')}

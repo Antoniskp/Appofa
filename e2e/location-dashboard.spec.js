@@ -27,14 +27,13 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   const dashboard = page.getByRole('region', { name: 'What’s happening now' });
   const activity = page.getByRole('region', { name: 'Issues and proposals' });
   const overview = page.getByRole('region', { name: 'Municipal overview' });
-  await expect(overview.getByText('1 upvote')).toBeVisible();
+  await expect(overview).toHaveCount(0);
+  await expect(page.locator('#municipal-overview #location-questions')).toBeVisible();
+  await expect(page.locator('#municipal-overview').getByRole('link', { name: /Open votes \(\d+\)/ })).toHaveAttribute('href', '/civic-questions?locationId=3');
   const people = page.locator('#location-roles');
   await expect(people.getByRole('link', { name: 'e2e-mayor' })).toBeVisible();
   await expect(people.getByRole('link', { name: /test-councillor.*2030/ })).toBeVisible();
-  await people.getByText('Municipal council (1)').click();
   await expect(people.getByText('Municipal councillor', { exact: true })).toBeVisible();
-  await expect(overview.getByRole('link', { name: /Replace the faulty lamp/ })).toHaveAttribute('href', /\/suggestions\/\d+#solution-\d+$/);
-  await expect(overview.getByRole('link', { name: /Pothole repaired/ })).toHaveAttribute('href', /#proposal-progress$/);
   const organizations = page.getByRole('region', { name: 'Local organizations' });
   await expect(organizations.getByRole('link', { name: 'Civic Policy Lab' })).toHaveAttribute('href', '/organizations/civic-policy-lab');
   await expect(dashboard.getByText('Neighbourhood gathering')).toBeVisible();
@@ -96,7 +95,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(page).toHaveURL(/#location-contacts$/);
   await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
   const municipality = page.getByRole('region', { name: 'Municipality and services' });
-  await expect(municipality.locator('#location-questions')).toBeVisible();
+  await expect(municipality.locator('#location-questions')).toHaveCount(0);
   await expect(municipality.locator('#location-roles')).toBeVisible();
   await link('Organizations 1').click();
   await expect(page).toHaveURL(/#location-organizations$/);
@@ -106,7 +105,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     await page.goto(new URL('#' + id, page.url()).href);
     await page.reload();
     await expect(page.locator('#' + id)).toBeInViewport();
-    await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+    await expect(link(id === 'location-questions' ? 'Overview' : 'Municipality')).toHaveAttribute('aria-current', 'location');
   }
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
