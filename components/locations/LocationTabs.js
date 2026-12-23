@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import LocationActionSummary from '@/components/locations/LocationActionSummary';
@@ -98,6 +99,96 @@ function TabEmptyState({ title, description, actions = [] }) {
   );
 }
 
+function activityScope(rows, location, scope) {
+  const areas = new Map();
+  for (const item of rows) {
+    const place = item.location || location;
+    const label = activityScopeLabel(place);
+    if (place?.id && label) areas.set(String(place.id), label);
+  }
+  const selectedScope = areas.has(scope) ? scope : '';
+  const byScope = items => selectedScope
+    ? items.filter(item => String(item.location?.id ?? location?.id) === selectedScope)
+    : items;
+  return { areas, selectedScope, byScope };
+}
+
+function AreaFilter({ areas, selectedScope, onScopeChange }) {
+  return (
+    <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-medium">Περιοχή
+      <select value={selectedScope} onChange={event => onScopeChange(event.target.value)} className="rounded-lg border bg-white px-3 py-2">
+        <option value="">Όλες οι περιοχές</option>
+        {[...areas].sort((a, b) => a[1].localeCompare(b[1], 'el')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function EditorialGrid({ items, location }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {items.map(article => (
+        <FeedItem
+          key={article.id}
+          media={article}
+          href={editorialPath(article)}
+          title={article.title}
+          excerpt={article.summary}
+          badges={[article.type === 'news'
+            ? { label: 'Είδηση', className: 'bg-purple-50 text-purple-700 border-purple-200' }
+            : { label: locationArticleLabel(article.type), className: 'bg-green-50 text-green-700 border-green-200' }]}
+          metadata={[
+            article.hideAuthor || article.author?.username
+              ? `από ${article.hideAuthor ? 'Ανώνυμος' : article.author?.username}`
+              : null,
+            activityScopeLabel(article.location || location),
+            formatMetaDate(article.publishedAt || article.createdAt),
+          ].filter(Boolean)}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function MunicipalUpdates({ items, location, loading, filter, scope, onChange }) {
+  const t = useTranslations('municipality');
+  const nav = useTranslations('nav');
+  const { areas, selectedScope, byScope } = activityScope(items, location, scope);
+  const timestamp = article => Date.parse(article.publishedAt || article.createdAt) || 0;
+  const all = [...byScope(items)].sort((a, b) => timestamp(b) - timestamp(a));
+  const groups = [
+    { id: 'all', label: t('allActivity'), rows: all },
+    { id: 'news', label: nav('news'), rows: all.filter(item => item.type === 'news') },
+    { id: 'articles', label: nav('articles'), rows: all.filter(item => item.type !== 'news') },
+  ];
+  const current = groups.find(group => group.id === filter) || groups[0];
+
+  return (
+    <section id="location-updates" aria-labelledby="updates-title" className="mb-8 scroll-mt-36 space-y-3">
+      <h2 id="updates-title" className="text-lg font-semibold text-gray-900">{t('updates')}</h2>
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div role="group" aria-labelledby="updates-title" className="flex flex-wrap border-b border-gray-200">
+          {groups.map(group => (
+            <button type="button" key={group.id} aria-pressed={current === group}
+              onClick={() => onChange(group.id, selectedScope)}
+              className="min-h-11 border-b-2 border-transparent px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-pressed:border-blue-600 aria-pressed:text-blue-700 sm:px-5">
+              {group.label}{!loading && ` (${group.rows.length})`}
+            </button>
+          ))}
+        </div>
+        <div className="p-4 sm:p-6">
+          {!loading && areas.size > 1 && (
+            <AreaFilter areas={areas} selectedScope={selectedScope} onScopeChange={value => onChange(current.id, value)} />
+          )}
+          {loading ? <p role="status">{t('loadingActivity')}</p> : current.rows.length
+            ? <EditorialGrid items={current.rows} location={location} />
+            : <p role="status" className="py-4 text-center text-sm text-slate-600">{t('emptyUpdates')}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function LocationTabs({
   activeTab,
   onTabChange,
@@ -130,16 +221,7 @@ export default function LocationTabs({
   const tabs = visibleTabs && visibleTabs.length > 0 ? visibleTabs : VALID_TABS;
   const feeds = { polls, news, articles, suggestions: proposals };
   const rows = selectedTab === 'recent' ? Object.values(feeds).flat() : feeds[selectedTab] || [];
-  const areas = new Map();
-  for (const item of rows) {
-    const place = item.location || location;
-    const label = activityScopeLabel(place);
-    if (place?.id && label) areas.set(String(place.id), label);
-  }
-  const selectedScope = areas.has(scope) ? scope : '';
-  const byScope = items => selectedScope
-    ? items.filter(item => String(item.location?.id ?? location?.id) === selectedScope)
-    : items;
+  const { areas, selectedScope, byScope } = activityScope(rows, location, scope);
   const activePolls = byScope(polls);
   const newsArticles = byScope(news);
   const regularArticles = byScope(articles);
@@ -203,12 +285,7 @@ export default function LocationTabs({
       {/* Tab panels */}
       <div className="p-4 sm:p-6">
         {!loading && areas.size > 1 && (
-          <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-medium">Περιοχή
-            <select value={selectedScope} onChange={event => onScopeChange(event.target.value)} className="rounded-lg border bg-white px-3 py-2">
-              <option value="">Όλες οι περιοχές</option>
-              {[...areas].sort((a, b) => a[1].localeCompare(b[1], 'el')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
+          <AreaFilter areas={areas} selectedScope={selectedScope} onScopeChange={onScopeChange} />
         )}
         {selectedTab === 'recent' && (
           <div id="tabpanel-recent" role="tabpanel" aria-labelledby="tab-recent">
@@ -266,88 +343,52 @@ export default function LocationTabs({
         </div>
 
         {/* News tab */}
-        <div
-          id="tabpanel-news"
-          role="tabpanel"
-          aria-labelledby="tab-news"
-          hidden={selectedTab !== 'news'}
-        >
-          {loading ? (
-            <p className="text-center text-gray-400 py-8 animate-pulse">Φόρτωση…</p>
-          ) : newsArticles.length === 0 ? (
-            <TabEmptyState
-              title="Δεν υπάρχουν ακόμη τοπικές ειδήσεις"
-              description="Δεν έχει συνδεθεί ακόμη ειδησεογραφικό περιεχόμενο με αυτή την τοποθεσία. Δες τις τοπικές πληροφορίες και τα μέσα ενημέρωσης για περισσότερα σημεία αναφοράς."
-              actions={[
-                { href: '#location-local-info', label: 'Τοπικές πληροφορίες', variant: 'secondary' },
-              ]}
-            />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {newsArticles.map(article => (
-                <FeedItem
-                  key={article.id}
-                  media={article}
-                  href={`/news/${idSlug(article.id, article.title)}`}
-                  title={article.title}
-                  excerpt={article.summary}
-                  badges={[
-                    { label: 'Είδηση', className: 'bg-purple-50 text-purple-700 border-purple-200' },
-                  ]}
-                  metadata={[
-                    article.hideAuthor || article.author?.username
-                      ? `από ${article.hideAuthor ? 'Ανώνυμος' : article.author?.username}`
-                      : null,
-                    activityScopeLabel(article.location || location),
-                    formatMetaDate(article.createdAt),
-                  ].filter(Boolean)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        {tabs.includes('news') && (
+          <div
+            id="tabpanel-news"
+            role="tabpanel"
+            aria-labelledby="tab-news"
+            hidden={selectedTab !== 'news'}
+          >
+            {loading ? (
+              <p className="text-center text-gray-400 py-8 animate-pulse">Φόρτωση…</p>
+            ) : newsArticles.length === 0 ? (
+              <TabEmptyState
+                title="Δεν υπάρχουν ακόμη τοπικές ειδήσεις"
+                description="Δεν έχει συνδεθεί ακόμη ειδησεογραφικό περιεχόμενο με αυτή την τοποθεσία. Δες τις τοπικές πληροφορίες και τα μέσα ενημέρωσης για περισσότερα σημεία αναφοράς."
+                actions={[
+                  { href: '#location-local-info', label: 'Τοπικές πληροφορίες', variant: 'secondary' },
+                ]}
+              />
+            ) : (
+              <EditorialGrid items={newsArticles} location={location} />
+            )}
+          </div>
+        )}
 
         {/* Articles tab */}
-        <div
-          id="tabpanel-articles"
-          role="tabpanel"
-          aria-labelledby="tab-articles"
-          hidden={selectedTab !== 'articles'}
-        >
-          {loading ? (
-            <p className="text-center text-gray-400 py-8 animate-pulse">Φόρτωση…</p>
-          ) : regularArticles.length === 0 ? (
-            <TabEmptyState
-              title="Δεν υπάρχουν ακόμη άρθρα ή αναλύσεις"
-              description="Δεν έχουν συνδεθεί ακόμη άρθρα ή αναλύσεις με αυτή την τοποθεσία."
-              actions={[
-                { href: '#location-overview', label: 'Επιστροφή στη σύνοψη', variant: 'secondary' },
-              ]}
-            />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {regularArticles.map(article => (
-                <FeedItem
-                  key={article.id}
-                  media={article}
-                  href={editorialPath(article)}
-                  title={article.title}
-                  excerpt={article.summary}
-                  badges={[
-                    { label: locationArticleLabel(article.type), className: 'bg-green-50 text-green-700 border-green-200' },
-                  ]}
-                  metadata={[
-                    article.hideAuthor || article.author?.username
-                      ? `από ${article.hideAuthor ? 'Ανώνυμος' : article.author?.username}`
-                      : null,
-                    activityScopeLabel(article.location || location),
-                    formatMetaDate(article.createdAt),
-                  ].filter(Boolean)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        {tabs.includes('articles') && (
+          <div
+            id="tabpanel-articles"
+            role="tabpanel"
+            aria-labelledby="tab-articles"
+            hidden={selectedTab !== 'articles'}
+          >
+            {loading ? (
+              <p className="text-center text-gray-400 py-8 animate-pulse">Φόρτωση…</p>
+            ) : regularArticles.length === 0 ? (
+              <TabEmptyState
+                title="Δεν υπάρχουν ακόμη άρθρα ή αναλύσεις"
+                description="Δεν έχουν συνδεθεί ακόμη άρθρα ή αναλύσεις με αυτή την τοποθεσία."
+                actions={[
+                  { href: '#location-overview', label: 'Επιστροφή στη σύνοψη', variant: 'secondary' },
+                ]}
+              />
+            ) : (
+              <EditorialGrid items={regularArticles} location={location} />
+            )}
+          </div>
+        )}
 
         {PEOPLE_TABS.filter(tab => tabs.includes(tab)).map(tab => (
           <div key={tab} id={`tabpanel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} hidden={selectedTab !== tab}>

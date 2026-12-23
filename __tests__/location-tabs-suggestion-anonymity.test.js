@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, KeyboardEvent */
 
 const React = require('react');
 const { act } = require('react');
@@ -19,6 +20,28 @@ jest.mock('@/components/ui/LoginLink', () => ({ children }) => React.createEleme
 jest.mock('@/components/locations/LocationElectionsTab', () => () => null);
 
 const LocationTabs = require('../components/locations/LocationTabs').default;
+const { MunicipalUpdates } = require('../components/locations/LocationTabs');
+
+test('municipal updates count items in the selected area and preserve author privacy', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const onChange = jest.fn();
+  const location = { id: 1, name: 'Ιθάκη' };
+  const items = [
+    { id: 1, type: 'news', title: 'News', hideAuthor: true, author: { username: 'secret' } },
+    { id: 2, type: 'analysis', title: 'Other area', location: { id: 2, name: 'Βαθύ' } },
+  ];
+  await act(async () => root.render(React.createElement(MunicipalUpdates, { items, location, scope: '1', onChange })));
+  expect([...container.querySelectorAll('button')].map(button => button.textContent)).toEqual([
+    'Όλα (1)', 'Ειδήσεις (1)', 'Άρθρα (0)',
+  ]);
+  expect(container.textContent).not.toContain('secret');
+  expect(container.textContent).not.toContain('Other area');
+  expect(container.querySelector('article a').getAttribute('href')).toMatch(/^\/news\//);
+  await act(async () => container.querySelectorAll('button')[1].click());
+  expect(onChange).toHaveBeenCalledWith('news', '1');
+  await act(async () => root.unmount());
+});
 
 describe('LocationTabs suggestion anonymity', () => {
   afterEach(() => {

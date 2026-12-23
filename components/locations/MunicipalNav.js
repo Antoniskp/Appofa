@@ -7,8 +7,8 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
-  'municipal-overview', 'location-issues', 'location-content',
-  'location-contacts', 'location-organizations', 'location-map', 'location-wall', 'location-local-info',
+  'municipal-overview', 'location-issues', 'location-content', 'location-updates',
+  'location-contacts', 'location-local-info', 'location-map', 'location-wall',
 ];
 
 export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
@@ -78,10 +78,10 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     { id: 'municipal-overview', label: t('shortcuts.overview') },
     { id: 'location-issues', label: t('shortcuts.issues'), count: counts.activity },
     tabLink('polls', labels.polls),
-    tabLink('news', labels.news),
+    { id: 'location-updates', label: t('updates'), count: counts.updates },
     tabLink('events', labels.events),
     { id: 'location-contacts', label: t('shortcuts.municipality') },
-    { id: 'location-organizations', label: t('shortcuts.organizations'), count: counts.organizations },
+    { id: 'location-local-info', label: t('information') },
   ];
   if (hasMap) {
     const query = new URLSearchParams(params.toString());
@@ -90,10 +90,9 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
   }
   const more = [
     { id: 'location-people', label: tNav('users') },
-    ...['articles', 'candidates', 'elections']
+    ...['candidates', 'elections']
       .filter(tab => labels[tab]).map(tab => tabLink(tab, labels[tab])),
     { id: 'location-wall', label: t('discussion') },
-    { id: 'location-local-info', label: t('shortcuts.local') },
   ];
   const selected = item => section === item.id && (!item.tab || item.tab === activeTab);
   function renderLink(item) {

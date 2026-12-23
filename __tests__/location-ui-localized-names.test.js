@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, window */
 
 const React = require('react');
 const { act } = require('react');
@@ -35,6 +36,7 @@ jest.mock('@/components/LocationSections', () => {
 const LocationHeader = require('../components/locations/LocationHeader').default;
 const MunicipalNav = require('../components/locations/MunicipalNav').default;
 const MunicipalPeople = require('../components/locations/LocationPeople').default;
+const { MunicipalResources } = require('../components/locations/MunicipalOverview');
 const LocationContributionPrompt = require('../components/locations/LocationContributionPrompt').default;
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
 
@@ -99,6 +101,11 @@ describe('Location UI localized names', () => {
       const people = container.querySelectorAll('#municipal-more a[href="#location-people"]');
       expect(people).toHaveLength(1);
       expect(people[0].textContent).toBe('Πρόσωπα');
+      const info = container.querySelectorAll('a[href="#location-local-info"]');
+      expect(info).toHaveLength(1);
+      expect(info[0].textContent).toBe('Πληροφορίες');
+      expect(info[0].closest('[hidden]')).toBeNull();
+      expect(container.querySelector('a[href="#location-organizations"]')).toBeNull();
       await act(async () => root.unmount());
     } finally {
       globalThis.ResizeObserver = originalObserver;
@@ -122,6 +129,29 @@ describe('Location UI localized names', () => {
     })));
     expect(container.querySelectorAll('details[open]')).toHaveLength(1);
     expect(container.querySelector('details[open] a[href="/persons/anna"]').textContent).toBe('Άννα');
+    await act(async () => root.unmount());
+  });
+
+  test('groups municipal resources, counts entries and reveals linked groups', async () => {
+    const { container, root } = await renderComponent(MunicipalResources, {
+      overview: { data: { organizations: [{ name: 'Δήμος', slug: 'dimos' }], organizationCount: 1 } },
+      contacts: [],
+      documents: [{ content: { links: [{}, {}] } }, { content: { links: [{}] } }],
+      cameras: [{ content: { webcams: [{}, {}] } }],
+      cameraMapHref: '?map=cameras#location-map',
+      children: 'Ιθάκη',
+    });
+    expect([...container.querySelectorAll('summary')].map(node => node.textContent)).toEqual([
+      'Τοπικοί φορείς (1)', 'Υπηρεσίες και επικοινωνία', 'Επίσημοι σύνδεσμοι και έγγραφα (3)',
+      'Τοπικές κάμερες (2)', 'Στοιχεία περιοχής',
+    ]);
+    expect(container.querySelectorAll('details[open]')).toHaveLength(1);
+    expect(container.querySelector('#location-organizations').open).toBe(true);
+    expect(container.querySelector('#location-cameras a').getAttribute('href')).toBe('?map=cameras#location-map');
+    window.history.replaceState(null, '', '#location-cameras');
+    window.dispatchEvent(new Event('hashchange'));
+    expect(container.querySelector('#location-cameras').open).toBe(true);
+    window.history.replaceState(null, '', '/');
     await act(async () => root.unmount());
   });
 

@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import LocationSections from '@/components/LocationSections';
+import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { UserGroupIcon } from '@heroicons/react/24/outline';
@@ -50,23 +53,72 @@ function OverviewContent({ overview, children }) {
   return overview.data ? children(overview.data) : null;
 }
 
-export function MunicipalOrganizations({ overview }) {
-  const t = useTranslations('municipality');
+function ResourceGroup({ id, title, count, expanded = false, children }) {
   return (
-    <section id="location-organizations" aria-labelledby="municipal-organizations-title"
-      className="mb-6 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-      <h2 id="municipal-organizations-title" className="text-xl font-semibold text-slate-950">{t('organizations')}</h2>
-      <OverviewContent overview={overview}>
-        {data => data.organizations.length ? (
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {data.organizations.map(org => (
-              <li key={org.slug} className="min-w-0">
-                <Link href={`/organizations/${org.slug}`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-blue-800 hover:underline [overflow-wrap:anywhere]">{org.name}</Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="mt-1 text-sm text-slate-600">{t('noOrganizations')}</p>}
-      </OverviewContent>
+    <details id={id} open={expanded} className="scroll-mt-24">
+      <summary className="cursor-pointer py-3 text-sm font-semibold text-blue-800">
+        {title}{count != null && ` (${count})`}
+      </summary>
+      <div className="space-y-3 pb-4">{children}</div>
+    </details>
+  );
+}
+
+export function MunicipalResources({ overview, contacts, documents, cameras, cameraMapHref, loading, children }) {
+  const t = useTranslations('municipality');
+  const shown = overview.data?.organizations.length;
+  const total = overview.data?.organizationCount;
+  const organizationCount = shown < total ? t('shownOfTotal', { shown, total }) : shown;
+  const links = documents.reduce((sum, section) => sum + section.content.links.length, 0);
+  const cameraCount = cameras.reduce((sum, section) => sum + (section.content?.webcams?.length || 0), 0);
+
+  useEffect(() => {
+    function revealGroup() {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (target?.matches('#location-local-info > details')) target.open = true;
+    }
+    revealGroup();
+    window.addEventListener('hashchange', revealGroup);
+    return () => window.removeEventListener('hashchange', revealGroup);
+  }, [loading]);
+
+  return (
+    <section id="location-local-info" aria-labelledby="municipal-info-title"
+      className="mb-6 scroll-mt-24 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+      <h2 id="municipal-info-title" className="pb-4 text-xl font-semibold text-slate-950">{t('localServices')}</h2>
+      <ResourceGroup id="location-organizations" title={t('organizations')} count={organizationCount} expanded>
+        <OverviewContent overview={overview}>
+          {data => data.organizations.length ? (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {data.organizations.map(org => (
+                <li key={org.slug} className="min-w-0">
+                  <Link href={`/organizations/${org.slug}`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-blue-800 hover:underline [overflow-wrap:anywhere]">{org.name}</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-1 text-sm text-slate-600">{t('noOrganizations')}</p>}
+        </OverviewContent>
+      </ResourceGroup>
+      {loading ? <SkeletonLoader type="card" count={1} /> : (
+        <>
+          <ResourceGroup id="location-services" title={t('contactDetails')}>
+            {contacts.length ? <LocationSections sections={contacts} compact /> :
+              <p className="text-sm text-slate-600">{t('missingContacts')}</p>}
+          </ResourceGroup>
+          {links > 0 && (
+            <ResourceGroup id="location-documents" title={t('documents')} count={links}>
+              <LocationSections sections={documents} compact />
+            </ResourceGroup>
+          )}
+          {(cameraCount > 0 || cameraMapHref) && (
+            <ResourceGroup id="location-cameras" title={t('localCameras')} count={cameraCount || null}>
+              {cameraMapHref && <Link href={cameraMapHref} className="text-sm text-blue-700 hover:underline">{t('showMap')}</Link>}
+              {cameraCount > 0 && <LocationSections sections={cameras} />}
+            </ResourceGroup>
+          )}
+          <ResourceGroup id="location-facts" title={t('areaFacts')}>{children}</ResourceGroup>
+        </>
+      )}
     </section>
   );
 }
