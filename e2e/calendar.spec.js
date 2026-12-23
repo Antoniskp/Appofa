@@ -83,7 +83,7 @@ test('create a location event, display in both calendar views, export and cancel
   await page.getByRole('button', { name: t.export }).click();
   expect((await downloadPromise).suggestedFilename()).toMatch(/event-\d+\.ics/);
   await page.goto('/locations/test-municipality?tab=events');
-  const locationCalendar = page.locator('#tabpanel-events');
+  const locationCalendar = page.locator('#location-calendar');
   await expect(locationCalendar.getByRole('button', { name: t.month, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await locationCalendar.getByRole('button', { name: t.list, exact: true }).click();
   await expect(page.getByLabel(t.period, { exact: true })).toHaveValue('upcoming');
@@ -94,7 +94,7 @@ test('create a location event, display in both calendar views, export and cancel
   await page.getByRole('button', { name: /^October 20, 2026:/ }).click();
   await expect(locationCalendar.getByRole('link', { name: new RegExp(title) }).last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.locator('#tabpanel-events').screenshot({ path: testInfo.outputPath('location-calendar.png') });
+  await locationCalendar.screenshot({ path: testInfo.outputPath('location-calendar.png') });
   await page.goto('/calendar');
   await expect(page.getByRole('button', { name: t.list, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: t.browseEvents, exact: true })).toHaveAttribute('aria-pressed', 'true');

@@ -48,7 +48,7 @@ async function start() {
     content: `![Street scene](${photoUrl})\n\n[![Linked street scene](${photoUrl})](/locations/test-municipality)`,
   });
   await User.create({ username: 'e2e-contributor', email: 'contributor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
-  const policyOrg = await Organization.create({ name: 'Civic Policy Lab', slug: 'civic-policy-lab', type: 'party', createdByUserId: author.id });
+  const policyOrg = await Organization.create({ name: 'Civic Policy Lab', slug: 'civic-policy-lab', type: 'party', countryCode: 'GR', createdByUserId: author.id });
   await Organization.create({ name: 'Community Forum', slug: 'community-forum', type: 'party', createdByUserId: author.id });
   await OrganizationMember.create({ organizationId: policyOrg.id, userId: author.id, role: 'owner' });
   await PolicyCategory.create({ name: 'Housing', slug: 'housing' });
@@ -106,7 +106,7 @@ async function start() {
     { title: 'Συμφωνείτε με το προηγούμενο προσχέδιο προϋπολογισμού;', category: 'Οικονομία', status: 'closed', simplified: 'Προηγούμενο προσχέδιο προϋπολογισμού.' },
   ].map((topic) => ({ sourceType: 'parliament', visibility: 'public', creatorId: author.id, ...topic })));
   await User.create({
-    slug: 'public-person', firstNameNative: 'Public', lastNameNative: 'Person',
+    slug: 'public-person', firstNameNative: 'Public', lastNameNative: 'Person', countryCode: 'GR',
     claimStatus: 'unclaimed', profileVisibility: 'public', photo: '/uploads/profiles/photo-viewer-test.webp',
     bio: 'A public profile with a portrait.',
   });
