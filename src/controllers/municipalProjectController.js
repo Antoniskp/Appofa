@@ -1,0 +1,119 @@
+const { sequelize, Location, MunicipalProject, ProjectUpdate } = require('../models');
+const { canManage } = require('../services/locationManagementPermissions');
+const options = require('../../lib/municipalProjectOptions.json');
+
+function fail(status, message) {
+  throw Object.assign(new Error(message), { status });
+}
+
+function id(value) {
+  if (!/^[1-9]\d*$/.test(value) || Number(value) > 2147483647) fail(400, 'Invalid ID');
+  return Number(value);
+}
+
+function validate(body) {
+  const invalid = field => fail(400, 'Invalid project field: ' + field);
+  function text(field, limit, required = false) {
+    const value = body[field] ?? '';
+    if (typeof value !== 'string' || value.length > limit || (required && !value.trim())) invalid(field);
+    return value.trim();
+  }
+  const data = {
+    title: text('title', 200, true),
+    description: text('description', 3000),
+    authority: text('authority', 200, true),
+    funding: text('funding', 300),
+    note: text('note', 1500, true),
+    milestone: text('milestone', 300),
+    target: text('target', 10),
+    date: text('date', 10, true),
+    source: text('source', 200, true),
+    url: text('url', 2048, true),
+  };
+  if (typeof body.isPublished !== 'boolean') invalid('isPublished');
+  for (const field of ['kind', 'category', 'status', 'evidence']) {
+    if (!options[field].includes(body[field])) invalid(field);
+    data[field] = body[field];
+  }
+  for (const field of options.amounts) {
+    const amount = body[field];
+    if (amount == null || amount === '') data[field] = null;
+    else if (typeof amount === 'number' && /^\d{1,12}(\.\d{1,2})?$/.test(String(amount))) data[field] = amount;
+    else invalid(field);
+  }
+  // Preserve year/month precision when the source gives no specific day.
+  for (const field of ['date', 'target']) {
+    const value = data[field];
+    if (!value) continue;
+    if (field === 'target' && !data.milestone) invalid('milestone');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        !(field === 'target' && /^\d{4}(-\d{2})?$/.test(value))) invalid(field);
+    const day = value + (value.length === 4 ? '-01-01' : value.length === 7 ? '-01' : '');
+    if (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) invalid(field);
+  }
+  try {
+    const url = new URL(data.url);
+    if (url.protocol !== 'https:' || url.username || url.password) invalid('url');
+  } catch { invalid('url'); }
+  return data;
+}
+
+const handle = fn => async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const key = req.params.locationId;
+    const where = /^\d+$/.test(key) ? { id: id(key) } : { slug: key };
+    const location = await Location.findOne({
+      where: { ...where, type: 'municipality' }, attributes: ['id', 'slug', 'name', 'name_local'],
+    });
+    if (!location) fail(404, 'Municipality not found');
+    const allowed = await canManage(req.user, location.id);
+    await fn(req, res, location, allowed);
+  } catch (error) {
+    if (!error.status) console.error('Municipal projects:', error.message);
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Project request failed' });
+  }
+};
+
+exports.read = handle(async (req, res, location, allowed) => {
+  const where = { locationId: location.id };
+  if (!allowed) where.isPublished = true;
+  const result = { success: true, location, canManage: allowed };
+  if (!req.params.id) {
+    const projects = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
+    return res.json({ ...result, projects });
+  }
+  const project = await MunicipalProject.findOne({ where: { ...where, id: id(req.params.id) } });
+  if (!project) fail(404, 'Project not found');
+  const history = await ProjectUpdate.findAll({
+    where: { projectId: project.id }, attributes: ['revision', 'snapshot', 'createdAt'], order: [['revision', 'DESC']],
+  });
+  res.json({ ...result, project, history });
+});
+
+exports.save = handle(async (req, res, location, allowed) => {
+  if (!allowed) fail(403, 'Municipality access required');
+  const current = validate(req.body || {});
+  const { isPublished, revision } = req.body;
+  const locationId = location.id;
+  const project = await sequelize.transaction(async transaction => {
+    let record;
+    if (req.params.id) {
+      const where = { id: id(req.params.id), locationId };
+      record = await MunicipalProject.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+      if (!record) fail(404, 'Project not found');
+      if (record.revision !== revision) fail(409, 'Project has changed. Reload before editing.');
+      await record.update({ current, isPublished, revision: revision + 1 }, { transaction });
+    } else {
+      record = await MunicipalProject.create({ locationId, current, isPublished }, { transaction });
+    }
+    // Only public revisions enter the permanent timeline. Draft edits stay private.
+    if (isPublished) {
+      await ProjectUpdate.create({
+        projectId: record.id, authorId: req.user.id, revision: record.revision, snapshot: current,
+      }, { transaction });
+    }
+    return record;
+  });
+  res.status(req.params.id ? 200 : 201).json({ success: true, project });
+});

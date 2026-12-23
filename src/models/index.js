@@ -8,6 +8,8 @@ const ProfileVoteShowcase = require('./ProfileVoteShowcase');
 const Article = require('./Article');
 const Location = require('./Location');
 const LocationImprovement = require('./LocationImprovement');
+const MunicipalProject = require('./MunicipalProject');
+const ProjectUpdate = require('./ProjectUpdate');
 const LocationEvent = require('./LocationEvent');
 const CalendarSubscription = require('./CalendarSubscription');
 const LocationLink = require('./LocationLink');
@@ -656,6 +658,8 @@ module.exports = {
   Article,
   Location,
   LocationImprovement,
+  MunicipalProject,
+  ProjectUpdate,
   LocationEvent,
   CalendarSubscription,
   LocationLink,

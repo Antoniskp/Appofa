@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const locationController = require('../controllers/locationController');
 const improvements = require('../controllers/locationImprovementController');
+const projects = require('../controllers/municipalProjectController');
 const locationSectionController = require('../controllers/locationSectionController');
 const locationRoleController = require('../controllers/locationRoleController');
 const locationPlatformRoleController = require('../controllers/locationPlatformRoleController');
@@ -22,6 +23,10 @@ const regionalAdminCsrf = (req, res, next) => req.user.role === REGIONAL_ADMIN
   : next();
 
 // Public routes
+router.get('/:locationId/projects', optionalAuthMiddleware, apiLimiter, projects.read);
+router.get('/:locationId/projects/:id', optionalAuthMiddleware, apiLimiter, projects.read);
+router.post('/:locationId/projects', apiLimiter, authMiddleware, sectionStaff, csrfProtection, projects.save);
+router.put('/:locationId/projects/:id', apiLimiter, authMiddleware, sectionStaff, csrfProtection, projects.save);
 router.get('/:locationId/improvements', optionalAuthMiddleware, apiLimiter, improvements.list);
 router.post('/:locationId/improvements', createLimiter, authMiddleware, csrfProtection, improvements.create);
 router.patch('/:locationId/improvements/:id', apiLimiter, authMiddleware, csrfProtection, improvements.revise);

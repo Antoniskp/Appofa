@@ -19,6 +19,7 @@ import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import MunicipalPeople, { PEOPLE_TABS } from '@/components/locations/LocationPeople';
 import { MunicipalCandidates, MunicipalResources, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
 import MunicipalNav from '@/components/locations/MunicipalNav';
+import MunicipalProjects from '@/components/locations/MunicipalProjects';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
 import LocationTabs, { MunicipalUpdates } from '@/components/locations/LocationTabs';
@@ -966,6 +967,7 @@ export default function LocationDetailPage() {
                     url.hash = 'location-updates';
                     window.history.replaceState(null, '', url);
                   }} />
+                <MunicipalProjects locationId={location.id} />
                 <section id="location-contacts" aria-labelledby="municipal-contacts-title" className={sectionCard}>
                   <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('shortcuts.municipality')}</h2>
                   {roleSection}

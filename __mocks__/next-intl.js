@@ -7,14 +7,13 @@
 const messages = require('../messages/el.json');
 
 const getMessage = (namespace, key) => {
-  const namespaceMessages = namespace ? messages?.[namespace] : messages;
-  if (!namespaceMessages) return key;
-  return key.split('.').reduce((current, segment) => {
+  const path = namespace ? namespace + '.' + key : key;
+  return path.split('.').reduce((current, segment) => {
     if (current && typeof current === 'object' && segment in current) {
       return current[segment];
     }
     return undefined;
-  }, namespaceMessages) ?? key;
+  }, messages) ?? key;
 };
 
 const useTranslations = (namespace) => (key, _values) => getMessage(namespace, key);

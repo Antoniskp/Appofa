@@ -1,0 +1,67 @@
+/** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, window */
+const React = require('react');
+const { act } = React;
+const { createRoot } = require('react-dom/client');
+const { apiRequest } = require('@/lib/api/client');
+const MunicipalProjects = require('../components/locations/MunicipalProjects').default;
+
+jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+jest.mock('@/lib/api/client', () => ({ apiRequest: jest.fn() }));
+jest.mock('next/link', () => ({ href, children }) => require('react').createElement('a', { href }, children));
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const location = { id: 2, slug: 'town', name: 'Town' };
+const current = {
+  title: 'Town library', kind: 'project', category: 'education', status: 'study',
+  milestone: 'Submit plans', target: '2000', date: '1999-05-01', budget: 1200, approved: null,
+  source: 'City', url: 'https://example.org/', note: 'Plans ready', evidence: 'reported',
+};
+const project = { id: 3, isPublished: true, revision: 1, current };
+let root, container;
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  apiRequest.mockReset();
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+async function render(response, projectId) {
+  apiRequest.mockResolvedValueOnce({ location, ...response });
+  await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 2, projectId })));
+}
+
+test('public cards link to details and distinguish pending confirmation from a delay', async () => {
+  await render({ projects: [project] });
+  expect(container.querySelector('a').getAttribute('href')).toBe('/locations/town/projects/3');
+  expect(container.textContent).toContain('Εκκρεμεί επιβεβαίωση προόδου');
+  expect(container.querySelector('button')).toBeNull();
+  expect(container.querySelectorAll('dd')[1].textContent).toBe('—');
+});
+
+test('staff can save a draft with no invented funding and the totals exclude it', async () => {
+  await render({ projects: [], canManage: true });
+  await act(async () => container.querySelector('button').click());
+  const form = container.querySelector('form');
+  for (const [name, value] of Object.entries(current)) form.elements.namedItem(name).value = value ?? '';
+  apiRequest.mockResolvedValueOnce({ project: { ...project, isPublished: false } });
+  await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  const [url, options] = apiRequest.mock.calls[1];
+  expect(url).toBe('/api/locations/2/projects');
+  expect(JSON.parse(options.body)).toMatchObject({ isPublished: false, approved: null, budget: 1200, target: '2000' });
+  expect(container.textContent).toContain('Πρόχειρο');
+  expect(container.querySelector('dl')).toBeNull();
+});
+
+test('project detail retains old milestones and requires a fresh update note', async () => {
+  const history = [{ revision: 2, snapshot: current }, { revision: 1, snapshot: { ...current, target: '1998' } }];
+  await render({ project, history, canManage: true }, 3);
+  expect(container.querySelector('details').textContent).toContain('1998');
+  expect(container.querySelectorAll('a[target="_blank"]')).toHaveLength(2);
+  await act(async () => container.querySelector('button').click());
+  expect(container.querySelector('[name="note"]').value).toBe('');
+});

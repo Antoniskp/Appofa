@@ -1,0 +1,7 @@
+{
+  "kind": ["project", "commitment", "action"],
+  "status": ["announced", "study", "approval", "application", "preapproved", "funded", "tender", "underway", "completed", "paused", "cancelled"],
+  "category": ["infrastructure", "water", "energy", "sports", "education", "services", "culture", "other"],
+  "evidence": ["reported", "official"],
+  "amounts": ["budget", "approved", "contracted", "spent"]
+}
