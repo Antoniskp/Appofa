@@ -10,12 +10,13 @@ const primaryClass = 'inline-flex min-h-12 items-center rounded-xl bg-copper px-
 const linkClass = 'inline-flex min-h-11 items-center font-semibold text-blue-700 underline underline-offset-4';
 const fieldClass = 'mt-1 block w-full min-w-0 rounded-lg border border-blue-300 bg-white px-3 py-2.5 text-base font-normal';
 
-export function AccountLinks({ destination, action, labels }) {
+export function AccountLinks({ destination, action, labels, secondary = false }) {
   const { user } = useAuth();
-  if (user) return <Link href={destination} className={primaryClass}>{action}</Link>;
+  const actionClass = secondary ? linkClass : primaryClass;
+  if (user) return <Link href={destination} className={actionClass}>{action}</Link>;
   return (
     <>
-      <Link href={buildAuthPath('/register', destination)} className={primaryClass}>{labels.register}</Link>
+      <Link href={buildAuthPath('/register', destination)} className={actionClass}>{labels.register}</Link>
       <Link href={buildAuthPath('/login', destination)} className={linkClass}>{labels.login}</Link>
     </>
   );

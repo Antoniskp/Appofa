@@ -466,6 +466,14 @@ const getLocations = async (queryParams) => {
         ]
       };
 
+      if (queryParams.view === 'picker') {
+        const { rows, count } = await Location.findAndCountAll({
+          ...findOptions,
+          attributes: ['id', 'slug', 'name', 'name_local', 'type'],
+          order: [['name', 'ASC'], ['id', 'ASC']],
+        });
+        return { success: true, locations: rows, pagination: { total: count, limit: parsedLimit, offset: parsedOffset } };
+      }
       locations = await Location.findAll(findOptions);
     }
 

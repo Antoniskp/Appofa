@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useAuth } from '@/lib/auth-context';
 import { messageAPI } from '@/lib/api/messages';
+import { locationAPI } from '@/lib/api/locations';
+import { suggestionAPI } from '@/lib/api/suggestions';
 import { SITE_URL } from '@/lib/seo';
 import InvitationsPage from '@/app/(statics)/invitations/page';
 import InvitationPage, { generateMetadata } from '@/app/(statics)/invitations/[role]/page';
@@ -21,6 +23,8 @@ jest.mock('next-intl/server', () => ({
 }));
 jest.mock('@/lib/auth-context', () => ({ useAuth: jest.fn() }));
 jest.mock('@/lib/api/messages', () => ({ messageAPI: { create: jest.fn() } }));
+jest.mock('@/lib/api/locations', () => ({ locationAPI: { getAll: jest.fn() } }));
+jest.mock('@/lib/api/suggestions', () => ({ suggestionAPI: { getProgress: jest.fn() } }));
 
 const roles = ['reporters', 'technologists', 'economists', 'legal-professionals', ...invitationRoles];
 
@@ -81,9 +85,16 @@ test.each(roles)('%s offers an account destination and a guest contribution rout
   const join = container.querySelector('#join');
   const next = encodeURIComponent(destination);
   expect(join.querySelector('a').getAttribute('href')).toBe(`/register?next=${next}`);
-  expect(join.querySelector('a').textContent).toBe(copy.account.register);
+  expect(join.querySelector('a').textContent).toBe(copy[role].register || copy.account.register);
   expect(join.querySelector('a[href^="/login"]').getAttribute('href')).toBe(`/login?next=${next}`);
-  expect(join.querySelector('details:not([open]) form')).toBeTruthy();
+  if (role === 'local-government') {
+    expect(join.querySelector('form').closest('details')).toBeNull();
+    expect(join.querySelector('[type=submit]').textContent).toBe(copy[role].form.send);
+    expect(container.querySelector('a[href="#municipality"]')).toBeTruthy();
+    expect(container.querySelectorAll('section details')).toHaveLength(6);
+  } else {
+    expect(join.querySelector('details:not([open]) form')).toBeTruthy();
+  }
   for (const link of links) expect(html).toContain(`href="${link}"`);
   useAuth.mockReturnValue({ user: { id: 1 } });
   const signedIn = renderToStaticMarkup(page);
@@ -103,15 +114,56 @@ test.each(['el', 'en', 'ro'])('every %s invitation has tasks and matching resour
   expect(Object.keys(text.categories)).toEqual(Object.keys(copy.categories));
   expect(text.startHere).toBeTruthy();
   for (const role of roles) {
-    for (const key of ['title', 'summary', 'headline', 'intro', 'first', 'action', 'access']) {
+    for (const key of ['title', 'summary', 'headline', 'intro', 'action', 'access']) {
       expect(text[role][key]).toBeTruthy();
     }
-    expect(text[role].links).toHaveLength(invitations[role].links.length);
-    expect(text[role].tasks).toHaveLength(3);
+    if (role === 'local-government') {
+      expect(text[role].tasks).toHaveLength(4);
+      expect(text[role].steps).toHaveLength(3);
+      expect(text[role].faq).toHaveLength(6);
+      expect(text[role].sample.milestones).toHaveLength(4);
+      expect(Object.keys(text[role].search)).toEqual(Object.keys(copy[role].search));
+    } else {
+      expect(text[role].first).toBeTruthy();
+      expect(text[role].links).toHaveLength(invitations[role].links.length);
+      expect(text[role].tasks).toHaveLength(3);
+    }
     for (const [task, detail] of text[role].tasks) {
       expect(detail).toBeTruthy();
       expect([text.form.subject, text[role].title, task].join(' · ').length).toBeLessThanOrEqual(200);
     }
+  }
+});
+
+test('local invitation finds accented names and shows only location-specific progress', async () => {
+  useAuth.mockReturnValue({ user: null });
+  locationAPI.getAll.mockImplementation(async ({ type }) => ({
+    locations: type === 'municipality' ? [{ id: 8, type, slug: 'athens', name_local: 'Αθήνα', name: 'Athens' }] : [],
+  }));
+  suggestionAPI.getProgress.mockResolvedValue({ data: [
+    { id: 1, title: 'Square', location: { name: 'Athens' }, progress: { note: 'Work began' } },
+    { id: 2, title: 'Other', progress: { note: 'National' } },
+  ] });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    const page = await Invitation({ role: 'local-government' });
+    await act(async () => root.render(page));
+    expect(container.querySelector('a[href="/suggestions/1#proposal-progress"]')).toBeTruthy();
+    expect(container.textContent).not.toContain('National');
+    expect(locationAPI.getAll).not.toHaveBeenCalled();
+    const input = container.querySelector('input[type=search]');
+    const search = value => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await search('ΑΘΗΝΑ');
+    expect(container.querySelector('a[href="/locations/athens"]')).toBeTruthy();
+    await search('xyz');
+    expect(container.textContent).toContain(copy['local-government'].search.empty);
+    expect(locationAPI.getAll).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => root.unmount());
   }
 });
 

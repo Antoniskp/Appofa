@@ -203,31 +203,118 @@
   },
   "local-government": {
     "title": "Primari și aleși locali",
-    "summary": "Prezintă prioritățile zonei, cere părerea locuitorilor și comunică evoluția proiectelor.",
-    "headline": "Cum pot locuitorii urmări un angajament local?",
-    "intro": "Invităm aleșii locali și regionali să explice deciziile, să asculte locuitorii și să prezinte dovezi ale progresului.",
-    "first": "Alege un proiect. Găsește decizia publicată și descrie etapa următoare, autoritatea responsabilă și data estimată.",
-    "links": [
-      "Găsește localitatea sau regiunea",
-      "Citește întrebările cetățenilor",
-      "Urmărește progresul"
-    ],
-    "action": "Creează un sondaj",
+    "summary": "Prezentați prioritățile zonei, cereți părerea locuitorilor și comunicați evoluția proiectelor.",
+    "audience": "Invitație pentru primari și aleși locali",
+    "headline": "Aduceți cetățenii mai aproape de deciziile care le schimbă comunitatea.",
+    "intro": "Prezentați proiectele, ascultați prioritățile locuitorilor și arătați cum vă îndepliniți angajamentele. Pe Appofasi, cetățenii pot urmări fiecare etapă.",
+    "contact": "Contactați-ne",
+    "sample": {
+      "label": "Exemplu ilustrativ",
+      "title": "Reamenajarea pieței centrale",
+      "stage": "În lucru",
+      "milestones": [
+        "Aprobarea proiectului",
+        "Atribuirea contractului",
+        "Execuția lucrărilor",
+        "Deschiderea pentru public"
+      ],
+      "next": "Următoarea actualizare · 15 ianuarie",
+      "more": "Citiți noutățile proiectului",
+      "note": "Serviciul tehnic a terminat pavarea pieței. Urmează instalarea iluminatului și plantarea arborilor.",
+      "source": "Sursă · Hotărâre fictivă a consiliului local"
+    },
+    "benefits": "Ce câștigă localitatea dumneavoastră",
     "tasks": [
       [
-        "Priorități locale",
-        "Prezintă două opțiuni fezabile cu costurile, limitele și zonele afectate."
+        "Informarea cetățenilor",
+        "Explicați ce se schimbă în cartier printr-un anunț și un link către hotărâre."
+      ],
+      [
+        "Consultare publică",
+        "Prezentați alternativele și cereți părerea locuitorilor înainte de a decide."
+      ],
+      [
+        "Transparență și răspundere",
+        "Arătați cum avansează lucrările, explicați întârzierile și anunțați etapa următoare."
       ],
       [
         "Dialog cu locuitorii",
-        "Pune o întrebare neutră și explică modul de analizare a răspunsurilor."
-      ],
-      [
-        "Evoluția proiectelor",
-        "Publică o actualizare cu dată, sursă și pasul următor. Explică întârzierile."
+        "Citiți întrebările cetățenilor și răspundeți preocupărilor locale."
       ]
     ],
-    "access": "Sondajele sunt consultative. Mesajul nu confirmă funcția și nu conferă dreptul de a reprezenta o instituție."
+    "start": "Cum începeți",
+    "steps": [
+      [
+        "Găsiți localitatea sau regiunea",
+        "Explorați zona și aflați ce discută locuitorii."
+      ],
+      [
+        "Alegeți o problemă locală",
+        "Începeți cu un proiect, o propunere sau un sondaj. Explicați cine este afectat și ce se poate schimba."
+      ],
+      [
+        "Țineți locuitorii la curent",
+        "Comunicați decizia, autoritatea responsabilă și data etapei următoare. Explicați eventualele întârzieri."
+      ]
+    ],
+    "search": {
+      "title": "Găsiți localitatea",
+      "placeholder": "Numele localității",
+      "all": "Toate locațiile",
+      "loading": "Se caută…",
+      "error": "Căutarea nu este disponibilă.",
+      "retry": "Încercați din nou",
+      "results": "Alegeți zona",
+      "empty": "Niciun rezultat. Încercați o parte din nume.",
+      "municipality": "Municipiu",
+      "prefecture": "Regiune / Prefectură"
+    },
+    "recent": "Noutăți despre propunerile locale",
+    "more": "Toate actualizările",
+    "questions": "Întrebări frecvente",
+    "faq": [
+      [
+        "Participarea implică vreun cost pentru primărie?",
+        "Înregistrarea pe Appofasi este gratuită. Contactați echipa pentru a discuta nevoile primăriei."
+      ],
+      [
+        "Cum se verifică funcția unui ales local?",
+        "Menționați localitatea și funcția în formular și cereți îndrumări echipei. Simplul mesaj nu activează un rol oficial."
+      ],
+      [
+        "Poate participa biroul de comunicare?",
+        "Biroul ne poate contacta. Pentru a răspunde oficial în numele primăriei sunt necesare permisiunile corespunzătoare pe platformă."
+      ],
+      [
+        "Rezultatele sondajelor sunt obligatorii?",
+        "Nu. Sondajele sunt consultative. Explicați locuitorilor cum veți folosi răspunsurile."
+      ],
+      [
+        "Cum sunt tratate comentariile ofensatoare?",
+        "Raportați comentariul pentru ca moderatorii să îl poată analiza conform regulilor comunității."
+      ],
+      [
+        "Cine administrează platforma?",
+        "Echipa Appofasi administrează platforma. Pe pagina Despre găsiți creatorul și colaboratorii proiectului."
+      ]
+    ],
+    "about": "Despre Appofasi",
+    "rules": "Regulile comunității",
+    "join": "Doriți să implicați primăria?",
+    "invite": "Scrieți-ne despre localitatea sau regiunea dumneavoastră și subiectul cu care doriți să începeți.",
+    "guest": "Nu aveți nevoie de cont.",
+    "privacy": "Folosiți doar surse publice. Nu trimiteți documente confidențiale sau date personale ale altor persoane.",
+    "access": "Mesajul nu confirmă funcția și nu conferă dreptul de a reprezenta o instituție.",
+    "form": {
+      "message": "Mesajul dumneavoastră",
+      "send": "Trimiteți cererea de participare",
+      "sent": "Echipa Appofasi a primit mesajul. Vă mulțumim!",
+      "invalid": "Completați câmpurile fără a introduce doar spații.",
+      "error": "Mesajul nu a fost trimis. Verificați datele și încercați din nou."
+    },
+    "self": "Doriți să începeți cu un sondaj?",
+    "action": "Creați un sondaj",
+    "register": "Înregistrare"
   },
   "statisticians": {
     "title": "Statisticieni și specialiști în sondaje",

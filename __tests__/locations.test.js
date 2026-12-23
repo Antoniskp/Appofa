@@ -59,6 +59,16 @@ describe('Location API Tests', () => {
   });
 
   describe('GET /api/locations', () => {
+    it('serves searchable places without coordinates, boundaries or moderator profiles in picker mode', async () => {
+      const town = await Location.create({ name: 'Picker Town', name_local: 'Πόλη', slug: 'picker-town', type: 'municipality' });
+      const { body } = await request(app).get('/api/locations')
+        .query({ type: 'municipality', view: 'picker', search: 'Picker', limit: 1 }).expect(200);
+      expect(body.locations).toEqual([{
+        id: town.id, name: town.name, name_local: 'Πόλη', slug: town.slug, type: 'municipality', parent: null,
+      }]);
+      expect(body.pagination).toEqual({ total: 1, limit: 1, offset: 0 });
+    });
+
     it('returns only selectable municipality centers without heavy location details', async () => {
       const country = await Location.create({ name: 'Center Country', slug: 'center-country', type: 'country' });
       const region = await Location.create({ name: 'Center Region', slug: 'center-region', type: 'prefecture', parent_id: country.id });

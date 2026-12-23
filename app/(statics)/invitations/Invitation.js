@@ -3,17 +3,29 @@ import { getTranslations } from 'next-intl/server';
 import { ArrowRightIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import { invitations, invitationCopy } from './directory';
 import { AccountLinks, InterestForm } from './Participation';
+import LocalGovernment from './LocalGovernment';
 
 export default async function Invitation({ role }) {
   const [copy, platform] = await Promise.all([invitationCopy(), getTranslations('platformGuide')]);
-  const { Icon, color, links, destination } = invitations[role];
-  const text = copy[role];
   return (
     <div className="bg-ivory text-charcoal">
       <div className="app-container max-w-6xl pb-12 pt-5">
         <Link href="/invitations" className="mb-5 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">
           ← {platform('pages.invitations.title')}
         </Link>
+        {role === 'local-government' ? (
+          <LocalGovernment text={copy[role]} form={copy.form} account={copy.account} destination={invitations[role].destination} />
+        ) : <StandardInvitation role={role} copy={copy} />}
+      </div>
+    </div>
+  );
+}
+
+function StandardInvitation({ role, copy }) {
+  const { Icon, color, links, destination } = invitations[role];
+  const text = copy[role];
+  return (
+    <>
         <header className="grid items-center gap-7 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
           <div>
             <p className="font-semibold text-blue-600">{text.title}</p>
@@ -74,7 +86,6 @@ export default async function Invitation({ role }) {
             </div>
           </details>
         </section>
-      </div>
-    </div>
+    </>
   );
 }

@@ -204,30 +204,113 @@
   "local-government": {
     "title": "Mayors and local officials",
     "summary": "Share local priorities, ask residents for input and report on progress.",
-    "headline": "How can residents follow a local commitment?",
-    "intro": "We invite elected municipal and regional officials to explain decisions, listen to residents and report back with evidence.",
-    "first": "Choose a project. Find the published decision and describe the next milestone, responsible authority and expected date.",
-    "links": [
-      "Find your municipality or region",
-      "Read citizens’ questions",
-      "Follow progress"
-    ],
-    "action": "Create a poll",
+    "audience": "An invitation to mayors and elected local officials",
+    "headline": "Bring residents closer to the decisions that shape their community.",
+    "intro": "Present your projects, listen to residents’ priorities and report on your commitments. On Appofasi, residents can follow each step.",
+    "contact": "Contact us",
+    "sample": {
+      "label": "Illustrative example",
+      "title": "Town square renovation",
+      "stage": "In progress",
+      "milestones": [
+        "Design approved",
+        "Contract awarded",
+        "Construction underway",
+        "Opening to residents"
+      ],
+      "next": "Next update · 15 January",
+      "more": "Read the project update",
+      "note": "The public works team has finished paving the square. Lighting and tree planting come next.",
+      "source": "Source · Municipal council decision (fictional)"
+    },
+    "benefits": "How your municipality benefits",
     "tasks": [
       [
-        "Local priorities",
-        "Describe two feasible options, their costs, constraints and the areas affected."
+        "Public information",
+        "Explain what will change in the neighbourhood with an announcement and a link to the decision."
+      ],
+      [
+        "Public consultation",
+        "Present alternatives and ask residents for input before deciding."
+      ],
+      [
+        "Accountability",
+        "Show which projects are moving forward, explain delays and share the next milestone."
       ],
       [
         "Community dialogue",
-        "Ask a neutral question and explain how you will consider the answers."
-      ],
-      [
-        "Project updates",
-        "Share a dated update with a source and the next step. Explain any delays."
+        "Read residents’ questions and respond to local concerns."
       ]
     ],
-    "access": "Polls are advisory. Sending this message does not verify your office or grant authority to represent a public body."
+    "start": "How to get started",
+    "steps": [
+      [
+        "Find your municipality or region",
+        "Explore your area and see what residents are discussing."
+      ],
+      [
+        "Choose a local issue",
+        "Start with a project, proposal or poll. Explain who it affects and what could change."
+      ],
+      [
+        "Keep residents informed",
+        "Share the decision, responsible authority and date of the next step. Explain any delays."
+      ]
+    ],
+    "search": {
+      "title": "Find your municipality",
+      "placeholder": "Place name",
+      "all": "All locations",
+      "loading": "Searching…",
+      "error": "Search is unavailable.",
+      "retry": "Try again",
+      "results": "Choose a location",
+      "empty": "No matches. Try part of the name.",
+      "municipality": "Municipality",
+      "prefecture": "Region / Prefecture"
+    },
+    "recent": "Recent updates on local proposals",
+    "more": "All updates",
+    "questions": "Frequently asked questions",
+    "faq": [
+      [
+        "Is there a fee for municipalities?",
+        "Registration on Appofasi is free. Contact the team to discuss your municipality’s specific needs."
+      ],
+      [
+        "How do I verify my elected office?",
+        "Include your municipality and role in the form and ask the team for guidance. Contacting us alone does not activate an official role."
+      ],
+      [
+        "Can our communications office participate?",
+        "Your communications team can contact us. Official responses on behalf of a municipality require the corresponding platform permissions."
+      ],
+      [
+        "Are poll results binding?",
+        "No. Polls are advisory. Explain to residents how you will use their feedback."
+      ],
+      [
+        "How are abusive comments handled?",
+        "Report the comment so moderators can review it under the community rules."
+      ],
+      [
+        "Who runs the platform?",
+        "The Appofasi team runs the platform. You can find its creator and contributors on the About page."
+      ]
+    ],
+    "about": "About Appofasi",
+    "rules": "Community rules",
+    "join": "Interested in involving your municipality?",
+    "invite": "Tell us which municipality or region you represent and which issue you would like to start with.",
+    "guest": "No account required.",
+    "privacy": "Use public sources only. Do not share confidential documents or other people’s personal details.",
+    "access": "Expressing interest does not verify your office or authorise you to represent a public body.",
+    "form": {
+      "send": "Express interest"
+    },
+    "self": "Want to start with a poll?",
+    "action": "Create a poll",
+    "register": "Register"
   },
   "statisticians": {
     "title": "Statisticians and polling specialists",
