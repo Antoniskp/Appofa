@@ -1384,6 +1384,14 @@
       "viewVideos": "View all videos"
     },
     "contents": "Contents",
+    "linkedContent": {
+      "heading": "Links in this article",
+      "articles": "Article",
+      "news": "News",
+      "suggestions": "Suggestion",
+      "polls": "Poll",
+      "civic-questions": "Civic question"
+    },
     "view_article": "View article",
     "edit_article": "Edit article",
     "delete_article": "Delete article",

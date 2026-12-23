@@ -8,6 +8,8 @@ import articleContents from '@/lib/utils/articleContents';
 import { isArticleMediaUrl, isVideoLabel } from '@/lib/utils/articleMedia';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import ArticleContents from './ArticleContents';
+import ArticleLinkCards from './ArticleLinkCards';
+import articleLinks from '@/lib/utils/articleLinks';
 import FacebookEmbedPlayer from './FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 
@@ -78,6 +80,7 @@ function ArticleImage({ src, alt }) {
 const components = {
   ...headings,
   'article-toc': ({ node }) => <ArticleContents headings={node.data.outline} />,
+  'article-links': ({ node }) => <ArticleLinkCards links={node.data.links} />,
   p: ({ children }) => <p className="break-words">{children}</p>,
   strong: ({ children }) => <strong>{children}</strong>,
   em: ({ children }) => <em>{children}</em>,
@@ -162,7 +165,9 @@ const components = {
   td: ({ children }) => <td className="border border-gray-300 px-4 py-2">{children}</td>,
 };
 
-export default function RichArticleContent({ content = '', showContents = true }) {
+export default function RichArticleContent({ content = '', showContents = true, articleId }) {
+  const plugins = showContents ? [articleContents] : [];
+  if (articleId) plugins.push([articleLinks, { articleId }]);
   const container = useRef(null);
   useEffect(() => {
     if (!showContents) return;
@@ -186,7 +191,7 @@ export default function RichArticleContent({ content = '', showContents = true }
   }, [content, showContents]);
   return (
     <div ref={container} className="space-y-2 text-gray-800 leading-relaxed">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={showContents ? [articleContents] : []} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components}>
         {String(content || '')}
       </ReactMarkdown>
     </div>

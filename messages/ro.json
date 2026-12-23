@@ -1384,6 +1384,14 @@
       "viewVideos": "Vezi toate videoclipurile"
     },
     "contents": "Cuprins",
+    "linkedContent": {
+      "heading": "Linkuri din articol",
+      "articles": "Articol",
+      "news": "Știre",
+      "suggestions": "Propunere",
+      "polls": "Sondaj",
+      "civic-questions": "Întrebare civică"
+    },
     "view_article": "Vezi articolul",
     "edit_article": "Editează articolul",
     "delete_article": "Șterge articolul",

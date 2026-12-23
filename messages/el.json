@@ -1384,6 +1384,14 @@
       "viewVideos": "Όλα τα βίντεο"
     },
     "contents": "Περιεχόμενα",
+    "linkedContent": {
+      "heading": "Σύνδεσμοι του άρθρου",
+      "articles": "Άρθρο",
+      "news": "Είδηση",
+      "suggestions": "Πρόταση",
+      "polls": "Ψηφοφορία",
+      "civic-questions": "Ερώτηση προς φορέα"
+    },
     "view_article": "Προβολή άρθρου",
     "edit_article": "Επεξεργασία άρθρου",
     "delete_article": "Διαγραφή άρθρου",

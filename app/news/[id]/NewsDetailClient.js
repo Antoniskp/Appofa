@@ -282,7 +282,7 @@ export default function NewsDetailPage({ initialArticle = null }) {
 
             {/* Article Content */}
             <div className="prose max-w-none mb-8">
-              <RichArticleContent content={article.content} />
+              <RichArticleContent content={article.content} articleId={article.id} />
             </div>
 
           </div>
