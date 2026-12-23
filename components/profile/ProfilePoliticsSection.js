@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
@@ -79,6 +81,7 @@ export default function ProfilePoliticsSection({
   const { user } = useAuth();
   const userId = profileData?.id ?? user?.id;
 
+  const countryCode = useDirectoryCountry();
   const [parties, setParties] = useState([]);
   const [affiliations, setAffiliations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +105,7 @@ export default function ProfilePoliticsSection({
     setError('');
     try {
       const [orgsRes, affRes] = await Promise.all([
-        organizationAPI.getAll({ type: 'party', limit: 100 }),
+        organizationAPI.getAll({ type: 'party', countryCode, limit: 100 }),
         politicalAffiliationAPI.getAll(userId),
       ]);
       setParties(normalizeOrganizations(orgsRes));
@@ -112,9 +115,10 @@ export default function ProfilePoliticsSection({
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, countryCode]);
 
   useEffect(() => {
+    setSelectedOrgId('');
     loadData();
   }, [loadData]);
 

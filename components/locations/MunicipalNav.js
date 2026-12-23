@@ -8,12 +8,13 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
   'municipal-overview', 'location-issues', 'location-content', 'location-updates',
-  'location-contacts', 'location-local-info', 'location-map', 'location-wall',
+  'location-contacts', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
 
 export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
   const t = useTranslations('municipality');
   const tNav = useTranslations('nav');
+  const tCalendar = useTranslations('calendar');
   const params = useSearchParams();
   const [section, setSection] = useState(sections[0]);
   const [expanded, setExpanded] = useState(false);
@@ -79,7 +80,6 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     { id: 'location-issues', label: t('shortcuts.issues'), count: counts.activity },
     tabLink('polls', labels.polls),
     { id: 'location-updates', label: t('updates'), count: counts.updates },
-    tabLink('events', labels.events),
     { id: 'location-contacts', label: t('shortcuts.municipality') },
     { id: 'location-local-info', label: t('information') },
   ];
@@ -88,6 +88,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     query.set('map', 'issues');
     primary.push({ id: 'location-map', label: t('shortcuts.map'), href: mapOpen ? '#location-map' : '?' + query + '#location-map' });
   }
+  primary.push({ id: 'location-calendar', label: tCalendar('title') });
   const more = [
     { id: 'location-people', label: tNav('users') },
     ...['candidates', 'elections']

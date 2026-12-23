@@ -26,7 +26,7 @@ export default function LocationDashboard({ location, polls = [], news = [], use
 
   const pending = agenda.loading || agenda.locationId !== location.id;
   if (location.type === 'municipality') {
-    return <MunicipalHighlights location={location} sections={sections} polls={polls} news={news}
+    return <MunicipalHighlights sections={sections} polls={polls} news={news}
       agenda={pending ? { entries: [], error: false } : agenda} loading={loading || pending} onRetry={() => setRetry(value => value + 1)} />;
   }
 

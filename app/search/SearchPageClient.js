@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import LocationSelector from '@/components/ui/LocationSelector';
 import { useAsyncData } from '@/hooks/useAsyncData';
-import { articleAPI, civicQuestionAPI, pollAPI, suggestionAPI } from '@/lib/api';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+import { authAPI, organizationAPI, articleAPI, civicQuestionAPI, pollAPI, suggestionAPI } from '@/lib/api';
 import { metaDescription, toPlainText, truncateText } from '@/lib/utils/editorialPreview';
 import { buildQueryEndpoint } from '@/lib/utils/queryString';
 import { idSlug } from '@/lib/utils/slugify';
@@ -24,6 +25,24 @@ function articleSource(type, route) {
 }
 
 const sources = {
+  people: {
+    async fetch({ locationId, ...params }, countryCode) {
+      const query = { ...params, countryCode };
+      if (locationId) query.location = locationId;
+      const { data } = await authAPI.getDirectory(query);
+      return { data: data.profiles, pagination: data };
+    },
+    href: person => person.href,
+    preview: person => person.bio,
+  },
+  parties: {
+    async fetch(params, countryCode) {
+      const result = await organizationAPI.getAll({ ...params, countryCode, type: 'party', publicOnly: true });
+      return { data: result.organizations, pagination: result.pagination };
+    },
+    href: party => '/organizations/' + encodeURIComponent(party.slug),
+    preview: party => party.description,
+  },
   news: articleSource('news', '/news'),
   articles: articleSource('articles', '/articles'),
   analyses: articleSource('analysis', '/articles'),
@@ -70,10 +89,10 @@ function resultsUrl({ query, type, locationId }, page = 1) {
   });
 }
 
-async function fetchResults({ query, type, locationId, page }) {
+async function fetchResults({ query, type, locationId, page, countryCode }) {
   const types = type ? [type] : Object.keys(sources);
   const params = { search: query, locationId, page, limit: type ? PAGE_SIZE : PREVIEW_SIZE };
-  const responses = await Promise.allSettled(types.map((key) => sources[key].fetch(params)));
+  const responses = await Promise.allSettled(types.map((key) => sources[key].fetch(params, countryCode)));
 
   return responses.map((response, index) => {
     const kind = types[index];
@@ -180,13 +199,13 @@ function ResultSection({ group, filters }) {
       ) : (
         <ul className="divide-y divide-gray-100">
           {group.items.map((item) => {
-            const segment = source.numericId ? item.id : idSlug(item.id, item.title);
+            const href = source.href ? source.href(item) : source.route + '/' + (source.numericId ? item.id : idSlug(item.id, item.title));
             const preview = truncateText(toPlainText(source.preview(item)), 180);
 
             return (
               <li key={item.id} className="px-4 py-3 sm:px-6">
-                <Link href={`${source.route}/${segment}`} className="break-words font-semibold text-blue-800 hover:underline">
-                  {item.title}
+                <Link href={href} className="break-words font-semibold text-blue-800 hover:underline">
+                  {item.title || item.name}
                 </Link>
                 {preview && <p className="mt-1 break-words text-sm text-gray-600">{preview}</p>}
               </li>
@@ -236,14 +255,15 @@ export default function SearchPageClient({ params }) {
   const type = typeof params.type === 'string' && Object.hasOwn(sources, params.type) ? params.type : '';
   const locationId = positiveInteger(params.locationId);
   const page = type ? positiveInteger(params.page) || 1 : 1;
-  const filters = { query, type, locationId, page };
+  const countryCode = useDirectoryCountry();
+  const filters = { query, type, locationId, page, countryCode };
 
   return (
     <div className="app-container py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
         <h1 className="mb-5 text-3xl font-bold text-charcoal">{t('title')}</h1>
         <SearchForm key={resultsUrl(filters)} filters={filters} />
-        {query && <SearchResults key={resultsUrl(filters, page)} filters={filters} />}
+        {query && <SearchResults key={countryCode + resultsUrl(filters, page)} filters={filters} />}
       </div>
     </div>
   );

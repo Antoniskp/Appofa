@@ -1,5 +1,6 @@
 'use strict';
 
+const { countryCondition } = require('../utils/directoryCountry');
 const { Op } = require('sequelize');
 const { getDiscoverableVisibilities } = require('../utils/profileVisibility');
 const { filterDirectory } = require('../utils/directoryFilters');
@@ -198,10 +199,12 @@ async function getDirectory(query = {}, viewer = null) {
       if (typeof value === 'string' && value) params.append(key, value);
     }
   }
-  const limit = 18;
+  const limit = Math.min(18, Math.max(1, Number.parseInt(query.limit, 10) || 18));
+  const country = await countryCondition(query.countryCode);
   const visible = getDiscoverableVisibilities(Boolean(viewer));
   const rows = await User.findAll({
     where: {
+      ...(country && { [Op.and]: [country] }),
       [Op.or]: [
         { claimStatus: null, username: { [Op.ne]: null }, profileVisibility: visible },
         { claimStatus: { [Op.ne]: null }, slug: { [Op.ne]: null }, profileVisibility: visible },

@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -73,10 +75,14 @@ export default function PersonDirectory() {
   const params = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const t = useTranslations('users');
-  const { data: stats } = useAsyncData(async () => (await authAPI.getPublicUserStats()).data, []);
+  const countryCode = useDirectoryCountry();
+  const { data: stats } = useAsyncData(async () =>
+    countryCode === 'ALL' ? (await authAPI.getPublicUserStats()).data : null, [countryCode]);
   const start = useRef(null);
   const table = params.get('view') !== 'cards';
   const directoryParams = new URLSearchParams(params);
+  directoryParams.set('countryCode', countryCode);
+  directoryParams.delete('limit');
   directoryParams.delete('view');
   directoryParams.delete('status');
   const query = directoryParams.toString();
@@ -87,9 +93,9 @@ export default function PersonDirectory() {
   const { data, loading, error, refetch } = useAsyncData(async () => {
     if (authLoading) return null;
     const response = await authAPI.getDirectory(directoryParams);
-    return { ...response.data, viewer: user?.id, requestedRoles: JSON.stringify(directoryParams.getAll('role')) };
+    return { ...response.data, countryCode, viewer: user?.id, requestedRoles: JSON.stringify(directoryParams.getAll('role')) };
   }, [query, authLoading, user?.id]);
-  const ready = !authLoading && data?.viewer === user?.id;
+  const ready = !authLoading && data?.countryCode === countryCode && data?.viewer === user?.id;
   const directory = ready ? data : null;
   const { profiles = [], total = 0, page = 1, totalPages = 0 } = directory || {};
 
@@ -128,7 +134,7 @@ export default function PersonDirectory() {
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
-            {Number.isInteger(stats?.registeredUsers) && (
+            {countryCode === 'ALL' && Number.isInteger(stats?.registeredUsers) && (
               <span className="text-sm text-slate-500">{stats.registeredUsers} {t('stats_community_members')}</span>
             )}
           </div>

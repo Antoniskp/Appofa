@@ -22,6 +22,7 @@ import MunicipalNav from '@/components/locations/MunicipalNav';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
 import LocationTabs, { MunicipalUpdates } from '@/components/locations/LocationTabs';
+import CalendarView from '@/components/calendar/CalendarView';
 import CountryFundingBanner from '@/components/locations/CountryFundingBanner';
 import LocationMapExplorer from '@/components/locations/LocationMapExplorer';
 import LocationChildrenExplorer from '@/components/locations/LocationChildrenExplorer';
@@ -598,11 +599,20 @@ export default function LocationDetailPage() {
     }
   };
 
+  const legacyCalendar = location?.type === 'municipality' && rawTab === 'events';
   const legacyUpdate = location?.type === 'municipality' && ['news', 'articles'].includes(rawTab) ? rawTab : null;
   const peopleTab = location?.type === 'municipality' && PEOPLE_TABS.includes(rawTab) ? rawTab : null;
   useEffect(() => {
     if (loading || secondaryLoading || !location) return;
     let section = window.location.hash.slice(1);
+    if (legacyCalendar && (!section || section === 'location-content')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('scope');
+      section = 'location-calendar';
+      url.hash = section;
+      window.history.replaceState(null, '', url);
+    }
     if (legacyUpdate && (!section || section === 'location-content')) {
       const url = new URL(window.location.href);
       url.searchParams.delete('tab');
@@ -659,7 +669,7 @@ export default function LocationDetailPage() {
         return stop;
       }
     }
-  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount, peopleTab, legacyUpdate]);
+  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount, peopleTab, legacyUpdate, legacyCalendar]);
 
   if (loading) {
     return (
@@ -737,11 +747,9 @@ export default function LocationDetailPage() {
       ...VALID_TABS.filter(tab => !preferredAlwaysVisibleTabs.includes(tab) && TAB_COUNTS[tab] > 0),
       ...preferredAlwaysVisibleTabs,
     ].sort((a, b) => VALID_TABS.indexOf(a) - VALID_TABS.indexOf(b));
-  const primaryTabs = ['polls', 'events'];
   const visibleTabs = isMunicipality
-    ? [...primaryTabs, ...allVisibleTabs.filter(tab => !primaryTabs.includes(tab) && !PEOPLE_TABS.includes(tab) &&
-      !['news', 'articles'].includes(tab) &&
-      (!['recent', 'suggestions'].includes(tab) || tab === rawTab))]
+    ? allVisibleTabs.filter(tab => !PEOPLE_TABS.includes(tab) && !['news', 'articles', 'events'].includes(tab) &&
+      (!['recent', 'suggestions'].includes(tab) || tab === rawTab))
     : allVisibleTabs;
   // If current active tab is hidden, fall back to first visible tab
   const resolvedActiveTab = visibleTabs.includes(activeTab)
@@ -1118,6 +1126,12 @@ export default function LocationDetailPage() {
                   </form>
                     }
                 />}
+              </div>
+            )}
+
+            {isMunicipality && (
+              <div id="location-calendar" className="mb-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <CalendarView key={location.id} locationId={location.id} municipal intro={tCalendar('municipalIntro')} />
               </div>
             )}
 

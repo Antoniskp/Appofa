@@ -664,6 +664,8 @@
     "emptyPage": "There are no results on this page.",
     "firstPage": "Back to the first page",
     "types": {
+      "people": "People",
+      "parties": "Parties",
       "news": "News",
       "articles": "Articles",
       "analyses": "Analyses",
@@ -822,6 +824,9 @@
     "start_here": "Start here",
     "more": "More",
     "all_pages": "All Pages",
+    "directoryCountry": "Directory country",
+    "countryFromLocation": "From location",
+    "countries": {"GR":"Greece","CY":"Cyprus","ALL":"All countries"},
     "change_country": "Change country",
     "bottom_home": "Home",
     "bottom_explore": "Explore",

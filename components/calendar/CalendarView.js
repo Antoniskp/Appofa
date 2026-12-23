@@ -88,12 +88,14 @@ function CalendarSession(props) {
   return <CalendarContent key={user?.id ?? 'guest'} {...props} user={user} authLoading={loading} />;
 }
 
-function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, intro, initialToday, user, authLoading }) {
+function CalendarContent({ locationId: fixedLocationId, fixedCategory, municipal = false, title, intro, initialToday, user, authLoading }) {
   const t = useTranslations('calendar');
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [localParams, setLocalParams] = useState('');
+  const [localParams, setLocalParams] = useState(() =>
+    municipal && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches ? 'mode=list' : ''
+  );
   const [topicsOpen, setTopicsOpen] = useState(false);
   const embedded = Boolean(fixedLocationId || fixedCategory);
   const params = new URLSearchParams(embedded ? localParams : searchParams.toString());
@@ -347,10 +349,11 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
     </div>}
   </div>;
 
-  return <section aria-labelledby={fixedLocationId ? undefined : 'calendar-title'} className="min-w-0 space-y-5">
+  const headingId = fixedLocationId && !municipal ? undefined : 'calendar-title';
+  return <section aria-labelledby={headingId} className="min-w-0 space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <Heading id={fixedLocationId ? undefined : 'calendar-title'} className={embedded ? 'text-2xl font-bold sm:text-3xl' : 'text-4xl font-bold tracking-tight sm:text-5xl'}>{title || t('title')}</Heading>
+        <Heading id={headingId} className={embedded ? 'text-2xl font-bold sm:text-3xl' : 'text-4xl font-bold tracking-tight sm:text-5xl'}>{title || t('title')}</Heading>
         <p className="mt-2 max-w-xl text-sm text-gray-700 sm:text-base">{intro || t('intro')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -405,6 +408,13 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
             <option value="month">{t('thisMonth')}</option>
           </select>}
         </div>
+        {municipal && showBrowseFilters && (
+          <button type="button" aria-expanded={topicsOpen} aria-controls="calendar-categories"
+            onClick={() => setTopicsOpen(value => !value)} className={SECONDARY_BUTTON}>
+            <FunnelIcon aria-hidden="true" className="h-4 w-4" />
+            {t('filters')}{browseCategories.length > 0 && ` (${browseCategories.length})`}
+          </button>
+        )}
         {!fixedLocationId && !monthView && <div role="group" aria-label={t('dateShortcuts')} className="flex flex-wrap gap-1">
           {dateShortcuts.map(({ key, start, end }) => <button key={key} type="button"
             aria-pressed={dateRange === start && finalDate === end}
@@ -452,8 +462,8 @@ function CalendarContent({ locationId: fixedLocationId, fixedCategory, title, in
           {t('clearFilters')}
         </button>}
       </div>}
-      {showBrowseFilters && <div id={fixedLocationId ? undefined : 'calendar-categories'} role="group" aria-label={t('category')}
-        className={`flex-wrap gap-2 ${fixedLocationId || topicsOpen ? 'flex' : 'hidden md:flex'}`}>
+      {showBrowseFilters && <div id={fixedLocationId && !municipal ? undefined : 'calendar-categories'} role="group" aria-label={t('category')}
+        className={`flex-wrap gap-2 ${topicsOpen || (fixedLocationId && !municipal) ? 'flex' : municipal ? 'hidden' : 'hidden md:flex'}`}>
         <CalendarPill pressed={!browseCategories.length} onClick={() => browseCategories.length > 0 && setBrowseCategories([])}>
           {t('allCategories')}
         </CalendarPill>

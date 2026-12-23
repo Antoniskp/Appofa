@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 import Image from 'next/image';
 import { locationRoleAPI } from '@/lib/api';
 import { apiRequest } from '@/lib/api';
@@ -44,6 +45,7 @@ export function mapAssigneeSearchResult(r) {
 // Person / User search picker
 // ---------------------------------------------------------------------------
 function AssigneePicker({ onSelect, onClose }) {
+  const countryCode = useDirectoryCountry();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -56,25 +58,28 @@ function AssigneePicker({ onSelect, onClose }) {
 
   useEffect(() => {
     if (!query.trim()) {
+      setSearching(false);
       setResults([]);
       return;
     }
+    let active = true;
+    setResults([]);
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await apiRequest(`/api/persons/unified-search?search=${encodeURIComponent(query)}&limit=8`).catch(() => null);
+        const res = await apiRequest(`/api/persons/unified-search?search=${encodeURIComponent(query)}&limit=8&countryCode=${countryCode}`).catch(() => null);
         const items = res?.data?.results || [];
-        setResults(items.map(mapAssigneeSearchResult));
+        if (active) setResults(items.map(mapAssigneeSearchResult));
       } catch {
         // ignore search errors silently
       } finally {
-        setSearching(false);
+        if (active) setSearching(false);
       }
     }, 300);
 
-    return () => clearTimeout(debounceRef.current);
-  }, [query]);
+    return () => { active = false; clearTimeout(debounceRef.current); };
+  }, [query, countryCode]);
 
   return (
     <div className="mt-2 p-3 border border-gray-200 rounded-lg bg-gray-50 shadow-sm">

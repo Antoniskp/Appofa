@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -22,11 +24,12 @@ export default function VideoTagInput({ profiles, onProfilesChange, ...tagProps 
   const [search, setSearch] = useState('');
   const [result, setResult] = useState(null);
 
+  const countryCode = useDirectoryCountry();
   useEffect(() => {
     if (search.length < 2) return;
     let active = true;
     const timer = setTimeout(async () => {
-      const params = { search, limit: 8 };
+      const params = { countryCode, search, limit: 8 };
       const [people, groups] = await Promise.allSettled([
         personAPI.search(params),
         organizationAPI.getAll({ ...params, publicOnly: true }),
@@ -38,19 +41,19 @@ export default function VideoTagInput({ profiles, onProfilesChange, ...tagProps 
         ...users.map(profile => mention('linkedPeople', profile)),
         ...organizations.map(profile => mention('linkedOrganizations', profile)),
       ].filter(item => item.profile.slug);
-      setResult({ search, matches, error: people.status === 'rejected' || groups.status === 'rejected' });
+      setResult({ countryCode, search, matches, error: people.status === 'rejected' || groups.status === 'rejected' });
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, countryCode]);
 
   const selected = [
     ...profiles.linkedPeople.map(profile => mention('linkedPeople', profile)),
     ...profiles.linkedOrganizations.map(profile => mention('linkedOrganizations', profile)),
   ];
-  const current = result?.search === search ? result : null;
+  const current = result?.countryCode === countryCode && result.search === search ? result : null;
   const options = current?.matches.filter(item => !selected.some(other => other.key === item.key)) || [];
   const status = search.length < 2 ? t('mention_hint')
     : !current ? links('searching')

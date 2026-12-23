@@ -664,6 +664,8 @@
     "emptyPage": "Δεν υπάρχουν αποτελέσματα σε αυτή τη σελίδα.",
     "firstPage": "Επιστροφή στην πρώτη σελίδα",
     "types": {
+      "people": "Πρόσωπα",
+      "parties": "Κόμματα",
       "news": "Ειδήσεις",
       "articles": "Άρθρα",
       "analyses": "Αναλύσεις",
@@ -822,6 +824,9 @@
     "start_here": "Ξεκίνα εδώ",
     "more": "Περισσότερα",
     "all_pages": "Όλες οι Σελίδες",
+    "directoryCountry": "Χώρα καταλόγου",
+    "countryFromLocation": "Από την τοποθεσία",
+    "countries": {"GR":"Ελλάδα","CY":"Κύπρος","ALL":"Όλες οι χώρες"},
     "change_country": "Αλλαγή χώρας",
     "bottom_home": "Αρχική",
     "bottom_explore": "Εξερεύνηση",

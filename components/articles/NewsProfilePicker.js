@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -16,29 +18,30 @@ export default function NewsProfilePicker({ kind, selected, onChange, disabled, 
   const [result, setResult] = useState(null);
   const search = query.trim();
 
+  const countryCode = useDirectoryCountry();
   useEffect(() => {
     if (search.length < 2) return;
 
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const params = { search, limit: 12 };
+        const params = { countryCode, search, limit: 12 };
         const response = kind === 'people'
           ? await personAPI.search(params)
           : await organizationAPI.getAll({ ...params, publicOnly: true });
         const profiles = kind === 'people' ? response.data.users : response.organizations;
-        if (active) setResult({ search, profiles: profiles.filter((profile) => profile.slug) });
+        if (active) setResult({ countryCode, search, profiles: profiles.filter((profile) => profile.slug) });
       } catch {
-        if (active) setResult({ search, error: true });
+        if (active) setResult({ countryCode, search, error: true });
       }
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [kind, search]);
+  }, [kind, search, countryCode]);
 
-  const currentResult = result?.search === search ? result : null;
+  const currentResult = result?.countryCode === countryCode && result.search === search ? result : null;
   const choices = currentResult?.profiles?.filter((profile) => !selected.some(({ id }) => id === profile.id)) || [];
   const select = (profile) => {
     onChange(single ? [profile] : [...selected, profile]);

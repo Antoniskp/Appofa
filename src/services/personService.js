@@ -1,5 +1,7 @@
 'use strict';
 
+const { countryCondition } = require('../utils/directoryCountry');
+
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { recordAdminActivity } = require('./adminActivityService');
@@ -241,6 +243,7 @@ function buildNameSearchWhere(search) {
 // ─── Public read ─────────────────────────────────────────────────────────────
 
 async function getPersons({
+  countryCode,
   page = 1,
   limit = 12,
   constituencyId,
@@ -270,6 +273,8 @@ async function getPersons({
 
   // Only public person profiles (claimStatus IS NOT NULL)
   const where = { claimStatus: { [Op.ne]: null } };
+  const country = await countryCondition(countryCode);
+  if (country) where[Op.and] = [country];
   if (position && PUBLIC_PERSON_POSITIONS.has(String(position))) {
     if (position === 'parliamentary') {
       const isPostgres = dbConfig.getDialect() === 'postgres';
@@ -810,7 +815,7 @@ async function getPendingClaims(moderatorUserId, moderatorRole, { page = 1, limi
 
 // ─── Search ───────────────────────────────────────────────────────────────────
 
-async function searchPersons(search, limit = 8, visibilityFilter = {}) {
+async function searchPersons(search, limit = 8, visibilityFilter = {}, countryCode) {
   if (!search || !search.trim()) return [];
 
   const where = {
@@ -818,6 +823,9 @@ async function searchPersons(search, limit = 8, visibilityFilter = {}) {
     ...visibilityFilter,
     [Op.and]: search.trim().split(/\s+/).map(buildNameSearchWhere)
   };
+
+  const country = await countryCondition(countryCode);
+  if (country) where[Op.and].push(country);
 
   const users = await User.findAll({
     where,
@@ -829,7 +837,8 @@ async function searchPersons(search, limit = 8, visibilityFilter = {}) {
   return users;
 }
 
-async function unifiedSearch(search, limit = 8, nationality = null, viewer = null) {
+async function unifiedSearch(search, limit = 8, nationality = null, viewer = null, countryCode) {
+  const country = await countryCondition(countryCode);
   const lim = Math.min(50, parseInt(limit, 10) || 8);
 
   // Validate and normalize nationality filter (must be a 2-letter ISO code)
@@ -843,6 +852,7 @@ async function unifiedSearch(search, limit = 8, nationality = null, viewer = nul
     claimStatus: null,
     profileVisibility: { [Op.in]: getDiscoverableVisibilities(!!viewer) },
   };
+  if (country) realUserBaseWhere[Op.and] = [country];
   if (nationalityFilter) realUserBaseWhere.nationality = nationalityFilter;
 
   if (search && search.trim()) {
@@ -864,6 +874,7 @@ async function unifiedSearch(search, limit = 8, nationality = null, viewer = nul
   // 2. Search person profiles (claimStatus IS NOT NULL)
   let persons = [];
   const personBaseWhere = { claimStatus: { [Op.ne]: null } };
+  if (country) personBaseWhere[Op.and] = [country];
   if (nationalityFilter) personBaseWhere.nationality = nationalityFilter;
 
   if (search && search.trim()) {

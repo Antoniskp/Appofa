@@ -1,5 +1,6 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
 
+/* global window, document, MouseEvent */
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
@@ -7,6 +8,7 @@ const { createRoot } = require('react-dom/client');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
   usePathname: () => '/',
 }));
 
@@ -92,6 +94,21 @@ describe('TopNav plain header behavior', () => {
     });
     document.body.style.overflow = '';
     document.body.innerHTML = '';
+  });
+
+  test('defaults to Greece and remembers Cyprus and all countries after remount', async () => {
+    const selector = () => container.querySelector('nav select');
+    expect(selector().value).toBe('GR');
+    for (const code of ['CY', 'ALL']) {
+      await act(async () => {
+        selector().value = code;
+        selector().dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await act(async () => root.render(null));
+      await act(async () => root.render(React.createElement(TopNav)));
+      expect(selector().value).toBe(code);
+    }
+    document.cookie = 'appofa_directory_country=; Max-Age=0; Path=/';
   });
 
   test('renders as regular in-flow header without fixed/sticky classes', () => {

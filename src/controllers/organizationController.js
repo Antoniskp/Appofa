@@ -1,5 +1,7 @@
 'use strict';
 
+const { countryCondition } = require('../utils/directoryCountry');
+
 const { Op } = require('sequelize');
 const {
   Organization,
@@ -242,6 +244,8 @@ const organizationController = {
         }
         where.type = type;
       }
+      const country = await countryCondition(req.query.countryCode, true);
+      if (country) andConditions.push({ [Op.or]: [{ type: { [Op.ne]: 'party' } }, country] });
       if (req.query.excludeParties === 'true') andConditions.push({ type: { [Op.ne]: 'party' } });
       if (req.query.publicOnly === 'true') where.isPublic = true;
 
@@ -569,6 +573,7 @@ const organizationController = {
         latitude: latitudeResult.value,
         longitude: longitudeResult.value,
         locationId: parsedLocationId,
+        countryCode: type === 'party' && ['GR', 'CY'].includes(req.body.countryCode) ? req.body.countryCode : null,
         isPublic: parsedIsPublic ?? true,
         isVerified: parsedIsVerified ?? false,
         createdByUserId: req.user.id,
@@ -649,6 +654,12 @@ const organizationController = {
         updates.address = addressResult.value;
       }
 
+      if (req.body.countryCode !== undefined && (req.body.type || organization.type) === 'party') {
+        if (![null, '', 'GR', 'CY'].includes(req.body.countryCode)) {
+          return res.status(400).json({ success: false, message: 'Invalid party country.' });
+        }
+        updates.countryCode = req.body.countryCode || null;
+      }
       if (req.body.locationId !== undefined) {
         let parsedLocationId = null;
         if (req.body.locationId !== null && req.body.locationId !== '') {

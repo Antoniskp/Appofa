@@ -3,6 +3,7 @@
 import { useContext, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import CountrySwitcher from '@/components/geo/CountrySwitcher';
 import { usePathname } from 'next/navigation';
 import {
   AcademicCapIcon,
@@ -365,11 +366,12 @@ export default function TopNav() {
               />
             </div>
           </div>
+          <CountrySwitcher />
           <Link
             href="/search"
             aria-label={tSearch('title')}
             aria-current={isPathActive('/search') ? 'page' : undefined}
-            className={`ml-auto mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-blue-900 hover:bg-seafoam/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:mr-4 ${isPathActive('/search') ? 'bg-blue-50' : ''}`}
+            className={`mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-blue-900 hover:bg-seafoam/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:mr-4 ${isPathActive('/search') ? 'bg-blue-50' : ''}`}
           >
             <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
           </Link>

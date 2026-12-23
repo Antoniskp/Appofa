@@ -53,6 +53,7 @@ const Organization = sequelize.define('Organization', {
     type: DataTypes.DECIMAL(10, 7),
     allowNull: true,
   },
+  countryCode: { type: DataTypes.STRING(2), allowNull: true },
   locationId: {
     type: DataTypes.INTEGER,
     allowNull: true,

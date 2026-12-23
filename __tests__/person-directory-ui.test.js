@@ -77,7 +77,7 @@ test('a saved link selects the grouped role and discards the retired status filt
   const root = createRoot(container);
   try {
     await act(async () => root.render(React.createElement(PersonDirectory)));
-    expect([...authAPI.getDirectory.mock.calls[0][0]]).toEqual([['role', oldRole]]);
+    expect([...authAPI.getDirectory.mock.calls[0][0]]).toEqual([['role', oldRole], ['countryCode', 'GR']]);
     const button = name => Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes(name));
     expect(button('Αναπληρωτής Υπουργός')).toBeTruthy();
     expect(container.textContent).not.toContain('Ενεργές');
@@ -121,10 +121,10 @@ test('selects sibling areas, removes one chip and switches views without refetch
     await click('[aria-label="Υποπεριοχές · Αττική"]');
     await click('#directory-options label input');
     await click('#directory-options input[type=checkbox]:not(:checked)');
-    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:2'], ['area', 'loc:3']]);
+    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:2'], ['area', 'loc:3'], ['countryCode', 'GR']]);
     expect(window.location.search).not.toContain('page');
     await click('[aria-label="Αφαίρεση · Περιοχή αρμοδιότητας · Αθήνα"]');
-    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:3']]);
+    expect([...authAPI.getDirectory.mock.calls.at(-1)[0]]).toEqual([['area', 'loc:3'], ['countryCode', 'GR']]);
   } finally {
     await act(async () => root.unmount());
     window.history.replaceState(null, '', '/');

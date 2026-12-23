@@ -4,11 +4,10 @@ import { currentLocationAnnouncements } from '@/lib/utils/locationActivity';
 import { formatDate, formatDateTime } from '@/lib/utils/formatDate';
 import { idSlug } from '@/lib/utils/slugify';
 
-export default function MunicipalHighlights({ location, sections, polls, news, agenda, loading, onRetry }) {
+export default function MunicipalHighlights({ sections, polls, news, agenda, loading, onRetry }) {
   const t = useTranslations('municipality');
   const locale = useLocale();
   const now = Date.now();
-  const base = `/locations/${location.slug || location.id}`;
   const [notice] = currentLocationAnnouncements(sections.flatMap(section =>
     section.isPublished && section.type === 'announcements' ? section.content?.items || [] : []
   ), now);
@@ -29,7 +28,7 @@ export default function MunicipalHighlights({ location, sections, polls, news, a
     <section aria-labelledby="municipal-highlights-title" className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 id="municipal-highlights-title" className="text-xl font-semibold text-slate-950">{t('highlights')}</h2>
-        <Link href={`${base}?tab=events#location-content`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">{t('calendar')}</Link>
+        <a href="#location-calendar" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">{t('calendar')}</a>
       </div>
       {rows.length > 0 && (
         <ul className="divide-y divide-slate-200">

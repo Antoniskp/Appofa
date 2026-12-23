@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -191,6 +193,7 @@ function IndependentCard({ profile, selectedManifestSlug, t }) {
 
 export default function IndependentsPage() {
   const t = useTranslations('independents');
+  const countryCode = useDirectoryCountry();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [locationId, setLocationId] = useState('');
@@ -219,10 +222,11 @@ export default function IndependentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, locationId, roleKey, committedOnly, selectedManifestSlug]);
+  }, [countryCode, search, locationId, roleKey, committedOnly, selectedManifestSlug]);
 
   const queryParams = useMemo(() => {
     const params = {
+      countryCode,
       page,
       limit: PAGE_SIZE,
       independentOnly: 'true',
@@ -236,7 +240,7 @@ export default function IndependentsPage() {
       else params.hasManifestAcceptance = 'true';
     }
     return params;
-  }, [page, search, locationId, roleKey, committedOnly, selectedManifestSlug]);
+  }, [countryCode, page, search, locationId, roleKey, committedOnly, selectedManifestSlug]);
 
   const { data, loading, error } = useAsyncData(
     async () => {

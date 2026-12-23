@@ -8,6 +8,8 @@ import { personAPI, locationAPI, organizationAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { AVATAR_ACCEPTED_TYPES, isAcceptedAvatarFile } from '@/lib/utils/avatarFileValidation';
 import { normalizeUploadImage, UPLOAD_PRESETS } from '@/lib/utils/normalizeUploadImage';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+import DirectoryCountryField from '@/components/admin/DirectoryCountryField';
 import NationalitySelector from '@/components/ui/NationalitySelector';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
@@ -37,6 +39,7 @@ function CreatePersonProfilePageContent() {
     firstNameEn: '',
     lastNameEn: '',
     nickname: '',
+    countryCode: '',
     nationality: '',
     photo: '',
     bio: '',
@@ -77,12 +80,15 @@ function CreatePersonProfilePageContent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  // Load party organizations on mount
+  const browsingCountry = useDirectoryCountry();
+  const partyCountry = form.countryCode || browsingCountry;
   useEffect(() => {
-    organizationAPI.getAll({ type: 'party', limit: 100 })
-      .then((res) => setPartyOrganizations(res.organizations || []))
-      .catch(() => {});
-  }, []);
+    let active = true;
+    organizationAPI.getAll({ type: 'party', countryCode: partyCountry, limit: 100 })
+      .then(res => { if (active) setPartyOrganizations(res.organizations || []); })
+      .catch(() => { if (active) setPartyOrganizations([]); });
+    return () => { active = false; };
+  }, [partyCountry]);
 
   // Load person countries on mount
   useEffect(() => {
@@ -188,6 +194,7 @@ function CreatePersonProfilePageContent() {
       if (form.photo) payload.photo = form.photo;
       if (form.bio) payload.bio = form.bio;
       if (form.contactEmail) payload.contactEmail = form.contactEmail;
+      payload.countryCode = form.countryCode || null;
       if (form.nationality) payload.nationality = form.nationality;
       if (locationId) payload.locationId = parseInt(locationId, 10);
 
@@ -360,6 +367,8 @@ function CreatePersonProfilePageContent() {
               />
             </div>
 
+            <DirectoryCountryField value={form.countryCode} onChange={code => handleChange('countryCode', code)} />
+
             {/* Person Location cascading picker — Country → Prefecture → Municipality */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Τοποθεσία Προσώπου</label>
@@ -489,6 +498,9 @@ function CreatePersonProfilePageContent() {
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">Κανένα / Ανεξάρτητος</option>
+                    {politicalForm.partyOrganizationSlug && !partyOrganizations.some(org => org.slug === politicalForm.partyOrganizationSlug) && (
+                      <option value={politicalForm.partyOrganizationSlug}>{politicalForm.partyOrganizationSlug}</option>
+                    )}
                     {partyOrganizations.map((org) => (
                       <option key={org.id} value={org.slug}>{org.name}</option>
                     ))}

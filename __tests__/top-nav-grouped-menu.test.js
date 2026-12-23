@@ -1,5 +1,6 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
 
+/* global window, document, MouseEvent */
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
@@ -11,6 +12,7 @@ let mockAuthUser = null;
 let mockCanAccessAdmin = false;
 
 jest.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
   usePathname: () => mockPathname,
 }));
 

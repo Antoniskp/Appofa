@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -29,7 +31,12 @@ const regionById = new Map(regionsMetaData.regions.map((region) => [region.id, r
 const sortedRegions = [...regionsMetaData.regions].sort((a, b) => a.name.localeCompare(b.name, 'el'));
 const sortedDistricts = [...districtsMetaData.electoralDistricts].sort((a, b) => a.name.localeCompare(b.name, 'el'));
 
-export default function ParliamentarianDirectory({ districtsGeoJson }) {
+export default function ParliamentarianDirectory(props) {
+  const countryCode = useDirectoryCountry();
+  return <ParliamentarianList key={countryCode} countryCode={countryCode} {...props} />;
+}
+
+function ParliamentarianList({ districtsGeoJson, countryCode }) {
   const searchParams = useSearchParams();
   const [profiles, setProfiles] = useState([]);
   const [parties, setParties] = useState([]);
@@ -46,8 +53,8 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
       setLoading(true);
       try {
         const [allProfiles, partyResult] = await Promise.all([
-          loadParliamentarians(),
-          organizationAPI.getAll({ type: 'party', limit: 100 }),
+          loadParliamentarians(countryCode),
+          organizationAPI.getAll({ type: 'party', countryCode, limit: 100 }),
         ]);
         if (!active) return;
         setProfiles(allProfiles);
@@ -59,7 +66,7 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [countryCode]);
 
   const profilesWithDistricts = useMemo(() => profiles.map((profile) => ({
     ...profile,
@@ -140,10 +147,10 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
       <header className="mb-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Εκλογές &amp; Πολιτική</p>
         <h1 className="mt-1 text-3xl font-bold text-gray-900">Βουλευτές</h1>
-        <p className="mt-2 max-w-3xl text-gray-600">Αναζητήστε τους βουλευτές ανά κόμμα και εκλογική περιφέρεια στον χάρτη.</p>
+        <p className="mt-2 max-w-3xl text-gray-600">Αναζητήστε τους βουλευτές ανά όνομα ή κόμμα.</p>
       </header>
 
-      <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <section className={countryCode === 'GR' ? 'grid gap-6 lg:grid-cols-[1.1fr_0.9fr]' : ''}>
         <div className="order-2 space-y-4 lg:order-1">
           <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
             <label className="sr-only" htmlFor="parliamentarian-search">Αναζήτηση βουλευτή</label>
@@ -155,7 +162,7 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
             </select>
           </div>
           <div className="flex items-center justify-between text-sm text-gray-600">
-            <span>{districtId ? districtById.get(districtId)?.name : regionId ? regionById.get(regionId)?.name : 'Όλη η Ελλάδα'} · {visibleProfiles.length} βουλευτές</span>
+            <span>{districtId ? districtById.get(districtId)?.name : regionId ? regionById.get(regionId)?.name : { GR: 'Όλη η Ελλάδα', CY: 'Κύπρος', ALL: 'Όλες οι χώρες' }[countryCode]} · {visibleProfiles.length} βουλευτές</span>
             {(regionId || districtId || partyId || search) && <button type="button" onClick={clearFilters} className="font-medium text-blue-700 hover:underline">Καθαρισμός φίλτρων</button>}
           </div>
           {loading ? <p className="rounded-xl border border-gray-200 p-6 text-gray-600">Φόρτωση βουλευτών…</p> : error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700">{error}</p> : visibleProfiles.length ? (
@@ -174,7 +181,7 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
           ) : <p className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-gray-600">Δεν βρέθηκαν βουλευτές με αυτά τα φίλτρα.</p>}
         </div>
 
-        <aside className="order-1 lg:order-2">
+        {countryCode === 'GR' && <aside className="order-1 lg:order-2">
           <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
             <div className="flex items-center justify-between px-4 py-3"><div><h2 className="font-semibold text-gray-900">Βουλευτές ανά εκλογική περιφέρεια</h2><p className="text-xs text-gray-500">Επιλέξτε περιφέρεια ή πατήστε ένα πολύγωνο</p></div>{(regionId || districtId) && <button type="button" onClick={() => { setRegionId(''); setDistrictId(''); }} className="text-sm text-blue-700 hover:underline">Όλες</button>}</div>
             <div className="relative h-[420px]">
@@ -198,7 +205,7 @@ export default function ParliamentarianDirectory({ districtsGeoJson }) {
             </div>
             <p className="px-4 py-2 text-xs text-gray-500">Πολύγωνα: <a href="https://github.com/codeforgermany/click_that_hood/blob/main/public/data/greece-prefectures.geojson" target="_blank" rel="noreferrer" className="underline">Click That Hood / Eurostat</a>. Οι περιφέρειες Αττικής και Θεσσαλονίκης βασίζονται σε γεωμετρίες δήμων <a href="https://www.geoboundaries.org/api/current/gbOpen/GRC/ADM3/" target="_blank" rel="noreferrer" className="underline">geoBoundaries ADM3</a> και στον καταμερισμό του <a href="https://www.ypes.gr/statistika/ethnikes-ekloges/vouleutikes-ekloges/endiaferoyn-toys-syndyasmoys" target="_blank" rel="noreferrer" className="underline">Υπουργείου Εσωτερικών</a>.</p>
           </div>
-        </aside>
+        </aside>}
       </section>
     </main>
   );

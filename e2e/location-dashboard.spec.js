@@ -66,7 +66,21 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(page).toHaveURL(/#location-issues$/);
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
   await dashboard.getByRole('link', { name: 'Full calendar' }).click();
-  await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#location-calendar$/);
+  const calendar = page.locator('#location-calendar');
+  await expect(calendar).toBeInViewport();
+  await expect(page.locator('#tab-events')).toHaveCount(0);
+  const mobile = testInfo.project.name === 'mobile';
+  await expect(calendar.getByRole('button', { name: mobile ? 'List' : 'Month', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const filters = calendar.getByRole('button', { name: 'Filters' });
+  await expect(calendar.locator('#calendar-categories')).toBeHidden();
+  await filters.click();
+  await expect(calendar.locator('#calendar-categories')).toBeVisible();
+  await filters.click();
+  await expect(calendar.locator('#calendar-categories')).toBeHidden();
+  await page.goto('/locations/test-municipality?tab=events#location-content');
+  await expect(page).toHaveURL(/#location-calendar$/);
+  await expect(calendar).toBeInViewport();
 });
 
 test('location dashboard navigation follows sections, opens tabs and restores shared links', async ({ page }) => {
@@ -85,20 +99,16 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(link('Updates 2')).toBeVisible();
   await expect(link('Map')).toBeVisible();
   await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
-  // Polls and events share the participation section.
   const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => {
     const url = new URL(anchor.href);
     return url.hash === '#location-content' ? 'tab-' + url.searchParams.get('tab') : url.hash.slice(1);
   }));
   expect(targets).toEqual([
-    'municipal-overview', 'location-issues', 'tab-polls', 'location-updates', 'tab-events',
-    'location-contacts', 'location-local-info', 'location-map',
+    'municipal-overview', 'location-issues', 'tab-polls', 'location-updates',
+    'location-contacts', 'location-local-info', 'location-map', 'location-calendar',
   ]);
   const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
-  expect(pageOrder).toEqual([
-    'municipal-overview', 'location-issues', 'tab-polls', 'tab-events',
-    'location-updates', 'location-contacts', 'location-local-info', 'location-map',
-  ]);
+  expect(pageOrder).toEqual(targets);
   await link('Issues').click();
   await expect(link('Issues')).toHaveAttribute('aria-current', 'location');
   await link('Polls').click();
@@ -138,9 +148,9 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
   await expect(page).toHaveURL(/map=issues&tab=polls#location-map$/);
-  await link('Events').click();
-  await expect(page.locator('#tab-events')).toHaveAttribute('aria-selected', 'true');
-  await expect(link('Events')).toHaveAttribute('aria-current', 'location');
+  await link('Calendar').click();
+  await expect(page.locator('#location-calendar')).toBeInViewport();
+  await expect(link('Calendar')).toHaveAttribute('aria-current', 'location');
   await link('Updates 2').click();
   await expect(page).toHaveURL(/#location-updates$/);
   const updates = page.locator('#location-updates');

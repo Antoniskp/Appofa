@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import DirectoryCountryField from '@/components/admin/DirectoryCountryField';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -27,6 +28,7 @@ const INITIAL_FORM = {
   address: '',
   latitude: '',
   longitude: '',
+  countryCode: '',
   locationId: '',
   isPublic: true,
   isVerified: false,
@@ -96,6 +98,7 @@ export default function AdminOrganizationsPage() {
         address: target.address || '',
         latitude: target.latitude != null ? String(target.latitude) : '',
         longitude: target.longitude != null ? String(target.longitude) : '',
+        countryCode: target.countryCode || '',
         locationId: target.locationId ? String(target.locationId) : '',
         isPublic: target.isPublic !== false,
         isVerified: target.isVerified === true,
@@ -183,6 +186,7 @@ export default function AdminOrganizationsPage() {
       address: organization.address || '',
       latitude: organization.latitude != null ? String(organization.latitude) : '',
       longitude: organization.longitude != null ? String(organization.longitude) : '',
+      countryCode: organization.countryCode || '',
       locationId: organization.locationId ? String(organization.locationId) : '',
       isPublic: organization.isPublic !== false,
       isVerified: organization.isVerified === true,
@@ -394,6 +398,11 @@ export default function AdminOrganizationsPage() {
                 ))}
               </select>
             </label>
+
+            {form.type === 'party' && (
+              <DirectoryCountryField value={form.countryCode}
+                onChange={countryCode => setForm(prev => ({ ...prev, countryCode }))} />
+            )}
 
             <label className="text-sm text-gray-700 md:col-span-2">
               {t('description')}

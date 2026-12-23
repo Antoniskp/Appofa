@@ -664,6 +664,8 @@
     "emptyPage": "Nu există rezultate pe această pagină.",
     "firstPage": "Înapoi la prima pagină",
     "types": {
+      "people": "Persoane",
+      "parties": "Partide",
       "news": "Știri",
       "articles": "Articole",
       "analyses": "Analize",
@@ -822,6 +824,9 @@
     "start_here": "Începe aici",
     "more": "Mai multe",
     "all_pages": "Toate paginile",
+    "directoryCountry": "Țara din catalog",
+    "countryFromLocation": "Din locație",
+    "countries": {"GR":"Grecia","CY":"Cipru","ALL":"Toate țările"},
     "change_country": "Schimbă țara",
     "bottom_home": "Acasă",
     "bottom_explore": "Explorare",

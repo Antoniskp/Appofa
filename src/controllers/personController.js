@@ -30,6 +30,7 @@ const personController = {
         hasManifestAcceptance,
       } = req.query;
       const data = await personService.getPersons({
+        countryCode: req.query.countryCode,
         page,
         limit,
         constituencyId,
@@ -77,7 +78,7 @@ const personController = {
   searchPersons: async (req, res) => {
     try {
       const { search, limit } = req.query;
-      const users = await personService.searchPersons(search, limit);
+      const users = await personService.searchPersons(search, limit, {}, req.query.countryCode);
       return res.status(200).json({ success: true, data: { users } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
@@ -90,7 +91,7 @@ const personController = {
   unifiedSearch: async (req, res) => {
     try {
       const { search, limit, nationality } = req.query;
-      const results = await personService.unifiedSearch(search, limit, nationality, req.user || null);
+      const results = await personService.unifiedSearch(search, limit, nationality, req.user || null, req.query.countryCode);
       return res.status(200).json({ success: true, data: { results } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });

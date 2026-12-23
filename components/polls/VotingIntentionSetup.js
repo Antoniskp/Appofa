@@ -1,4 +1,6 @@
 'use client';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
+
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -6,6 +8,7 @@ import { organizationAPI, pollAPI } from '@/lib/api';
 import partiesConfig from '@/config/politicalParties.json';
 
 export default function VotingIntentionSetup({ onCreated }) {
+  const countryCode = useDirectoryCountry();
   const [parties, setParties] = useState([]);
   const [selected, setSelected] = useState([]);
   const [deadline, setDeadline] = useState('');
@@ -15,13 +18,15 @@ export default function VotingIntentionSetup({ onCreated }) {
   const [createdId, setCreatedId] = useState(null);
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError('');
     (async () => {
       try {
         const all = [];
         let page = 1;
         let totalPages = 1;
         do {
-          const response = await organizationAPI.getAll({ type: 'party', page, limit: 100 });
+          const response = await organizationAPI.getAll({ type: 'party', countryCode, page, limit: 100 });
           if (!response.success) throw new Error('Αποτυχία φόρτωσης κομμάτων.');
           all.push(...(response.organizations || []));
           totalPages = response.pagination?.totalPages || 1;
@@ -36,7 +41,7 @@ export default function VotingIntentionSetup({ onCreated }) {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, []);
+  }, [countryCode]);
   const create = async () => {
     setSaving(true);
     setError('');
