@@ -102,8 +102,8 @@ export default function PoliticalMapWidget({ homeLocationId, homeLocation, elect
       setMapRequested(true);
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
         setMapRequested(true);
         observer.disconnect();
       }

@@ -147,7 +147,8 @@ test('loads people on selection and loads boundaries as the map approaches the v
     expect(global.fetch).not.toHaveBeenCalled();
     await act(async () => onIntersection([{ isIntersecting: false }]));
     expect(global.fetch).not.toHaveBeenCalled();
-    await act(async () => onIntersection([{ isIntersecting: true }]));
+    // A scroll during hydration can queue both observations before delivery.
+    await act(async () => onIntersection([{ isIntersecting: false }, { isIntersecting: true }]));
     expect(global.fetch).toHaveBeenCalledTimes(1);
     await choose('district-state');
     expect(loadParliamentarians).toHaveBeenCalledTimes(1);
