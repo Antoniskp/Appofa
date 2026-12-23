@@ -40,8 +40,10 @@ test('map explorer links cards and pins, filters without moving the map, and res
   await explorer.scrollIntoViewIfNeeded();
   const map = explorer.getByRole('region', { name: 'Map of Test Municipality' });
   await expect(map.locator('.map-issue-marker').first()).toBeVisible();
-  const initialCount = await map.locator('.map-issue-marker').count();
+  const initialCount = await explorer.locator('#map-panel-issues [data-map-result]').count();
   expect(initialCount).toBeGreaterThanOrEqual(3);
+  // Nearby points can share a marker. The fixture also has a town centre and two cameras.
+  await expect.poll(() => countMapPoints(map)).toBe(initialCount + 3);
   const pane = map.locator('.leaflet-map-pane');
   let camera = await pane.getAttribute('style');
   const light = explorer.getByRole('button', { name: /Broken lighting Broken light on Oak Street/ });
@@ -63,7 +65,7 @@ test('map explorer links cards and pins, filters without moving the map, and res
   await explorer.getByLabel('Issue status', { exact: true }).selectOption('implemented');
   await expect(explorer.getByText('No issues match these filters', { exact: true })).toBeVisible();
   await explorer.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(map.locator('.map-issue-marker')).toHaveCount(initialCount);
+  await expect.poll(() => countMapPoints(map)).toBe(initialCount + 3);
 
   if (testInfo.project.name === 'mobile') {
     const handle = explorer.getByRole('button', { name: 'Drag or activate to resize results' });
@@ -154,7 +156,7 @@ test('map explorer gates reporting and searches an address only on explicit subm
   await explorer.getByLabel('Τίτλος', { exact: true }).fill(reportTitle);
   await explorer.getByLabel('Περιγραφή', { exact: true }).fill('Please repair this damaged section of the pavement.');
   const posted = page.waitForResponse(response => /\/api\/suggestions$/.test(response.url()) && response.request().method() === 'POST');
-  await explorer.getByRole('button', { name: 'Δημοσίευση ζητήματος', exact: true }).click();
+  await explorer.getByRole('button', { name: 'Δημοσίευση προβλήματος', exact: true }).click();
   expect((await posted).status()).toBe(201);
   await expect(explorer.getByRole('heading', { name: reportTitle })).toBeVisible();
   await expect(explorer.getByRole('button', { name: 'Report an issue', exact: true })).toHaveAttribute('aria-pressed', 'false');
