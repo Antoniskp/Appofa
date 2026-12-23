@@ -34,6 +34,7 @@ jest.mock('@/components/LocationSections', () => {
 
 const LocationHeader = require('../components/locations/LocationHeader').default;
 const MunicipalNav = require('../components/locations/MunicipalNav').default;
+const MunicipalPeople = require('../components/locations/LocationPeople').default;
 const LocationContributionPrompt = require('../components/locations/LocationContributionPrompt').default;
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
 
@@ -95,10 +96,33 @@ describe('Location UI localized names', () => {
       expect(links[0].textContent).toBe('Ο Δήμος');
       expect(links[0].getAttribute('aria-current')).toBe('location');
       expect(links[0].closest('[hidden]')).toBeNull();
+      const people = container.querySelectorAll('#municipal-more a[href="#location-people"]');
+      expect(people).toHaveLength(1);
+      expect(people[0].textContent).toBe('Πρόσωπα');
       await act(async () => root.unmount());
     } finally {
       globalThis.ResizeObserver = originalObserver;
     }
+  });
+
+  test('groups private people lists and opens the requested profile list for legacy tabs', async () => {
+    const entities = {
+      usersCount: 6, users: [], unclaimedCount: 18,
+      unclaimed: [{ id: 1, firstNameNative: 'Άννα', slug: 'anna', claimStatus: 'unclaimed' }],
+    };
+    const { container, root } = await renderComponent(MunicipalPeople, { entities, isAuthenticated: false });
+    expect([...container.querySelectorAll('summary')].map(node => node.textContent)).toEqual([
+      'Μέλη της κοινότητας (6)', 'Αδιεκδίκητα προφίλ (18)',
+    ]);
+    expect(container.querySelector('details[open]')).toBeNull();
+    expect(container.textContent).not.toContain('Άννα');
+    expect(container.querySelectorAll('a[href="/register"]')).toHaveLength(2);
+    await act(async () => root.render(React.createElement(MunicipalPeople, {
+      entities, isAuthenticated: true, activeTab: 'unclaimed',
+    })));
+    expect(container.querySelectorAll('details[open]')).toHaveLength(1);
+    expect(container.querySelector('details[open] a[href="/persons/anna"]').textContent).toBe('Άννα');
+    await act(async () => root.unmount());
   });
 
   test('renders breadcrumbs with local-name preference and fallback to name', async () => {

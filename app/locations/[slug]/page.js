@@ -16,6 +16,7 @@ import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
 import LocationHeader from '@/components/locations/LocationHeader';
 import LocationDashboard from '@/components/locations/LocationDashboard';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
+import MunicipalPeople, { PEOPLE_TABS } from '@/components/locations/LocationPeople';
 import { MunicipalCandidates, MunicipalOrganizations, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
 import MunicipalNav from '@/components/locations/MunicipalNav';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
@@ -597,9 +598,15 @@ export default function LocationDetailPage() {
     }
   };
 
+  const peopleTab = location?.type === 'municipality' && PEOPLE_TABS.includes(rawTab) ? rawTab : null;
   useEffect(() => {
     if (loading || secondaryLoading || !location) return;
-    const section = window.location.hash.slice(1);
+    let section = window.location.hash.slice(1);
+    // Older links addressed the people lists as participation tabs.
+    if (peopleTab && (!section || section === 'location-content')) {
+      section = 'location-people';
+      window.history.replaceState(null, '', window.location.search + '#' + section);
+    }
     if (location.type === 'municipality' && section === 'location-map' && !municipalMapOpen) {
       const url = new URL(window.location.href);
       url.searchParams.set('map', 'issues');
@@ -639,7 +646,7 @@ export default function LocationDetailPage() {
         return stop;
       }
     }
-  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount]);
+  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount, peopleTab]);
 
   if (loading) {
     return (
@@ -719,7 +726,7 @@ export default function LocationDetailPage() {
     ].sort((a, b) => VALID_TABS.indexOf(a) - VALID_TABS.indexOf(b));
   const primaryTabs = ['polls', 'news', 'events'];
   const visibleTabs = isMunicipality
-    ? [...primaryTabs, ...allVisibleTabs.filter(tab => !primaryTabs.includes(tab) &&
+    ? [...primaryTabs, ...allVisibleTabs.filter(tab => !primaryTabs.includes(tab) && !PEOPLE_TABS.includes(tab) &&
       (!['recent', 'suggestions'].includes(tab) || tab === rawTab))]
     : allVisibleTabs;
   // If current active tab is hidden, fall back to first visible tab
@@ -934,6 +941,8 @@ export default function LocationDetailPage() {
                 <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                   <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('services')}</h2>
                   {roleSection}
+                  <MunicipalPeople key={location.id} entities={entities} isAuthenticated={isAuthenticated}
+                    activeTab={peopleTab} loading={secondaryLoading} />
                   {secondaryLoading ? <SkeletonLoader type="card" count={1} /> : (
                     <>
                       {contacts.length > 0 && (

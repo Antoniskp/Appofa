@@ -13,6 +13,7 @@ const sections = [
 
 export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
   const t = useTranslations('municipality');
+  const tNav = useTranslations('nav');
   const params = useSearchParams();
   const [section, setSection] = useState(sections[0]);
   const [expanded, setExpanded] = useState(false);
@@ -88,7 +89,8 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     primary.push({ id: 'location-map', label: t('shortcuts.map'), href: mapOpen ? '#location-map' : '?' + query + '#location-map' });
   }
   const more = [
-    ...['articles', 'users', 'unclaimed', 'candidates', 'elections']
+    { id: 'location-people', label: tNav('users') },
+    ...['articles', 'candidates', 'elections']
       .filter(tab => labels[tab]).map(tab => tabLink(tab, labels[tab])),
     { id: 'location-wall', label: t('discussion') },
     { id: 'location-local-info', label: t('shortcuts.local') },
