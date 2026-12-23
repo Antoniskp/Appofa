@@ -36,7 +36,7 @@ function PartyLogo({ party }) {
   } />;
 }
 
-export default function PoliticalPartyComparison({ parties }) {
+export default function PoliticalPartyComparison({ parties, showClaim = false }) {
   const tCommon = useTranslations('common');
   const t = useTranslations('organizations');
   const [claimSlug, setClaimSlug] = useState('');
@@ -101,7 +101,7 @@ export default function PoliticalPartyComparison({ parties }) {
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p aria-live="polite" className="text-sm text-gray-600">Κόμματα: <strong>{filteredParties.length}</strong></p>
-          <details className="min-w-0 max-w-xl rounded-xl bg-ivory px-4 py-2 text-sm sm:ml-auto">
+          <details id="party-claim" open={showClaim} className="min-w-0 max-w-xl scroll-mt-24 rounded-xl bg-ivory px-4 py-2 text-sm sm:ml-auto">
             <summary className="cursor-pointer font-semibold text-blue-700">{t('party_claim')}</summary>
             <p className="my-3 leading-relaxed text-stone-700">{t('party_intro')}</p>
             <div className="flex flex-wrap gap-2 pb-2">

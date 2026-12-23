@@ -26,7 +26,8 @@ async function getPublicParties(countryCode) {
   return parties;
 }
 
-export default async function PoliticalPartiesPage() {
+export default async function PoliticalPartiesPage({ searchParams } = {}) {
+  const showClaim = (await searchParams)?.claim === '1';
   const countryCode = directoryCountry((await cookies()).get(DIRECTORY_COOKIE)?.value);
   const parties = await getPublicParties(countryCode);
   const suffix = { GR: ' στην Ελλάδα', CY: ' στην Κύπρο', ALL: '' }[countryCode];
@@ -45,7 +46,7 @@ export default async function PoliticalPartiesPage() {
         Βρες κόμματα με δημόσιο προφίλ στην Απόφαση, μέσα και έξω από τη Βουλή. Δες τις θέσεις που έχουμε καταγράψει, τις πηγές τους και πώς ψήφισαν οι συμμετέχοντες.
       </p>
 
-      <PoliticalPartyComparison key={countryCode} parties={parties} />
+      <PoliticalPartyComparison key={countryCode} parties={parties} showClaim={showClaim} />
 
       <section>
         <h2 className="border-t border-gray-200 pt-4 font-semibold text-gray-900">Πηγές και κάλυψη</h2>

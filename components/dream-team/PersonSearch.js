@@ -17,6 +17,8 @@ import { personAPI } from '@/lib/api/persons.js';
  *   onChange               – controlled onChange handler (optional)
  */
 export default function PersonSearch({
+  autoFocus = false,
+  label,
   onSelect,
   placeholder = 'Αναζητήστε πρόσωπο...',
   showTopSuggestions = false,
@@ -141,6 +143,8 @@ export default function PersonSearch({
     <div className="relative" ref={ref}>
       <div className="relative">
         <input
+          aria-label={label}
+          autoFocus={autoFocus}
           value={query}
           onChange={handleInputChange}
           onFocus={() => {

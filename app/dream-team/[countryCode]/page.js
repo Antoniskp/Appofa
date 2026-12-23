@@ -10,6 +10,7 @@ import PositionCard from '@/components/dream-team/PositionCard';
 import DreamTeamResults from '@/components/dream-team/DreamTeamResults';
 import SkeletonPositionCard from '@/components/dream-team/SkeletonPositionCard';
 import FormationList from '@/components/dream-team/FormationList';
+import FormationBuilder from '@/components/dream-team/FormationBuilder';
 import ExploreFormations from '@/components/dream-team/ExploreFormations';
 import PopularPicks from '@/components/dream-team/PopularPicks';
 import FormationOfTheWeek from '@/components/dream-team/FormationOfTheWeek';
@@ -515,6 +516,13 @@ function DreamTeamCountryPageInner() {
                 Δημιουργήστε και διαχειριστείτε τις δικές σας ιδανικές κυβερνήσεις.
               </p>
             </div>
+          ) : searchParams.get('new') === '1' ? (
+            <FormationBuilder
+              initialRole={searchParams.get('role')}
+              showToast={showToast}
+              onBack={() => handleTabChange('formations')}
+              onSave={() => handleTabChange('formations')}
+            />
           ) : (
             <FormationList
               user={user}

@@ -4001,54 +4001,78 @@
   },
   "politicalLeaders": {
     "title": "Invitație deschisă liderilor politici",
-    "headline": "Pe cine ați alege ca miniștri?",
-    "intro": "Prezentați guvernul pe care îl propuneți pentru Grecia. În Dream Team de pe Appofasi, alegeți premierul și miniștrii și faceți publică echipa.",
-    "invitation": "Cui i-ați încredința Ministerul Sănătății? Care ar fi prima sarcină? Explicați alegerea și vedeți pe cine preferă cetățenii pentru fiecare minister.",
-    "create": "Creați propria echipă",
-    "join": "Înscrieți-vă pentru a crea o echipă",
     "login": "Autentificați-vă",
     "explore": "Comparați echipele publice",
     "results": "Vedeți alegerile cetățenilor",
     "advisory": "Voturile din Dream Team sunt consultative. Ele nu aleg un guvern.",
-    "programme": "Programul și candidații dumneavoastră",
-    "policies": {
-      "title": "Pozițiile partidului",
-      "detail": "Reprezentanții autorizați pot publica și actualiza pozițiile oficiale. Vedeți câte persoane susțin fiecare versiune și unde aveți puncte comune cu alte partide.",
-      "action": "Comparați pozițiile",
-      "more": "Găsiți partidul"
-    },
-    "proposal": {
-      "title": "Câte o propunere pe rând",
-      "detail": "Descrieți o măsură, pe cine vizează, cât costă și când ar intra în vigoare. Cetățenii pot vota pentru sau împotrivă.",
-      "action": "Trimiteți o propunere"
-    },
-    "candidates": {
-      "title": "Candidați pe circumscripții electorale",
-      "detail": "Deschideți Liste de candidați pe pagina partidului. Reprezentanții autorizați pot alege persoane existente, adăuga persoane noi și publica liste pentru fiecare circumscripție.",
-      "action": "Găsiți pagina partidului",
-      "more": "Vedeți candidații"
-    },
-    "research": "Ce puteți afla înainte de a lua o poziție",
-    "issues": {
-      "title": "Ce îi preocupă pe localnici?",
-      "detail": "Înainte de o vizită în circumscripție, consultați pe hartă problemele semnalate de locuitori. Alegeți locurile pe care să le vizitați împreună.",
-      "action": "Vedeți problemele pe hartă"
-    },
-    "poll": {
-      "title": "Ce soluție preferă cetățenii?",
-      "detail": "Dacă bugetul permite o singură intervenție, ce ar alege locuitorii? Prezentați opțiunile și cereți-le părerea printr-un sondaj.",
-      "action": "Creați un sondaj"
-    },
-    "people": {
-      "title": "Cine are experiență în domeniu?",
-      "detail": "Căutați candidați, specialiști și membri ai altor partide în directorul de persoane. Consultați funcțiile publice și experiența lor înainte de a le propune o colaborare.",
-      "action": "Căutați persoane"
-    },
-    "exampleTitle": "Ultimul autobuz pleacă înainte de sfârșitul turei. Ce faceți?",
-    "example": "Întrebați angajații ce oră le convine. Propuneți o cursă de seară pentru o perioadă de probă de trei luni, precizând costul și operatorul. La final, publicați numărul de călători și spuneți dacă recomandați păstrarea cursei.",
     "participation": "Voturile reflectă opiniile participanților de pe Appofasi. Ele nu constituie un sondaj reprezentativ.",
     "independence": "Puteți participa pe Appofasi fără a vă înscrie într-un partid sau a susține inițiativa de înființare.",
-    "initiative": "Aflați mai multe despre inițiativă"
+    "initiative": "Aflați mai multe despre inițiativă",
+    "bus": {
+      "title": "Ultimul autobuz pleacă înainte de sfârșitul turei. Ce faceți?",
+      "identify": "Aflați în ce stații semnalează probleme angajații.",
+      "ask": "Ce oră de plecare convine celor mai multe schimburi?",
+      "propose": "Propuneți o cursă de seară timp de trei luni și estimați costul.",
+      "report": "Publicați numărul de pasageri și explicați dacă merită păstrată cursa."
+    },
+    "headline": "Dacă mâine ați guverna Grecia?",
+    "invitation": "Cu ce echipă? Cu ce priorități? Cu ce angajamente concrete?",
+    "intro": "Prezentați-vă guvernul, publicați-vă programul și ascultați ce au de spus cetățenii.",
+    "create": "Formați-vă guvernul",
+    "cabinet": "Guvernul dumneavoastră",
+    "prime": "Prim-ministru",
+    "health": "Sănătate",
+    "education": "Educație",
+    "finance": "Finanțe",
+    "choose": "Alegeți o persoană",
+    "complete": "Completați guvernul",
+    "questions": "Patru întrebări despre guvernare",
+    "team": {
+      "title": "Cu cine veți guverna?",
+      "detail": "Prezentați miniștrii și candidații. Explicați ce experiență aduce fiecare în echipă.",
+      "action": "Căutați persoane",
+      "more": "Vedeți candidații"
+    },
+    "programme": {
+      "title": "Ce veți schimba?",
+      "detail": "Explicați pe cine vizează fiecare măsură, cât va costa și când va intra în vigoare.",
+      "action": "Depuneți o propunere",
+      "more": "Comparați pozițiile"
+    },
+    "research": {
+      "title": "De ce au nevoie cetățenii?",
+      "detail": "Consultați sesizările de pe hartă. Întrebați locuitorii ce soluție preferă și de ce.",
+      "action": "Deschideți harta",
+      "more": "Creați un sondaj"
+    },
+    "accountability": {
+      "title": "Cum veți da socoteală?",
+      "detail": "Stabiliți un obiectiv măsurabil și un termen. Comunicați progresul propunerii și explicați eventualele întârzieri.",
+      "action": "Urmăriți progresul",
+      "more": "Vedeți propunerile"
+    },
+    "examples": "De la problemă la soluție",
+    "identify": "Identificați",
+    "ask": "Întrebați",
+    "propose": "Propuneți",
+    "report": "Raportați",
+    "healthcare": {
+      "title": "Cum ați reduce timpul de așteptare pentru consultații în toată țara?",
+      "identify": "Comparați sesizările privind întârzierile din diferite regiuni.",
+      "ask": "Ce ar ajuta mai mult, consultațiile de seară sau clinicile mobile?",
+      "propose": "Estimați bugetul unui proiect-pilot de șase luni în trei regiuni.",
+      "report": "Comparați timpul mediu de așteptare înainte și după proiect."
+    },
+    "equal": "Condiții egale pentru toți",
+    "official": "Cine poate publica poziții oficiale?",
+    "verification": "Doar reprezentanții aprobați pot publica poziții oficiale și liste de candidați. Indicați funcția și trimiteți dovezi pe pagina partidului. Un administrator verifică cererea înainte de a acorda acces.",
+    "parties": "Găsiți partidul",
+    "votes": "Cum se numără voturile?",
+    "counting": "În Dream Team se ia în calcul o alegere pentru fiecare funcție, de la fiecare utilizator.",
+    "open": "Invitația este deschisă tuturor.",
+    "closing": "Ajutați cetățenii să vă cunoască echipa, pozițiile și angajamentele înainte de alegeri.",
+    "start": "Începeți acum",
+    "represent": "Reprezint un partid politic"
   },
   "foundingInitiative": {
     "nav": "Inițiativă de înființare",

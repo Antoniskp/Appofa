@@ -50,7 +50,7 @@ const EMPTY_VOTES = [];
  *   myVotes        – user's current votes array (only passed when isPrimary)
  *   onVotesChanged() – callback after picks→votes sync (only passed when isPrimary)
  */
-export default function FormationBuilder({ formation, onSave, onBack, showToast, isPrimary = false, positions = EMPTY_POSITIONS, myVotes = EMPTY_VOTES, onVotesChanged }) {
+export default function FormationBuilder({ formation, onSave, onBack, showToast, initialRole, isPrimary = false, positions = EMPTY_POSITIONS, myVotes = EMPTY_VOTES, onVotesChanged }) {
   const isNew = !formation?.id;
 
   const [name, setName] = useState(formation?.name || '');
@@ -270,6 +270,8 @@ export default function FormationBuilder({ formation, onSave, onBack, showToast,
             </div>
           ) : (
             <PersonSearch
+              autoFocus={initialRole === position.slug}
+              label={position.title}
               placeholder="Αναζητήστε πρόσωπο..."
               showTopSuggestions
               onSelect={(person) => handlePickSelect(position.slug, person)}
@@ -320,10 +322,12 @@ export default function FormationBuilder({ formation, onSave, onBack, showToast,
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
         {/* Name */}
         <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
+          <label htmlFor="formation-name" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
             Όνομα Σύνθεσης
           </label>
           <input
+            id="formation-name"
+            autoFocus={initialRole === null}
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}

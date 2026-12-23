@@ -19,17 +19,23 @@ test('guests can compare public teams and return to their own team after joining
   expect(html).toContain('bg-charcoal');
   expect(html).toContain('href="/dream-team/gr?tab=explore"');
   expect(html).toContain('href="/dream-team/gr?tab=results"');
-  expect(html).toContain('href="/register?next=%2Fdream-team%2Fgr%3Ftab%3Dformations"');
-  expect(html).toContain('href="/login?next=%2Fdream-team%2Fgr%3Ftab%3Dformations"');
+  const editor = encodeURIComponent('/dream-team/gr?tab=formations&new=1');
+  expect(html).toContain(`href="/register?next=${editor}"`);
+  expect(html).toContain(`href="/login?next=${editor}"`);
+  expect(html).toContain(`href="/register?next=${editor}%26role%3Dypoyrgos-ygeias"`);
 });
 
 test('members can go directly to their formations, propose measures and compare policies', async () => {
   useAuth.mockReturnValue({ user: { id: 1 }, loading: false });
   const html = renderToStaticMarkup(await PoliticalLeadersPage());
-  expect(html).toContain('href="/dream-team/gr?tab=formations"');
+  expect(html).toContain('href="/dream-team/gr?tab=formations&amp;new=1"');
+  const { positions } = require('../config/governmentPositions.json');
+  const roles = [...html.matchAll(/&amp;role=([^"]+)/g)].map(match => match[1]);
+  expect(new Set(roles).size).toBe(4);
+  for (const role of roles) expect(positions.some(p => p.slug === role)).toBe(true);
   expect(html).toContain('href="/suggestions/new"');
   expect(html).toContain('href="/positions"');
-  for (const path of ['/organizations', '/elections/political-parties', '/candidates', '/map?layer=issues', '/polls/create', '/users']) {
+  for (const path of ['/progress', '/elections/political-parties?claim=1#party-claim', '/elections/political-parties', '/candidates', '/map?layer=issues', '/polls/create', '/users']) {
     expect(html).toContain(`href="${path}"`);
   }
   expect(html).not.toContain('href="/register');
@@ -37,12 +43,15 @@ test('members can go directly to their formations, propose measures and compare 
 
 test.each(['el', 'en', 'ro'])('the %s invitation covers publishing and listening to citizens', locale => {
   const { politicalLeaders } = require(`../messages/${locale}.json`);
-  for (const key of ['policies', 'proposal', 'candidates', 'issues', 'poll', 'people']) {
+  for (const key of ['team', 'programme', 'research', 'accountability']) {
     expect(politicalLeaders[key]).toEqual(expect.objectContaining({
       title: expect.any(String), detail: expect.any(String), action: expect.any(String),
     }));
   }
-  expect(politicalLeaders.example).toBeTruthy();
+  for (const key of ['bus', 'healthcare']) {
+    for (const step of ['title', 'identify', 'ask', 'propose', 'report']) expect(politicalLeaders[key][step]).toBeTruthy();
+  }
+  expect(politicalLeaders.verification).toBeTruthy();
   expect(politicalLeaders.participation).toBeTruthy();
 });
 
