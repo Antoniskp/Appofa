@@ -66,7 +66,7 @@ function StoryCover({ article, className, sizes, loading }) {
   );
 }
 
-export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false, showMedia = false }) {
+export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false, showMedia = false, fillColumn = false }) {
   const t = useTranslations('home');
   const summary = editorialPreview(article, 220);
   const cover = article.coverImage?.variants?.articleCover?.url || articleBannerImage(article);
@@ -75,7 +75,7 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
     : article.type === 'analysis' ? t('content_badge_analysis') : t('content_badge_article');
 
   return (
-    <article className="min-w-0">
+    <article className={fillColumn ? 'min-w-0 md:flex md:flex-col md:self-stretch' : 'min-w-0'}>
       <Link href={editorialPath(article)} className="group block">
         <p className="text-xs font-bold uppercase tracking-wider text-blue-700">{label}</p>
         <Heading className="mt-2 break-words text-left font-serif text-[clamp(1.875rem,4.1vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-charcoal group-hover:text-blue-700">
@@ -88,7 +88,7 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
         </div>
         {!zoomCover && <EditorialImage src={cover} alt={article.bannerImageAltText || ''} className="mt-4 aspect-video w-full rounded-sm object-cover sm:aspect-[2/1]" />}
       </Link>
-      {zoomCover && <StoryCover article={article} loading="eager" className="mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1]"
+      {zoomCover && <StoryCover article={article} loading="eager" className={`mt-4 aspect-video overflow-hidden rounded-sm sm:aspect-[2/1] ${fillColumn ? 'md:w-full md:grow' : ''}`}
         sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1279px) 60vw, 752px" />}
     </article>
   );

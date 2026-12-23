@@ -104,7 +104,7 @@ export function EditorialFrontPage({ articles, moreLabel }) {
   return (
     <>
       <div className={second ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:gap-8' : 'max-w-3xl'}>
-        <EditorialLead article={lead} zoomCover showMedia={lead.type === 'news'} />
+        <EditorialLead article={lead} zoomCover showMedia={lead.type === 'news'} fillColumn={second && lead.type === 'news'} />
         {second && (
           <div className="min-w-0 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
             <ul className="grid gap-3">
