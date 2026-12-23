@@ -191,6 +191,8 @@ export function MunicipalUpdates({ items, location, loading, filter, scope, onCh
 
 export default function LocationTabs({
   activeTab,
+  issuePanel,
+  councilPanel,
   onTabChange,
   activePolls: polls = [],
   newsArticles: news = [],
@@ -210,7 +212,9 @@ export default function LocationTabs({
   loading,
   electionData,
 }) {
-  const [selectedTab, setSelectedTab] = useState(activeTab);
+  const t = useTranslations('municipality');
+  const [localTab, setSelectedTab] = useState(activeTab);
+  const selectedTab = issuePanel ? activeTab : localTab;
   useEffect(() => setSelectedTab(activeTab), [activeTab]);
   const changeTab = (tab) => {
     setSelectedTab(tab);
@@ -242,9 +246,9 @@ export default function LocationTabs({
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       {/* Tab bar */}
       <div
-        className="flex border-b border-gray-200 overflow-x-auto"
+        className={issuePanel ? "grid grid-cols-2 border-b border-gray-200 md:flex md:flex-wrap" : "flex border-b border-gray-200 overflow-x-auto"}
         role="tablist"
-        aria-label="Δραστηριότητα περιοχής"
+        aria-label={issuePanel ? t('participation') : 'Δραστηριότητα περιοχής'}
       >
         {tabs.map((tab) => (
           <button
@@ -271,7 +275,7 @@ export default function LocationTabs({
                 document.getElementById(`tab-${prev}`)?.focus();
               }
             }}
-            className={`flex-shrink-0 px-5 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`flex-shrink-0 ${issuePanel ? 'px-2 sm:px-4' : 'px-5'} py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
               selectedTab === tab
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -290,6 +294,16 @@ export default function LocationTabs({
         {selectedTab === 'recent' && (
           <div id="tabpanel-recent" role="tabpanel" aria-labelledby="tab-recent">
             <LocationActionSummary location={location} polls={activePolls} suggestions={suggestions} news={newsArticles} articles={regularArticles} loading={loading} embedded />
+          </div>
+        )}
+        {issuePanel && (
+          <div id="tabpanel-issues" role="tabpanel" aria-labelledby="tab-issues" hidden={selectedTab !== 'issues'}>
+            {issuePanel}
+          </div>
+        )}
+        {councilPanel && (
+          <div id="tabpanel-council" role="tabpanel" aria-labelledby="tab-council" hidden={selectedTab !== 'council'}>
+            {councilPanel}
           </div>
         )}
         {/* Polls tab */}
@@ -400,22 +414,14 @@ export default function LocationTabs({
           </div>
         ))}
 
-        {/* Candidate registrations tab */}
-        <div
-          id="tabpanel-candidates"
-          role="tabpanel"
-          aria-labelledby="tab-candidates"
-          hidden={selectedTab !== 'candidates'}
-        >
-          <LocationCandidatesTab
-            candidates={candidates}
-            loading={loading}
-            locationIdentifier={locationIdentifier}
-          />
-        </div>
+        {tabs.includes('candidates') && (
+          <div id="tabpanel-candidates" role="tabpanel" aria-labelledby="tab-candidates" hidden={selectedTab !== 'candidates'}>
+            <LocationCandidatesTab candidates={candidates} loading={loading} locationIdentifier={locationIdentifier} />
+          </div>
+        )}
 
         {/* Suggestions tab */}
-        <div
+        {tabs.includes('suggestions') && <div
           id="tabpanel-suggestions"
           role="tabpanel"
           aria-labelledby="tab-suggestions"
@@ -464,7 +470,7 @@ export default function LocationTabs({
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         {selectedTab === 'events' && <div id="tabpanel-events" role="tabpanel" aria-labelledby="tab-events"><CalendarView locationId={locationId} /></div>}{/* Elections tab */}
         <div
@@ -473,6 +479,12 @@ export default function LocationTabs({
           aria-labelledby="tab-elections"
           hidden={selectedTab !== 'elections'}
         >
+          {issuePanel && selectedTab === 'elections' && candidates.length > 0 && (
+            <section className="mb-6 space-y-3">
+              <h3 className="font-semibold">{TAB_LABELS.candidates}</h3>
+              <LocationCandidatesTab candidates={candidates} loading={loading} locationIdentifier={locationIdentifier} />
+            </section>
+          )}
           {selectedTab === 'elections' && electionData && (
             <LocationElectionsTab
               locationId={electionData.locationId}

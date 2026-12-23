@@ -42,7 +42,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 test('loads every page and connects district polygons, list hover and MP profile links', async () => {
   await render();
-  expect(personAPI.getAll).toHaveBeenNthCalledWith(2, { position: 'parliamentary', page: 2, limit: 100 });
+  expect(personAPI.getAll).toHaveBeenNthCalledWith(2, { countryCode: 'GR', position: 'parliamentary', page: 2, limit: 100 });
   const controls = { highlight: jest.fn(), unhighlight: jest.fn() };
   mockMap.polygonLayers[0].onLayerInit(controls);
   await act(async () => button('Α΄ Αθηνών').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));

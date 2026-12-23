@@ -11,7 +11,7 @@ import { formatDate } from '@/lib/utils/formatDate';
 const EMPTY_FILTERS = { area: '', category: '', olderThan: '', page: 1 };
 const controlClass = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800';
 
-export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onMapToggle, onCount }) {
+export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onShowMap, onHideMap, actions, onCount }) {
   const t = useTranslations('municipality');
   const mapText = useTranslations('mapExplorer');
   const progressText = useTranslations('democracy');
@@ -36,9 +36,10 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
   const rows = data?.data || [];
 
   return (
-    <section id="location-issues" tabIndex={-1} aria-labelledby="municipal-activity-title" className="mb-6 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+    <section id="location-issues" tabIndex={-1} aria-labelledby="municipal-activity-title" className="scroll-mt-36">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="municipal-activity-title" className="text-xl font-semibold text-slate-950">{t('activity')}</h2>
+        <h3 id="municipal-activity-title" className="sr-only">{t('activity')}</h3>
+        <div className="flex flex-wrap gap-2">{actions}</div>
         <div className="flex flex-wrap gap-x-3">
           {data?.canRespond && (
             <button type="button" aria-pressed={queue} onClick={() => updateView(queue ? '' : 'needs-response')}
@@ -47,8 +48,13 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
             </button>
           )}
           {mapAvailable && (
-            <button type="button" onClick={onMapToggle} aria-expanded={mapOpen} aria-controls="location-map" className="min-h-11 px-2 text-sm font-semibold text-blue-700 hover:underline">
-              {t(mapOpen ? 'hideMap' : 'showMap')}
+            <button type="button" onClick={onShowMap} aria-controls="location-map" className="min-h-11 px-2 text-sm font-semibold text-blue-700 hover:underline">
+              {t('showMap')}
+            </button>
+          )}
+          {mapAvailable && mapOpen && (
+            <button type="button" onClick={onHideMap} aria-controls="location-map" className="min-h-11 px-2 text-sm font-medium text-slate-600 hover:underline">
+              {t('hideMap')}
             </button>
           )}
         </div>

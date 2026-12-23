@@ -7,7 +7,7 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
-  'municipal-overview', 'location-issues', 'location-content', 'location-updates',
+  'municipal-overview', 'location-content', 'location-updates',
   'location-contacts', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
 
@@ -77,8 +77,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
   }
   const primary = [
     { id: 'municipal-overview', label: t('shortcuts.overview') },
-    { id: 'location-issues', label: t('shortcuts.issues'), count: counts.activity },
-    tabLink('polls', labels.polls),
+    { id: 'location-content', label: t('participation') },
     { id: 'location-updates', label: t('updates'), count: counts.updates },
     { id: 'location-contacts', label: t('shortcuts.municipality') },
     { id: 'location-local-info', label: t('information') },
@@ -91,8 +90,7 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
   primary.push({ id: 'location-calendar', label: tCalendar('title') });
   const more = [
     { id: 'location-people', label: tNav('users') },
-    ...['candidates', 'elections']
-      .filter(tab => labels[tab]).map(tab => tabLink(tab, labels[tab])),
+    tabLink('elections', labels.elections || tCalendar('categories.elections')),
     { id: 'location-wall', label: t('discussion') },
   ];
   const selected = item => section === item.id && (!item.tab || item.tab === activeTab);

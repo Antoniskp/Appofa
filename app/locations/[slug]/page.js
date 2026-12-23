@@ -172,6 +172,8 @@ export default function LocationDetailPage() {
     if (panel) url.searchParams.set('map', panel);
     else {
       url.searchParams.set('map', 'list');
+      url.searchParams.set('tab', 'issues');
+      url.searchParams.delete('scope');
       setIsReportingMapIssue(false);
       setMapIssuePin(null);
     }
@@ -599,6 +601,24 @@ export default function LocationDetailPage() {
     }
   };
 
+  // Old bookmarks can point at content now inside a hidden participation panel.
+  useEffect(() => {
+    if (!municipalityId) return;
+    function openLinkedPanel() {
+      const url = new URL(window.location.href);
+      const tab = url.hash === '#location-questions' ? 'council' : url.hash === '#location-issues' ? 'issues' : null;
+      if (!tab || url.searchParams.get('tab') === tab) return;
+      url.searchParams.set('tab', tab);
+      url.searchParams.delete('scope');
+      url.hash = 'location-content';
+      window.history.replaceState(null, '', url);
+      document.getElementById('location-content')?.scrollIntoView();
+    }
+    openLinkedPanel();
+    window.addEventListener('hashchange', openLinkedPanel);
+    return () => window.removeEventListener('hashchange', openLinkedPanel);
+  }, [municipalityId]);
+
   const legacyCalendar = location?.type === 'municipality' && rawTab === 'events';
   const legacyUpdate = location?.type === 'municipality' && ['news', 'articles'].includes(rawTab) ? rawTab : null;
   const peopleTab = location?.type === 'municipality' && PEOPLE_TABS.includes(rawTab) ? rawTab : null;
@@ -714,19 +734,22 @@ export default function LocationDetailPage() {
   const hasContent = entities.articles.length > 0 || entities.polls.length > 0 || suggestions.length > 0 || candidates.length > 0;
   const showMainLocationMap = shouldShowMainLocationMap({ location, children, secondaryLoading });
   const isMunicipality = location.type === 'municipality';
-  const tabLabel = (label, count) => count ? `${label} (${count})` : label;
+  const tabLabel = (label, count) => count || (isMunicipality && count === 0)
+    ? `${label} (${count})` : label;
 
   const TAB_LABELS = {
+    issues: tabLabel(tMunicipality('activity'), activityCount),
+    council: tabLabel(tMunicipality('council'), ballot?.id === location.id ? ballot.total : null),
     recent: 'Πρόσφατη δραστηριότητα',
     events: tCalendar('events'),
-    polls: tabLabel(isMunicipality ? tNav('polls') : 'Ψηφοφορίες', activePolls.length),
+    polls: tabLabel(isMunicipality ? tNav('polls') : 'Ψηφοφορίες', secondaryLoading ? null : activePolls.length),
     news: tabLabel(isMunicipality ? tNav('news') : 'Ειδήσεις', newsArticles.length),
     articles: tabLabel(isMunicipality ? tNav('articles') : 'Άρθρα και αναλύσεις', regularArticles.length),
     users: tabLabel(isMunicipality ? tNav('users') : 'Χρήστες', entities.usersCount),
     unclaimed: tabLabel('Αδιεκδίκητα', entities.unclaimedCount),
     candidates: tabLabel(isMunicipality ? tNav('candidates') : 'Υποψήφιοι', candidates.length),
     suggestions: tabLabel(isMunicipality ? tMunicipality('proposals') : 'Προτάσεις', suggestions.length),
-    elections: '🗳️ Εκλογές',
+    elections: isMunicipality ? tCalendar('categories.elections') : '🗳️ Εκλογές',
   };
 
   // Determine which tabs have content (for hiding empty tabs)
@@ -747,14 +770,9 @@ export default function LocationDetailPage() {
       ...VALID_TABS.filter(tab => !preferredAlwaysVisibleTabs.includes(tab) && TAB_COUNTS[tab] > 0),
       ...preferredAlwaysVisibleTabs,
     ].sort((a, b) => VALID_TABS.indexOf(a) - VALID_TABS.indexOf(b));
-  const visibleTabs = isMunicipality
-    ? allVisibleTabs.filter(tab => !PEOPLE_TABS.includes(tab) && !['news', 'articles', 'events'].includes(tab) &&
-      (!['recent', 'suggestions'].includes(tab) || tab === rawTab))
-    : allVisibleTabs;
-  // If current active tab is hidden, fall back to first visible tab
-  const resolvedActiveTab = visibleTabs.includes(activeTab)
-    ? activeTab
-    : (visibleTabs[0] ?? DEFAULT_TAB);
+  const visibleTabs = isMunicipality ? ['issues', 'polls', 'council', 'elections'] : allVisibleTabs;
+  const requestedTab = isMunicipality ? (rawTab === 'candidates' ? 'elections' : rawTab) : activeTab;
+  const resolvedActiveTab = visibleTabs.includes(requestedTab) ? requestedTab : (visibleTabs[0] ?? DEFAULT_TAB);
 
   const bodySections = sections.filter(s => s.isPublished && !isGreekMepSection(location, s));
 
@@ -828,8 +846,8 @@ export default function LocationDetailPage() {
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
   const reportClass = 'inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800';
-  const municipalityActions = isMunicipality && (
-    <div className="flex flex-wrap gap-2">
+  const issueActions = (
+    <>
       {showMainLocationMap && isAuthenticated ? (
         <button type="button" className={reportClass} onClick={() => { setMunicipalMap('issues'); setIsReportingMapIssue(true); }}>
           {tMunicipality('report')}
@@ -838,6 +856,11 @@ export default function LocationDetailPage() {
         <Link href={`/suggestions/new?locationId=${location.id}&type=problem`} className={reportClass}>{tMunicipality('report')}</Link>
       )}
       <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
+    </>
+  );
+  const municipalityActions = isMunicipality && (
+    <div className="flex flex-wrap gap-2">
+      {issueActions}
       <a href="#location-services" className={actionClass}>{tMunicipality('contact')}</a>
     </div>
   );
@@ -877,6 +900,20 @@ export default function LocationDetailPage() {
           url.hash = 'location-content';
           window.history.replaceState(null, '', url);
         }}
+        issuePanel={isMunicipality && (
+          <MunicipalActivity
+            key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
+            locationId={location.id}
+            actions={issueActions}
+            onCount={setActivityCount}
+            refreshKey={mapRefreshKey}
+            mapAvailable={showMainLocationMap}
+            mapOpen={municipalMapOpen}
+            onShowMap={() => setMunicipalMap('issues')}
+            onHideMap={() => setMunicipalMap(null)}
+          />
+        )}
+        councilPanel={isMunicipality && councilQuestions}
         activeTab={resolvedActiveTab}
         onTabChange={handleTabChange}
         activePolls={activePolls}
@@ -944,27 +981,14 @@ export default function LocationDetailPage() {
             {isMunicipality ? (
               <MunicipalNav key={`navigation-${location.id}`} activeTab={resolvedActiveTab}
                 labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
-                counts={{ activity: activityCount, updates: secondaryLoading ? null : entities.articles.length }}
+                counts={{ updates: secondaryLoading ? null : entities.articles.length }}
                 hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
             ) : <LocationPageNav items={pageNavItems} />}
 
             {isMunicipality && (
               <div id="municipal-overview" className="scroll-mt-24">
                 {dashboard}
-                {councilQuestions}
               </div>
-            )}
-
-            {isMunicipality && (
-              <MunicipalActivity
-                onCount={setActivityCount}
-                key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
-                locationId={location.id}
-                refreshKey={mapRefreshKey}
-                mapAvailable={showMainLocationMap}
-                mapOpen={municipalMapOpen}
-                onMapToggle={() => setMunicipalMap(municipalMapOpen ? null : 'issues')}
-              />
             )}
 
             {isMunicipality ? (

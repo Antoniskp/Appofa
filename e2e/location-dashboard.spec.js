@@ -28,8 +28,17 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   const activity = page.getByRole('region', { name: 'Issues and proposals' });
   const overview = page.getByRole('region', { name: 'Municipal overview' });
   await expect(overview).toHaveCount(0);
-  await expect(page.locator('#municipal-overview #location-questions')).toBeVisible();
-  await expect(page.locator('#municipal-overview').getByRole('link', { name: /Open votes \(\d+\)/ })).toHaveAttribute('href', '/civic-questions?locationId=3');
+  const participation = page.locator('#location-content');
+  await expect(participation.getByRole('tab')).toHaveCount(4);
+  await expect(page.locator('#tab-issues')).toHaveAttribute('aria-selected', 'true');
+  await expect(activity.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', '/suggestions/new?locationId=3&type=problem');
+  await expect(activity.getByRole('link', { name: 'Make a proposal' })).toHaveAttribute('href', '/suggestions/new?locationId=3');
+  await participation.getByRole('tab', { name: /Municipal council \(\d+\)/ }).click();
+  await expect(participation.getByRole('link', { name: /Open votes \(\d+\)/ })).toHaveAttribute('href', '/civic-questions?locationId=3');
+  await expect(participation.locator('a[href="/civic-questions?locationId=3&status=closed"]')).toBeVisible();
+  await page.locator('#tab-elections').click();
+  await expect(page.locator('#tabpanel-elections')).toContainText('test-councillor');
+  await page.locator('#tab-issues').click();
   const people = page.locator('#location-roles');
   await expect(people.getByRole('link', { name: 'e2e-mayor' })).toBeVisible();
   await expect(people.getByRole('link', { name: /test-councillor.*2030/ })).toBeVisible();
@@ -53,10 +62,10 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await activity.getByRole('button', { name: 'Hide map' }).click();
   await expect(explorer).toHaveCount(0);
   await activity.getByRole('button', { name: 'View on map' }).click();
-  await expect(page).toHaveURL(/\?map=issues#location-map$/);
+  await expect(page).toHaveURL(/[?&]map=issues#location-map$/);
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: /Cameras/ }).click();
-  await expect(page).toHaveURL(/\?map=cameras#location-map$/);
+  await expect(page).toHaveURL(/[?&]map=cameras#location-map$/);
   await page.reload();
   await expect(page.locator('#map-tab-cameras')).toHaveAttribute('aria-selected', 'true');
   const cameraSection = page.locator('#map-panel-cameras');
@@ -99,21 +108,18 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(link('Updates 2')).toBeVisible();
   await expect(link('Map')).toBeVisible();
   await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
-  const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => {
-    const url = new URL(anchor.href);
-    return url.hash === '#location-content' ? 'tab-' + url.searchParams.get('tab') : url.hash.slice(1);
-  }));
+  const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => anchor.hash.slice(1)));
   expect(targets).toEqual([
-    'municipal-overview', 'location-issues', 'tab-polls', 'location-updates',
+    'municipal-overview', 'location-content', 'location-updates',
     'location-contacts', 'location-local-info', 'location-map', 'location-calendar',
   ]);
   const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
   expect(pageOrder).toEqual(targets);
-  await link('Issues').click();
-  await expect(link('Issues')).toHaveAttribute('aria-current', 'location');
-  await link('Polls').click();
+  await link('Participation').click();
+  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+  await page.locator('#tab-polls').click();
   await expect(page.locator('#tab-polls')).toHaveAttribute('aria-selected', 'true');
-  await expect(link('Polls')).toHaveAttribute('aria-current', 'location');
+  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
   await link('Municipality').click();
   await expect(page).toHaveURL(/#location-contacts$/);
   await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
@@ -128,7 +134,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     await page.goto(new URL('#' + id, page.url()).href);
     await page.reload();
     await expect(page.locator('#' + id)).toBeInViewport();
-    await expect(link(id === 'location-questions' ? 'Overview' : 'Municipality')).toHaveAttribute('aria-current', 'location');
+    await expect(link(id === 'location-questions' ? 'Participation' : 'Municipality')).toHaveAttribute('aria-current', 'location');
     if (id === 'location-roles') {
       // Browser scroll restoration can overlap with a late poll card render.
       const roles = page.locator('#location-roles');
@@ -147,7 +153,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   }
   await link('Map').click();
   await expect(page.locator('#location-map')).toBeVisible();
-  await expect(page).toHaveURL(/map=issues&tab=polls#location-map$/);
+  await expect(page).toHaveURL(/map=issues&tab=council#location-map$/);
   await link('Calendar').click();
   await expect(page.locator('#location-calendar')).toBeInViewport();
   await expect(link('Calendar')).toHaveAttribute('aria-current', 'location');
@@ -193,6 +199,9 @@ test('an assigned mayor can filter the queue and reach the response editor', asy
   const queue = page.getByRole('region', { name: 'Issues and proposals' });
   await queue.getByRole('button', { name: 'Needs a response' }).click();
   await queue.getByRole('combobox', { name: 'Issue category', exact: true }).selectOption('broken_lighting');
+  await page.locator('#tab-polls').click();
+  await page.locator('#tab-issues').click();
+  await expect(queue.getByRole('combobox', { name: 'Issue category', exact: true })).toHaveValue('broken_lighting');
   const reply = queue.getByRole('link', { name: 'Respond', exact: true });
   await expect(reply).toHaveCount(1);
   await reply.click();

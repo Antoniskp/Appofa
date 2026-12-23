@@ -193,7 +193,7 @@ describe('ArticleForm Component', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(flushPromises);
-    expect(mockPersonSearch).toHaveBeenCalledWith({ search: 'Maria Riga', limit: video ? 8 : 12 });
+    expect(mockPersonSearch).toHaveBeenCalledWith({ countryCode: 'GR', search: 'Maria Riga', limit: video ? 8 : 12 });
 
     const buttons = [...container.querySelectorAll(video ? '[role="option"], [role="group"] button' : 'fieldset button')];
     await act(async () => {

@@ -152,7 +152,7 @@ test('combines tags, people and parties in one field and keeps IDs separate', as
   await press(input, 'ArrowDown');
   await press(input, 'Enter');
   await typeEntry('@Island');
-  expect(mockOrganizations).toHaveBeenCalledWith({ search: 'Island', limit: 8, publicOnly: true });
+  expect(mockOrganizations).toHaveBeenCalledWith({ countryCode: 'GR', search: 'Island', limit: 8, publicOnly: true });
   const remaining = container.querySelectorAll('[role="option"]');
   expect(remaining).toHaveLength(1);
   await act(async () => remaining[0].click());
