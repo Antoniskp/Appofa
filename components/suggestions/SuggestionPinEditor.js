@@ -18,7 +18,7 @@ export default function SuggestionPinEditor({ form, onChange, onLocationChange, 
       }} />
     {form.locationId && <Picker lat={form.mapLat} lng={form.mapLng} onChange={setPin} focusTarget={devicePin} />}
     {form.mapLat != null && <>
-      <label className="block text-sm">Είδος ζητήματος<select className="ml-2 rounded border p-2" value={form.mapIssueType || 'other'} onChange={event => onChange({ mapIssueType: event.target.value })}>{MAP_ISSUE_TYPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      <label className="block text-sm">Είδος προβλήματος<select className="ml-2 rounded border p-2" value={form.mapIssueType || 'other'} onChange={event => onChange({ mapIssueType: event.target.value })}>{MAP_ISSUE_TYPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <button type="button" className="text-sm text-red-700 underline" onClick={() => onChange({ mapLat: null, mapLng: null, mapIssueType: null })}>Αφαίρεση σημείου</button>
       {form.type === 'problem' && <NearbySuggestions lat={form.mapLat} lng={form.mapLng} excludeId={excludeId} />}
     </>}

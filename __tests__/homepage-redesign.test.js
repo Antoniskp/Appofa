@@ -84,6 +84,18 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test('shows a single breaking link and labels the featured category headline', async () => {
+    const priorityUntil = new Date(Date.now() + 3600000).toISOString();
+    const breaking = { id: 42, type: 'news', title: 'Emergency update', newsPlacement: 'breaking', priorityUntil };
+    const featured = { id: 43, type: 'news', title: 'National debate', newsPlacement: 'featured', priorityUntil };
+    mockGet.mockResolvedValueOnce({ success: true, data: { ...payload, latestNews: [breaking], latestGreekNews: [breaking, featured] } });
+    await render();
+    const links = container.querySelectorAll('a[href^="/news/42"]');
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toContain(require('../messages/el.json').news.breaking);
+    expect(container.querySelector('a[href^="/news/43"]').textContent).toContain(require('../messages/el.json').news.featured);
+  });
+
   test.each([false, true])('hides publisher references in all quiz copy until answering (standalone %s)', async standalone => {
     const proposal = policy(12, 'Η Νέα Δημοκρατία προτείνει αλλαγές');
     proposal.position.organization = { id: 2, name: 'ΝΕΑ ΔΗΜΟΚΡΑΤΙΑ', slug: 'nd' };

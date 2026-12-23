@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { EyeIcon, PencilIcon, PlusCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { NewsPriorityAction } from '@/components/articles/NewsPriority';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { articleAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -160,6 +161,9 @@ function MyNewsContent() {
                       <div className="flex flex-wrap gap-2 text-sm text-gray-500 items-center">
                         <StatusBadge status={article.status} />
                         <NewsApprovalBadge article={article} />
+                        {['admin', 'moderator'].includes(user?.role) && (
+                          <NewsPriorityAction article={article} onSaved={refetch} />
+                        )}
                         {article.category && <Badge variant="primary">{article.category}</Badge>}
                         <span>{new Date(article.createdAt).toLocaleDateString('el-GR')}</span>
                       </div>

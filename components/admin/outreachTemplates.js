@@ -5,7 +5,7 @@ export const categories = {
 
 const invitations = {
   municipality: [
-    ['Δημόσια διαβούλευση', 'Προτείνουμε μια πιλοτική διαβούλευση για ένα τοπικό ζήτημα. Οι δημότες μπορούν να υποβάλουν λύσεις, να στηρίξουν προτάσεις και να παρακολουθούν την εξέλιξή τους παράλληλα με την επίσημη διαδικασία.'],
+    ['Δημόσια διαβούλευση', 'Προτείνουμε μια πιλοτική διαβούλευση για ένα τοπικό πρόβλημα. Οι δημότες μπορούν να υποβάλουν λύσεις, να στηρίξουν προτάσεις και να παρακολουθούν την εξέλιξή τους παράλληλα με την επίσημη διαδικασία.'],
     ['Public consultation', 'Could we pilot a consultation on one local issue? Residents could suggest solutions, support ideas and follow their progress alongside the official process.'],
   ],
   party: [

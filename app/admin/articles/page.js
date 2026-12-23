@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { EyeIcon, CheckIcon, TrashIcon, PencilIcon, DocumentTextIcon, NewspaperIcon, ArchiveBoxIcon } from '@heroicons/react/24/outline';
+import { NewsPriorityAction } from '@/components/articles/NewsPriority';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { articleAPI } from '@/lib/api';
 import Card, { StatsCard } from '@/components/ui/Card';
@@ -266,9 +267,12 @@ function AdminArticlesContent() {
                 width: 'w-28',
                 render: (article) => (
                   article.type === 'news' ? (
-                    <Badge variant={article.newsApprovedAt ? 'success' : 'warning'}>
-                      {article.newsApprovedAt ? tAdmin('approved_badge') : tAdmin('pending_badge')}
-                    </Badge>
+                    <>
+                      <Badge variant={article.newsApprovedAt ? 'success' : 'warning'}>
+                        {article.newsApprovedAt ? tAdmin('approved_badge') : tAdmin('pending_badge')}
+                      </Badge>
+                      <NewsPriorityAction article={article} onSaved={refetch} />
+                    </>
                   ) : (
                     <span className="text-gray-400 text-xs">-</span>
                   )

@@ -15,6 +15,7 @@ import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
+import { NewsPriorityFields } from './NewsPriority';
 import ArticleMapPin from './ArticleMapPin';
 import VideoTagInput from './VideoTagInput';
 import ProfileLinkFields from './ProfileLinkFields';
@@ -42,6 +43,7 @@ export default function ArticleForm({
   const deleteLabel = tArticles(isAnalysis ? 'analysis.delete' : 'delete_confirm_title');
   const { user } = useAuth();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [priority, setPriority] = useState(null);
   const isAdminOrModerator = user?.role === 'admin' || user?.role === 'moderator';
   const canManageArticleMedia = ['admin', 'moderator', 'editor'].includes(user?.role);
   const contentInputRef = useRef(null);
@@ -287,6 +289,7 @@ export default function ArticleForm({
       ...rest,
       coverImageId: coverImageId ? Number(coverImageId) : null,
       newsApproved: approved,
+      ...(isAdminOrModerator && rest.type === 'news' && approved && rest.status === 'published' && priority),
       ...(rest.type === 'news' && { hasScenePhotos }),
       ...(['news', 'video'].includes(rest.type) && {
         mapLat, mapLng,
@@ -921,6 +924,10 @@ export default function ArticleForm({
             <span className="text-sm font-medium text-red-700">{tArticles('approved')}</span>
           </div>
         </div>
+      )}
+
+      {isAdminOrModerator && isNewsType && formData.approved && formData.status === 'published' && (
+        <NewsPriorityFields article={article} value={priority} onChange={setPriority} />
       )}
 
       {['news', 'video'].includes(formData.type) && (

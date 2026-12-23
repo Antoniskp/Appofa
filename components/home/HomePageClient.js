@@ -1,5 +1,8 @@
 'use client';
 
+import Link from 'next/link';
+import { editorialPath } from '@/lib/utils/editorialPath';
+import { useNewsExpiry } from '@/hooks/useNewsExpiry';
 import dynamic from 'next/dynamic';
 import ManifestSupporters from '@/components/home/ManifestSupporters';
 import PollTopics from '@/components/home/PollTopics';
@@ -23,6 +26,7 @@ const PoliticalMapWidget = dynamic(() => import('@/components/political/Politica
 const editorialSections = ['latestAnalysis', 'latestGreekNews', 'latestWorldNews', 'latestNews', 'latestArticles'];
 
 export default function HomePageClient({ initialPayload = null }) {
+  const tNews = useTranslations('news');
   const tHome = useTranslations('home');
   const tMap = useTranslations('homeMap');
   const { user } = useAuth();
@@ -32,6 +36,8 @@ export default function HomePageClient({ initialPayload = null }) {
   const { latestArticles = [], latestAnalysis = [], latestNews = [], latestGreekNews = [], latestWorldNews = [],
     videos = [], polls = [], suggestions = [],
     manifestData = [], homepageSettings = null, featuredPoll = null } = data;
+  const breaking = latestNews.find(item => item.newsPlacement === 'breaking');
+  useNewsExpiry([...latestNews, ...latestGreekNews, ...latestWorldNews], () => retry(editorialSections));
   const suggestionTags = data.tags?.suggestion || [];
   const pollsLoading = loading('polls');
   const suggestionsLoading = loading('suggestions');
@@ -54,6 +60,14 @@ export default function HomePageClient({ initialPayload = null }) {
   return (
     <div className="bg-ivory">
       <HomeHero />
+      {breaking && (
+        <Link href={editorialPath(breaking)} className="block border-y border-red-200 bg-red-50 text-red-950 hover:bg-red-100">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <span className="shrink-0 rounded bg-red-700 px-2 py-1 text-xs font-bold uppercase text-white">{tNews('breaking')}</span>
+            <span className="min-w-0 break-words font-serif text-lg font-bold leading-tight">{breaking.title}</span>
+          </div>
+        </Link>
+      )}
       <FounderNote />
       <CountryEntryPopup isAuthenticated={Boolean(user)} />
         <HomepageSection
@@ -90,9 +104,9 @@ export default function HomePageClient({ initialPayload = null }) {
       />}
       <HomeEditorial
         analysis={latestAnalysis[0]}
-        news={latestNews}
-        greekNews={latestGreekNews}
-        worldNews={latestWorldNews}
+        news={latestNews.filter(item => item.id !== breaking?.id)}
+        greekNews={latestGreekNews.filter(item => item.id !== breaking?.id)}
+        worldNews={latestWorldNews.filter(item => item.id !== breaking?.id)}
         articles={latestArticles}
         loading={editorialSections.some(loading)}
         error={failedEditorialSections.length > 0}

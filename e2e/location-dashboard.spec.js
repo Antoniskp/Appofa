@@ -24,7 +24,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   };
   await page.route('**/api/calendar?**', route => route.fulfill({ json: calendarResponse([event]) }));
   await page.goto('/locations/test-municipality');
-  const dashboard = page.getByRole('region', { name: 'What’s happening now' });
+  await expect(page.getByRole('region', { name: 'What’s happening now' })).toHaveCount(0);
   const activity = page.getByRole('region', { name: 'Issues and proposals' });
   const overview = page.getByRole('region', { name: 'Municipal overview' });
   await expect(overview).toHaveCount(0);
@@ -45,9 +45,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(people.getByText('Municipal councillor', { exact: true })).toBeVisible();
   const organizations = page.locator('#location-organizations');
   await expect(organizations.getByRole('link', { name: 'Civic Policy Lab' })).toHaveAttribute('href', '/organizations/civic-policy-lab');
-  await expect(dashboard.getByText('Neighbourhood gathering')).toBeVisible();
-  await expect(dashboard.getByRole('link', { name: 'Town hall hours this week' })).toBeVisible();
-  await expect(dashboard.getByRole('link', { name: 'Improve our local park' }).locator('..').locator('time')).toBeVisible();
+  await expect(page.locator('#location-announcements')).toContainText('Town hall hours this week');
   await expect(activity.getByRole('link', { name: 'Broken light on Oak Street' })).toBeVisible();
   await expect(activity.getByRole('button', { name: 'Needs a response' })).toHaveCount(0);
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
@@ -74,7 +72,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(page).toHaveURL(/#location-issues$/);
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
-  await dashboard.getByRole('link', { name: 'Full calendar' }).click();
+  await nav.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL(/#location-calendar$/);
   const calendar = page.locator('#location-calendar');
   await expect(calendar).toBeInViewport();
@@ -87,6 +85,8 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(calendar.locator('#calendar-categories')).toBeVisible();
   await filters.click();
   await expect(calendar.locator('#calendar-categories')).toBeHidden();
+  await page.goto('/locations/test-municipality#municipal-overview');
+  await expect(page).toHaveURL(/#location-content$/);
   await page.goto('/locations/test-municipality?tab=events#location-content');
   await expect(page).toHaveURL(/#location-calendar$/);
   await expect(calendar).toBeInViewport();
@@ -107,10 +107,12 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   const link = name => nav.getByRole('link', { name });
   await expect(link('Updates 2')).toBeVisible();
   await expect(link('Map')).toBeVisible();
-  await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
+  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+  await expect(link('Overview')).toHaveCount(0);
+  await expect(page.locator('#municipal-overview')).toHaveCount(0);
   const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => anchor.hash.slice(1)));
   expect(targets).toEqual([
-    'municipal-overview', 'location-content', 'location-updates',
+    'location-content', 'location-updates',
     'location-contacts', 'location-local-info', 'location-map', 'location-calendar',
   ]);
   const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
@@ -148,7 +150,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
       // The anchor must not pull the visitor back after manual navigation.
       await page.keyboard.press('Home');
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-      await expect(link('Overview')).toHaveAttribute('aria-current', 'location');
+      await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
     }
   }
   await link('Map').click();
@@ -185,11 +187,11 @@ test('agenda distinguishes failures from an empty calendar and supports retry', 
     ? { status: 503, json: { success: false, message: 'Unavailable' } }
     : { json: calendarResponse([]) }));
   await page.goto('/locations/test-municipality');
-  const dashboard = page.getByRole('region', { name: 'What’s happening now' });
-  await expect(dashboard.getByText('The calendar is currently unavailable.')).toBeVisible();
+  const calendar = page.locator('#location-calendar');
+  await expect(calendar.getByText('Couldn’t load events.')).toBeVisible();
   failing = false;
-  await dashboard.getByRole('button', { name: 'Try again' }).click();
-  await expect(dashboard.getByText('The calendar is currently unavailable.')).toHaveCount(0);
+  await calendar.getByRole('button', { name: 'Try again' }).click();
+  await expect(calendar.getByText('Couldn’t load events.')).toHaveCount(0);
 });
 
 test('an assigned mayor can filter the queue and reach the response editor', async ({ page }) => {

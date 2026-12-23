@@ -72,6 +72,9 @@ const Article = sequelize.define('Article', {
     defaultValue: 'personal',
     allowNull: false
   },
+  newsPriority: { type: DataTypes.STRING(12), allowNull: false, defaultValue: 'normal' },
+  priorityUntil: DataTypes.DATE,
+  prioritySetAt: DataTypes.DATE,
   newsApprovedAt: {
     type: DataTypes.DATE,
     allowNull: true

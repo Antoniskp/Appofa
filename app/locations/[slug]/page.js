@@ -625,6 +625,10 @@ export default function LocationDetailPage() {
   useEffect(() => {
     if (loading || secondaryLoading || !location) return;
     let section = window.location.hash.slice(1);
+    if (location.type === 'municipality' && section === 'municipal-overview') {
+      section = 'location-content';
+      window.history.replaceState(null, '', window.location.search + '#' + section);
+    }
     if (legacyCalendar && (!section || section === 'location-content')) {
       const url = new URL(window.location.href);
       url.searchParams.delete('tab');
@@ -656,7 +660,7 @@ export default function LocationDetailPage() {
       window.history.replaceState(null, '', url);
       return;
     }
-    if (section.startsWith('location-') || section === 'municipal-overview') {
+    if (section.startsWith('location-')) {
       const target = document.getElementById(section);
       target?.scrollIntoView?.({ behavior: 'instant' });
       if (mapNavigationTarget.current === section) {
@@ -881,7 +885,6 @@ export default function LocationDetailPage() {
       key={location.id}
       location={location}
       polls={activePolls}
-      news={newsArticles}
       usersCount={entities.usersCount}
       sections={sections}
       loading={secondaryLoading}
@@ -985,12 +988,6 @@ export default function LocationDetailPage() {
                 hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
             ) : <LocationPageNav items={pageNavItems} />}
 
-            {isMunicipality && (
-              <div id="municipal-overview" className="scroll-mt-24">
-                {dashboard}
-              </div>
-            )}
-
             {isMunicipality ? (
               <>
                 {participation}
@@ -1057,7 +1054,7 @@ export default function LocationDetailPage() {
                     className="space-y-4"
                   >
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Τοπικό ζήτημα</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Τοπικό πρόβλημα</p>
                       <h3 className="mt-1 text-base font-semibold text-gray-900">
                         {mapIssuePin ? 'Το σημείο επιλέχθηκε' : 'Επίλεξε σημείο στον χάρτη'}
                       </h3>
@@ -1129,7 +1126,7 @@ export default function LocationDetailPage() {
                           disabled={isSubmittingMapIssue || uploadingIssuePhoto || !mapIssuePin}
                           className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                         >
-                          {isSubmittingMapIssue ? 'Δημοσίευση…' : 'Δημοσίευση ζητήματος'}
+                          {isSubmittingMapIssue ? 'Δημοσίευση…' : 'Δημοσίευση προβλήματος'}
                         </button>
                         {mapIssuePin && (
                           <button

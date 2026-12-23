@@ -1,5 +1,6 @@
 'use client';
 
+import { useNewsExpiry } from '@/hooks/useNewsExpiry';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PlusCircleIcon } from '@heroicons/react/24/outline';
@@ -20,6 +21,7 @@ export default function NewsListing({ query, categoryLabel, data, locationPath, 
   const filters = Object.fromEntries(Object.entries({ tag, search, locationId }).filter(([, value]) => value));
   const hasFilters = Boolean(category || tag || search || locationId);
   const articles = data?.articles || [];
+  useNewsExpiry(articles, () => router.refresh());
   const totalPages = data?.pagination?.totalPages || 1;
   const pageHref = (nextPage) => getNewsCategoryHref(category, {
     ...filters,

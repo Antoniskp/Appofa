@@ -1,6 +1,7 @@
 'use strict';
 
 const { Article, User, Organization, Location, LocationLink, TaggableItem, Tag, UserLocationRole, MediaAsset, sequelize } = require('../models');
+const { resolvePriority, newsPlacement } = require('./newsPriority');
 const { Op } = require('sequelize');
 const { recordAdminActivity } = require('./adminActivityService');
 const { ARTICLE_TYPES } = require('../constants/articleTypes');
@@ -394,6 +395,8 @@ const createArticle = async (userId, userRole, articleData) => {
     const isPreApproved = canApprove && newsApprovedResult.value === true;
     const requestedStatus = statusResult.value || 'draft';
     const resolvedStatus = articleType === 'news' && !isPreApproved ? 'draft' : requestedStatus;
+    const priority = resolvePriority(articleData, userRole, articleType === 'news' && isPreApproved && resolvedStatus === 'published');
+    if (priority.status) return { success: false, ...priority };
 
     return await sequelize.transaction(async (transaction) => {
       const links = await validateProfileLinks(articleData, articleType, transaction);
@@ -424,6 +427,7 @@ const createArticle = async (userId, userRole, articleData) => {
         hasScenePhotos: articleType === 'news' && scenePhotos.value === true,
         hideAuthor: hideAuthorResult.value ?? false,
         ...commentSettings.value,
+        ...priority.fields,
         newsApprovedAt: isPreApproved ? new Date() : null,
         newsApprovedBy: isPreApproved ? userId : null,
         sourceUrl: resolvedSourceUrl,
@@ -483,7 +487,7 @@ async function findTaggedArticleIds(pattern, operator) {
  * @param {object|null} user - plain user object { id, role } or null
  * @returns {Promise<{success: boolean, status?: number, message?: string, data?: object}>}
  */
-const getAllArticles = async (queryParams, user) => {
+const getAllArticles = async (queryParams, user, placementMode = 'feed') => {
   try {
     const { status, category, page = 1, limit = 10, authorId, type, tag, orderBy, order, isNews, newsApproved, search, locationId, videoKind, personId, organizationId } = queryParams;
 
@@ -648,6 +652,12 @@ const getAllArticles = async (queryParams, user) => {
         : { type: 'news', status: 'published', newsApprovedAt: { [Op.ne]: null } });
     }
 
+    const sorting = [[sortField, sortDirection], ['id', sortDirection]];
+    const promote = where.type === 'news' && where.status === 'published' && where.newsApprovedAt &&
+      sortField === 'newsApprovedAt' && sortDirection === 'DESC' && !profileFilters.length;
+    const { placements, rank } = promote ? await newsPlacement(where, placementMode) : {};
+    if (rank) sorting.unshift([rank, 'ASC']);
+
     const { count, rows: articles } = await Article.findAndCountAll({
       where,
       distinct: true,
@@ -656,12 +666,16 @@ const getAllArticles = async (queryParams, user) => {
         as: 'author',
         attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor', 'isVerified']
       }, ARTICLE_MEDIA_INCLUDE, ...profileFilters],
-      order: [[sortField, sortDirection], ['id', sortDirection]],
+      order: sorting,
       limit: parsedLimit,
       offset: parseInt(offset)
     });
 
-    const sanitizedArticles = articles.map((article) => sanitizeArticle(article, user));
+    const sanitizedArticles = articles.map(article => {
+      const item = sanitizeArticle(article, user);
+      if (placements?.has(item.id)) item.newsPlacement = placements.get(item.id);
+      return item;
+    });
     const articlesWithTags = await attachTags('article', sanitizedArticles);
 
     return {
@@ -915,6 +929,11 @@ const updateArticle = (articleId, user, updateData) => (
       article.status = 'draft';
       article.publishedAt = null;
     }
+
+    const priority = resolvePriority(updateData, user.role,
+      article.type === 'news' && article.status === 'published' && article.newsApprovedAt);
+    if (priority.status) return { success: false, ...priority };
+    article.set(priority.fields);
 
     const coverMetaUpdate = await updateCoverMetadata(
       coverImageForMetadata, { bannerImageAltText, bannerImageCaption, bannerImageCredit }, transaction

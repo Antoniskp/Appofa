@@ -325,7 +325,8 @@ async function buildHomepagePayload(req, sections = HOMEPAGE_SECTIONS) {
     status: 'published', type: 'news', newsApproved: true, orderBy: 'newsApprovedAt', order: 'desc', limit: 3, page: 1,
     ...(locationId ? { locationId } : {}),
     ...filters,
-  }, user), 'articles');
+    ...(filters.category && { limit: 4 }),
+  }, user, filters.category ? 'category' : 'banner'), 'articles');
   const loaders = {
     latestAnalysis: () => listData(articleService.getAllArticles({ status: 'published', type: 'analysis', orderBy: 'publishedAt', order: 'desc', limit: 1, page: 1 }, user), 'articles'),
     latestArticles: () => listData(articleService.getAllArticles({ status: 'published', type: 'articles', orderBy: 'createdAt', order: 'desc', limit: 3, page: 1, ...(locationId ? { locationId } : {}) }, user), 'articles'),
@@ -355,6 +356,10 @@ async function buildHomepagePayload(req, sections = HOMEPAGE_SECTIONS) {
       console.error('Homepage section failed:', section, result.reason?.message);
     }
   });
+  const banner = data.latestNews?.find(item => item.newsPlacement === 'breaking');
+  for (const section of ['latestGreekNews', 'latestWorldNews']) {
+    if (data[section]) data[section] = data[section].filter(item => item.id !== banner?.id).slice(0, 3);
+  }
   return { data, errors };
 }
 

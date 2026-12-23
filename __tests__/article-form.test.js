@@ -436,6 +436,28 @@ describe('ArticleForm Component', () => {
     await act(async () => { root.unmount(); });
   });
 
+  test('an admin can set breaking priority while publishing approved news', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: 1, role: 'admin' } });
+    const onSubmit = jest.fn();
+    const { container, root } = await renderComponent(require('../components/articles/ArticleForm').default, {
+      fixedType: 'news', onSubmit,
+    });
+    const priority = () => container.querySelector('select[name="newsPriority"]');
+    expect(priority()).toBeNull();
+    await act(async () => container.querySelector('input[name="approved"]').click());
+    const select = async (control, value) => act(async () => {
+      control.value = value;
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await select(container.querySelector('select[name="status"]'), 'published');
+    await select(priority(), 'breaking');
+    await act(async () => {
+      container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ newsPriority: 'breaking', priorityHours: 2 }));
+    await act(async () => root.unmount());
+  });
+
   test('approved checkbox is shown for admin users', async () => {
     mockUseAuth.mockReturnValue({ user: { id: 1, role: 'admin' } });
     const ArticleForm = require('../components/articles/ArticleForm').default;

@@ -4,9 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDaysIcon, UsersIcon, VideoCameraIcon, HandRaisedIcon, ChatBubbleLeftRightIcon, ArrowUpRightIcon } from '@heroicons/react/24/outline';
 import { calendarAPI } from '@/lib/api/calendar';
-import MunicipalHighlights from './MunicipalHighlights';
 
-export default function LocationDashboard({ location, polls = [], news = [], usersCount = 0, sections = [], loading, hasMap = false }) {
+export default function LocationDashboard({ location, polls = [], usersCount = 0, sections = [], loading, hasMap = false }) {
   const [agenda, setAgenda] = useState({ locationId: null, loading: true, entries: [], error: false });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -25,10 +24,6 @@ export default function LocationDashboard({ location, polls = [], news = [], use
   }, [location.id, retry]);
 
   const pending = agenda.loading || agenda.locationId !== location.id;
-  if (location.type === 'municipality') {
-    return <MunicipalHighlights sections={sections} polls={polls} news={news}
-      agenda={pending ? { entries: [], error: false } : agenda} loading={loading || pending} onRetry={() => setRetry(value => value + 1)} />;
-  }
 
   const base = `/locations/${location.slug || location.id}`;
   const tabHref = tab => `${base}?tab=${tab}#location-content`;
@@ -37,7 +32,7 @@ export default function LocationDashboard({ location, polls = [], news = [], use
   const shortcuts = [
     { title: 'Ημερολόγιο', hint: 'Εκδηλώσεις και συναντήσεις', icon: CalendarDaysIcon, href: tabHref('events'), tone: 'bg-blue-50 text-blue-700' },
     { title: 'Ψηφοφορίες', hint: !loading && votes ? `${votes} ανοιχτές ψηφοφορίες` : 'Πάρε μέρος στις αποφάσεις', icon: HandRaisedIcon, href: tabHref('polls'), tone: 'bg-violet-50 text-violet-700' },
-    { title: 'Ζητήματα & ιδέες', hint: 'Δες προτάσεις για την περιοχή', icon: ChatBubbleLeftRightIcon, href: tabHref('suggestions'), tone: 'bg-amber-50 text-amber-800' },
+    { title: 'Προβλήματα & προτάσεις', hint: 'Δες προτάσεις για την περιοχή', icon: ChatBubbleLeftRightIcon, href: tabHref('suggestions'), tone: 'bg-amber-50 text-amber-800' },
     { title: 'Κοινότητα', hint: !loading && usersCount ? `${usersCount} μέλη στην περιοχή` : 'Γνώρισε τους ανθρώπους της', icon: UsersIcon, href: tabHref('users'), tone: 'bg-emerald-50 text-emerald-700' },
     { title: 'Κάμερες', hint: hasMap ? 'Κάμερες στον χάρτη της περιοχής' : 'Εξερεύνησε τις διαθέσιμες κάμερες', icon: VideoCameraIcon,
       href: hasMap ? `${base}?map=cameras#location-map` : (!loading && cameras ? '#location-cameras' : '/cameras'), tone: 'bg-sky-50 text-sky-700' },

@@ -11,6 +11,17 @@ import { getNewsMedia } from '@/lib/utils/articleMedia';
 import { editorialPath } from '@/lib/utils/editorialPath';
 import { isVideoProvider } from '@/config/videoProviders';
 
+function PriorityBadge({ article }) {
+  const t = useTranslations('news');
+  if (!article.newsPlacement) return null;
+  const color = article.newsPlacement === 'breaking' ? 'bg-red-700 text-white' : 'bg-amber-100 text-amber-950';
+  return (
+    <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${color}`}>
+      {t(article.newsPlacement)}
+    </span>
+  );
+}
+
 function StoryDate({ article, showTime = false }) {
   const format = useFormatter();
   const timestamp = article.newsApprovedAt || article.publishedAt || article.createdAt;
@@ -77,7 +88,10 @@ export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = fa
   return (
     <article className={fillColumn ? 'min-w-0 md:flex md:flex-col md:self-stretch' : 'min-w-0'}>
       <Link href={editorialPath(article)} className="group block">
-        <p className="text-xs font-bold uppercase tracking-wider text-blue-700">{label}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <PriorityBadge article={article} />
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-700">{label}</p>
+        </div>
         <Heading className="mt-2 break-words text-left font-serif text-[clamp(1.875rem,4.1vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-charcoal group-hover:text-blue-700">
           {article.title}
         </Heading>
@@ -120,6 +134,7 @@ function StoryMeta({ article, showCategory = true, showMedia = false }) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+      <PriorityBadge article={article} />
       <span className="font-semibold tabular-nums text-blue-700"><StoryDate article={article} showTime={article.type === 'news'} /></span>
       {showCategory && article.category && <span>{article.category}</span>}
       {showMedia ? <NewsMediaIcons article={article} /> : video && <span>{t('video')}</span>}

@@ -7,7 +7,7 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
-  'municipal-overview', 'location-content', 'location-updates',
+  'location-content', 'location-updates',
   'location-contacts', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
 
@@ -76,7 +76,6 @@ export default function MunicipalNav({ activeTab, labels, counts, hasMap, mapOpe
     return { id: 'location-content', tab, label, href: '?' + query + '#location-content' };
   }
   const primary = [
-    { id: 'municipal-overview', label: t('shortcuts.overview') },
     { id: 'location-content', label: t('participation') },
     { id: 'location-updates', label: t('updates'), count: counts.updates },
     { id: 'location-contacts', label: t('shortcuts.municipality') },
