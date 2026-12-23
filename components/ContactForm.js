@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import FormInput from '@/components/ui/FormInput';
 import LocationSelector from '@/components/ui/LocationSelector';
@@ -10,8 +11,10 @@ export default function ContactForm({
   type = 'contact',
   showLocationSelector = false,
   onSuccess,
-  submitButtonText = 'Αποστολή Μηνύματος'
+  submitButtonText
 }) {
+  const translate = useTranslations('static_pages');
+  const t = key => translate(`write.${key}`);
   const { user } = useAuth();
   const [formData, setFormData] = useState({
     type,
@@ -26,14 +29,17 @@ export default function ContactForm({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const updateField = (name, value) => {
+    setSuccess(false);
+    setError('');
     setFormData(prev => ({ ...prev, [name]: value }));
   };
+  const handleChange = ({ target }) => updateField(target.name, target.value);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setSuccess(false);
     setError('');
 
     try {
@@ -50,9 +56,11 @@ export default function ContactForm({
           metadata: {}
         });
         if (onSuccess) onSuccess();
+      } else {
+        setError(t('error'));
       }
     } catch (err) {
-      setError(err.message || 'Αποτυχία αποστολής μηνύματος');
+      setError(err.message || t('error'));
     } finally {
       setSubmitting(false);
     }
@@ -61,50 +69,64 @@ export default function ContactForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4">
           <p className="text-red-800 font-medium">✗ {error}</p>
         </div>
       )}
       
       {success && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <p className="text-green-800 font-medium">✓ Το μήνυμά σας εστάλη επιτυχώς!</p>
-          <p className="text-green-700 text-sm mt-1">Θα επικοινωνήσουμε μαζί σας σύντομα.</p>
+        <div role="status" className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <p className="text-green-800 font-medium">{t('sent')}</p>
         </div>
       )}
 
       {!user && (
-        <>
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormInput
             name="name"
-            label="Όνομα"
+            label={t('name')}
+            autoComplete="name"
+            maxLength={200}
             value={formData.name}
             onChange={handleChange}
             required
-            placeholder="Το όνομά σας"
           />
 
           <FormInput
             name="email"
             type="email"
-            label="Email"
+            label={t('email')}
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
             required
             placeholder="email@example.com"
           />
-        </>
+        </div>
       )}
 
+      {type === 'contact' && (
+        <fieldset>
+          <legend className="mb-2 text-sm text-stone-600">{t('topics')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {['issue', 'help', 'party'].map(key => (
+              <button key={key} type="button" aria-pressed={formData.subject === t(key)}
+                className="min-h-11 rounded-xl border border-brand-border px-3 text-sm hover:bg-ivory aria-pressed:bg-charcoal aria-pressed:text-white"
+                onClick={() => updateField('subject', t(key))}>
+                {t(key)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <FormInput
         name="subject"
-        label="Θέμα"
+        label={t('subject')}
         value={formData.subject}
         onChange={handleChange}
         required
         maxLength={200}
         showCharCount
-        placeholder="Θέμα μηνύματος"
       />
 
       {showLocationSelector && (
@@ -123,22 +145,22 @@ export default function ContactForm({
       <FormInput
         name="message"
         type="textarea"
-        label="Μήνυμα"
-        rows={8}
+        label={t('message')}
+        rows={6}
         value={formData.message}
         onChange={handleChange}
         required
         maxLength={5000}
         showCharCount
-        placeholder="Γράψτε το μήνυμά σας εδώ..."
+        placeholder={type === 'contact' ? t('hint') : undefined}
       />
 
       <button
         type="submit"
         disabled={submitting}
-        className="w-full bg-indigo-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {submitting ? 'Αποστολή...' : submitButtonText}
+        {submitting ? t('sending') : submitButtonText || t('send')}
       </button>
     </form>
   );

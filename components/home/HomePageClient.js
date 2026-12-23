@@ -8,6 +8,7 @@ import { useHomepageData } from '@/hooks/useHomepageData';
 import { useAuth } from '@/lib/auth-context';
 import ParticipationRow from '@/components/home/ParticipationRow';
 import HomeHero from '@/components/HomeHero';
+import FounderNote from './FounderNote';
 import HomeActionLanes from '@/components/HomeActionLanes';
 import HomeEditorial from '@/components/home/HomeEditorial';
 import PollCard from '@/components/polls/PollCard';
@@ -53,6 +54,7 @@ export default function HomePageClient({ initialPayload = null }) {
   return (
     <div className="bg-ivory">
       <HomeHero />
+      <FounderNote />
       <CountryEntryPopup isAuthenticated={Boolean(user)} />
         <HomepageSection
           title={tMap('political')}

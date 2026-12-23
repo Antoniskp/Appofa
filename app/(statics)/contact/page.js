@@ -10,15 +10,14 @@ export default function ContactPage() {
   const tStatic = useTranslations('static_pages');
   return (
     <StaticPageLayout title={tStatic('contact_title')} maxWidth="max-w-2xl" breadcrumb={<Link href="/pages" className="text-gray-500 hover:text-blue-600 transition-colors">← {tStatic('pages')}</Link>}>
-      <p className="text-gray-700 mb-6">
-        {tStatic('contact_intro')}
-      </p>
+      <section id="contact-form" aria-labelledby="write-title" className="scroll-mt-24 bg-white border border-brand-border rounded-2xl p-5 sm:p-7 mb-8">
+        <h2 id="write-title" className="text-2xl font-semibold">{tStatic('write.title')}</h2>
+        <p className="mt-2 leading-7 text-stone-800">{tStatic('contact_intro')}</p>
+        <p className="mt-3 mb-5 text-sm leading-6 text-stone-600">{tStatic('write.delivery')}</p>
+        <ContactForm type="contact" />
+      </section>
 
       <ContactPeople />
-
-      <div id="contact-form" className="scroll-mt-24 bg-white border border-gray-200 rounded-lg p-6 mb-6">
-        <ContactForm type="contact" />
-      </div>
 
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
         <h3 className="font-semibold text-blue-900 mb-2">{tStatic('contact_discord_title')}</h3>

@@ -83,13 +83,23 @@ export default function AboutPage() {
       <div className="border-y border-brand-border bg-white">
         <div className="app-container grid items-center gap-7 py-9 sm:py-14 lg:grid-cols-[1.25fr_1fr] lg:gap-16 xl:gap-24">
           <section aria-labelledby="reading-section-1">
-            <h2 id="reading-section-1" className={heading}>{t('story')}</h2>
-            <p className="mt-5 text-lg leading-8 text-stone-800">{t('example')}</p>
+            <h2 id="reading-section-1" className={`${heading} scroll-mt-24`}>{t('story')}</h2>
+            <p className="mt-5 text-lg leading-8 text-stone-800">{t('motivation')}</p>
             <p id="reading-section-2" className="mt-4 leading-7 text-stone-700">{t('purpose')}</p>
-            <p id="reading-section-7" className="mt-4 leading-7 text-stone-700">{t('history')}</p>
-            <Link href="/mission" className={`${textLink} mt-3`}>
-              {t('mission')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            <p id="reading-section-7" className="mt-4 leading-7 text-stone-700">
+              {t('history')}{' '}
+              <Link href="/organizations/apofasi?tab=tab_finances" className="font-semibold text-blue-600 underline underline-offset-4">
+                {t('expenses')}
+              </Link>
+            </p>
+            <p className="mt-4 leading-7 text-stone-700">{t('personalInvite')}</p>
+            <p className="mt-4 font-semibold">{t('name')}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <Link href="/contact#contact-form" className="btn-primary text-sm">{t('note.contact')}</Link>
+              <Link href="/mission" className={textLink}>
+                {t('mission')} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </section>
           <People />
         </div>

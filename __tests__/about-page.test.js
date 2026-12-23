@@ -17,6 +17,9 @@ afterEach(() => { global.fetch = originalFetch; });
 test('About links the creator, public participation and transparency while keeping old bookmarks', async () => {
   const html = renderToStaticMarkup(React.createElement(AboutPage));
   expect(html).toContain('Αντώνιος Παναγιωτόπουλος');
+  expect(html).toContain(require('../messages/el.json').aboutPage.personalInvite);
+  expect(html).toContain('href="/contact#contact-form"');
+  expect(html).toContain('href="/organizations/apofasi?tab=tab_finances"');
   for (const href of ['/users/Antonis', '/platform', '/locations', '/news', '/polls', '/suggestions',
     '/mission', '/transparency', '/rules', '/contribute', '/contact', 'https://github.com/Antoniskp/Appofa/graphs/contributors']) {
     expect(html).toContain(`href="${href}"`);

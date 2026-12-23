@@ -136,6 +136,17 @@ describe('Political map homepage', () => {
     await clickQuizButton(quizText.save);
     expect(mockVote).toHaveBeenCalledTimes(4);
   });
+  test('shows a signed founder note with direct links to the story and contact form', async () => {
+    await render();
+    const note = container.querySelector('aside[aria-labelledby="founder-note"]');
+    const copy = require('../messages/el.json').aboutPage;
+    expect(note.querySelector('#founder-note').textContent).toBe(copy.note.title);
+    expect(note.textContent).toContain(copy.note.body);
+    expect(note.querySelector('a[href="/users/Antonis"]').textContent).toBe(copy.name);
+    expect(note.querySelector('a[href="/about#reading-section-1"]').textContent).toBe(copy.story);
+    expect(note.querySelector('a[href="/contact#contact-form"]').textContent).toBe(copy.note.contact);
+  });
+
   test('puts the political widget after the hero and before participation, news and polls', async () => {
     await render();
     for (const id of ['original-hero', 'territory-map', 'action-lanes']) expect(container.querySelector('[data-testid="' + id + '"]')).toBeTruthy();
