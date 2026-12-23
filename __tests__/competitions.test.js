@@ -1,0 +1,66 @@
+const express = require('express');
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const { sequelize, User, PersonVote } = require('../src/models');
+const { storeCsrfToken } = require('../src/utils/csrf');
+const app = express();
+app.use(express.json(), require('../src/routes/competitionRoutes'));
+
+let admin, reader, a, b;
+function headers(user) {
+  const csrf = 'competition-csrf-' + user.id;
+  storeCsrfToken(csrf, user.id);
+  return {
+    Authorization: 'Bearer ' + jwt.sign({ id: user.id, sessionVersion: user.sessionVersion }, process.env.JWT_SECRET),
+    Cookie: 'csrf_token=' + csrf, 'x-csrf-token': csrf,
+  };
+}
+beforeAll(async () => {
+  await sequelize.sync({ force: true });
+  const migration = require('../src/migrations/20261223000003-person-competitions');
+  await migration.down(sequelize.getQueryInterface());
+  await migration.up(sequelize.getQueryInterface(), require('sequelize'));
+  [admin, reader, a, b] = await Promise.all(['admin', 'reader', 'Alice', 'Bob'].map(username =>
+    User.create({ username, email: username + '@example.test', password: 'Password123!', isVerified: true,
+      role: username === 'admin' ? 'admin' : 'viewer', firstNameNative: username,
+      slug: username, claimStatus: 'unclaimed', profileVisibility: username === 'reader' ? 'hidden' : 'public' })));
+});
+afterAll(() => sequelize.close());
+
+test('independent picks, changeable votes, public profiles only', async () => {
+  const { round } = (await request(app).get('/day').expect(200)).body;
+  const put = (path, user, personId) => request(app).put(path).set(headers(user)).send({ round, personId });
+  await put('/day/pick', reader, a.id).expect(403);
+  await put('/day/pick', admin, a.id).expect(200);
+  await put('/day/vote', reader, reader.id).expect(400);
+  await put('/day/vote', reader, a.id).expect(200);
+  await put('/day/vote', reader, b.id).expect(200);
+  await put('/day/vote', admin, b.id).expect(200);
+  const day = (await request(app).get('/day').set(headers(reader)).expect(200)).body;
+  expect(day.pick.id).toBe(a.id);
+  expect(day.vote.id).toBe(b.id);
+  expect(day.leaders).toHaveLength(1);
+  expect(Number(day.leaders[0].votes)).toBe(2);
+  expect((await request(app).get('/day')).body.vote).toBeNull();
+  expect((await request(app).get('/search?q=Alice').set(headers(admin)).expect(200)).body.people[0].id).toBe(a.id);
+  for (const category of ['month', 'year']) {
+    expect((await request(app).get('/' + category)).body).toMatchObject({ pick: null, leaders: [] });
+  }
+  await request(app).delete('/day/pick').set(headers(admin)).send({ round }).expect(200);
+  expect((await request(app).get('/day/pick')).body.pick).toBeNull();
+});
+
+test('Athens midnight starts fresh calendar periods and rejects stale votes', async () => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'performance'] });
+  try {
+    jest.setSystemTime(new Date('2030-12-31T21:59:59Z'));
+    const round = '2030-12-31';
+    await request(app).put('/day/vote').set(headers(reader)).send({ round, personId: a.id }).expect(200);
+    jest.setSystemTime(new Date('2030-12-31T22:00:00Z'));
+    for (const [type, key] of Object.entries({ day: '2031-01-01', month: '2031-01', year: '2031' })) {
+      expect((await request(app).get('/' + type)).body).toMatchObject({ round: key, leaders: [] });
+    }
+    await request(app).put('/day/vote').set(headers(reader)).send({ round, personId: a.id }).expect(409);
+    expect(await PersonVote.count({ where: { round } })).toBe(1);
+  } finally { jest.useRealTimers(); }
+});

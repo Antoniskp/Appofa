@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { useHomepageData } from '@/hooks/useHomepageData';
 import { useAuth } from '@/lib/auth-context';
 import ParticipationRow from '@/components/home/ParticipationRow';
+import PersonOfDay from '@/components/home/PersonOfDay';
 import HomeHero from '@/components/HomeHero';
 import HomeActionLanes from '@/components/HomeActionLanes';
 import HomeEditorial from '@/components/home/HomeEditorial';
@@ -90,6 +91,7 @@ export default function HomePageClient({ initialPayload = null }) {
             </div>
           }
         />
+      <PersonOfDay />
       <ParticipationRow user={user}
         featuredPoll={shouldShowFeaturedPoll ? featuredPoll : null}
         featuredPollLoading={shouldShowFeaturedPoll && featuredPollLoading}

@@ -1,0 +1,90 @@
+const router = require('express').Router();
+const { Op, fn, col } = require('sequelize');
+const { User, PersonPick, PersonVote } = require('../models');
+const { searchPersons } = require('../services/personService');
+const auth = require('../middleware/auth');
+const optionalAuth = require('../middleware/optionalAuth');
+const csrf = require('../middleware/csrfProtection');
+const checkRole = require('../middleware/checkRole');
+const { apiLimiter } = require('../middleware/rateLimiter');
+
+const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Athens' });
+const eligible = {
+  profileVisibility: 'public', slug: { [Op.ne]: null },
+  claimStatus: { [Op.in]: ['unclaimed', 'pending', 'claimed'] },
+};
+const person = {
+  model: User, as: 'person', required: true, where: eligible,
+  attributes: ['id', 'slug', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'],
+};
+
+router.use(apiLimiter, (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+router.get('/search', auth, async (req, res) => {
+  const q = req.query.q;
+  if (typeof q !== 'string' || q.trim().length < 2 || q.length > 80) return res.sendStatus(400);
+  const people = await searchPersons(q, 10, eligible);
+  res.json({ people });
+});
+
+router.use('/:category', (req, res, next) => {
+  const length = { day: 10, month: 7, year: 4 }[req.params.category];
+  if (typeof length !== 'number') return res.sendStatus(404);
+  // ISO keys separate day, month and year without a scheduled deletion job.
+  req.round = calendar.format(new Date()).slice(0, length);
+  if (req.method !== 'GET' && req.body?.round !== req.round) return res.sendStatus(409);
+  next();
+});
+
+async function getPick(round) {
+  const pick = await PersonPick.findByPk(round, { include: [person] });
+  return pick?.person || null;
+}
+
+router.get('/:category/pick', async (req, res) => {
+  res.json({ round: req.round, pick: await getPick(req.round) });
+});
+
+router.get('/:category', optionalAuth, async (req, res) => {
+  const round = req.round;
+  const count = fn('COUNT', col('PersonVote.voterId'));
+  const [pick, vote, leaders] = await Promise.all([
+    getPick(round),
+    req.user && PersonVote.findOne({ where: { round, voterId: req.user.id }, include: [person] }),
+    PersonVote.findAll({
+      where: { round }, include: [person], attributes: [[count, 'votes']],
+      group: ['person.id'], order: [[count, 'DESC'], [col('person.id'), 'ASC']],
+      limit: 10, raw: true, nest: true,
+    }),
+  ]);
+  res.json({ round, pick, vote: vote?.person || null, leaders });
+});
+
+async function validatePerson(req, res, next) {
+  const { personId } = req.body;
+  if (!Number.isSafeInteger(personId) || personId < 1 ||
+      !await User.findOne({ attributes: ['id'], where: { ...eligible, id: personId } })) {
+    return res.sendStatus(400);
+  }
+  next();
+}
+
+router.put('/:category/pick', auth, checkRole('admin'), csrf, validatePerson, async (req, res) => {
+  await PersonPick.upsert({ round: req.round, personId: req.body.personId });
+  res.json({ success: true });
+});
+
+router.delete('/:category/pick', auth, checkRole('admin'), csrf, async (req, res) => {
+  await PersonPick.destroy({ where: { round: req.round } });
+  res.json({ success: true });
+});
+
+router.put('/:category/vote', auth, csrf, validatePerson, async (req, res) => {
+  await PersonVote.upsert({ round: req.round, voterId: req.user.id, personId: req.body.personId });
+  res.json({ success: true });
+});
+
+module.exports = router;

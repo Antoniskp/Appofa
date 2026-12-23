@@ -112,7 +112,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(page.locator('#municipal-overview')).toHaveCount(0);
   const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => anchor.hash.slice(1)));
   expect(targets).toEqual([
-    'location-content', 'location-updates',
+    'location-content', 'location-updates', 'location-projects',
     'location-contacts', 'location-local-info', 'location-map', 'location-calendar',
   ]);
   const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
@@ -122,6 +122,10 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await page.locator('#tab-polls').click();
   await expect(page.locator('#tab-polls')).toHaveAttribute('aria-selected', 'true');
   await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+  await link('Projects').click();
+  await expect(page).toHaveURL(/#location-projects$/);
+  await expect(page.locator('#location-projects')).toBeInViewport();
+  await expect(link('Projects')).toHaveAttribute('aria-current', 'location');
   await link('Municipality').click();
   await expect(page).toHaveURL(/#location-contacts$/);
   await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');

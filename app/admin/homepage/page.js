@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminHeader from '@/components/admin/AdminHeader';
@@ -84,6 +86,7 @@ function HomepageSettingsContent() {
   return (
     <div>
       <AdminHeader title="Homepage" />
+      <CompetitionLink />
       <div className="space-y-6">
         <VotingIntentionSetup onCreated={(pollId) => setFeaturedPoll({ enabled: true, audience: 'all', pollId })} />
         <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
@@ -184,6 +187,11 @@ function HomepageSettingsContent() {
       </div>
     </div>
   );
+}
+
+function CompetitionLink() {
+  const t = useTranslations('competitions');
+  return <Link className="mb-5 inline-block font-semibold text-blue-700 hover:underline" href="/admin/competitions">{t('manage')} →</Link>;
 }
 
 export default function AdminHomepageSettingsPage() {

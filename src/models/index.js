@@ -4,6 +4,9 @@ const GovernmentPosition = require('./GovernmentPosition');
 const GovernmentCurrentHolder = require('./GovernmentCurrentHolder');
 const GovernmentPositionSuggestion = require('./GovernmentPositionSuggestion');
 const DreamTeamVote = require('./DreamTeamVote');
+const { PersonPick, PersonVote } = require('./PersonCompetition');
+PersonPick.belongsTo(User, { foreignKey: 'personId', as: 'person' });
+PersonVote.belongsTo(User, { foreignKey: 'personId', as: 'person' });
 const ProfileVoteShowcase = require('./ProfileVoteShowcase');
 const Article = require('./Article');
 const Location = require('./Location');
@@ -697,6 +700,8 @@ module.exports = {
   GovernmentCurrentHolder,
   GovernmentPositionSuggestion,
   DreamTeamVote,
+  PersonPick,
+  PersonVote,
   ProfileVoteShowcase,
   Formation,
   FormationPick,

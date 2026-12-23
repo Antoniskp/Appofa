@@ -69,6 +69,7 @@ const routes = [
   { prefix: '/api/solutions', router: solutionRoutes },
   { prefix: '/api/link-preview', router: linkPreviewRoutes },
   { prefix: '/api/persons', router: personRoutes },
+  { prefix: '/api/competitions', router: require('./competitionRoutes') },
   // Backward-compat alias — kept until all clients migrate to /api/persons
   { prefix: '/api/candidates', router: personRoutes },
   { prefix: '/api/person-removal-requests', router: personRemovalRequestRoutes },
