@@ -8,7 +8,7 @@ const iconClass = 'inline-flex size-11 items-center justify-center rounded-full 
 
 const TYPE_LABELS = { country: 'Χώρα', prefecture: 'Νομός / Περιφέρεια', municipality: 'Δήμος', electoral_district: 'Εκλογική περιφέρεια', international: 'Διεθνές' };
 
-export default function LocationHeader({ location, imageError, setImageError, canManageLocations, onEdit, municipalityActions }) {
+export default function LocationHeader({ location, imageError, setImageError, canManageLocations, onEdit, actions }) {
   const [shareState, setShareState] = useState('');
   const name = location.name_local || location.name;
   const isCyprusDistrict = location.type === 'prefecture' &&
@@ -47,7 +47,7 @@ export default function LocationHeader({ location, imageError, setImageError, ca
         )}
         {(!image || imageError) && <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-blue-100/70 text-blue-700"><MapPinIcon className="h-9 w-9" aria-hidden="true" /></div>}
         <div className="min-w-0">
-          {!municipalityActions && <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-700">Η τοπική σου κοινότητα</p>}
+          {!actions && <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-700">Η τοπική σου κοινότητα</p>}
           <div className="flex flex-wrap items-center gap-x-1">
             <h1 className="min-w-0 text-2xl sm:text-4xl font-bold text-gray-950 break-words">{name}</h1>
             <div className="flex">
@@ -78,7 +78,7 @@ export default function LocationHeader({ location, imageError, setImageError, ca
           </p>}
         </div>
       </div>
-      {municipalityActions || (
+      {actions || (
         <Link href={'/suggestions/new?locationId=' + location.id} className="self-start sm:self-auto rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Κάνε πρόταση</Link>
       )}
     </div>

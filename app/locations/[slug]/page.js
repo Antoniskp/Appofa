@@ -89,34 +89,6 @@ export function shouldShowMainLocationMap({ location, children = [], secondaryLo
   return hasOwnGeometry || hasChildGeometry;
 }
 
-function LocationPageNav({ items }) {
-  if (!items.length) return null;
-
-  return (
-    <nav
-      aria-label="Πλοήγηση σελίδας τοποθεσίας"
-      className="sticky top-16 z-[500] mb-6 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur"
-    >
-      <div className="flex items-center gap-3 overflow-x-auto">
-        <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Σελίδα
-        </span>
-        <div className="flex items-center gap-x-3 min-w-max">
-          {items.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </div>
-    </nav>
-  );
-}
-
 export default function LocationDetailPage() {
   const tCalendar = useTranslations('calendar');
   const tQuestions = useTranslations('civicQuestions');
@@ -753,7 +725,7 @@ export default function LocationDetailPage() {
     unclaimed: tabLabel('Αδιεκδίκητα', entities.unclaimedCount),
     candidates: tabLabel(isMunicipality ? tNav('candidates') : 'Υποψήφιοι', candidates.length),
     suggestions: tabLabel(isMunicipality ? tMunicipality('proposals') : 'Προτάσεις', suggestions.length),
-    elections: isMunicipality ? tCalendar('categories.elections') : '🗳️ Εκλογές',
+    elections: tCalendar('categories.elections'),
   };
 
   // Determine which tabs have content (for hiding empty tabs)
@@ -814,14 +786,7 @@ export default function LocationDetailPage() {
       {location.wikipedia_data_updated_at && <p>Ενημέρωση στοιχείων: {new Date(location.wikipedia_data_updated_at).toLocaleDateString('el-GR')}</p>}
     </div>
   );
-  const pageNavItems = [
-    ...(showMainLocationMap ? [{ href: '#location-map', label: 'Χάρτης' }] : []),
-    { href: '#location-content', label: 'Δραστηριότητα' },
-    { href: '#location-roles', label: 'Εκπρόσωποι' },
-    { href: '#location-local-info', label: 'Για την περιοχή' },
-    { href: '#location-wall', label: 'Συζήτηση' },
-  ];
-
+  const sectionCard = "mb-6 space-y-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6";
   const SectionHeading = isMunicipality ? 'h3' : 'h2';
   const councilQuestions = (
     <section aria-labelledby="location-questions" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
@@ -839,7 +804,7 @@ export default function LocationDetailPage() {
   );
   const roleSection = (
     <div id="location-roles" className="space-y-3 scroll-mt-24">
-      <SectionHeading className={isMunicipality ? "sr-only" : "text-lg font-semibold text-gray-900"}>
+      <SectionHeading className={isMunicipality ? "sr-only" : "text-xl font-semibold text-slate-950"}>
         {isMunicipality ? tMunicipality('representatives') : 'Εκπρόσωποι και ρόλοι'}
       </SectionHeading>
       <LocationRoles profiles={people} key={location.id} locationId={location.id} municipalText={isMunicipality ? tMunicipality : null}
@@ -862,10 +827,12 @@ export default function LocationDetailPage() {
       <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
     </>
   );
-  const municipalityActions = isMunicipality && (
+  const headerActions = (
     <div className="flex flex-wrap gap-2">
       {issueActions}
-      <a href="#location-services" className={actionClass}>{tMunicipality('contact')}</a>
+      {isMunicipality
+        ? <a href="#location-services" className={actionClass}>{tMunicipality('contact')}</a>
+        : <a href="#location-roles" className={actionClass}>Εκπρόσωποι</a>}
     </div>
   );
   const hierarchyNavigation = (
@@ -892,7 +859,7 @@ export default function LocationDetailPage() {
   );
   const participation = (
     <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
-      <h2 className="text-lg font-semibold text-gray-900">{isMunicipality ? tMunicipality('participation') : 'Συμμετοχή και δραστηριότητα'}</h2>
+      <h2 className="text-lg font-semibold text-gray-900">{tMunicipality('participation')}</h2>
       <LocationTabs
         location={location}
         scope={searchParams.get('scope') || ''}
@@ -949,7 +916,7 @@ export default function LocationDetailPage() {
         <LocationBreadcrumb breadcrumb={breadcrumb} homeBreadcrumb={homeBreadcrumb} />
 
         {/* Compact Location Header */}
-        <div id="location-overview" className={`rounded-3xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 mb-6 scroll-mt-36 ${isMunicipality ? 'p-4 sm:p-6' : 'p-6 sm:p-8'}`}>
+        <div id="location-overview" className="rounded-3xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 mb-6 scroll-mt-36 p-4 sm:p-6">
           {isEditing ? (
             <LocationEditForm
               location={location}
@@ -971,7 +938,7 @@ export default function LocationDetailPage() {
               setImageError={setImageError}
               canManageLocations={canManageLocations}
               onEdit={handleEdit}
-              municipalityActions={municipalityActions}
+              actions={headerActions}
             />
           )}
         </div>
@@ -979,18 +946,14 @@ export default function LocationDetailPage() {
         {/* Location overview, participation, representatives and information. */}
         {!isEditing && (
           <>
-            {!isMunicipality && hierarchyNavigation}
+            <MunicipalNav key={location.id} isMunicipality={isMunicipality} activeTab={resolvedActiveTab}
+              labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
+              counts={{ updates: secondaryLoading ? null : entities.articles.length }}
+              hasMap={showMainLocationMap} mapOpen={!isMunicipality || municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
 
-            {isMunicipality ? (
-              <MunicipalNav key={`navigation-${location.id}`} activeTab={resolvedActiveTab}
-                labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
-                counts={{ updates: secondaryLoading ? null : entities.articles.length }}
-                hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
-            ) : <LocationPageNav items={pageNavItems} />}
-
+            {participation}
             {isMunicipality ? (
               <>
-                {participation}
                 <MunicipalUpdates items={entities.articles} location={location} loading={secondaryLoading}
                   filter={searchParams.get('updates') || legacyUpdate}
                   scope={searchParams.get('updateScope') || (legacyUpdate ? searchParams.get('scope') : '')}
@@ -1003,7 +966,7 @@ export default function LocationDetailPage() {
                     url.hash = 'location-updates';
                     window.history.replaceState(null, '', url);
                   }} />
-                <section id="location-contacts" aria-labelledby="municipal-contacts-title" className="mb-6 space-y-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <section id="location-contacts" aria-labelledby="municipal-contacts-title" className={sectionCard}>
                   <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{tMunicipality('shortcuts.municipality')}</h2>
                   {roleSection}
                   <MunicipalPeople key={location.id} entities={entities} isAuthenticated={isAuthenticated}
@@ -1020,6 +983,7 @@ export default function LocationDetailPage() {
               </>
             ) : (
               <>
+                {hierarchyNavigation}
                 {councilQuestions}
                 {dashboard}
               </>
@@ -1162,9 +1126,7 @@ export default function LocationDetailPage() {
               </div>
             )}
 
-            {!isMunicipality && participation}
-
-            <div id="location-wall" className="mb-8 scroll-mt-36 bg-white rounded-lg shadow-sm p-6">
+            <div id="location-wall" className={sectionCard}>
               <CommentsThread
                 entityType="location"
                 entityId={location.id}
@@ -1174,10 +1136,10 @@ export default function LocationDetailPage() {
               />
             </div>
 
-            {!isMunicipality && <div className="mb-8">{roleSection}</div>}
+            {!isMunicipality && <div className={sectionCard}>{roleSection}</div>}
 
-            <div id={isMunicipality ? 'location-contributions' : 'location-local-info'} className="mb-8 space-y-3 scroll-mt-36">
-              {!isMunicipality && <h2 className="text-lg font-semibold text-gray-900">Τοπικές πληροφορίες</h2>}
+            <div id={isMunicipality ? 'location-contributions' : 'location-local-info'} className={sectionCard}>
+              {!isMunicipality && <h2 className="text-xl font-semibold text-slate-950">Τοπικές πληροφορίες</h2>}
               <LocationContributionPrompt location={location} />
               <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
                 {!isMunicipality && wikipediaLink}

@@ -246,7 +246,7 @@ export default function LocationTabs({
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       {/* Tab bar */}
       <div
-        className={issuePanel ? "grid grid-cols-2 border-b border-gray-200 md:flex md:flex-wrap" : "flex border-b border-gray-200 overflow-x-auto"}
+        className="grid grid-cols-2 border-b border-gray-200 md:flex md:flex-wrap"
         role="tablist"
         aria-label={issuePanel ? t('participation') : 'Δραστηριότητα περιοχής'}
       >
@@ -275,7 +275,7 @@ export default function LocationTabs({
                 document.getElementById(`tab-${prev}`)?.focus();
               }
             }}
-            className={`flex-shrink-0 ${issuePanel ? 'px-2 sm:px-4' : 'px-5'} py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`flex-shrink-0 min-w-0 break-words px-2 sm:px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
               selectedTab === tab
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'

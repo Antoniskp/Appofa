@@ -210,3 +210,28 @@ test('an assigned mayor can filter the queue and reach the response editor', asy
   await expect(page).toHaveURL(/#proposal-progress$/);
   await expect(page.getByRole('button', { name: 'Publish progress' })).toBeVisible();
 });
+
+test('location navigation and actions share the municipal layout across area types', async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    let reference;
+    for (const slug of ['test-municipality', 'greece', 'attica']) {
+      await page.goto('/locations/' + slug);
+      const nav = page.locator('#location-overview + nav');
+      await expect(nav.locator('a[href="#location-content"]')).toBeVisible();
+      const elements = page.locator('#location-overview, #location-overview a[href*="type=problem"], #location-overview + nav, #location-content [role="tablist"]');
+      await expect(elements).toHaveCount(4);
+      const styles = await elements.evaluateAll(nodes => nodes.map(node => {
+        const { display, padding, borderRadius, backgroundColor } = window.getComputedStyle(node);
+        return { display, padding, borderRadius, backgroundColor };
+      }));
+      if (!reference) reference = styles;
+      expect(styles).toEqual(reference);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (slug !== 'test-municipality') {
+        await nav.locator('a[href="#location-roles"]').click();
+        await expect(page.locator('#location-roles')).toBeInViewport();
+      }
+    }
+  }
+});
