@@ -246,3 +246,39 @@ test('single-level navigation preserves direct tab links and proposal location c
   await act(async () => root.unmount());
   container.remove();
 });
+
+test('location poll covers fall back in order and update at the deadline', async () => {
+  jest.useFakeTimers();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const props = {
+    activeTab: 'polls', visibleTabs: ['polls'], TAB_LABELS: { polls: 'Polls' },
+    location: { id: 1, imageUrl: '/town.jpg' }, entities: {}, onTabChange: jest.fn(),
+    activePolls: [
+      { id: 1, title: 'Health', category: 'Υγεία & Wellness', bannerImageUrl: '/cover.jpg', totalVotes: 1,
+        status: 'active', deadline: new Date(Date.now() + 120000).toISOString() },
+      { id: 2, title: 'Other', category: 'Άλλο', totalVotes: 0, status: 'active' },
+    ],
+  };
+  try {
+    await act(async () => root.render(React.createElement(LocationTabs, props)));
+    const [health, other] = container.querySelectorAll('article');
+    expect(health.querySelector('img').getAttribute('src')).toBe('/cover.jpg');
+    expect(health.textContent).toContain('1 ψήφος');
+    expect(health.textContent).toContain('Λήγει σε 2 λεπτά');
+    expect(other.querySelector('img').getAttribute('src')).toBe('/town.jpg');
+    expect(other.textContent).toContain('0 ψήφοι');
+    expect(other.textContent).toContain('Χωρίς προθεσμία');
+    await act(async () => health.querySelector('img').dispatchEvent(new Event('error')));
+    expect(health.querySelector('img')).toBeNull();
+    expect(health.querySelector('svg')).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(60000));
+    expect(health.textContent).toContain('Λήγει σε 1 λεπτό');
+    await act(async () => jest.advanceTimersByTime(60000));
+    expect(health.textContent).toContain('Έληξε');
+    expect(health.textContent).toContain('Ολοκληρωμένη');
+  } finally {
+    await act(async () => root.unmount());
+    jest.useRealTimers();
+  }
+});

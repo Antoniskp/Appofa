@@ -1,3 +1,4 @@
+import LocationPollCover from './LocationPollCover';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import Link from 'next/link';
 import ProposalUpdate from './ProposalUpdate';
@@ -26,7 +27,9 @@ export default function LocationActionSummary({ location, polls = [], suggestion
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {items.map(item => <article key={item.href} className="group relative rounded-xl border border-gray-100 bg-white overflow-hidden transition hover:border-blue-200 hover:bg-blue-50/50">
             {(item.kind !== 'Πρόταση' || item.photos?.some((photo) => photo?.url)) && (
-              <LocationActivityImage item={item} poll={item.kind === 'Ανοιχτή ψηφοφορία'} />
+              item.kind === 'Ανοιχτή ψηφοφορία'
+                ? <LocationPollCover poll={item} location={location} />
+                : <LocationActivityImage item={item} />
             )}
             <div className="p-4">
             <p className="text-xs text-gray-500">{[item.kind, activityScopeLabel(item.location || location), item.createdAt && !Number.isNaN(Date.parse(item.createdAt)) && new Date(item.createdAt).toLocaleDateString('el-GR')].filter(Boolean).join(' · ')}</p>

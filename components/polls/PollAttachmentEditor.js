@@ -10,6 +10,7 @@ export default function PollAttachmentEditor({ value = [], onChange, onBusyChang
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const busy = disabled || uploading;
+  const coverIndex = value.findIndex(item => item.mimeType.startsWith('image/'));
 
   const upload = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -76,6 +77,7 @@ export default function PollAttachmentEditor({ value = [], onChange, onBusyChang
       <input id={inputId} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf,.pdf" onChange={upload} disabled={busy || value.length >= 10} aria-describedby={`${inputId}-help`} className="block w-full min-w-0 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-medium file:text-blue-800 disabled:opacity-50" />
       <div role="status" aria-live="polite" className="text-sm text-gray-600">{uploading ? 'Επεξεργασία συνημμένων… Περιμένετε πριν αποθηκεύσετε.' : `${value.length} από 10 συνημμένα`}</div>
       {error && <p role="alert" className="whitespace-pre-wrap text-sm text-red-700">{error}</p>}
+      <p className="text-sm text-gray-600">Η πρώτη φωτογραφία εμφανίζεται ως εξώφυλλο στη σελίδα της περιοχής.</p>
       <ol className="space-y-3">
         {value.map((item, index) => (
           <li key={item.id} className="flex flex-col gap-3 rounded-md border border-gray-200 bg-white p-3 sm:flex-row">
@@ -84,6 +86,11 @@ export default function PollAttachmentEditor({ value = [], onChange, onBusyChang
             ) : <span className="flex h-24 w-32 shrink-0 items-center justify-center rounded bg-red-50 font-semibold text-red-800">PDF</span>}
             <div className="min-w-0 flex-1 space-y-2">
               <p className="break-words text-xs text-gray-500">{item.originalName} · {formatAttachmentSize(item.size)}</p>
+              {index === coverIndex ? (
+                <span className="text-sm font-semibold text-emerald-800">Εξώφυλλο</span>
+              ) : item.mimeType.startsWith('image/') && (
+                <button type="button" disabled={busy} onClick={() => move(index, coverIndex - index)} className="text-sm font-medium text-blue-800 underline">Ορισμός ως εξώφυλλο</button>
+              )}
               <label className="block text-sm font-medium text-gray-800">Τίτλος αρχείου {index + 1}
                 <input type="text" value={item.title} maxLength={255} disabled={busy} onChange={e => change(index, { title: e.target.value })} className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 font-normal" />
               </label>

@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document, HTMLInputElement, HTMLDialogElement */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -112,4 +113,12 @@ test('opens an accessible photo dialog and renders PDF open/download links', asy
   expect(document.querySelector('dialog')).toBeNull();
   delete HTMLDialogElement.prototype.showModal;
   delete HTMLDialogElement.prototype.close;
+});
+
+test('choosing a cover puts it first among photos and keeps the PDF in place', async () => {
+  const initial = [item('doc'), item('a', 'image/webp'), item('b', 'image/webp')];
+  await act(async () => root.render(React.createElement(Harness, { initial })));
+  const choose = [...container.querySelectorAll('button')].find(button => button.textContent === 'Ορισμός ως εξώφυλλο');
+  await act(async () => choose.click());
+  expect(latest.map(file => file.id)).toEqual(['doc', 'b', 'a']);
 });

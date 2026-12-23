@@ -1,6 +1,6 @@
 'use strict';
 
-const { sequelize, Location, LocationLink, LocationImprovement, Article, User, UserLocationRole, Poll, LocationRequest, MunicipalityDistrictMap, CandidateRegistration } = require('../models');
+const { sequelize, Location, LocationLink, LocationImprovement, Article, User, UserLocationRole, Poll, PollVote, PollAttachment, LocationRequest, MunicipalityDistrictMap, CandidateRegistration } = require('../models');
 const { Op, fn, col, where, QueryTypes } = require('sequelize');
 const { fetchWikipediaData } = require('../utils/wikipediaFetcher');
 const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
@@ -1262,7 +1262,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const polls = pollIds.length > 0 ? await Poll.findAll({
       where: { id: pollIds },
-      attributes: ['id', 'title', 'description', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId', 'organizationId'],
+      attributes: ['id', 'title', 'description', 'category', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId', 'organizationId'],
       include: [
         { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'type', 'slug', 'code'], required: false },
         {
@@ -1279,6 +1279,29 @@ const getLocationEntities = async (locationId, queryParams, user) => {
     const pollsWithVisibility = [];
     for (const poll of polls) {
       if (!await getPollAccessError(poll, user, access)) pollsWithVisibility.push(sanitizePoll(poll, user));
+    }
+    if (pollsWithVisibility.length) {
+      const pollId = pollsWithVisibility.map(p => p.id);
+      const [counts, photos] = await Promise.all([
+        PollVote.count({ where: { pollId }, group: ['pollId'] }),
+        PollAttachment.findAll({
+          where: { pollId, mimeType: { [Op.like]: 'image/%' } },
+          attributes: ['pollId', 'id', 'thumbnailKey'],
+          order: [['order', 'ASC'], ['createdAt', 'ASC']],
+          raw: true,
+        }),
+      ]);
+      const totals = new Map(counts.map(row => [row.pollId, Number(row.count)]));
+      const covers = new Map();
+      for (const photo of photos) {
+        if (covers.has(photo.pollId)) continue;
+        const url = `/api/polls/attachments/${photo.id}/file`;
+        covers.set(photo.pollId, photo.thumbnailKey ? url + '?thumbnail=true' : url);
+      }
+      for (const poll of pollsWithVisibility) {
+        poll.totalVotes = totals.get(poll.id) ?? 0;
+        poll.bannerImageUrl = covers.get(poll.id) ?? null;
+      }
     }
 
     return {

@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import LocationPollCover, { useTimedPolls } from './LocationPollCover';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import LocationActionSummary from '@/components/locations/LocationActionSummary';
 import ProposalUpdate from './ProposalUpdate';
@@ -33,10 +34,10 @@ function formatMetaDate(date) {
   return new Date(date).toLocaleDateString('el-GR');
 }
 
-function FeedItem({ href, title, excerpt, badges = [], metadata = [], compact = false, media, poll = false, children }) {
+function FeedItem({ href, title, excerpt, badges = [], metadata = [], compact = false, media, cover, children }) {
   return (
     <article className="group relative h-full overflow-hidden rounded-xl border border-gray-200 bg-white transition-all hover:border-blue-300 hover:bg-blue-50/40">
-      {media && <LocationActivityImage item={media} poll={poll} />}
+      {cover || (media && <LocationActivityImage item={media} />)}
       <div className={compact ? 'p-3' : 'p-4'}>
       {badges.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -226,7 +227,7 @@ export default function LocationTabs({
   const feeds = { polls, news, articles, suggestions: proposals };
   const rows = selectedTab === 'recent' ? Object.values(feeds).flat() : feeds[selectedTab] || [];
   const { areas, selectedScope, byScope } = activityScope(rows, location, scope);
-  const activePolls = byScope(polls);
+  const activePolls = useTimedPolls(byScope(polls));
   const newsArticles = byScope(news);
   const regularArticles = byScope(articles);
   const suggestions = byScope(proposals);
@@ -333,8 +334,7 @@ export default function LocationTabs({
               {activePolls.map(poll => (
                 <FeedItem
                   key={poll.id}
-                  media={poll}
-                  poll
+                  cover={<LocationPollCover poll={poll} location={location} />}
                   href={`/polls/${idSlug(poll.id, poll.title)}`}
                   title={poll.title}
                   excerpt={poll.description}

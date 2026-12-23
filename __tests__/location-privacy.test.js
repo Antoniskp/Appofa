@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const { sequelize, User, Location, LocationLink, Article, Poll, Organization, OrganizationMember, UserLocationRole } = require('../src/models');
+const { sequelize, User, Location, LocationLink, Article, Poll, PollOption, PollVote, PollAttachment, Organization, OrganizationMember, UserLocationRole } = require('../src/models');
 const { generateToken } = require('../src/services/authService');
 const { updateUserProfile } = require('../src/services/userService');
 const { getAncestorLocationIds, getDescendantLocationIds } = require('../src/utils/locationUtils');
@@ -31,7 +31,7 @@ beforeAll(async () => {
   draft = await Article.create({ ...article, title: 'Private draft', status: 'draft' });
   story = await Article.create({ ...article, title: 'Published story', status: 'published' });
   polls = await Poll.bulkCreate([
-    { title: 'Public topic', visibility: 'public' },
+    { title: 'Public topic', category: 'Υγεία & Wellness', visibility: 'public' },
     { title: 'Login only', visibility: 'private' },
     { title: 'Local topic', visibility: 'locals_only' },
     { title: 'Member topic', visibility: 'private', organizationId: org.id },
@@ -117,4 +117,19 @@ test('rejects invalid moves, permits valid ones and bounds reads of legacy cycle
     expect((await getDescendantLocationIds(region.id)).sort()).toEqual([town.id, other.id].sort());
     await get('/locations?includeUserCounts=true').expect(200);
   } finally { await region.update({ parent_id: null }); }
+});
+
+test('location polls expose the first photo and aggregate votes without attachment metadata', async () => {
+  const pollId = polls[0].id;
+  const option = await PollOption.create({ pollId, text: 'Yes' });
+  await PollVote.create({ pollId, optionId: option.id, userId: member.id, isAuthenticated: true });
+  const photos = await PollAttachment.bulkCreate([0, 2, 1].map(order => ({
+    pollId, order, uploadedByUserId: author.id, size: 100, title: 'File', originalName: 'file',
+    storageKey: 'private', thumbnailKey: order ? 'thumb' : null, mimeType: order ? 'image/webp' : 'application/pdf',
+  })));
+  const { body } = await get('/locations/' + town.id + '/entities').expect(200);
+  expect(body.polls[0]).toMatchObject({
+    totalVotes: 1, category: 'Υγεία & Wellness', bannerImageUrl: '/api/polls/attachments/' + photos[2].id + '/file?thumbnail=true',
+  });
+  expect(body.polls[0]).not.toHaveProperty('attachments');
 });
