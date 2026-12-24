@@ -15,6 +15,11 @@ import { generateMetadata as videoMetadata } from '@/app/videos/[id]/page';
 import { newsFeedMetadata } from '@/app/news/(feed)/news-feed';
 import { getNewsCategoryHref, newsCategories } from '@/lib/utils/newsCategories';
 import { getCanonicalEditorialArticle } from '@/lib/api/editorial-server';
+import { metadata as mps } from '@/app/parliamentarians/page';
+import { metadata as meps } from '@/app/europarliamentarians/page';
+
+jest.mock('@/components/political/ParliamentarianDirectory', () => () => null);
+jest.mock('@/app/europarliamentarians/GreekMepDirectory', () => () => null);
 
 jest.mock('@/app/news/[id]/NewsDetailClient', () => () => null);
 jest.mock('@/app/articles/[id]/ArticleDetailClient', () => () => null);
@@ -193,12 +198,27 @@ test('quiz previews use the public invitation card', async () => {
   expect(metadata.twitter.images).toEqual([SITE_URL + '/quiz/card/el']);
 });
 
+test('representative directories share their canonical URLs with previews and the sitemap', async () => {
+  global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+  const urls = (await sitemap()).map(entry => entry.url);
+  for (const [path, metadata] of [['/parliamentarians', mps], ['/europarliamentarians', meps]]) {
+    const url = SITE_URL + path;
+    expect(metadata.alternates.canonical).toBe(url);
+    expect(metadata.openGraph).toMatchObject({ url, title: metadata.title });
+    expect(metadata.twitter.title).toBe(metadata.title);
+    expect(urls.filter(item => item === url)).toHaveLength(1);
+  }
+});
+
 test('sitemap retains public static routes during API outages', async () => {
   global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
   const entries = await sitemap();
   expect(entries.some((entry) => entry.url === `${SITE_URL}/suggestions`)).toBe(true);
   expect(entries.some((entry) => entry.url === `${SITE_URL}/quiz`)).toBe(true);
-  for (const route of ['invitations', 'political-leaders', 'creators', 'reporters', 'technologists', 'economists', 'legal-professionals']) {
+  for (const route of [
+    'invitations', 'political-leaders', 'creators', 'reporters', 'technologists', 'economists', 'legal-professionals',
+    'worthy-citizens', 'manifest-supporters', 'independents', 'platform/features', 'platform/install-app', 'platform/cost',
+  ]) {
     expect(entries.some((entry) => entry.url === `${SITE_URL}/${route}`)).toBe(true);
   }
   const newInvitations = entries.filter(entry => entry.url.startsWith(`${SITE_URL}/invitations/`));

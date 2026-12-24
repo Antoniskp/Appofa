@@ -12,6 +12,8 @@ const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http:
 const STATIC_ROUTES = [
   { url: '/amesi-dimokratia', priority: 0.7, changeFrequency: 'monthly' },
   { url: '/users', priority: 0.8, changeFrequency: 'daily' },
+  ...['worthy-citizens', 'manifest-supporters', 'independents', 'parliamentarians', 'europarliamentarians']
+    .map(route => ({ url: `/${route}`, priority: 0.6, changeFrequency: 'weekly' })),
   { url: '/map', priority: 0.8, changeFrequency: 'daily' },
   { url: '/', priority: 1.0, changeFrequency: 'daily' },
   { url: '/news', priority: 0.9, changeFrequency: 'hourly' },
@@ -23,6 +25,10 @@ const STATIC_ROUTES = [
   { url: '/creators', priority: 0.7, changeFrequency: 'daily' },
   ...['suggestions', 'civic-questions', 'parliamentary-consultations', 'founding-initiative', 'analyses', 'organizations', 'topics', 'calendar', 'videos', 'platform', 'cameras', 'positions', 'candidates', 'official-posts', 'progress'].map((route) => ({ url: '/' + route, priority: 0.7, changeFrequency: 'daily' })),
   // Static info pages
+  ...[
+    'badges', 'cost', 'features', 'flows', 'install-app', 'modules', 'objects',
+    'participation', 'production-rules', 'responsibilities', 'roles', 'security', 'technology',
+  ].map(guide => ({ url: `/platform/${guide}`, priority: 0.5, changeFrequency: 'monthly' })),
   { url: '/about', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/mission', priority: 0.5, changeFrequency: 'monthly' },
   { url: '/transparency', priority: 0.5, changeFrequency: 'monthly' },

@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import GreekMepDirectory from './GreekMepDirectory';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata = {
-  title: 'Ευρωβουλευτές της Ελλάδας',
-  description: 'Ποιοι εκπροσωπούν την Ελλάδα στο Ευρωπαϊκό Κοινοβούλιο, πώς εκλέγονται και τι αποφασίζουν.',
-};
+export const metadata = pageMetadata(
+  'Ευρωβουλευτές της Ελλάδας',
+  'Ποιοι εκπροσωπούν την Ελλάδα στο Ευρωπαϊκό Κοινοβούλιο, πώς εκλέγονται και τι αποφασίζουν.',
+  '/europarliamentarians',
+);
 
 export default function GreekMepsPage() {
   return (
