@@ -44,18 +44,13 @@ router.get('/search', auth, async (req, res) => {
   const { q = '' } = req.query;
   if (typeof q !== 'string' || q.length > 80) return res.sendStatus(400);
   const term = q.trim().replace(/^@/, '').trim();
-  const where = visibleUsers(req.user);
-  if (!term) {
-    const users = await User.findAll({ where, attributes, order: [['id', 'DESC']], limit: 10 });
-    return res.json({ people: users.map(candidate) });
-  }
   if (term.length < 2) return res.sendStatus(400);
   const like = User.sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
   const [people, users] = await Promise.all([
     searchPersons(term, 10, publicPerson),
     User.findAll({
       where: {
-        ...where,
+        ...visibleUsers(req.user),
         [Op.or]: [
           { username: { [like]: '%' + sanitizeForLike(term) + '%' } },
           { [Op.and]: term.split(/\s+/).map(buildNameSearchWhere) },

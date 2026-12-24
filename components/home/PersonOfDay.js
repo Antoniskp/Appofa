@@ -2,10 +2,17 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/lib/auth-context';
 import Person from '@/components/competitions/Person';
 import { useRound } from '@/components/competitions/useRound';
 
 export default function PersonOfDay() {
+  const { user, loading } = useAuth();
+  // Discard the previous viewer's pick before fetching for a new session.
+  return loading ? null : <DailyPick key={user?.id ?? 'guest'} />;
+}
+
+function DailyPick() {
   const t = useTranslations('competitions');
   const { data, error } = useRound('day/pick');
   if (error || !data) return null;

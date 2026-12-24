@@ -21,7 +21,7 @@ function Picker({ admin, category, data, refresh }) {
 
   useEffect(() => {
     const term = query.trim().replace(/^@/, '').trim();
-    if (term.length === 1) return;
+    if (term.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -30,7 +30,7 @@ function Picker({ admin, category, data, refresh }) {
       } catch {
         if (!controller.signal.aborted) setStatus('error');
       }
-    }, term ? 300 : 0);
+    }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
@@ -42,7 +42,7 @@ function Picker({ admin, category, data, refresh }) {
         body: JSON.stringify({ personId, round: data.round }),
       });
       setQuery('');
-      if (query) setPeople(null);
+      setPeople(null);
       setStatus('saved');
       await refresh();
     } catch (error) {
@@ -60,7 +60,6 @@ function Picker({ admin, category, data, refresh }) {
         className="w-full rounded-lg border border-slate-300 p-3"
         onChange={event => { setQuery(event.target.value); setPeople(null); setStatus(''); }} />
       <div role="status">{status ? t(status) : people?.length === 0 ? t('none') : null}</div>
-      {!query.trim() && people?.length > 0 && <h3 className="font-semibold">{t('users')}</h3>}
       {people?.map(person => (
         <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <Person person={person} />

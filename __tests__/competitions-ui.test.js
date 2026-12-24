@@ -6,7 +6,8 @@ const { apiRequest } = require('@/lib/api/client');
 const Competition = require('../components/competitions/Competition').default;
 const Widget = require('../components/home/PersonOfDay').default;
 
-jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 8, role: 'admin' } }) }));
+const { useAuth } = require('@/lib/auth-context');
+jest.mock('@/lib/auth-context', () => ({ useAuth: jest.fn() }));
 jest.mock('@/lib/api/client', () => ({ apiRequest: jest.fn() }));
 jest.mock('@/components/user/UserAvatar', () => () => null);
 jest.mock('next/link', () => ({ href, children }) => require('react').createElement('a', { href }, children));
@@ -15,6 +16,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const person = { id: 9, firstNameNative: 'Alex', slug: 'alex' };
 let root, container;
 beforeEach(() => {
+  useAuth.mockReturnValue({ user: { id: 8, role: 'admin' } });
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -40,17 +42,43 @@ test('daily user pick shows the handle and links to the user account', async () 
   expect(container.querySelector('a[href="/users/riverbank"]').textContent).toContain('@riverbank');
 });
 
-test.each([true, false])('users are selectable before typing, admin mode %s', async admin => {
+test.each([Widget, Competition])('%p clears member-only results immediately on logout', async Component => {
+  const pick = { id: 21, username: 'riverbank' };
+  apiRequest.mockResolvedValueOnce({ round: '2026-12-24', pick, leaders: [{ person: pick, votes: 1 }] });
+  await act(async () => root.render(React.createElement(Component)));
+  expect(container.textContent).toContain('@riverbank');
+  useAuth.mockReturnValue({ user: null });
+  apiRequest.mockImplementationOnce(() => new Promise(() => {}));
+  await act(async () => root.render(React.createElement(Component)));
+  expect(container.textContent).not.toContain('@riverbank');
+  expect(apiRequest).toHaveBeenCalledTimes(2);
+});
+
+test.each([true, false])('users and people appear only after searching, admin mode %s', async admin => {
   apiRequest.mockImplementation(async path => path.includes('search?')
-    ? { people: [{ id: 21, username: 'riverbank' }] }
+    ? { people: [{ id: 21, username: 'riverbank', firstNameNative: 'Alex' }, person] }
     : { round: '2026-12-24', pick: null, leaders: [] });
   await act(async () => root.render(React.createElement(Competition, { admin })));
-  await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+  const input = container.querySelector('input');
+  const type = async value => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+  };
+  await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+  await type('A');
+  expect(apiRequest.mock.calls.some(([path]) => path.includes('search?'))).toBe(false);
+  await type('Al');
+  expect(container.querySelector('a[href="/persons/alex"]')).toBeTruthy();
   const link = container.querySelector('a[href="/users/riverbank"]');
-  expect(link.textContent).toBe('@riverbank');
+  expect(link.textContent).toContain('@riverbank');
   await act(async () => link.parentElement.querySelector('button').click());
   expect(apiRequest).toHaveBeenCalledWith('/api/competitions/day/' + (admin ? 'pick' : 'vote'),
     expect.objectContaining({ method: 'PUT', body: JSON.stringify({ personId: 21, round: '2026-12-24' }) }));
+  expect(input.value).toBe('');
+  expect(container.querySelector('a[href="/users/riverbank"]')).toBeNull();
 });
 
 test.each([true, false])('monthly choice uses the corresponding endpoint, admin mode %s', async admin => {

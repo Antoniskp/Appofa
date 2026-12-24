@@ -50,14 +50,18 @@ test('independent picks, changeable votes, public profiles only', async () => {
   expect((await request(app).get('/day/pick')).body.pick).toBeNull();
 });
 
-test('user suggestions, picks and votes respect the viewer’s access', async () => {
+test('user search, picks and votes respect the viewer’s access', async () => {
   const user = await User.create({
     username: 'riverbank', email: 'river@example.test', password: 'Password123!',
     firstNameNative: 'Alex', lastNameNative: 'Smith',
   });
   const search = async q => (await request(app).get('/search').query({ q }).set(headers(reader)).expect(200)).body.people;
   await request(app).get('/search').expect(401);
-  for (const q of ['', 'river', '@riverbank', 'Alex Smith']) {
+  for (const q of ['', ' ', '@', 'A']) {
+    await request(app).get('/search').query({ q }).set(headers(reader)).expect(400);
+  }
+  expect((await search('Al')).map(row => row.id)).toEqual(expect.arrayContaining([a.id, user.id]));
+  for (const q of ['river', '@riverbank', 'Alex Smith']) {
     expect(await search(q)).toMatchObject([{ id: user.id, username: 'riverbank' }]);
   }
   const read = async () => (await request(app).get('/year').set(headers(reader)).expect(200)).body;
@@ -69,12 +73,16 @@ test('user suggestions, picks and votes respect the viewer’s access', async ()
   expect(await read()).toMatchObject({ pick: profile, vote: profile, leaders: [{ person: profile }] });
   expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [] });
   expect((await request(app).get('/year/pick')).body.pick).toBeNull();
-  expect((await request(app).get('/year/pick').set(headers(reader))).body.pick).toMatchObject(profile);
+  const memberPick = await request(app).get('/year/pick').set(headers(reader)).expect('Cache-Control', 'private, no-store');
+  expect(memberPick.body.pick).toMatchObject(profile);
+  expect(memberPick.body.pick).not.toHaveProperty('email');
   await user.update({ profileVisibility: 'public' });
   expect((await request(app).get('/year')).body).toMatchObject({ pick: profile, leaders: [{ person: profile }] });
   await user.update({ profileVisibility: 'hidden' });
-  expect(await search('')).toEqual([]);
   expect(await search('river')).toEqual([]);
+  expect((await request(app).get('/search?q=river').set(headers(admin))).body.people).toEqual([]);
+  expect((await request(app).get('/year/pick').set(headers(admin))).body.pick).toBeNull();
+  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [] });
   await save('pick', admin).expect(400);
   await save('vote', reader).expect(400);
   expect(await read()).toMatchObject({ pick: null, vote: null, leaders: [] });
