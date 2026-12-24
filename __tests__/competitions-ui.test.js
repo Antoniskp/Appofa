@@ -40,6 +40,19 @@ test('daily user pick shows the handle and links to the user account', async () 
   expect(container.querySelector('a[href="/users/riverbank"]').textContent).toContain('@riverbank');
 });
 
+test.each([true, false])('users are selectable before typing, admin mode %s', async admin => {
+  apiRequest.mockImplementation(async path => path.includes('search?')
+    ? { people: [{ id: 21, username: 'riverbank' }] }
+    : { round: '2026-12-24', pick: null, leaders: [] });
+  await act(async () => root.render(React.createElement(Competition, { admin })));
+  await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+  const link = container.querySelector('a[href="/users/riverbank"]');
+  expect(link.textContent).toBe('@riverbank');
+  await act(async () => link.parentElement.querySelector('button').click());
+  expect(apiRequest).toHaveBeenCalledWith('/api/competitions/day/' + (admin ? 'pick' : 'vote'),
+    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ personId: 21, round: '2026-12-24' }) }));
+});
+
 test.each([true, false])('monthly choice uses the corresponding endpoint, admin mode %s', async admin => {
   await act(async () => root.render(React.createElement(Competition, { admin })));
   await act(async () => container.querySelectorAll('button[aria-pressed]')[1].click());

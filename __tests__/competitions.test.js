@@ -50,13 +50,14 @@ test('independent picks, changeable votes, public profiles only', async () => {
   expect((await request(app).get('/day/pick')).body.pick).toBeNull();
 });
 
-test('public users can be found, picked and voted for until they restrict visibility', async () => {
+test('user suggestions, picks and votes respect the viewer’s access', async () => {
   const user = await User.create({
     username: 'riverbank', email: 'river@example.test', password: 'Password123!',
-    firstNameNative: 'Alex', lastNameNative: 'Smith', profileVisibility: 'public',
+    firstNameNative: 'Alex', lastNameNative: 'Smith',
   });
   const search = async q => (await request(app).get('/search').query({ q }).set(headers(reader)).expect(200)).body.people;
-  for (const q of ['river', '@riverbank', 'Alex Smith']) {
+  await request(app).get('/search').expect(401);
+  for (const q of ['', 'river', '@riverbank', 'Alex Smith']) {
     expect(await search(q)).toMatchObject([{ id: user.id, username: 'riverbank' }]);
   }
   const read = async () => (await request(app).get('/year').set(headers(reader)).expect(200)).body;
@@ -66,13 +67,17 @@ test('public users can be found, picked and voted for until they restrict visibi
   await save('vote', reader).expect(200);
   const profile = { username: 'riverbank' };
   expect(await read()).toMatchObject({ pick: profile, vote: profile, leaders: [{ person: profile }] });
-  for (const profileVisibility of ['registered', 'hidden']) {
-    await user.update({ profileVisibility });
-    expect(await search('river')).toEqual([]);
-    await save('pick', admin).expect(400);
-    await save('vote', reader).expect(400);
-    expect(await read()).toMatchObject({ pick: null, vote: null, leaders: [] });
-  }
+  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [] });
+  expect((await request(app).get('/year/pick')).body.pick).toBeNull();
+  expect((await request(app).get('/year/pick').set(headers(reader))).body.pick).toMatchObject(profile);
+  await user.update({ profileVisibility: 'public' });
+  expect((await request(app).get('/year')).body).toMatchObject({ pick: profile, leaders: [{ person: profile }] });
+  await user.update({ profileVisibility: 'hidden' });
+  expect(await search('')).toEqual([]);
+  expect(await search('river')).toEqual([]);
+  await save('pick', admin).expect(400);
+  await save('vote', reader).expect(400);
+  expect(await read()).toMatchObject({ pick: null, vote: null, leaders: [] });
 });
 
 test('Athens midnight starts fresh calendar periods and rejects stale votes', async () => {

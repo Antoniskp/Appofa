@@ -3,6 +3,7 @@ const { Op, fn, col } = require('sequelize');
 const { User, PersonPick, PersonVote } = require('../models');
 const { searchPersons, buildNameSearchWhere } = require('../services/personService');
 const { sanitizeForLike } = require('../utils/greekNormalize');
+const { getDiscoverableVisibilities } = require('../utils/profileVisibility');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
 const csrf = require('../middleware/csrfProtection');
@@ -14,14 +15,19 @@ const publicPerson = {
   profileVisibility: 'public', slug: { [Op.ne]: null },
   claimStatus: { [Op.in]: ['unclaimed', 'pending', 'claimed'] },
 };
-const publicUser = {
-  profileVisibility: 'public', claimStatus: null, username: { [Op.ne]: null },
-};
-const eligible = { [Op.or]: [publicPerson, publicUser] };
-const person = {
-  model: User, as: 'person', required: true, where: eligible,
-  attributes: ['id', 'slug', 'username', 'claimStatus', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'],
-};
+const attributes = ['id', 'slug', 'username', 'claimStatus', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'];
+function visibleUsers(viewer) {
+  return {
+    profileVisibility: { [Op.in]: getDiscoverableVisibilities(Boolean(viewer)) },
+    claimStatus: null, username: { [Op.ne]: null },
+  };
+}
+function eligible(viewer) {
+  return { [Op.or]: [publicPerson, visibleUsers(viewer)] };
+}
+function personJoin(viewer) {
+  return { model: User, as: 'person', required: true, where: eligible(viewer), attributes };
+}
 
 function candidate(record) {
   if (!record) return null;
@@ -35,25 +41,30 @@ router.use(apiLimiter, (req, res, next) => {
 });
 
 router.get('/search', auth, async (req, res) => {
-  const q = req.query.q;
-  if (typeof q !== 'string' || q.trim().length < 2 || q.length > 80) return res.sendStatus(400);
+  const { q = '' } = req.query;
+  if (typeof q !== 'string' || q.length > 80) return res.sendStatus(400);
   const term = q.trim().replace(/^@/, '').trim();
+  const where = visibleUsers(req.user);
+  if (!term) {
+    const users = await User.findAll({ where, attributes, order: [['id', 'DESC']], limit: 10 });
+    return res.json({ people: users.map(candidate) });
+  }
   if (term.length < 2) return res.sendStatus(400);
   const like = User.sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
   const [people, users] = await Promise.all([
     searchPersons(term, 10, publicPerson),
     User.findAll({
       where: {
-        ...publicUser,
+        ...where,
         [Op.or]: [
           { username: { [like]: '%' + sanitizeForLike(term) + '%' } },
           { [Op.and]: term.split(/\s+/).map(buildNameSearchWhere) },
         ],
       },
-      attributes: person.attributes, order: [['username', 'ASC']], limit: 10,
+      attributes, order: [['username', 'ASC']], limit: 10,
     }),
   ]);
-  res.json({ people: [...people, ...users].map(candidate) });
+  res.json({ people: [...users, ...people].map(candidate) });
 });
 
 router.use('/:category', (req, res, next) => {
@@ -65,20 +76,21 @@ router.use('/:category', (req, res, next) => {
   next();
 });
 
-async function getPick(round) {
-  const pick = await PersonPick.findByPk(round, { include: [person] });
+async function getPick(round, viewer) {
+  const pick = await PersonPick.findByPk(round, { include: [personJoin(viewer)] });
   return candidate(pick?.person);
 }
 
-router.get('/:category/pick', async (req, res) => {
-  res.json({ round: req.round, pick: await getPick(req.round) });
+router.get('/:category/pick', optionalAuth, async (req, res) => {
+  res.json({ round: req.round, pick: await getPick(req.round, req.user) });
 });
 
 router.get('/:category', optionalAuth, async (req, res) => {
   const round = req.round;
+  const person = personJoin(req.user);
   const count = fn('COUNT', col('PersonVote.voterId'));
   const [pick, vote, leaders] = await Promise.all([
-    getPick(round),
+    getPick(round, req.user),
     req.user && PersonVote.findOne({ where: { round, voterId: req.user.id }, include: [person] }),
     PersonVote.findAll({
       where: { round }, include: [person], attributes: [[count, 'votes']],
@@ -95,7 +107,7 @@ router.get('/:category', optionalAuth, async (req, res) => {
 async function validatePerson(req, res, next) {
   const { personId } = req.body;
   if (!Number.isSafeInteger(personId) || personId < 1 ||
-      !await User.findOne({ attributes: ['id'], where: { ...eligible, id: personId } })) {
+      !await User.findOne({ attributes: ['id'], where: { ...eligible(req.user), id: personId } })) {
     return res.sendStatus(400);
   }
   next();

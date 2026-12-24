@@ -12,6 +12,7 @@
     "rules": "Choose one person per category. You can change your vote until midnight in Athens on the last day of each round. Editorial picks and votes reset independently for each new day, month and year.",
     "pending": "No editorial pick yet.",
     "empty": "No votes yet.",
+    "users": "Users",
     "search": "Search by name or @username",
     "none": "No profiles found.",
     "choose": "Choose",
