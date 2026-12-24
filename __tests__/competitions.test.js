@@ -50,6 +50,31 @@ test('independent picks, changeable votes, public profiles only', async () => {
   expect((await request(app).get('/day/pick')).body.pick).toBeNull();
 });
 
+test('public users can be found, picked and voted for until they restrict visibility', async () => {
+  const user = await User.create({
+    username: 'riverbank', email: 'river@example.test', password: 'Password123!',
+    firstNameNative: 'Alex', lastNameNative: 'Smith', profileVisibility: 'public',
+  });
+  const search = async q => (await request(app).get('/search').query({ q }).set(headers(reader)).expect(200)).body.people;
+  for (const q of ['river', '@riverbank', 'Alex Smith']) {
+    expect(await search(q)).toMatchObject([{ id: user.id, username: 'riverbank' }]);
+  }
+  const read = async () => (await request(app).get('/year').set(headers(reader)).expect(200)).body;
+  const { round } = await read();
+  const save = (path, actor) => request(app).put('/year/' + path).set(headers(actor)).send({ round, personId: user.id });
+  await save('pick', admin).expect(200);
+  await save('vote', reader).expect(200);
+  const profile = { username: 'riverbank' };
+  expect(await read()).toMatchObject({ pick: profile, vote: profile, leaders: [{ person: profile }] });
+  for (const profileVisibility of ['registered', 'hidden']) {
+    await user.update({ profileVisibility });
+    expect(await search('river')).toEqual([]);
+    await save('pick', admin).expect(400);
+    await save('vote', reader).expect(400);
+    expect(await read()).toMatchObject({ pick: null, vote: null, leaders: [] });
+  }
+});
+
 test('Athens midnight starts fresh calendar periods and rejects stale votes', async () => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'performance'] });
   try {

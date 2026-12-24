@@ -1,7 +1,8 @@
 const router = require('express').Router();
 const { Op, fn, col } = require('sequelize');
 const { User, PersonPick, PersonVote } = require('../models');
-const { searchPersons } = require('../services/personService');
+const { searchPersons, buildNameSearchWhere } = require('../services/personService');
+const { sanitizeForLike } = require('../utils/greekNormalize');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
 const csrf = require('../middleware/csrfProtection');
@@ -9,14 +10,24 @@ const checkRole = require('../middleware/checkRole');
 const { apiLimiter } = require('../middleware/rateLimiter');
 
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Athens' });
-const eligible = {
+const publicPerson = {
   profileVisibility: 'public', slug: { [Op.ne]: null },
   claimStatus: { [Op.in]: ['unclaimed', 'pending', 'claimed'] },
 };
+const publicUser = {
+  profileVisibility: 'public', claimStatus: null, username: { [Op.ne]: null },
+};
+const eligible = { [Op.or]: [publicPerson, publicUser] };
 const person = {
   model: User, as: 'person', required: true, where: eligible,
-  attributes: ['id', 'slug', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'],
+  attributes: ['id', 'slug', 'username', 'claimStatus', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'],
 };
+
+function candidate(record) {
+  if (!record) return null;
+  const { claimStatus, username, ...profile } = record.get ? record.get({ plain: true }) : record;
+  return claimStatus === null ? { ...profile, username } : profile;
+}
 
 router.use(apiLimiter, (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -26,8 +37,23 @@ router.use(apiLimiter, (req, res, next) => {
 router.get('/search', auth, async (req, res) => {
   const q = req.query.q;
   if (typeof q !== 'string' || q.trim().length < 2 || q.length > 80) return res.sendStatus(400);
-  const people = await searchPersons(q, 10, eligible);
-  res.json({ people });
+  const term = q.trim().replace(/^@/, '').trim();
+  if (term.length < 2) return res.sendStatus(400);
+  const like = User.sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
+  const [people, users] = await Promise.all([
+    searchPersons(term, 10, publicPerson),
+    User.findAll({
+      where: {
+        ...publicUser,
+        [Op.or]: [
+          { username: { [like]: '%' + sanitizeForLike(term) + '%' } },
+          { [Op.and]: term.split(/\s+/).map(buildNameSearchWhere) },
+        ],
+      },
+      attributes: person.attributes, order: [['username', 'ASC']], limit: 10,
+    }),
+  ]);
+  res.json({ people: [...people, ...users].map(candidate) });
 });
 
 router.use('/:category', (req, res, next) => {
@@ -41,7 +67,7 @@ router.use('/:category', (req, res, next) => {
 
 async function getPick(round) {
   const pick = await PersonPick.findByPk(round, { include: [person] });
-  return pick?.person || null;
+  return candidate(pick?.person);
 }
 
 router.get('/:category/pick', async (req, res) => {
@@ -60,7 +86,10 @@ router.get('/:category', optionalAuth, async (req, res) => {
       limit: 10, raw: true, nest: true,
     }),
   ]);
-  res.json({ round, pick, vote: vote?.person || null, leaders });
+  res.json({
+    round, pick, vote: candidate(vote?.person),
+    leaders: leaders.map(row => ({ ...row, person: candidate(row.person) })),
+  });
 });
 
 async function validatePerson(req, res, next) {

@@ -34,6 +34,12 @@ test('daily pick links to profile and competition', async () => {
   expect(container.querySelector('a[href="/competitions"]')).toBeTruthy();
 });
 
+test('daily user pick shows the handle and links to the user account', async () => {
+  apiRequest.mockResolvedValueOnce({ pick: { username: 'riverbank', firstNameNative: 'Alex' } });
+  await act(async () => root.render(React.createElement(Widget)));
+  expect(container.querySelector('a[href="/users/riverbank"]').textContent).toContain('@riverbank');
+});
+
 test.each([true, false])('monthly choice uses the corresponding endpoint, admin mode %s', async admin => {
   await act(async () => root.render(React.createElement(Competition, { admin })));
   await act(async () => container.querySelectorAll('button[aria-pressed]')[1].click());

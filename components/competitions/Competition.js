@@ -20,7 +20,7 @@ function Picker({ admin, category, data, refresh }) {
   const current = admin ? data.pick : data.vote;
 
   useEffect(() => {
-    const term = query.trim();
+    const term = query.trim().replace(/^@/, '').trim();
     if (term.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {

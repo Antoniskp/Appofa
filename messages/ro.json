@@ -12,7 +12,7 @@
     "rules": "Alege o persoană pentru fiecare categorie. Poți schimba votul până la miezul nopții, ora Atenei, în ultima zi a rundei. Alegerile redacției și voturile se resetează separat pentru fiecare zi, lună și an.",
     "pending": "Redacția încă nu a ales o persoană.",
     "empty": "Nu există voturi încă.",
-    "search": "Caută profiluri publice după nume",
+    "search": "Caută după nume sau @utilizator",
     "none": "Nu s-au găsit profiluri.",
     "choose": "Alege",
     "vote": "Votează",

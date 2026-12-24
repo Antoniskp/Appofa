@@ -928,6 +928,7 @@ module.exports = {
   deleteProfile,
   getPendingClaims,
   searchPersons,
+  buildNameSearchWhere,
   unifiedSearch,
   // Export for testing
   generateSlug
