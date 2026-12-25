@@ -49,6 +49,9 @@ test('independent picks, changeable votes, public profiles only', async () => {
   }
   await request(app).delete('/day/pick').set(headers(admin)).send({ round }).expect(200);
   expect((await request(app).get('/day/pick')).body.pick).toBeNull();
+  expect((await request(app).get('/highlights')).body).toMatchObject({
+    pick: null, leaders: { day: { person: { id: b.id }, votes: 2, tied: false }, month: null, year: null },
+  });
 });
 
 test('user search, picks and votes respect the viewer’s access', async () => {
@@ -74,6 +77,8 @@ test('user search, picks and votes respect the viewer’s access', async () => {
   expect(await read()).toMatchObject({ pick: profile, vote: profile, leaders: [{ person: profile }] });
   expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [], totalVotes: 0, totalCandidates: 0 });
   expect((await request(app).get('/year/pick')).body.pick).toBeNull();
+  expect((await request(app).get('/highlights')).body.leaders.year).toBeNull();
+  expect((await request(app).get('/highlights').set(headers(reader))).body.leaders.year).toMatchObject({ person: profile, votes: 1 });
   const memberPick = await request(app).get('/year/pick').set(headers(reader)).expect('Cache-Control', 'private, no-store');
   expect(memberPick.body.pick).toMatchObject(profile);
   expect(memberPick.body.pick).not.toHaveProperty('email');
@@ -126,5 +131,6 @@ test('participation includes eligible votes beyond the first ten', async () => {
   await PersonVote.bulkCreate(users.map(({ id }) => ({ voterId: id, personId: id, round })));
   const { body } = await request(app).get('/month').expect(200);
   expect(body.leaders).toHaveLength(10);
+  expect((await request(app).get('/highlights')).body.leaders.month).toEqual({ ...body.leaders[0], tied: true });
   expect(body).toMatchObject({ totalVotes: 11, totalCandidates: 11 });
 });

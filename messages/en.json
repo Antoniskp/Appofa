@@ -1,5 +1,6 @@
 {
   "competitions": {
+    "frontRunners": "Public vote leaders",
     "tabs": {
       "day": "Day",
       "month": "Month",

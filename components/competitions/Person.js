@@ -8,7 +8,7 @@ export function personName(person) {
     || person.nickname || (person.username ? '@' + person.username : person.slug);
 }
 
-export default function Person({ person, large = false }) {
+export default function Person({ person, large = false, children }) {
   const t = useTranslations('competitions');
   const isUser = Boolean(person.username);
   const href = isUser ? '/users/' + encodeURIComponent(person.username) : '/persons/' + person.slug;
@@ -26,6 +26,7 @@ export default function Person({ person, large = false }) {
         {isUser && name !== '@' + person.username && (
           <span className="block font-sans text-sm font-normal">@{person.username}</span>
         )}
+        {children}
       </span>
     </Link>
   );

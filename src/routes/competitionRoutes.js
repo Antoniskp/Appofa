@@ -65,8 +65,22 @@ router.get('/search', auth, async (req, res) => {
   res.json({ people: [...users, ...people].map(candidate) });
 });
 
+const periods = { day: 10, month: 7, year: 4 };
+
+router.get('/highlights', optionalAuth, async (req, res) => {
+  const today = calendar.format(new Date());
+  const [pick, entries] = await Promise.all([
+    getPick(today, req.user),
+    Promise.all(Object.entries(periods).map(async ([category, length]) => {
+      const { leaders: [first, second] } = await standings(today.slice(0, length), req.user, 2);
+      return [category, first ? { ...first, tied: first.votes === second?.votes } : null];
+    })),
+  ]);
+  res.json({ pick, leaders: Object.fromEntries(entries) });
+});
+
 router.use('/:category', (req, res, next) => {
-  const length = { day: 10, month: 7, year: 4 }[req.params.category];
+  const length = periods[req.params.category];
   if (typeof length !== 'number') return res.sendStatus(404);
   // ISO keys separate day, month and year without a scheduled deletion job.
   req.round = calendar.format(new Date()).slice(0, length);
@@ -77,6 +91,21 @@ router.use('/:category', (req, res, next) => {
 async function getPick(round, viewer) {
   const pick = await PersonPick.findByPk(round, { include: [personJoin(viewer)] });
   return candidate(pick?.person);
+}
+
+async function standings(round, viewer, limit, withTotals = false) {
+  const count = fn('COUNT', col('PersonVote.voterId'));
+  const fields = [[count, 'votes']];
+  // Window totals include every visible group before the top-ten limit.
+  if (withTotals) fields.push([literal('SUM(COUNT(*)) OVER ()'), 'totalVotes'], [literal('COUNT(*) OVER ()'), 'totalCandidates']);
+  const rows = await PersonVote.findAll({
+    where: { round }, include: [personJoin(viewer)], attributes: fields,
+    group: ['person.id'], order: [[count, 'DESC'], [col('person.id'), 'ASC']],
+    limit, raw: true, nest: true,
+  });
+  const leaders = rows.map(row => ({ votes: Number(row.votes), person: candidate(row.person) }));
+  if (!withTotals) return { leaders };
+  return { leaders, totalVotes: Number(rows[0]?.totalVotes || 0), totalCandidates: Number(rows[0]?.totalCandidates || 0) };
 }
 
 router.get('/:category/pick', optionalAuth, async (req, res) => {
@@ -113,24 +142,16 @@ async function suggestedPeople() {
 router.get('/:category', optionalAuth, async (req, res) => {
   const round = req.round;
   const person = personJoin(req.user);
-  const count = fn('COUNT', col('PersonVote.voterId'));
-  const [pick, vote, leaders, suggestions] = await Promise.all([
+  const [pick, vote, ranking, suggestions] = await Promise.all([
     getPick(round, req.user),
     req.user && PersonVote.findOne({ where: { round, voterId: req.user.id }, include: [person] }),
-    PersonVote.findAll({
-      // Window totals include every visible group before the top-ten limit.
-      where: { round }, include: [person], attributes: [[count, 'votes'],
-        [literal('SUM(COUNT(*)) OVER ()'), 'totalVotes'], [literal('COUNT(*) OVER ()'), 'totalCandidates']],
-      group: ['person.id'], order: [[count, 'DESC'], [col('person.id'), 'ASC']],
-      limit: 10, raw: true, nest: true,
-    }),
+    standings(round, req.user, 10, true),
     req.user ? suggestedPeople() : [],
   ]);
   res.json({
     round, pick, vote: candidate(vote?.person),
     closesAt: closingTime(round), suggestions,
-    totalVotes: Number(leaders[0]?.totalVotes || 0), totalCandidates: Number(leaders[0]?.totalCandidates || 0),
-    leaders: leaders.map(row => ({ votes: Number(row.votes), person: candidate(row.person) })),
+    ...ranking,
   });
 });
 

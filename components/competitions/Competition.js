@@ -130,10 +130,10 @@ function Round({ category, admin, user }) {
   return <Ballot key={data.round} {...{ category, admin, user, data }} refresh={refetch} />;
 }
 
-export default function Competition({ admin = false }) {
+export default function Competition({ admin = false, initialCategory = 'day' }) {
   const t = useTranslations('competitions');
   const { user } = useAuth();
-  const [category, setCategory] = useState('day');
+  const [category, setCategory] = useState(initialCategory);
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 text-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3">

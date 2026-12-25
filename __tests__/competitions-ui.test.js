@@ -31,20 +31,45 @@ afterEach(async () => {
 
 test('daily pick links to profile and competition', async () => {
   await act(async () => root.render(React.createElement(Widget)));
-  expect(apiRequest).toHaveBeenCalledWith('/api/competitions/day/pick');
+  expect(apiRequest).toHaveBeenCalledWith('/api/competitions/highlights');
   expect(container.querySelector('a[href="/persons/alex"]').textContent).toContain('Alex');
   expect(container.querySelector('a[href="/competitions"]')).toBeTruthy();
+  expect(container.textContent).toContain('Δεν υπάρχουν ακόμη ψήφοι');
+});
+
+test('homepage shows one leader per category and links each round', async () => {
+  const leaders = {
+    day: { person, votes: 7 },
+    month: { person: { id: 12, username: 'monthly' }, votes: 14, tied: true },
+    year: { person: { id: 13, username: 'annual' }, votes: 51 },
+  };
+  apiRequest.mockResolvedValueOnce({ pick: null, leaders });
+  await act(async () => root.render(React.createElement(Widget)));
+  const entries = container.querySelectorAll('li');
+  expect(entries).toHaveLength(3);
+  ['day', 'month', 'year'].forEach((category, i) => {
+    expect(entries[i].querySelector('a').getAttribute('href')).toBe('/competitions?category=' + category);
+    expect(entries[i].textContent).toContain(['Alex', '@monthly', '@annual'][i]);
+  });
+  expect(entries[1].textContent).toContain('Ισοβαθμία');
+});
+
+test('a yearly homepage link opens the yearly standings', async () => {
+  const Page = require('../app/competitions/page').default;
+  const page = await Page({ searchParams: Promise.resolve({ category: 'year' }) });
+  await act(async () => root.render(page));
+  expect(apiRequest).toHaveBeenCalledWith('/api/competitions/year');
 });
 
 test('daily user pick shows the handle and links to the user account', async () => {
-  apiRequest.mockResolvedValueOnce({ pick: { username: 'riverbank', firstNameNative: 'Alex' } });
+  apiRequest.mockResolvedValueOnce({ leaders: {}, pick: { username: 'riverbank', firstNameNative: 'Alex' } });
   await act(async () => root.render(React.createElement(Widget)));
   expect(container.querySelector('a[href="/users/riverbank"]').textContent).toContain('@riverbank');
 });
 
 test.each([Widget, Competition])('%p clears member-only results immediately on logout', async Component => {
   const pick = { id: 21, username: 'riverbank' };
-  apiRequest.mockResolvedValueOnce({ round: '2026-12-24', pick, leaders: [{ person: pick, votes: 1 }] });
+  apiRequest.mockResolvedValueOnce(Component === Widget ? { leaders: { month: { person: pick, votes: 1 } } } : { round: '2026-12-24', pick, leaders: [{ person: pick, votes: 1 }] });
   await act(async () => root.render(React.createElement(Component)));
   expect(container.textContent).toContain('@riverbank');
   useAuth.mockReturnValue({ user: null });
