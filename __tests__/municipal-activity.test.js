@@ -37,7 +37,10 @@ beforeAll(async () => {
     title, body: 'A practical report from the community.', type: 'problem', mapIssueType: 'trash',
     authorId: users.resident.id, locationId: neighborhood.id, hideCreator: true, ...overrides,
   });
-  waiting = await report('Waiting for reply');
+  waiting = await report('Waiting for reply', {
+    category: 'Περιβάλλον & Ενέργεια',
+    photos: [{ url: '/uploads/report.jpg', caption: 'Report' }, { url: '/uploads/second.jpg' }],
+  });
   await sequelize.getQueryInterface().bulkUpdate('Suggestions', { updatedAt: '2024-01-01 00:00:00.000 +00:00' }, { id: waiting.id });
   answered = await report('Already answered', { status: 'under_review', progress: { stage: 'response', response: 'Inspection booked.' } });
   hidden = await report('Hidden from public view', { visibility: 'private' });
@@ -90,7 +93,10 @@ test('public activity includes the location tree, protects the author, and shows
   ]));
   expect(result.body.data.map(item => item.id)).not.toContain(hidden.id);
   expect(result.body.data.map(item => item.id)).not.toContain(outside.id);
-  expect(result.body.data.find(item => item.id === waiting.id)).not.toHaveProperty('authorId');
+  const card = result.body.data.find(item => item.id === waiting.id);
+  expect(card).toMatchObject({ category: 'Περιβάλλον & Ενέργεια', photoUrl: '/uploads/report.jpg' });
+  expect(card).not.toHaveProperty('photos');
+  expect(card).not.toHaveProperty('authorId');
   const proposals = await request(app).get(pathFor('proposals')).expect(200);
   expect(proposals.body.pagination.total).toBe(1);
   expect(proposals.body.data.map(item => item.title)).toEqual(['An idea for the town']);

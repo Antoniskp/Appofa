@@ -2,6 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import {
+  AcademicCapIcon, BanknotesIcon, BoltIcon, BriefcaseIcon, BuildingLibraryIcon,
+  BuildingOfficeIcon, CloudIcon, CpuChipIcon, ExclamationTriangleIcon, GlobeEuropeAfricaIcon,
+  HeartIcon, HomeModernIcon, LightBulbIcon, MapPinIcon, MegaphoneIcon, PaintBrushIcon,
+  ScaleIcon, ShieldCheckIcon, SpeakerWaveIcon, SunIcon, TrashIcon, TrophyIcon,
+  TruckIcon, UserGroupIcon, WrenchScrewdriverIcon,
+} from '@heroicons/react/24/outline';
 import { useLocale, useTranslations } from 'next-intl';
 import { suggestionAPI } from '@/lib/api/suggestions';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -10,6 +18,37 @@ import { formatDate } from '@/lib/utils/formatDate';
 
 const EMPTY_FILTERS = { area: '', category: '', olderThan: '', page: 1 };
 const controlClass = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800';
+
+const icons = new Map([
+  ['pothole', WrenchScrewdriverIcon], ['neglected_building', BuildingOfficeIcon],
+  ['broken_lighting', BoltIcon], ['sidewalk_access', UserGroupIcon],
+  ['trash', TrashIcon], ['unsafe_crossing', ExclamationTriangleIcon],
+  ['flooding', CloudIcon], ['illegal_dumping', TrashIcon],
+  ['graffiti_vandalism', PaintBrushIcon], ['abandoned_vehicle', TruckIcon], ['noise', SpeakerWaveIcon],
+  ['Οικονομία & Φορολογία', BanknotesIcon], ['Εργασία & Κοινωνική Ασφάλιση', BriefcaseIcon],
+  ['Παιδεία & Έρευνα', AcademicCapIcon], ['Υγεία & Πρόνοια', HeartIcon],
+  ['Περιβάλλον & Ενέργεια', GlobeEuropeAfricaIcon], ['Αγροτική Πολιτική', SunIcon],
+  ['Δημόσια Διοίκηση', BuildingLibraryIcon], ['Δικαιοσύνη & Διαφάνεια', ScaleIcon],
+  ['Ανθρώπινα Δικαιώματα', UserGroupIcon], ['Εξωτερική Πολιτική & Άμυνα', ShieldCheckIcon],
+  ['Μεταναστευτική Πολιτική', GlobeEuropeAfricaIcon], ['Υποδομές & Μεταφορές', TruckIcon],
+  ['Ψηφιακή Πολιτική & Καινοτομία', CpuChipIcon], ['Πολιτισμός & Αθλητισμός', TrophyIcon],
+  ['Τουρισμός & Ανάπτυξη', MapPinIcon], ['Τοπική Αυτοδιοίκηση & Κοινότητα', HomeModernIcon],
+  ['Ασφάλεια & Πολιτική Προστασία', ShieldCheckIcon], ['Λειτουργίες Εφαρμογής', CpuChipIcon],
+]);
+
+function ActivityThumbnail({ item }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  const proposal = item.kind === 'proposal';
+  const Icon = icons.get(item.mapIssueType) || icons.get(item.category) || (proposal ? LightBulbIcon : MegaphoneIcon);
+  return (
+    <div aria-hidden="true" className={`grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl sm:size-20 ${proposal ? 'bg-teal-50 text-teal-800' : 'bg-orange-50 text-orange-900'}`}>
+      {item.photoUrl && failedUrl !== item.photoUrl ? (
+        <Image src={item.photoUrl} width={80} height={80} alt="" className="size-full object-cover"
+          unoptimized={item.photoUrl.startsWith('/uploads/')} onError={() => setFailedUrl(item.photoUrl)} />
+      ) : <Icon className="size-7 sm:size-9" />}
+    </div>
+  );
+}
 
 export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onShowMap, onHideMap, actions, onCount }) {
   const t = useTranslations('municipality');
@@ -103,20 +142,23 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
       )}
       {!loading && !error && !rows.length && <p role="status" className="mt-4 text-sm text-slate-600">{t(queue ? 'emptyQueue' : 'emptyActivity')}</p>}
       {!loading && !error && rows.length > 0 && (
-        <ul className="mt-3 divide-y divide-slate-200">
+        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {rows.map(item => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-              <div className="min-w-0">
-                <Link href={`/suggestions/${item.id}`} className="break-words font-semibold text-slate-950 hover:text-blue-700 hover:underline">{item.title}</Link>
-                <p className="mt-1 break-words text-sm text-slate-600">
-                  {[t(item.kind), item.location?.name_local || item.location?.name, item.mapIssueType && mapText(`types.${item.mapIssueType}`)].filter(Boolean).join(' · ')}
-                </p>
+            <li key={item.id} className="relative flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-slate-400 hover:shadow-sm focus-within:ring-2 focus-within:ring-blue-600 sm:p-4">
+              <div className="flex items-start gap-3">
+                <ActivityThumbnail item={item} />
+                <div className="min-w-0">
+                  <p className="mb-1 break-words text-xs font-medium text-slate-600">
+                    {[t(item.kind), item.location?.name_local || item.location?.name, item.mapIssueType ? mapText(`types.${item.mapIssueType}`) : item.category].filter(Boolean).join(' · ')}
+                  </p>
+                  <Link href={`/suggestions/${item.id}`} className="break-words font-semibold leading-snug text-slate-950 after:absolute after:inset-0 hover:underline">{item.title}</Link>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="font-medium text-slate-800">{item.stage ? progressText(`stage_${item.stage}`) : mapText(`statuses.${item.status}`)}</span>
+              <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 pt-2 text-xs">
+                <span className="rounded-full bg-slate-100 px-2 py-1 font-medium text-slate-800">{item.stage ? progressText(`stage_${item.stage}`) : mapText(`statuses.${item.status}`)}</span>
                 <time dateTime={item.updatedAt} className="text-slate-600">{t('updatedDate', { date: formatDate(item.updatedAt, locale) })}</time>
                 {(queue || item.hasResponse) && (
-                  <Link href={`/suggestions/${item.id}#proposal-progress`} className="font-semibold text-blue-700 underline underline-offset-2">{t(queue ? 'publishResponse' : 'readResponse')}</Link>
+                  <Link href={`/suggestions/${item.id}#proposal-progress`} className="relative ml-auto font-semibold text-blue-700 underline underline-offset-2">{t(queue ? 'publishResponse' : 'readResponse')}</Link>
                 )}
               </div>
             </li>

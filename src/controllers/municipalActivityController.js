@@ -80,7 +80,7 @@ exports.list = async (req, res) => {
     const [{ rows, count }, areas] = await Promise.all([
       Suggestion.findAndCountAll({
         where: filters,
-        attributes: ['id', 'title', 'type', 'status', 'mapIssueType', 'progress', 'updatedAt'],
+        attributes: ['id', 'title', 'type', 'status', 'mapIssueType', 'category', 'photos', 'progress', 'updatedAt'],
         include: [{ model: Location, as: 'location', attributes: areaFields }],
         order: [['updatedAt', needsResponse ? 'ASC' : 'DESC'], ['id', needsResponse ? 'ASC' : 'DESC']],
         limit: PAGE_SIZE, offset: (currentPage - 1) * PAGE_SIZE,
@@ -89,9 +89,10 @@ exports.list = async (req, res) => {
     ]);
 
     const data = rows.map(row => {
-      const { id, title, type, status, mapIssueType, progress, updatedAt, location } = row.get({ plain: true });
+      const { id, title, type, status, mapIssueType, category, photos, progress, updatedAt, location } = row.get({ plain: true });
       return {
         id, title, kind: problems.includes(type) ? 'issue' : 'proposal', status, mapIssueType, updatedAt, location,
+        category, photoUrl: Array.isArray(photos) ? photos.find(photo => photo?.url)?.url ?? null : null,
         stage: progress?.stage, hasResponse: Boolean(progress?.response?.trim()),
       };
     });
