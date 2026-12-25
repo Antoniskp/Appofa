@@ -1,23 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useTranslations, useLocale } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
 import { apiRequest } from '@/lib/api/client';
-import Person from './Person';
+import { CheckIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { Summary, Highlights, Leaderboard, panel } from './Standings';
+import SuggestPerson from './SuggestPerson';
+import Person, { personName } from './Person';
 import { useRound } from './useRound';
 
-const action = 'rounded-full bg-blue-800 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50';
+const action = 'rounded-full bg-stone-900 px-4 py-2 text-sm font-bold text-white hover:bg-stone-700 disabled:opacity-50';
 
-function Picker({ admin, category, data, refresh }) {
+function Ballot({ admin, category, data, refresh, user }) {
+  const input = useRef(null);
+  const [changing, setChanging] = useState(false);
   const t = useTranslations('competitions');
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const current = admin ? data.pick : data.vote;
+
+  useEffect(() => {
+    if (changing) input.current?.focus();
+  }, [changing]);
 
   useEffect(() => {
     const term = query.trim().replace(/^@/, '').trim();
@@ -43,71 +52,82 @@ function Picker({ admin, category, data, refresh }) {
       });
       setQuery('');
       setPeople(null);
+      setChanging(false);
       setStatus('saved');
       await refresh();
     } catch (error) {
-      setStatus('error');
+      setStatus(error.status === 409 ? 'expired' : 'error');
       if (error.status === 409) await refresh();
     } finally { setBusy(false); }
   }
 
+
+  const suggestions = (data.suggestions || []).filter(person =>
+    person.id !== current?.id && !data.leaders.some(row => row.person.id === person.id)).slice(0, 3);
+
+  function choice(person) {
+    const selected = current?.id === person.id;
+    const label = t(selected ? 'selected' : admin ? 'choose' : 'vote');
+    return (
+      <button className={selected ? 'inline-flex items-center gap-1 text-sm font-bold text-emerald-800' : action}
+        disabled={busy || selected} aria-label={label + ' · ' + personName(person)} onClick={() => save(person.id)}>
+        {selected && <CheckIcon className="size-5" />}{label}
+      </button>
+    );
+  }
+  const voteButton = person => user && !admin ? choice(person) : null;
+  const searching = query.trim().replace(/^@/, '').trim().length >= 2;
+  const results = searching ? people : (!query && !admin ? suggestions : []);
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-      <h2 className="text-xl font-bold">{t(admin ? 'manage' : 'mine')}</h2>
-      {!admin && current && <Person person={current} />}
-      {admin && current && <button className="text-red-700 underline" disabled={busy} onClick={() => save(null)}>{t('remove')}</button>}
-      <input type="search" maxLength={80} disabled={busy} value={query} aria-label={t('search')} placeholder={t('search')}
-        className="w-full rounded-lg border border-slate-300 p-3"
-        onChange={event => { setQuery(event.target.value); setPeople(null); setStatus(''); }} />
-      <div role="status">{status ? t(status) : people?.length === 0 ? t('none') : null}</div>
-      {people?.map(person => (
-        <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <Person person={person} />
-          <button className={action} disabled={busy || current?.id === person.id} onClick={() => save(person.id)}>
-            {t(current?.id === person.id ? 'selected' : admin ? 'choose' : 'vote')}
-          </button>
-        </div>
-      ))}
-      {admin && <Link className="inline-block text-blue-800 underline" href="/admin/persons/create">{t('create')}</Link>}
-    </section>
+    <>
+      <Summary {...{ data, category, refresh }} />
+      <Highlights {...{ data, voteButton }} />
+      {user ? (
+        <section className={panel + ' space-y-4'}>
+          <h2 className="font-serif text-2xl font-bold">{t(admin ? 'manage' : 'mine')}</h2>
+          {!admin && current && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2"><CheckIcon className="size-6 shrink-0 text-emerald-700" /><Person person={current} /></div>
+              {!changing && <button className="font-semibold underline" onClick={() => setChanging(true)}>{t('change')}</button>}
+            </div>
+          )}
+          {admin && current && <button className="text-red-700 underline" disabled={busy} onClick={() => save(null)}>{t('remove')}</button>}
+          <div hidden={!admin && current && !changing}>
+            <label className="flex items-center gap-3 rounded-xl border border-stone-300 px-4 focus-within:ring-2 focus-within:ring-amber-600">
+              <MagnifyingGlassIcon className="size-5 shrink-0" />
+              <input ref={input} type="search" maxLength={80} disabled={busy} value={query} aria-label={t('search')} placeholder={t('search')}
+                className="min-w-0 flex-1 py-3 outline-none"
+                onChange={event => { setQuery(event.target.value); setPeople(null); setStatus(''); }} />
+            </label>
+            {query && !searching && <p className="mt-2 text-sm">{t('minimum')}</p>}
+            {searching && !people && !status && <p role="status">{t('loading')}</p>}
+            {people?.length === 0 && <p className="my-3">{t('none')}</p>}
+            {people?.length === 0 && !admin && <SuggestPerson name={query.trim()} />}
+            {!query && !admin && suggestions.length > 0 && <h3 className="mt-5 font-semibold">{t('suggested')}</h3>}
+            <div className={searching ? 'divide-y' : 'grid gap-3 lg:grid-cols-3'}>
+              {results?.map(person => (
+                <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <Person person={person} />
+                  {choice(person)}
+                </div>
+              ))}
+            </div>
+          </div>
+          {admin && <Link className="inline-block underline" href="/admin/persons/create">{t('create')}</Link>}
+        </section>
+      ) : <Link className={action + ' inline-block'} href={buildAuthPath('/login', '/competitions')}>{t('login')}</Link>}
+      <div role="status" className="empty:hidden text-sm font-semibold">{busy ? t('saving') : status && t(status)}</div>
+      <Leaderboard {...{ data, voteButton }} />
+    </>
   );
 }
 
 function Round({ category, admin, user }) {
   const t = useTranslations('competitions');
-  const locale = useLocale();
   const { data, error, refetch } = useRound(category);
   if (error) return <button className={action} onClick={refetch}>{t('retry')}</button>;
   if (!data) return <p role="status">{t('loading')}</p>;
-  const date = new Date(data.round).toLocaleDateString(locale, {
-    timeZone: 'UTC', year: 'numeric', month: category !== 'year' ? 'long' : undefined,
-    day: category === 'day' ? 'numeric' : undefined,
-  });
-
-  return (
-    <div className="grid items-start gap-5 md:grid-cols-2">
-      <div className="space-y-5">
-        <section className="space-y-4 rounded-2xl bg-slate-950 p-6 text-white">
-          <p className="text-sm font-bold text-amber-300">{t('pick')} · {date}</p>
-          {data.pick ? <Person large person={data.pick} /> : <p>{t('pending')}</p>}
-        </section>
-        {user ? <Picker key={data.round} {...{ category, admin, data }} refresh={refetch} />
-          : <Link className={action + ' inline-block'} href={buildAuthPath('/login', '/competitions')}>{t('login')}</Link>}
-      </div>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="mb-4 text-xl font-bold">{t('public')}</h2>
-        {!data.leaders.length && <p>{t('empty')}</p>}
-        <ol className="divide-y">
-          {data.leaders.map(({ person, votes }) => (
-            <li key={person.id} className="flex items-center justify-between gap-3 py-3">
-              <Person person={person} />
-              <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-900">{t('votes', { count: Number(votes) })}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  );
+  return <Ballot key={data.round} {...{ category, admin, user, data }} refresh={refetch} />;
 }
 
 export default function Competition({ admin = false }) {
@@ -115,21 +135,22 @@ export default function Competition({ admin = false }) {
   const { user } = useAuth();
   const [category, setCategory] = useState('day');
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 text-slate-950">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 text-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-4xl font-bold">{t(admin ? 'manage' : 'title')}</h1>
-        {user?.role === 'admin' && <Link href={admin ? '/competitions' : '/admin/competitions'} className="text-blue-800 underline">{t(admin ? 'open' : 'manage')}</Link>}
+        {user?.role === 'admin' && <Link href={admin ? '/competitions' : '/admin/competitions'} className="text-sm underline">{t(admin ? 'open' : 'manage')}</Link>}
       </div>
-      <p className="text-slate-600">{t('rules')}</p>
-      <div className="flex flex-wrap gap-2">
+      <p className="text-lg text-stone-600">{t('question.' + category)}</p>
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-stone-300 bg-white p-1 sm:max-w-md">
         {['day', 'month', 'year'].map(key => (
           <button key={key} aria-pressed={category === key} onClick={() => setCategory(key)}
-            className={category === key ? action : 'rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100'}>
-            {t(key)}
+            className={'rounded-full px-1 py-2.5 text-sm font-semibold ' + (category === key ? 'bg-stone-900 text-white' : 'hover:bg-stone-100')}>
+            {t('tabs.' + key)}
           </button>
         ))}
       </div>
       <Round key={category + '-' + user?.id} {...{ category, user, admin }} />
+      <details className="text-sm text-stone-600"><summary className="cursor-pointer font-bold">{t('how')}</summary><p className="mt-2">{t('rules')}</p></details>
     </div>
   );
 }

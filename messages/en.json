@@ -1,5 +1,35 @@
 {
   "competitions": {
+    "tabs": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "question": {
+      "day": "Who stood out to you today?",
+      "month": "Who stood out this month?",
+      "year": "Who stood out this year?"
+    },
+    "active": "Voting open",
+    "candidates": "{count, plural, one {# candidate} other {# candidates}}",
+    "remaining": "{days, plural, =0 {} other {#d }}{hours}h {minutes}m left",
+    "leading": "Public vote leader",
+    "tie": "Tied for first place",
+    "movement": "Change since the previous refresh",
+    "change": "Change vote",
+    "minimum": "Enter at least two characters.",
+    "suggested": "From the news and recent editorial picks",
+    "saving": "Saving…",
+    "expired": "This round has ended. Try the new round.",
+    "suggest": "Suggest a new person",
+    "privateRequest": "Private suggestion to the team for",
+    "context": "Role or link (optional)",
+    "send": "Send suggestion",
+    "sent": "Suggestion sent for review.",
+    "how": "How does voting work?",
+    "mayor": "Mayor",
+    "prefect": "Regional governor",
+    "parliamentary": "Member of Parliament",
     "title": "People in the spotlight",
     "day": "Person of the day",
     "month": "Person of the month",

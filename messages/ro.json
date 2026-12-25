@@ -1,5 +1,35 @@
 {
   "competitions": {
+    "tabs": {
+      "day": "Zi",
+      "month": "Lună",
+      "year": "An"
+    },
+    "question": {
+      "day": "Cine s-a remarcat astăzi?",
+      "month": "Cine s-a remarcat luna aceasta?",
+      "year": "Cine s-a remarcat anul acesta?"
+    },
+    "active": "Vot deschis",
+    "candidates": "{count, plural, one {# candidat} few {# candidați} other {# de candidați}}",
+    "remaining": "Timp rămas {days, plural, =0 {} other {# z }}{hours} h {minutes} min",
+    "leading": "În fruntea votului publicului",
+    "tie": "Egalitate pe primul loc",
+    "movement": "Schimbare de la ultima actualizare",
+    "change": "Schimbă votul",
+    "minimum": "Introdu cel puțin două caractere.",
+    "suggested": "Din știri și alegerile recente ale redacției",
+    "saving": "Se salvează…",
+    "expired": "Runda s-a încheiat. Încearcă în runda nouă.",
+    "suggest": "Propune o persoană nouă",
+    "privateRequest": "Propunere privată către echipă pentru",
+    "context": "Funcție sau link (opțional)",
+    "send": "Trimite propunerea",
+    "sent": "Propunere trimisă pentru verificare.",
+    "how": "Cum funcționează votul?",
+    "mayor": "Primar",
+    "prefect": "Prefect",
+    "parliamentary": "Parlamentar",
     "title": "Oameni în prim-plan",
     "day": "Persoana zilei",
     "month": "Persoana lunii",

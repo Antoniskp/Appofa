@@ -94,3 +94,37 @@ test.each([true, false])('monthly choice uses the corresponding endpoint, admin 
   expect(apiRequest).toHaveBeenCalledWith('/api/competitions/month/' + (admin ? 'pick' : 'vote'),
     expect.objectContaining({ method: admin ? 'DELETE' : 'PUT' }));
 });
+
+test('vote from the ranking, show movement and focus search when changing vote', async () => {
+  const other = { id: 12, username: 'other' };
+  const data = { round: '2026-12-24', totalVotes: 10, totalCandidates: 3,
+    leaders: [{ person, votes: 4 }, { person: other, votes: 3 }] };
+  apiRequest.mockResolvedValueOnce(data).mockResolvedValueOnce({ success: true })
+    .mockResolvedValueOnce({ ...data, vote: other, leaders: [{ person, votes: 4 }, { person: other, votes: 4 }] });
+  await act(async () => root.render(React.createElement(Competition)));
+  expect(container.querySelector('ol').textContent).toContain('30%');
+  await act(async () => container.querySelectorAll('ol button')[1].click());
+  expect(apiRequest).toHaveBeenCalledWith('/api/competitions/day/vote', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ personId: other.id, round: data.round }),
+  }));
+  expect(container.querySelectorAll('ol button')[1].disabled).toBe(true);
+  expect(container.textContent).toContain('Ισοβαθμία');
+  expect(container.textContent).toContain('↑1');
+  await act(async () => container.querySelector('section button').click());
+  expect(document.activeElement).toBe(container.querySelector('input'));
+});
+
+test('missing profiles can be sent privately for review without casting a vote', async () => {
+  apiRequest.mockResolvedValueOnce({ round: '2026-12-24', leaders: [] }).mockResolvedValueOnce({ people: [] });
+  await act(async () => root.render(React.createElement(Competition)));
+  const input = container.querySelector('input');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, 'Someone');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+  await act(async () => container.querySelector('form button').click());
+  const [path, options] = apiRequest.mock.calls.at(-1);
+  expect(path).toBe('/api/feedback');
+  expect(JSON.parse(options.body)).toMatchObject({ isPrivate: true, sourcePath: '/competitions', title: expect.stringContaining('Someone') });
+});

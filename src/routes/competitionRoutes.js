@@ -1,6 +1,7 @@
 const router = require('express').Router();
-const { Op, fn, col } = require('sequelize');
-const { User, PersonPick, PersonVote } = require('../models');
+const { Op, fn, col, literal } = require('sequelize');
+const { Article, User, PersonPick, PersonVote } = require('../models');
+const { PROFESSION_MAP } = require('../utils/professionTaxonomy');
 const { searchPersons, buildNameSearchWhere } = require('../services/personService');
 const { sanitizeForLike } = require('../utils/greekNormalize');
 const { getDiscoverableVisibilities } = require('../utils/profileVisibility');
@@ -15,7 +16,7 @@ const publicPerson = {
   profileVisibility: 'public', slug: { [Op.ne]: null },
   claimStatus: { [Op.in]: ['unclaimed', 'pending', 'claimed'] },
 };
-const attributes = ['id', 'slug', 'username', 'claimStatus', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname'];
+const attributes = ['id', 'slug', 'username', 'claimStatus', 'photo', 'avatar', 'avatarUrl', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'position', 'professions'];
 function visibleUsers(viewer) {
   return {
     profileVisibility: { [Op.in]: getDiscoverableVisibilities(Boolean(viewer)) },
@@ -31,7 +32,9 @@ function personJoin(viewer) {
 
 function candidate(record) {
   if (!record) return null;
-  const { claimStatus, username, ...profile } = record.get ? record.get({ plain: true }) : record;
+  const { claimStatus, username, professions, ...profile } = record.get ? record.get({ plain: true }) : record;
+  const [job] = typeof professions === 'string' ? User.build({ professions }, { raw: true }).professions || [] : professions || [];
+  if (job) profile.profession = PROFESSION_MAP.get(job.domainId + '/' + job.professionId)?.label;
   return claimStatus === null ? { ...profile, username } : profile;
 }
 
@@ -80,22 +83,54 @@ router.get('/:category/pick', optionalAuth, async (req, res) => {
   res.json({ round: req.round, pick: await getPick(req.round, req.user) });
 });
 
+// Athens is UTC+2 or UTC+3. DST switches after local midnight.
+const athensHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Athens', hour: '2-digit', hourCycle: 'h23' });
+function closingTime(round) {
+  const [year, month, day] = round.split('-').map(Number);
+  const nextMonth = month || 12;
+  const boundary = day ? Date.UTC(year, month - 1, day + 1) : Date.UTC(year, nextMonth, 1);
+  return boundary - Number(athensHour.format(boundary)) * 3600000;
+}
+
+async function suggestedPeople() {
+  const since = new Date(Date.now() - 30 * 86400000);
+  const [stories, picks] = await Promise.all([
+    Article.findAll({
+      attributes: ['id', 'publishedAt'], where: { status: 'published', type: 'news', newsApprovedAt: { [Op.ne]: null },
+        publishedAt: { [Op.between]: [since, new Date()] } },
+      include: [{ model: User, as: 'linkedPeople', where: publicPerson, attributes, through: { attributes: [] } }],
+      order: [['publishedAt', 'DESC']], limit: 6,
+    }),
+    PersonPick.findAll({
+      where: { updatedAt: { [Op.gte]: since } }, include: [personJoin(null)],
+      order: [['updatedAt', 'DESC']], limit: 6,
+    }),
+  ]);
+  const people = [...stories.flatMap(article => article.linkedPeople), ...picks.map(row => row.person)];
+  return [...new Map(people.map(person => [person.id, candidate(person)])).values()].slice(0, 8);
+}
+
 router.get('/:category', optionalAuth, async (req, res) => {
   const round = req.round;
   const person = personJoin(req.user);
   const count = fn('COUNT', col('PersonVote.voterId'));
-  const [pick, vote, leaders] = await Promise.all([
+  const [pick, vote, leaders, suggestions] = await Promise.all([
     getPick(round, req.user),
     req.user && PersonVote.findOne({ where: { round, voterId: req.user.id }, include: [person] }),
     PersonVote.findAll({
-      where: { round }, include: [person], attributes: [[count, 'votes']],
+      // Window totals include every visible group before the top-ten limit.
+      where: { round }, include: [person], attributes: [[count, 'votes'],
+        [literal('SUM(COUNT(*)) OVER ()'), 'totalVotes'], [literal('COUNT(*) OVER ()'), 'totalCandidates']],
       group: ['person.id'], order: [[count, 'DESC'], [col('person.id'), 'ASC']],
       limit: 10, raw: true, nest: true,
     }),
+    req.user ? suggestedPeople() : [],
   ]);
   res.json({
     round, pick, vote: candidate(vote?.person),
-    leaders: leaders.map(row => ({ ...row, person: candidate(row.person) })),
+    closesAt: closingTime(round), suggestions,
+    totalVotes: Number(leaders[0]?.totalVotes || 0), totalCandidates: Number(leaders[0]?.totalCandidates || 0),
+    leaders: leaders.map(row => ({ votes: Number(row.votes), person: candidate(row.person) })),
   });
 });
 

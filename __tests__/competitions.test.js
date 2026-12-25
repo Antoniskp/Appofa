@@ -1,7 +1,7 @@
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
-const { sequelize, User, PersonVote } = require('../src/models');
+const { sequelize, User, PersonVote, Article } = require('../src/models');
 const { storeCsrfToken } = require('../src/utils/csrf');
 const app = express();
 app.use(express.json(), require('../src/routes/competitionRoutes'));
@@ -37,6 +37,7 @@ test('independent picks, changeable votes, public profiles only', async () => {
   await put('/day/vote', reader, b.id).expect(200);
   await put('/day/vote', admin, b.id).expect(200);
   const day = (await request(app).get('/day').set(headers(reader)).expect(200)).body;
+  expect(day).toMatchObject({ totalVotes: 2, totalCandidates: 1 });
   expect(day.pick.id).toBe(a.id);
   expect(day.vote.id).toBe(b.id);
   expect(day.leaders).toHaveLength(1);
@@ -71,7 +72,7 @@ test('user search, picks and votes respect the viewer’s access', async () => {
   await save('vote', reader).expect(200);
   const profile = { username: 'riverbank' };
   expect(await read()).toMatchObject({ pick: profile, vote: profile, leaders: [{ person: profile }] });
-  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [] });
+  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [], totalVotes: 0, totalCandidates: 0 });
   expect((await request(app).get('/year/pick')).body.pick).toBeNull();
   const memberPick = await request(app).get('/year/pick').set(headers(reader)).expect('Cache-Control', 'private, no-store');
   expect(memberPick.body.pick).toMatchObject(profile);
@@ -82,7 +83,7 @@ test('user search, picks and votes respect the viewer’s access', async () => {
   expect(await search('river')).toEqual([]);
   expect((await request(app).get('/search?q=river').set(headers(admin))).body.people).toEqual([]);
   expect((await request(app).get('/year/pick').set(headers(admin))).body.pick).toBeNull();
-  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [] });
+  expect((await request(app).get('/year')).body).toMatchObject({ pick: null, leaders: [], totalVotes: 0, totalCandidates: 0 });
   await save('pick', admin).expect(400);
   await save('vote', reader).expect(400);
   expect(await read()).toMatchObject({ pick: null, vote: null, leaders: [] });
@@ -92,6 +93,9 @@ test('Athens midnight starts fresh calendar periods and rejects stale votes', as
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'performance'] });
   try {
     jest.setSystemTime(new Date('2030-12-31T21:59:59Z'));
+    for (const type of ['day', 'month', 'year']) {
+      expect((await request(app).get('/' + type)).body.closesAt).toBe(Date.parse('2030-12-31T22:00:00Z'));
+    }
     const round = '2030-12-31';
     await request(app).put('/day/vote').set(headers(reader)).send({ round, personId: a.id }).expect(200);
     jest.setSystemTime(new Date('2030-12-31T22:00:00Z'));
@@ -101,4 +105,26 @@ test('Athens midnight starts fresh calendar periods and rejects stale votes', as
     await request(app).put('/day/vote').set(headers(reader)).send({ round, personId: a.id }).expect(409);
     expect(await PersonVote.count({ where: { round } })).toBe(1);
   } finally { jest.useRealTimers(); }
+});
+
+test('only public people linked to approved recent news are suggested from news', async () => {
+  const article = await Article.create({ title: 'Recent news', status: 'published', type: 'news',
+    authorId: admin.id, publishedAt: new Date() });
+  await article.setLinkedPeople([b.id, reader.id]);
+  const suggestions = async () => (await request(app).get('/month').set(headers(reader)).expect(200)).body.suggestions.map(p => p.id);
+  expect(await suggestions()).not.toContain(b.id);
+  await article.update({ newsApprovedAt: new Date() });
+  expect(await suggestions()).toContain(b.id);
+  expect(await suggestions()).not.toContain(reader.id);
+});
+
+test('participation includes eligible votes beyond the first ten', async () => {
+  const { round } = (await request(app).get('/month')).body;
+  const users = await User.bulkCreate(Array.from({ length: 11 }, (_, i) => ({
+    username: 'nominee' + i, email: 'nominee' + i + '@example.test', password: 'Password123!', profileVisibility: 'public',
+  })));
+  await PersonVote.bulkCreate(users.map(({ id }) => ({ voterId: id, personId: id, round })));
+  const { body } = await request(app).get('/month').expect(200);
+  expect(body.leaders).toHaveLength(10);
+  expect(body).toMatchObject({ totalVotes: 11, totalCandidates: 11 });
 });
