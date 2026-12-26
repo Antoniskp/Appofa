@@ -24,6 +24,7 @@ const civicQuestionController = {
     return res.status(200).json({
       success: true,
       data: result.data.civicQuestions,
+      scopes: result.data.scopes,
       pagination: result.data.pagination,
     });
   },

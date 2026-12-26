@@ -105,7 +105,10 @@ async function start() {
     deadline: new Date(Date.now() + 86400000), voteRestriction: 'anyone', visibility: 'public', status: 'active' });
   await PollOption.bulkCreate([{ id: 1, pollId: poll.id, text: 'More trees', order: 0 }, { id: 2, pollId: poll.id, text: 'More benches', order: 1 }]);
   await LocationLink.create({ location_id: town.id, entity_type: 'poll', entity_id: poll.id });
+  const ithaca = await Location.create({ name: 'Ithaca', name_local: 'Ιθάκη', slug: 'ithaca', type: 'municipality', parent_id: ionian.id });
   await CivicQuestion.bulkCreate([
+    { title: 'Ithaca council example', status: 'closed', sourceType: 'municipal_council', locationId: ithaca.id },
+    { title: 'Corfu council example', status: 'closed', sourceType: 'municipal_council', locationId: northCorfu.id },
     { title: 'Συμφωνείτε με τις αλλαγές στην αγορά ηλεκτρικής ενέργειας και την προστασία των καταναλωτών;', category: 'Ενέργεια / Καταναλωτές', sourceStatus: 'Ψηφίστηκε — στοιχεία επίσημης πηγής', simplified: 'Αλλαγές στις συμβάσεις ηλεκτρικής ενέργειας και στην προστασία των καταναλωτών.', deadline: new Date(Date.now() + 24 * 60 * 60 * 1000) },
     { title: 'Συμφωνείτε με τις φορολογικές και κοινωνικές ρυθμίσεις για εισόδημα, αποταμίευση και επενδύσεις;', category: 'Οικονομία / Φορολογία', sourceStatus: 'Κατατέθηκε — στοιχεία επίσημης πηγής', simplified: 'Πρόταση αλλαγών στη φορολογία εισοδήματος, την αποταμίευση και τις επενδύσεις.' },
     { title: 'Συμφωνείτε με το προηγούμενο προσχέδιο προϋπολογισμού;', category: 'Οικονομία', status: 'closed', simplified: 'Προηγούμενο προσχέδιο προϋπολογισμού.' },

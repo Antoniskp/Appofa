@@ -32,10 +32,10 @@ function ResolveLocation({ id, children }) {
 
 function ScopeParams({ children }) {
   const params = useSearchParams();
-  const id = params?.get('locationId');
+  const id = params?.get('locationId') || (params?.get('scope') === 'ithaca' ? 'ithaca' : null);
   const status = params?.get('status') === 'closed' ? 'closed' : 'open';
   if (!id) return children(null, status);
-  return <ResolveLocation key={id} id={Number(id) || 0}>{location => children(location, status)}</ResolveLocation>;
+  return <ResolveLocation key={id} id={id === 'ithaca' ? id : Number(id) || 0}>{location => children(location, status)}</ResolveLocation>;
 }
 
 export default function LocationScope({ children }) {

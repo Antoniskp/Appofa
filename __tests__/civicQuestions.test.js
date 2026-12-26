@@ -85,6 +85,33 @@ describe('Civic Questions API', () => {
     await sequelize.close();
   });
 
+  test('scope totals respect visibility, status and search across pages and destinations', async () => {
+    const ithaca = await Location.create({ name: 'Ithaca', type: 'municipality', slug: 'ithaca' });
+    const foreign = await Location.create({ name: 'Romania', type: 'country', slug: 'romania' });
+    const greek = await Location.create({ name: 'Hellas', type: 'country', slug: 'hellas', code: 'GR' });
+    await CivicQuestion.bulkCreate([
+      {}, { locationId: greek.id }, { locationId: foreign.id },
+      { locationId: ithaca.id, sourceType: 'municipal_council' },
+      { locationId: localLocation.id, sourceType: 'other' },
+      { locationId: localLocation.id, visibility: 'private' },
+      { locationId: ithaca.id, status: 'closed' },
+    ].map(fields => ({ creatorId: creator.id, title: 'Scope example', sourceType: 'parliament', visibility: 'public', ...fields })));
+    try {
+      for (const sortBy of ['newest', 'most_voted']) {
+        const { body } = await request(app).get('/api/civic-questions').query({
+          includeScopes: true, scope: 'parliament', limit: 1, status: 'open', search: 'Scope example', sortBy,
+        }).expect(200);
+        expect(body.pagination.total).toBe(2);
+        expect(body.data).toHaveLength(1);
+        expect(body.scopes).toMatchObject({ all: 5, parliament: 2, ithaca: 1, other: 1,
+          locations: [{ id: localLocation.id, count: 1 }] });
+      }
+    } finally {
+      await CivicQuestion.destroy({ where: { title: 'Scope example' } });
+      await Location.destroy({ where: { id: [ithaca.id, foreign.id, greek.id] } });
+    }
+  });
+
   test('Greece and municipality topics stay separate and council results are hidden until close', async () => {
     const country = await Location.create({ name: 'Greece', type: 'country', slug: 'greece' });
     const category = 'Council deadline test';

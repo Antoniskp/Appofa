@@ -9,6 +9,23 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+test('switches question areas while keeping the selected status', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/civic-questions?status=closed');
+  const nav = page.getByRole('navigation', { name: el.list.scopeLabel });
+  await nav.getByRole('link', { name: el.list.parliament + ' 1' }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await nav.getByRole('link', { name: el.list.ithaca + ' 1' }).click();
+  await expect(page.getByRole('link', { name: 'Ithaca council example' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Ithaca council example' })).toBeVisible();
+  await nav.getByRole('button', { name: el.list.otherAreas }).click();
+  await nav.getByRole('searchbox').fill('κερκυρα');
+  await nav.getByRole('link', { name: /Βόρεια Κέρκυρα/ }).click();
+  await expect(page.getByRole('link', { name: 'Corfu council example' })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
 for (const width of [390, 1440]) {
   test(`parliament topics support discovery and clear participation at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

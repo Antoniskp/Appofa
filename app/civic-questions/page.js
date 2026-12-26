@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import QuestionScopes from '@/components/civicQuestions/QuestionScopes';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { FunnelIcon, PlusCircleIcon } from '@heroicons/react/24/outline';
 import { civicQuestionAPI } from '@/lib/api';
@@ -20,10 +22,25 @@ const DEFAULT_FILTERS = { ...ALL_FILTERS, status: 'open' };
 const CONTROL_CLASS = 'min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 export default function CivicQuestionsPage() {
-  return <LocationScope>{(location, status) => <QuestionList key={status} location={location} status={status} />}</LocationScope>;
+  return <LocationScope>{location => <ScopedList location={location} />}</LocationScope>;
 }
 
-function QuestionList({ location, status }) {
+function ScopedList({ location }) {
+  const params = useSearchParams();
+  const parliament = !location && params.get('scope') === 'parliament';
+  const initial = { ...DEFAULT_FILTERS };
+  for (const key of ['category', 'search', 'sortBy', 'decision', 'closingSoon', 'status']) {
+    if (params.has(key)) initial[key] = params.get(key);
+  }
+  if (initial.status === 'all') initial.status = '';
+  if (!['', 'closed', 'archived', 'open'].includes(initial.status)) initial.status = 'open';
+  if (!['pending', 'decided', 'postponed'].includes(initial.decision)) initial.decision = '';
+  if (!['closing_soon', 'most_voted'].includes(initial.sortBy)) initial.sortBy = 'newest';
+  if (initial.closingSoon !== 'true') initial.closingSoon = '';
+  return <QuestionList key={params.toString()} location={location} parliament={parliament} initial={initial} />;
+}
+
+function QuestionList({ location, parliament, initial }) {
   const locale = useLocale();
   const locationName = (locale === 'el' && location?.name_local) || location?.name;
   const national = location?.type === 'country' && (location.slug === 'greece' || location.code === 'GR');
@@ -34,11 +51,12 @@ function QuestionList({ location, status }) {
   const {
     filters, page, totalPages, setTotalPages, handleFilterChange,
     nextPage, prevPage, goToPage, updateFilter, updateFilters,
-  } = useFilters({ ...DEFAULT_FILTERS, status });
+  } = useFilters(initial);
+  const [scopes, setScopes] = useState(null);
   const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [total, setTotal] = useState(0);
   const { data: featured } = useAsyncData(
-    () => location ? null : civicQuestionAPI.getFeatured(),
+    () => location || parliament ? null : civicQuestionAPI.getFeatured(),
     [user?.id, user?.homeLocationId, user?.role],
     { transform: (response) => response?.success ? response.data : null }
   );
@@ -56,7 +74,8 @@ function QuestionList({ location, status }) {
   const showAllIssues = () => updateFilters(ALL_FILTERS);
   const { data: civicQuestions, setData: setCivicQuestions, loading, error, refetch } = useAsyncData(
     async () => {
-      const params = { page, limit: 12, ...filters };
+      const params = { page, limit: 12, ...filters, includeScopes: true };
+      if (parliament) params.scope = 'parliament';
       if (location) params.locationId = location.id;
       Object.keys(params).forEach((key) => { if (!params[key]) delete params[key]; });
       const response = await civicQuestionAPI.getAll(params);
@@ -67,11 +86,19 @@ function QuestionList({ location, status }) {
     {
       initialData: [],
       transform: (response) => {
+        setScopes(response.scopes);
         setTotalPages(response.pagination?.totalPages || 1);
         setTotal(response.pagination?.total || 0);
         return response.data || [];
       },
     }
+  );
+  const contextLinks = (
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm leading-relaxed">
+      <p className="text-gray-600">{t('list.advisory')}</p>
+      {!location && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
+      {(!location || national) && <Link href="/parliamentary-consultations" className="rounded font-semibold text-blue-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{tConsultations('title')} <span aria-hidden="true">→</span></Link>}
+    </div>
   );
   const filterConfig = [
     { name: 'status', label: t('form.status'), options: [
@@ -98,15 +125,13 @@ function QuestionList({ location, status }) {
             <Link className="underline" href="/civic-questions">{t('list.show_all')}</Link>
           </div>}
           <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{t('list.title')}{location && ' · ' + locationName}</h1>
+          <QuestionScopes location={location} parliament={parliament} scopes={scopes} filters={filters} />
           <p className="mt-2 hidden text-base text-gray-700 sm:block">{t('list.intro')}</p>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm leading-relaxed">
-            <p className="text-gray-600">{t('list.advisory')}</p>
-            {!location && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
-            {(!location || national) && <Link href="/parliamentary-consultations" className="rounded font-semibold text-blue-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{tConsultations('title')} <span aria-hidden="true">→</span></Link>}
-          </div>
+          <div className="hidden sm:block">{contextLinks}</div>
           <details className="mt-1 sm:mt-2">
             <summary id="participation-guide" className="w-fit cursor-pointer rounded py-2 text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('guide.title')}</summary>
             <div className="mt-2 rounded-xl border border-gray-200 bg-white p-5">
+              <div className="mb-3 sm:hidden">{contextLinks}</div>
               <p className="mb-4 text-sm text-gray-700 sm:hidden">{t('list.intro')}</p>
               {!user && <p className="mb-4 text-sm text-gray-700">{t('list.sign_in_note')}</p>}
               <ol className="grid gap-4 md:grid-cols-3">
@@ -148,7 +173,7 @@ function QuestionList({ location, status }) {
               })),
               { label: t('area.results'), secondary: true, selected: filters.status === 'closed', values: { status: 'closed', closingSoon: '', decision: '' } },
               { label: t('list.sort_closing_soon'), secondary: true, selected: Boolean(filters.closingSoon), values: { status: 'open', closingSoon: 'true', sortBy: 'closing_soon', decision: '' } },
-              ...(!location && user?.homeLocationId ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
+              ...(!location && !parliament && user?.homeLocationId ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
             ].map(({ label, selected, values, secondary }) => (
               <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-2.5 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3 ${secondary && !filterBarOpen && !selected ? 'hidden sm:block' : ''} ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
             ))}
@@ -173,18 +198,18 @@ function QuestionList({ location, status }) {
           </div>
           {filterBarOpen && (
             <div id="civic-filters" className="mt-3 grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-              {filterConfig.map(({ name, label, options }) => (
+              {filterConfig.filter(({ name }) => !parliament || name !== 'sourceType').map(({ name, label, options }) => (
                 <label key={name} className="min-w-0 text-sm font-medium text-gray-700">{label}
                   <select name={name} value={filters[name]} onChange={(event) => name === 'status' ? updateFilters({ status: event.target.value, closingSoon: '' }) : handleFilterChange(event)} className={`${CONTROL_CLASS} mt-1`}>
                     {options.map(({ value, label: optionLabel }) => <option key={value} value={value}>{optionLabel}</option>)}
                   </select>
                 </label>
               ))}
-              {!location && <label className="min-w-0 text-sm font-medium text-gray-700">{t('form.location')}<input name="location" value={filters.location} onChange={handleFilterChange} placeholder={t('list.location_placeholder')} className={`${CONTROL_CLASS} mt-1`} /></label>}
+              {!location && !parliament && <label className="min-w-0 text-sm font-medium text-gray-700">{t('form.location')}<input name="location" value={filters.location} onChange={handleFilterChange} placeholder={t('list.location_placeholder')} className={`${CONTROL_CLASS} mt-1`} /></label>}
               {categoriesError && <p role="status" className="text-sm text-gray-600 sm:col-span-2 lg:col-span-4">{t('list.categories_error')} <button type="button" onClick={refetchCategories} className="font-medium text-blue-700 underline">{t('list.retry')}</button></p>}
             </div>
           )}
-          <div className="my-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="my-1.5 flex flex-wrap items-center justify-between gap-3 sm:my-4">
             <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
               {loading ? <span role="status" className="text-gray-600">{t('list.loading')}</span> : !error && <span className="font-medium text-gray-700">{t('list.result_count', { count: total })}</span>}
               {activeFilters.map(([key, value]) => {

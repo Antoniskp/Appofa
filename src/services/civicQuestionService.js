@@ -432,6 +432,39 @@ const visibleVoteData = async (question, user) => {
   return data;
 };
 
+// Aggregate before pagination and before applying the selected destination.
+const questionScopes = async (where, locationInclude) => {
+  const fields = ['id', 'slug', 'type', 'code', 'name', 'name_local'];
+  const rows = await CivicQuestion.findAll({
+    where,
+    attributes: ['sourceType', [sequelize.fn('COUNT', sequelize.col('CivicQuestion.id')), 'total']],
+    include: [{ ...locationInclude, attributes: fields }],
+    group: ['CivicQuestion.sourceType', ...fields.map(field => 'location.' + field)],
+    raw: true,
+    nest: true,
+  });
+  const scopes = { all: 0, parliament: 0, ithaca: 0, other: 0, locations: [] };
+  const areas = new Map();
+  for (const { sourceType, location, total } of rows) {
+    const count = Number(total);
+    scopes.all += count;
+    if (sourceType === 'parliament' && (!location.id ||
+      (location.type === 'country' && (location.slug === 'greece' || location.code === 'GR')))) {
+      scopes.parliament += count;
+    }
+    if (location.slug === 'ithaca' && location.type === 'municipality') {
+      scopes.ithaca += count;
+    } else if (['municipality', 'prefecture', 'electoral_district'].includes(location.type)) {
+      const area = areas.get(location.id) || { ...location, count: 0 };
+      area.count += count;
+      areas.set(location.id, area);
+      scopes.other += count;
+    }
+  }
+  scopes.locations = [...areas.values()];
+  return scopes;
+};
+
 const listCivicQuestions = async (query, user) => {
   try {
     const page = Math.max(1, parsePositiveInteger(query.page) || 1);
@@ -479,10 +512,18 @@ const listCivicQuestions = async (query, user) => {
     if (sortByFilter.error) return { success: false, status: 400, message: sortByFilter.error };
     const sortBy = sortByFilter.value || 'newest';
 
+    const destination = {};
+    if (query.scope === 'parliament') {
+      destination.sourceType = 'parliament';
+      destination[Op.or] = [
+        { locationId: null },
+        { '$location.type$': 'country', [Op.or]: [{ '$location.slug$': 'greece' }, { '$location.code$': 'GR' }] },
+      ];
+    }
     if (query.locationId !== undefined) {
       const locationId = parsePositiveInteger(query.locationId);
       if (!locationId) return { success: false, status: 400, message: 'Invalid locationId.' };
-      where.locationId = query.locationScope === 'tree'
+      destination.locationId = query.locationScope === 'tree'
         ? { [Op.in]: await getDescendantLocationIds(locationId, true) }
         : locationId;
     }
@@ -524,9 +565,11 @@ const listCivicQuestions = async (query, user) => {
     }
 
     const visibilityWhere = await buildVisibilityWhere(user);
-    const fullWhere = Reflect.ownKeys(visibilityWhere).length > 0
+    const baseWhere = Reflect.ownKeys(visibilityWhere).length > 0
       ? { [Op.and]: [where, visibilityWhere] }
       : where;
+    const scopes = query.includeScopes === 'true' ? await questionScopes(baseWhere, include[1]) : undefined;
+    const fullWhere = { [Op.and]: [baseWhere, destination] };
 
     if (sortBy === 'most_voted') {
       const allRows = await CivicQuestion.findAll({
@@ -550,6 +593,7 @@ const listCivicQuestions = async (query, user) => {
         success: true,
         status: 200,
         data: {
+          scopes,
           civicQuestions: paged,
           pagination: {
             total,
@@ -588,6 +632,7 @@ const listCivicQuestions = async (query, user) => {
       success: true,
       status: 200,
       data: {
+        scopes,
         civicQuestions: enriched,
         pagination: {
           total: count,
