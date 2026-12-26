@@ -25,7 +25,7 @@ beforeAll(async () => {
   town = await Location.create({ name: 'Town', slug: 'town', type: 'municipality', parent_id: parent.id });
   other = await Location.create({ name: 'Other', slug: 'other', type: 'country' });
   for (const [name, role] of [['author', 'viewer'], ['outsider', 'moderator'], ['moderator', 'moderator'], ['admin', 'admin']]) {
-    const user = await User.create({ username: name, email: `${name}@example.test`, password: 'Password123!', role, isVerified: true, homeLocationId: town.id });
+    const user = await User.create({ emailVerified: true, username: name, email: `${name}@example.test`, password: 'Password123!', role, isVerified: true, homeLocationId: town.id });
     if (name === 'author') author = user;
     if (name === 'outsider') outsider = user;
     if (name === 'moderator') moderator = user;

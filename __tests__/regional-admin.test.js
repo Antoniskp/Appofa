@@ -28,7 +28,7 @@ const dashboard = '/api/locations/regional-admin';
 const grant = (actor, user, location) =>
   request(app).post(assignmentsAt(location)).set(headers(actor)).send({ userId: user.id, roleKey: 'regional_admin' });
 const userAt = (username, role, location) =>
-  User.create({ username, email: `${username}@example.test`, role, homeLocationId: location.id });
+  User.create({ emailVerified: true, username, email: `${username}@example.test`, role, homeLocationId: location.id });
 const section = { type: 'official_links', content: { links: [{ label: 'Town hall', url: 'https://town.example.org' }] } };
 
 let country, region, town, otherRegion, admin, secondAdmin, moderator, regional, resident;

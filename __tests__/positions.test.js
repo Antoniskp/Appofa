@@ -28,9 +28,9 @@ describe('Organization positions workflow', () => {
   beforeAll(async () => {
     await sequelize.sync({ force: true });
     // Independent reporting on parties is maintained by platform staff.
-    owner = await User.create({ username: 'position-owner', role: 'moderator' });
-    viewer = await User.create({ username: 'position-viewer', role: 'viewer' });
-    admin = await User.create({ username: 'position-admin', role: 'admin' });
+    owner = await User.create({ emailVerified: true, username: 'position-owner', role: 'moderator' });
+    viewer = await User.create({ emailVerified: true, username: 'position-viewer', role: 'viewer' });
+    admin = await User.create({ emailVerified: true, username: 'position-admin', role: 'admin' });
     category = await PolicyCategory.create({ name: 'Housing', slug: 'housing' });
     topic = await Topic.create({ name: 'Public housing', slug: 'public-housing' });
   });

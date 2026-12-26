@@ -65,6 +65,7 @@ describe('Comment System Tests', () => {
         password: 'Test1234!'
       });
       const user = await User.findOne({ where: { username } });
+      await user.update({ emailVerified: true });
       await user.update({ role });
       const loginRes = await request(app).post('/api/auth/login').send({
         email: `${username}@test.com`,
@@ -415,6 +416,7 @@ describe('Comment System Tests', () => {
       const otherAuthCookie = otherLoginRes.headers['set-cookie'].find(c => c.startsWith('auth_token='));
       const otherToken = otherAuthCookie.split(';')[0].replace('auth_token=', '');
       const otherUser = await User.findOne({ where: { username: 'hide_test_user' } });
+      await otherUser.update({ emailVerified: true });
 
       const res = await request(app)
         .patch(`/api/comments/${targetCommentId}/hide`)
@@ -557,6 +559,7 @@ describe('Comment System Tests', () => {
       const denyAuthCookie = loginRes.headers['set-cookie'].find(c => c.startsWith('auth_token='));
       const denyToken = denyAuthCookie.split(';')[0].replace('auth_token=', '');
       const denyUser = await User.findOne({ where: { username: 'del_deny_user' } });
+      await denyUser.update({ emailVerified: true });
 
       const res = await request(app)
         .delete(`/api/comments/${otherUserCommentId}`)

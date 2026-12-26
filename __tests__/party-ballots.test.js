@@ -18,13 +18,13 @@ let owner, staff, party, district, second, existing, url, path;
 const newPerson = { firstName: 'Άννα', lastName: 'Παππά' };
 beforeAll(async () => {
   await sequelize.sync({ force: true });
-  owner = await User.create({ username: 'representative' });
-  staff = await User.create({ username: 'staff', role: 'admin' });
+  owner = await User.create({ emailVerified: true, username: 'representative' });
+  staff = await User.create({ emailVerified: true, username: 'staff', role: 'admin' });
   party = await Organization.create({ name: 'Ballot Party', type: 'party', slug: 'ballots', isVerified: true, createdByUserId: owner.id });
   const claim = await OrganizationClaimRequest.create({ userId: owner.id, organizationId: party.id, status: 'approved', supportingStatement: 'Approved representative' });
   await OrganizationMember.create({ organizationId: party.id, userId: owner.id, partyClaimId: claim.id, role: 'owner', status: 'active' });
   [district, second] = await Location.bulkCreate(['North', 'South'].map(name => ({ name, slug: name, type: 'electoral_district' })));
-  existing = await User.create({ firstNameNative: 'Alex', lastNameNative: 'Smith', slug: 'alex-smith', claimStatus: 'unclaimed', profileVisibility: 'public' });
+  existing = await User.create({ emailVerified: true, firstNameNative: 'Alex', lastNameNative: 'Smith', slug: 'alex-smith', claimStatus: 'unclaimed', profileVisibility: 'public' });
   url = '/api/organizations/' + party.id + '/ballots';
   path = url + '/' + district.id;
 });

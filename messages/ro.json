@@ -5126,6 +5126,18 @@
       "candidate": "Candidat"
     }
   },
+  "linkReviews": {
+    "details": "Detaliile contribuției",
+    "title": "Linkuri externe în așteptare",
+    "note": "Aprobarea publică această contribuție și permite autorului să includă linkuri în propunerile și soluțiile viitoare.",
+    "suggestion": "Propunere",
+    "edit": "Modificare",
+    "solution": "Soluție",
+    "author": "Autor",
+    "original": "Propunerea originală",
+    "approve": "Aprobă",
+    "reject": "Respinge"
+  },
   "adminWorkspace": {
     "searchTools": "Caută instrumente",
     "noTools": "Niciun rezultat",

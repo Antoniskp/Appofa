@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const router = require('express').Router();
 const service = require('../services/positionService');
 const auth = require('../middleware/auth');
@@ -23,12 +24,12 @@ router.get('/organizations/:id/summary', optionalAuth, apiLimiter, handle(req =>
 router.get('/:id', optionalAuth, apiLimiter, handle(req => service.detail(req.params.id, req.user)));
 router.get('/:id/history', optionalAuth, apiLimiter, handle(req => service.history(req.params.id, req.user)));
 router.post('/categories', auth, csrf, createLimiter, handle(req => service.createCategory(req.body, req.user)));
-router.post('/organizations/:id', auth, csrf, createLimiter, handle(req => service.create(req.params.id, req.body, req.user)));
-router.post('/:id/revisions', auth, csrf, createLimiter, handle(req => service.revise(req.params.id, req.body, req.user)));
-router.patch('/:id/status', auth, csrf, apiLimiter, handle(req => service.changeStatus(req.params.id, req.body.status, req.user)));
+router.post('/organizations/:id', auth, csrf, verifiedEmail, createLimiter, handle(req => service.create(req.params.id, req.body, req.user)));
+router.post('/:id/revisions', auth, csrf, verifiedEmail, createLimiter, handle(req => service.revise(req.params.id, req.body, req.user)));
+router.patch('/:id/status', auth, csrf, verifiedEmail, apiLimiter, handle(req => service.changeStatus(req.params.id, req.body.status, req.user)));
 router.put('/revisions/:id', auth, csrf, apiLimiter, handle(req => service.mutateRevision(req.params.id, req.body, req.user, 'save')));
-router.post('/revisions/:id/publish', auth, csrf, apiLimiter, handle(req => service.mutateRevision(req.params.id, req.body, req.user, 'publish')));
+router.post('/revisions/:id/publish', auth, csrf, verifiedEmail, apiLimiter, handle(req => service.mutateRevision(req.params.id, req.body, req.user, 'publish')));
 router.post('/revisions/:id/reject', auth, csrf, apiLimiter, handle(req => service.mutateRevision(req.params.id, req.body, req.user, 'reject')));
-router.put('/revisions/:id/vote', auth, csrf, authVoteLimiter, handle(req => service.vote(req.params.id, req.body.value, req.user)));
+router.put('/revisions/:id/vote', auth, csrf, verifiedEmail, authVoteLimiter, handle(req => service.vote(req.params.id, req.body.value, req.user)));
 
 module.exports = router;

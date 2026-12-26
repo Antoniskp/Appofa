@@ -1,4 +1,5 @@
 const express = require('express');
+const verifiedEmail = require('../middleware/verifiedEmail');
 const auth = require('../middleware/auth');
 const checkRole = require('../middleware/checkRole');
 const optionalAuth = require('../middleware/optionalAuth');
@@ -26,7 +27,7 @@ router.get('/review', apiLimiter, staffOnly, async (req, res) => {
   res.json({ success: true, data: await listCreators(req.query, { review: true }) });
 });
 
-router.put('/review/:id', apiLimiter, staffOnly, csrfProtection, async (req, res) => {
+router.put('/review/:id', apiLimiter, staffOnly, csrfProtection, verifiedEmail, async (req, res) => {
   await reviewCreator(req.params.id, req.body || {}, req.user.id);
   res.json({ success: true });
 });

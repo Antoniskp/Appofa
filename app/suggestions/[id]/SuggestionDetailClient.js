@@ -322,6 +322,11 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
     setSubmittingSolution(true);
     try {
       const res = await suggestionAPI.createSolution(suggestionId, { body: solutionBody });
+      if (res.pendingReview) {
+        addToast(res.message, { type: 'success' });
+        setSolutionBody('');
+        return;
+      }
       if (res.success) {
         setSuggestion((prev) => ({
           ...prev,

@@ -56,6 +56,7 @@ describe('Poll API Tests', () => {
 
     // Create admin user
     await User.create({
+      emailVerified: true,
       username: 'admin',
       email: 'admin@test.com',
       password: 'admin123',
@@ -69,6 +70,7 @@ describe('Poll API Tests', () => {
 
     // Create regular user
     await User.create({
+      emailVerified: true,
       username: 'testuser',
       email: 'user@test.com',
       password: 'user123',
@@ -862,6 +864,7 @@ describe('Poll API Tests', () => {
       });
 
       const insiderUser = await User.create({
+        emailVerified: true,
         username: 'locals-insider',
         email: 'locals-insider@test.com',
         password: 'test12345',
@@ -872,6 +875,7 @@ describe('Poll API Tests', () => {
       insiderUserId = insiderUser.id;
 
       const outsiderUser = await User.create({
+        emailVerified: true,
         username: 'locals-outsider',
         email: 'locals-outsider@test.com',
         password: 'test12345',
@@ -882,6 +886,7 @@ describe('Poll API Tests', () => {
       outsiderUserId = outsiderUser.id;
 
       const noHomeUser = await User.create({
+        emailVerified: true,
         username: 'locals-no-home',
         email: 'locals-no-home@test.com',
         password: 'test12345',
@@ -1366,6 +1371,7 @@ describe('Poll API Tests', () => {
     test('should deny results for after_vote poll without voting', async () => {
       // Create new user who hasn't voted
       await User.create({
+        emailVerified: true,
         username: 'newuser',
         email: 'newuser@test.com',
         password: 'newuser123',
@@ -2686,5 +2692,18 @@ describe('Poll API Tests', () => {
       expect(updateResponse.body.success).toBe(true);
       expect(updateResponse.body.data.useCustomColors).toBe(true);
     });
+  });
+
+  test('signed-in voters cannot use guest poll access with an unverified email', async () => {
+    await User.update({ emailVerified: false }, { where: { id: regularUserId } });
+    try {
+      const result = await request(app).post('/api/polls/1/vote')
+        .set('Authorization', 'Bearer ' + userToken)
+        .set(csrfHeaderFor('unverified-poll', regularUserId))
+        .send({ optionId: 1 }).expect(403);
+      expect(result.body.code).toBe('EMAIL_VERIFICATION_REQUIRED');
+    } finally {
+      await User.update({ emailVerified: true }, { where: { id: regularUserId } });
+    }
   });
 });

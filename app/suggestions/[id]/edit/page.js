@@ -198,6 +198,11 @@ export default function EditSuggestionPage() {
         payload.status = form.status;
       }
       const res = await suggestionAPI.update(suggestionId, payload);
+      if (res.pendingReview) {
+        addToast(res.message, { type: 'success' });
+        router.push(`/suggestions/${suggestionId}`);
+        return;
+      }
       if (res.success) {
         addToast('Η πρόταση ενημερώθηκε επιτυχώς!', { type: 'success' });
         router.push(`/suggestions/${suggestionId}`);

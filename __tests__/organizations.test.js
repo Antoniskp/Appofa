@@ -53,6 +53,7 @@ describe('Organizations API', () => {
       });
 
     const user = await User.findOne({ where: { username } });
+    await user.update({ emailVerified: true });
     if (role !== 'viewer') {
       await user.update({ role });
     }

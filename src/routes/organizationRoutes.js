@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const organizationController = require('../controllers/organizationController');
@@ -17,22 +18,22 @@ router.post('/claims/:claimId/approve', apiLimiter, authMiddleware, checkRole('a
 router.post('/claims/:claimId/reject', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.rejectClaim);
 router.get('/:id/members/pending', apiLimiter, authMiddleware, organizationController.getPendingMembers);
 router.get('/:id/cabinet', apiLimiter, optionalAuthMiddleware, cabinet.read);
-router.put('/:id/cabinet', apiLimiter, authMiddleware, csrfProtection, cabinet.save);
+router.put('/:id/cabinet', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, cabinet.save);
 router.get('/:id/ballots', apiLimiter, optionalAuthMiddleware, ballots.read);
 router.get('/:id/ballots/people', apiLimiter, authMiddleware, ballots.search);
-router.put('/:id/ballots/:districtId', apiLimiter, authMiddleware, csrfProtection, ballots.save);
+router.put('/:id/ballots/:districtId', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, ballots.save);
 router.get('/:id/finances', apiLimiter, optionalAuthMiddleware, finances.list);
-router.post('/:id/finances', apiLimiter, authMiddleware, csrfProtection, finances.create);
-router.put('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, finances.update);
+router.post('/:id/finances', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, finances.create);
+router.put('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, finances.update);
 router.delete('/:id/finances/:entryId', apiLimiter, authMiddleware, csrfProtection, finances.remove);
 router.delete('/:id/representatives/:userId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, organizationController.revokeRepresentative);
 router.get('/:id/members', optionalAuthMiddleware, apiLimiter, organizationController.getMembers);
 router.get('/:id/polls', optionalAuthMiddleware, apiLimiter, organizationController.getOrgPolls);
-router.post('/:id/polls', apiLimiter, authMiddleware, csrfProtection, organizationController.createOrgPoll);
+router.post('/:id/polls', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, organizationController.createOrgPoll);
 router.get('/:id/suggestions', optionalAuthMiddleware, apiLimiter, organizationController.getOrgSuggestions);
-router.post('/:id/suggestions', apiLimiter, authMiddleware, csrfProtection, organizationController.createOrgSuggestion);
+router.post('/:id/suggestions', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, organizationController.createOrgSuggestion);
 router.get('/:id/official-posts', optionalAuthMiddleware, apiLimiter, organizationController.getOfficialPosts);
-router.post('/:id/official-posts', apiLimiter, authMiddleware, csrfProtection, organizationController.createOfficialPost);
+router.post('/:id/official-posts', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, organizationController.createOfficialPost);
 router.get('/:id/verification', optionalAuthMiddleware, apiLimiter, organizationController.getOrgVerificationStatus);
 router.patch('/:id/verify', apiLimiter, authMiddleware, csrfProtection, organizationController.setVerified);
 router.get('/:id/children', optionalAuthMiddleware, apiLimiter, organizationController.getChildren);
@@ -44,7 +45,7 @@ router.put('/:id/roles/:roleId', apiLimiter, authMiddleware, csrfProtection, org
 router.delete('/:id/roles/:roleId', apiLimiter, authMiddleware, csrfProtection, organizationController.deleteRole);
 router.get('/:slug', optionalAuthMiddleware, apiLimiter, organizationController.getOrganizationBySlug);
 
-router.post('/', apiLimiter, createLimiter, authMiddleware, csrfProtection, organizationController.createOrganization);
+router.post('/', apiLimiter, createLimiter, authMiddleware, csrfProtection, verifiedEmail, organizationController.createOrganization);
 router.post('/:id/claim', apiLimiter, authMiddleware, csrfProtection, organizationController.submitClaim);
 router.post('/:id/join', apiLimiter, authMiddleware, csrfProtection, organizationController.joinOrganization);
 router.delete('/:id/leave', apiLimiter, authMiddleware, csrfProtection, organizationController.leaveOrganization);
@@ -52,7 +53,7 @@ router.post('/:id/members/invite', apiLimiter, authMiddleware, csrfProtection, o
 router.patch('/:id/members/:userId/approve', apiLimiter, authMiddleware, csrfProtection, organizationController.approvePendingMember);
 router.delete('/:id/members/:userId', apiLimiter, authMiddleware, csrfProtection, organizationController.removeMember);
 router.patch('/:id/members/:userId/role', apiLimiter, authMiddleware, csrfProtection, organizationController.updateMemberRole);
-router.put('/:id', apiLimiter, authMiddleware, csrfProtection, organizationController.updateOrganization);
+router.put('/:id', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, organizationController.updateOrganization);
 router.delete('/:id', apiLimiter, authMiddleware, checkRole('admin'), csrfProtection, organizationController.deleteOrganization);
 
 module.exports = router;

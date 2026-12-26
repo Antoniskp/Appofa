@@ -29,8 +29,8 @@ describe('Suggestions addressed to public offices', () => {
     minister = await GovernmentPosition.create({ slug: 'minister', title: 'Υπουργός', titleEn: 'Minister', positionTypeKey: 'minister', countryCode: 'GR' });
     inactive = await GovernmentPosition.create({ slug: 'inactive', title: 'Inactive office', positionTypeKey: 'minister', countryCode: 'GR', isActive: false });
     foreignMinister = await GovernmentPosition.create({ slug: 'foreign', title: 'Foreign minister', positionTypeKey: 'minister', countryCode: 'RO' });
-    user = await User.create({ username: 'proposer', email: 'proposer@test.com', password: 'Test1234!', homeLocationId: town.id });
-    outsider = await User.create({ username: 'other', email: 'other@test.com', password: 'Test1234!', homeLocationId: otherTown.id });
+    user = await User.create({ emailVerified: true, username: 'proposer', email: 'proposer@test.com', password: 'Test1234!', homeLocationId: town.id });
+    outsider = await User.create({ emailVerified: true, username: 'other', email: 'other@test.com', password: 'Test1234!', homeLocationId: otherTown.id });
   });
   afterAll(async () => sequelize.close());
 

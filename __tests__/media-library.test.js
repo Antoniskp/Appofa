@@ -45,6 +45,7 @@ describe('Media library integration', () => {
     await sequelize.sync({ force: true });
 
     await User.create({
+      emailVerified: true,
       username: 'mediaeditor',
       email: 'mediaeditor@test.com',
       password: 'editor123',
@@ -57,6 +58,7 @@ describe('Media library integration', () => {
     editorId = editor.id;
 
     await User.create({
+      emailVerified: true,
       username: 'mediaadmin',
       email: 'mediaadmin@test.com',
       password: 'admin123',
@@ -68,6 +70,7 @@ describe('Media library integration', () => {
     adminId = admin.id;
 
     await User.create({
+      emailVerified: true,
       username: 'mediauser',
       email: 'mediauser@test.com',
       password: 'user123',

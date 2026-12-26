@@ -5002,6 +5002,18 @@
       "candidate": "Candidate"
     }
   },
+  "linkReviews": {
+    "details": "Submission details",
+    "title": "External links awaiting review",
+    "note": "Approval publishes this submission and allows future links from this author in suggestions and solutions.",
+    "suggestion": "Suggestion",
+    "edit": "Edit",
+    "solution": "Solution",
+    "author": "Author",
+    "original": "Original suggestion",
+    "approve": "Approve",
+    "reject": "Reject"
+  },
   "adminWorkspace": {
     "searchTools": "Search admin tools",
     "noTools": "No matching tools",

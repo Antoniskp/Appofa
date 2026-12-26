@@ -37,6 +37,7 @@ const csrfHeadersFor = (token, userId) => {
 
 async function registerAndLogin(username, role = 'viewer', homeLocationId = null) {
   await User.create({
+    emailVerified: true,
     username,
     email: `${username}@test.com`,
     password: 'Test1234!',

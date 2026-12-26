@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const commentController = require('../controllers/commentController');
@@ -10,7 +11,7 @@ const { apiLimiter, createLimiter } = require('../middleware/rateLimiter');
 router.get('/', optionalAuthMiddleware, apiLimiter, commentController.getComments);
 
 // POST /api/comments
-router.post('/', createLimiter, authMiddleware, csrfProtection, commentController.createComment);
+router.post('/', createLimiter, authMiddleware, csrfProtection, verifiedEmail, commentController.createComment);
 
 // PATCH /api/comments/:id/hide
 router.patch('/:id/hide', apiLimiter, authMiddleware, csrfProtection, commentController.hideComment);

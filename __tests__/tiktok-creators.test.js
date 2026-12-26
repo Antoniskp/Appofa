@@ -20,6 +20,7 @@ const directoryUrl = '/api/tiktok-creators';
 
 async function staffHeaders() {
   const staff = await User.create({
+    emailVerified: true,
     username: 'creator-moderator', email: 'creator-moderator@example.test', password: 'Test1234!', role: 'moderator',
   });
   const login = await request(app).post('/api/auth/login').send({ email: staff.email, password: 'Test1234!' }).expect(200);
@@ -111,6 +112,7 @@ describe('TikTok directory and creator stream pins', () => {
 
   test('discovers saved member TikTok links according to profile visibility', async () => {
     const member = await User.create({
+      emailVerified: true,
       username: 'member-creator', email: 'member-creator@example.test', password: 'Test1234!',
       firstNameNative: 'Marina', lastNameNative: 'Local', homeLocationId: town.id, profileVisibility: 'registered',
       socialLinks: { tiktok: 'https://www.tiktok.com/@Member_Creates?lang=en' },

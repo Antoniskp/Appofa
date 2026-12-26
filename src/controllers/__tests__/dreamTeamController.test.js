@@ -57,6 +57,7 @@ describe('Dream Team API Tests', () => {
         password: 'Test1234!',
       });
       const user = await User.findOne({ where: { username } });
+      await user.update({ emailVerified: true });
       const loginRes = await request(app).post('/api/auth/login').send({
         email: `${username}@dt.test`,
         password: 'Test1234!',

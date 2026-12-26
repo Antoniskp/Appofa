@@ -687,6 +687,7 @@ module.exports = {
   Comment,
   Endorsement,
   Suggestion,
+  LinkReview: require('./LinkReview'),
   Solution,
   SuggestionVote,
   LinkPreviewCache,

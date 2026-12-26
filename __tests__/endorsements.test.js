@@ -43,6 +43,7 @@ describe('Endorsement System Tests', () => {
         password: 'Test1234!'
       });
       const user = await User.findOne({ where: { username } });
+      await user.update({ emailVerified: true });
       const loginRes = await request(app).post('/api/auth/login').send({
         email: `${username}@test.com`,
         password: 'Test1234!'

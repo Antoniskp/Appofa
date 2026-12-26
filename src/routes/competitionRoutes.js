@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const router = require('express').Router();
 const { Op, fn, col, literal } = require('sequelize');
 const { Article, User, PersonPick, PersonVote } = require('../models');
@@ -174,7 +175,7 @@ router.delete('/:category/pick', auth, checkRole('admin'), csrf, async (req, res
   res.json({ success: true });
 });
 
-router.put('/:category/vote', auth, csrf, validatePerson, async (req, res) => {
+router.put('/:category/vote', auth, csrf, verifiedEmail, validatePerson, async (req, res) => {
   await PersonVote.upsert({ round: req.round, voterId: req.user.id, personId: req.body.personId });
   res.json({ success: true });
 });

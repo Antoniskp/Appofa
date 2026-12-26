@@ -39,9 +39,9 @@ beforeAll(async () => {
   const query = sequelize.getQueryInterface();
   await migration.down(query, DataTypes);
   await migration.up(query, DataTypes);
-  author = await User.create({ username: 'feedback_author' });
-  member = await User.create({ username: 'feedback_member' });
-  admin = await User.create({ username: 'feedback_admin', role: 'admin' });
+  author = await User.create({ emailVerified: true, username: 'feedback_author' });
+  member = await User.create({ emailVerified: true, username: 'feedback_member' });
+  admin = await User.create({ emailVerified: true, username: 'feedback_admin', role: 'admin' });
 });
 
 afterAll(async () => { await sequelize.close(); });

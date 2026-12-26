@@ -1,3 +1,4 @@
+const { queueLink } = require('../services/linkReview');
 const { Op } = require('sequelize');
 const { Suggestion, Solution, SuggestionVote, User, Location, Organization, Tag, TaggableItem, sequelize } = require('../models');
 const { normalizeRequiredText, normalizeEnum, normalizeBoolean } = require('../utils/validators');
@@ -431,7 +432,7 @@ const suggestionController = {
       const recipientResult = await resolveRecipient(req.body.recipientKey, parsedLocationId);
       if (recipientResult.error) return res.status(400).json({ success: false, message: recipientResult.error });
 
-      const suggestion = await Suggestion.create({
+      const values = {
         photos: await resolvePhotos(req.body.photos || [], req.user),
         ...recipientResult,
         title: titleResult.value,
@@ -447,7 +448,9 @@ const suggestionController = {
         mapLng: mapPinResult.mapLng,
         mapIssueType: mapPinResult.mapIssueType,
         ...(category ? { category } : {})
-      });
+      };
+      if (await queueLink(req.user.id, { kind: 'suggestion', values, tags }, res)) return;
+      const suggestion = await Suggestion.create(values);
 
       // Sync tags via unified tag system
       if (Array.isArray(tags) && tags.length > 0) {
@@ -604,6 +607,10 @@ const suggestionController = {
         updates.mapIssueType = mapPinResult.mapIssueType;
       }
 
+      if (isOwner && await queueLink(req.user.id, {
+        kind: 'edit', values: updates, tags: req.body.tags,
+        targetId: id, version: suggestion.updatedAt.toISOString(),
+      }, res)) return;
       await suggestion.update(updates);
 
       // Sync tags if provided
@@ -679,11 +686,13 @@ const suggestionController = {
       const bodyResult = normalizeRequiredText(req.body.body, 'Body', 10, 5000);
       if (bodyResult.error) return res.status(400).json({ success: false, message: bodyResult.error });
 
-      const solution = await Solution.create({
+      const values = {
         suggestionId,
         body: bodyResult.value,
         authorId: req.user.id
-      });
+      };
+      if (await queueLink(req.user.id, { kind: 'solution', values }, res)) return;
+      const solution = await Solution.create(values);
 
       const created = await Solution.findByPk(solution.id, {
         include: [

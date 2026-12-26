@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 
@@ -30,13 +31,13 @@ router.get('/consultations/publisher', apiLimiter, authMiddleware,
   consultationAction(async req => ({ publisherName: await consultations.getPublisher(req.user.id) })));
 router.put('/consultations/publishers/:id', apiLimiter, authMiddleware, csrfProtection, checkRole('admin'),
   consultationAction((req, id) => consultations.setPublisher(id, req.body?.name)));
-router.post('/consultations', createLimiter, authMiddleware, csrfProtection,
+router.post('/consultations', createLimiter, authMiddleware, csrfProtection, verifiedEmail,
   consultationAction(req => consultations.publishQuestion(req.user.id, req.body || {}), 201));
-router.post('/:id/consultation-decision', apiLimiter, authMiddleware, csrfProtection,
+router.post('/:id/consultation-decision', apiLimiter, authMiddleware, csrfProtection, verifiedEmail,
   consultationAction((req, id) => consultations.publishDecision(id, req.user.id, req.body || {}), 201));
 router.get('/:id/consultation-evaluation', optionalAuthMiddleware, apiLimiter,
   consultationAction((req, id) => consultations.getEvaluation(id, req.user?.id)));
-router.put('/:id/consultation-evaluation', apiLimiter, authMiddleware, csrfProtection, authVoteLimiter,
+router.put('/:id/consultation-evaluation', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, authVoteLimiter,
   consultationAction((req, id) => consultations.evaluate(id, req.user.id, req.body?.choice)));
 
 router.get('/', optionalAuthMiddleware, apiLimiter, civicQuestionController.listCivicQuestions);
@@ -45,9 +46,9 @@ router.get('/categories', optionalAuthMiddleware, apiLimiter, civicQuestionContr
 router.get('/:id', optionalAuthMiddleware, apiLimiter, civicQuestionController.getCivicQuestionById);
 router.get('/:id/results', optionalAuthMiddleware, apiLimiter, civicQuestionController.getCivicQuestionResults);
 
-router.post('/', createLimiter, authMiddleware, csrfProtection, civicQuestionController.createCivicQuestion);
-router.put('/:id', apiLimiter, authMiddleware, csrfProtection, civicQuestionController.updateCivicQuestion);
+router.post('/', createLimiter, authMiddleware, csrfProtection, verifiedEmail, civicQuestionController.createCivicQuestion);
+router.put('/:id', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, civicQuestionController.updateCivicQuestion);
 router.delete('/:id', apiLimiter, authMiddleware, csrfProtection, civicQuestionController.deleteCivicQuestion);
-router.post('/:id/vote', apiLimiter, authMiddleware, csrfProtection, authVoteLimiter, civicQuestionController.voteCivicQuestion);
+router.post('/:id/vote', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, authVoteLimiter, civicQuestionController.voteCivicQuestion);
 
 module.exports = router;

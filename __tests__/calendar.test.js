@@ -22,9 +22,9 @@ beforeAll(async () => {
   parent = await Location.create({ name: 'Parent', slug: 'calendar-parent', type: 'country' });
   town = await Location.create({ name: 'Town', slug: 'calendar-town', type: 'municipality', parent_id: parent.id });
   greece = await Location.create({ name: 'Greece', slug: 'greece', code: 'GR', type: 'country' });
-  author = await User.create({ username: 'cal-author', email: 'cal-author@example.test', password: 'Password123!', role: 'viewer', isVerified: true });
-  moderator = await User.create({ username: 'cal-mod', email: 'cal-mod@example.test', password: 'Password123!', role: 'moderator', isVerified: true });
-  outsider = await User.create({ username: 'cal-other', email: 'cal-other@example.test', password: 'Password123!', role: 'moderator', isVerified: true, homeLocationId: town.id });
+  author = await User.create({ emailVerified: true, username: 'cal-author', email: 'cal-author@example.test', password: 'Password123!', role: 'viewer', isVerified: true });
+  moderator = await User.create({ emailVerified: true, username: 'cal-mod', email: 'cal-mod@example.test', password: 'Password123!', role: 'moderator', isVerified: true });
+  outsider = await User.create({ emailVerified: true, username: 'cal-other', email: 'cal-other@example.test', password: 'Password123!', role: 'moderator', isVerified: true, homeLocationId: town.id });
   await UserLocationRole.create({ userId: moderator.id, locationId: parent.id, roleKey: 'moderator' });
   await UserLocationRole.create({ userId: moderator.id, locationId: greece.id, roleKey: 'moderator' });
 });

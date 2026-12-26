@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { sequelize, User, Article, Location, LocationLink, Poll, PollOption, PollVote, CandidateRegistration, Follow, Suggestion, UserLocationRole } = require('../models');
 const { Op } = require('sequelize');
+const verifiedEmail = require('../middleware/verifiedEmail');
 const authMiddleware = require('../middleware/auth');
 const checkRole = require('../middleware/checkRole');
 const { apiLimiter } = require('../middleware/rateLimiter');
@@ -522,13 +523,13 @@ module.exports = router;
 router.get('/dream-team/positions',    apiLimiter, authMiddleware, checkRole('admin', 'moderator'), dreamTeamController.adminGetPositions);
 
 // Suggestions CRUD
-router.post(  '/dream-team/suggestions',     apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminCreateSuggestion);
-router.put(   '/dream-team/suggestions/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminUpdateSuggestion);
+router.post(  '/dream-team/suggestions',     apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, verifiedEmail, dreamTeamController.adminCreateSuggestion);
+router.put(   '/dream-team/suggestions/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, verifiedEmail, dreamTeamController.adminUpdateSuggestion);
 router.delete('/dream-team/suggestions/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminDeleteSuggestion);
 
 // Current holders CRUD
-router.post(  '/dream-team/holders',     apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminCreateHolder);
-router.put(   '/dream-team/holders/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminUpdateHolder);
+router.post(  '/dream-team/holders',     apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, verifiedEmail, dreamTeamController.adminCreateHolder);
+router.put(   '/dream-team/holders/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, verifiedEmail, dreamTeamController.adminUpdateHolder);
 router.delete('/dream-team/holders/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, dreamTeamController.adminDeleteHolder);
 
 // ─── IP Access Rules ──────────────────────────────────────────────────────────

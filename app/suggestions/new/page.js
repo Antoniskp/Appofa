@@ -169,6 +169,11 @@ export default function NewSuggestionPage() {
         recipientKey: form.recipientKey,
       };
       const res = await suggestionAPI.create(payload);
+      if (res.pendingReview) {
+        addToast(res.message, { type: 'success' });
+        router.push('/suggestions');
+        return;
+      }
       if (res.success) {
         addToast('Η πρόταση δημιουργήθηκε επιτυχώς!', { type: 'success' });
         router.push(`/suggestions/${res.data.id}`);

@@ -59,6 +59,7 @@ function csrfHeadersFor(token, userId) {
 
 async function registerAndLogin(appInstance, username, role = 'viewer') {
   await User.create({
+    emailVerified: true,
     username,
     email: `${username}@test.com`,
     password: 'Test1234!',
@@ -1170,6 +1171,57 @@ describe('Suggestions & Solutions API Tests', () => {
       const res = await request(app).get('/api/suggestions?type=problem');
       expect(res.status).toBe(200);
       expect(res.body.data.every((s) => s.type === 'problem')).toBe(true);
+    });
+  });
+
+  describe('Verified participation and first external link review', () => {
+    const submit = (path, body, method = 'post') => request(app)[method]('/api/suggestions' + path)
+      .set('Authorization', 'Bearer ' + user2Token).set(csrfHeadersFor(csrf2, user2Id)).send(body);
+    const list = () => request(app).get('/api/suggestions/link-reviews')
+      .set('Authorization', 'Bearer ' + moderatorToken).expect(200);
+    const review = (id, decision) => request(app).post('/api/suggestions/link-reviews/' + id)
+      .set('Authorization', 'Bearer ' + adminToken).set(csrfHeadersFor(csrfAdmin, adminId)).send({ decision });
+    const post = { title: 'Review this external link', body: 'See https://appofasi.gr.example.org/path' };
+
+    it('checks verification on each signed-in request', async () => {
+      await User.update({ emailVerified: false }, { where: { id: user2Id } });
+      try {
+        for (const path of ['', '/1/solutions', '/1/vote']) {
+          const result = await submit(path, post).expect(403);
+          expect(result.body.code).toBe('EMAIL_VERIFICATION_REQUIRED');
+        }
+      } finally {
+        await User.update({ emailVerified: true }, { where: { id: user2Id } });
+      }
+    });
+
+    it('keeps edits and solutions private until reviewed, including after a rejection', async () => {
+      const original = await submit('', { ...post, body: 'Read https://appofasi.gr/suggestions' }).expect(201);
+      const id = original.body.data.id;
+      await submit('/' + id, { body: 'Read www.example.com here' }, 'patch').expect(202);
+      expect((await Suggestion.findByPk(id)).body).toBe(original.body.data.body);
+      const edit = (await list()).body.data.find(row => row.authorId === user2Id);
+      await review(edit.id, 'reject').expect(200);
+      await submit('/' + id + '/solutions', { body: 'Visit example.org today' }).expect(202);
+      expect(await Solution.count({ where: { suggestionId: id } })).toBe(0);
+      const solution = (await list()).body.data.find(row => row.authorId === user2Id);
+      await review(solution.id, 'reject').expect(200);
+    });
+
+    it('publishes once after staff approval and allows future links', async () => {
+      const result = await submit('', { ...post, tags: ['reviewed'] }).expect(202);
+      expect(result.body.pendingReview).toBe(true);
+      expect(await Suggestion.count({ where: { body: post.body } })).toBe(0);
+      await request(app).get('/api/suggestions/link-reviews').set('Authorization', 'Bearer ' + user2Token).expect(403);
+      const row = (await list()).body.data.find(item => item.authorId === user2Id);
+      await submit('/link-reviews/' + row.id, { decision: 'approve' }).expect(403);
+      await User.update({ emailVerified: false }, { where: { id: user2Id } });
+      await review(row.id, 'approve').expect(409);
+      await User.update({ emailVerified: true }, { where: { id: user2Id } });
+      await review(row.id, 'approve').expect(200);
+      await review(row.id, 'approve').expect(404);
+      expect(await Suggestion.count({ where: { body: post.body, authorId: user2Id } })).toBe(1);
+      await submit('', { ...post, title: 'Another link submission' }).expect(201);
     });
   });
 });

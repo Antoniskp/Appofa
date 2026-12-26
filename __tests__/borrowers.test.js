@@ -8,7 +8,7 @@ const migration = require('../src/migrations/20261220000000-create-borrower-memb
 const { storeCsrfToken } = require('../src/utils/csrf');
 
 jest.mock('../src/services/sessionService', () => ({
-  resolveSession: req => req.headers.member ? { id: Number(req.headers.member) } : null,
+  resolveSession: req => req.headers.member ? { id: Number(req.headers.member), emailVerified: true } : null,
 }));
 
 const app = express();

@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const router = require('express').Router();
 const controller = require('../controllers/calendarController');
 const auth = require('../middleware/auth');
@@ -8,7 +9,7 @@ router.get('/', apiLimiter, optionalAuth, controller.list);
 router.get('/next', apiLimiter, optionalAuth, controller.nextDay);
 router.get('/subscriptions', apiLimiter, auth, controller.subscriptions);
 router.put('/subscriptions', apiLimiter, auth, csrf, controller.setSubscription);
-router.post('/events', createLimiter, auth, csrf, controller.create);
+router.post('/events', createLimiter, auth, csrf, verifiedEmail, controller.create);
 router.get('/events/:id', apiLimiter, optionalAuth, controller.detail);
-router.patch('/events/:id', apiLimiter, auth, csrf, controller.update);
+router.patch('/events/:id', apiLimiter, auth, csrf, verifiedEmail, controller.update);
 module.exports = router;

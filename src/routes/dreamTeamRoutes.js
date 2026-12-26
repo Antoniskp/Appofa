@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const dreamTeamController = require('../controllers/dreamTeamController');
@@ -9,7 +10,7 @@ const csrfProtection = require('../middleware/csrfProtection');
 router.get('/countries', apiLimiter, dreamTeamController.getCountries);
 router.get('/current-holders', apiLimiter, dreamTeamController.getCurrentHolders);
 router.get('/positions', optionalAuthMiddleware, apiLimiter, dreamTeamController.getPositionsWithData);
-router.post('/vote', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.vote);
+router.post('/vote', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, dreamTeamController.vote);
 router.delete('/vote/:positionId', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.deleteVote);
 router.get('/results', optionalAuthMiddleware, apiLimiter, dreamTeamController.getResults);
 router.get('/my-votes', apiLimiter, authMiddleware, dreamTeamController.getMyVotes);
@@ -24,11 +25,11 @@ router.get('/formations/my-stats', apiLimiter, authMiddleware, dreamTeamControll
 router.get('/formations/activity', optionalAuthMiddleware, apiLimiter, dreamTeamController.getActivityFeed);
 router.get('/formations/share/:slug', optionalAuthMiddleware, apiLimiter, dreamTeamController.getSharedFormation);
 router.get('/formations', apiLimiter, authMiddleware, dreamTeamController.getMyFormations);
-router.post('/formations', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.createFormation);
+router.post('/formations', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, dreamTeamController.createFormation);
 router.get('/formations/:id', optionalAuthMiddleware, apiLimiter, dreamTeamController.getFormation);
-router.put('/formations/:id', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.updateFormation);
+router.put('/formations/:id', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, dreamTeamController.updateFormation);
 router.delete('/formations/:id', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.deleteFormation);
-router.post('/formations/:id/picks', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.updateFormationPicks);
-router.post('/formations/:id/like', apiLimiter, authMiddleware, csrfProtection, dreamTeamController.likeFormation);
+router.post('/formations/:id/picks', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, dreamTeamController.updateFormationPicks);
+router.post('/formations/:id/like', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, dreamTeamController.likeFormation);
 
 module.exports = router;

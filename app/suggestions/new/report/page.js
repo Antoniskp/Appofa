@@ -49,6 +49,7 @@ function ReportForm() {
   const [photos, setPhotos] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const [published, setPublished] = useState(null);
 
@@ -82,12 +83,19 @@ function ReportForm() {
         title, body: details.length >= 10 ? details : [title, details].filter(Boolean).join('\n\n'),
       });
       if (!response.success) throw new Error(response.message);
+      if (response.pendingReview) {
+        setPending(response.message);
+        setSaving(false);
+        return;
+      }
       setPublished(response.data.id);
     } catch (err) {
       setError(err.message || t('error'));
       setSaving(false);
     }
   }
+
+  if (pending) return <p role="status">{pending}</p>;
 
   if (published) return <>
     <p role="status" className="text-lg font-semibold text-green-800">{t('success')}</p>

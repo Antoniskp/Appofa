@@ -22,6 +22,7 @@ describe('Dream Team Admin — adminGetPositions', () => {
     // Create admin user
     await User.create({
       username: 'dtadmin',
+      emailVerified: true,
       email: 'dtadmin@test.com',
       password: 'adminpass123',
       role: 'admin',

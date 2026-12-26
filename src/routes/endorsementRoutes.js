@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const endorsementController = require('../controllers/endorsementController');
@@ -12,7 +13,7 @@ router.get('/leaderboard', apiLimiter, endorsementController.leaderboard);
 router.get('/status', apiLimiter, optionalAuthMiddleware, endorsementController.status);
 
 // Authenticated routes
-router.post('/', apiLimiter, authMiddleware, csrfProtection, endorsementController.create);
+router.post('/', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, endorsementController.create);
 router.delete('/', apiLimiter, authMiddleware, csrfProtection, endorsementController.remove);
 
 module.exports = router;

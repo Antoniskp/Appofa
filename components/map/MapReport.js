@@ -22,6 +22,7 @@ export default function MapReport({ point, area, onMove, onClose, onPublished })
   const [draft, setDraft] = useState({ title: '', body: '', mapIssueType: 'other', photos: [], hideCreator: false });
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const busy = sending || uploading;
   const name = place => (locale === 'el' && place.name_local) || place.name;
@@ -56,12 +57,19 @@ export default function MapReport({ point, area, onMove, onClose, onPublished })
         mapLat: point.lat, mapLng: point.lng,
       });
       if (!response.success) throw new Error(response.message);
+      if (response.pendingReview) {
+        setPending(response.message);
+        setSending(false);
+        return;
+      }
       onPublished(response.data);
     } catch (err) {
       setError(err.message || t('reportError'));
       setSending(false);
     }
   }
+
+  if (pending) return <Modal isOpen title={m('report')} onClose={onClose}><p role="status">{pending}</p></Modal>;
 
   return <Modal isOpen title={m('report')} onClose={onClose} closeOnBackdrop={false} closeOnEscape={!busy} showCloseButton={!busy}>
     <form onSubmit={submit} className="space-y-4 text-sm">

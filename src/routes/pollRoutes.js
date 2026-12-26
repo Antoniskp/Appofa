@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const pollController = require('../controllers/pollController');
@@ -64,7 +65,7 @@ router.get('/voting-intention', optionalAuthMiddleware, apiLimiter, async (req, 
     res.status(result.status || 200).json(result);
   } catch (error) { next(error); }
 });
-router.post('/voting-intention', createLimiter, authMiddleware, csrfProtection, async (req, res, next) => {
+router.post('/voting-intention', createLimiter, authMiddleware, csrfProtection, verifiedEmail, async (req, res, next) => {
   try {
     const result = await require('../services/votingIntentionService').create(req.user, req.body);
     res.status(result.success ? 201 : result.status).json(result);
@@ -78,13 +79,13 @@ router.get('/:id/results', optionalAuthMiddleware, apiLimiter, pollController.ge
 router.get('/:id/export', apiLimiter, authMiddleware, pollController.exportPoll);
 
 // Voting route - optionalAuth runs first so all per-request limiters can check req.user correctly.
-router.post('/:id/vote', optionalAuthMiddleware, apiLimiter, anonVoteLimiter, authVoteLimiter, optionalCsrfProtection, pollController.votePoll);
+router.post('/:id/vote', optionalAuthMiddleware, apiLimiter, anonVoteLimiter, authVoteLimiter, optionalCsrfProtection, verifiedEmail.orGuest, pollController.votePoll);
 
 // Protected routes - require authentication
-router.post('/', createLimiter, authMiddleware, csrfProtection, pollController.createPoll);
-router.put('/:id', apiLimiter, authMiddleware, csrfProtection, pollController.updatePoll);
+router.post('/', createLimiter, authMiddleware, csrfProtection, verifiedEmail, pollController.createPoll);
+router.put('/:id', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, pollController.updatePoll);
 router.delete('/:id', apiLimiter, authMiddleware, csrfProtection, pollController.deletePoll);
-router.post('/:id/options', apiLimiter, authMiddleware, csrfProtection, pollController.addPollOption);
+router.post('/:id/options', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, pollController.addPollOption);
 
 // Comment settings - poll creator or admin/moderator
 router.patch('/:id/comment-settings', apiLimiter, authMiddleware, csrfProtection, commentController.updatePollCommentSettings);

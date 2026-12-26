@@ -560,6 +560,11 @@ export default function LocationDetailPage() {
         throw new Error(response?.message || 'Failed to post local issue.');
       }
 
+      if (response.pendingReview) {
+        setIsReportingMapIssue(false);
+        toastSuccess(response.message);
+        return;
+      }
       setSuggestions((prev) => [response.data, ...prev]);
       setIsReportingMapIssue(false);
       setMapRefreshKey(value => value + 1);

@@ -8,6 +8,7 @@ import { authAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import Card from '@/components/ui/Card';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import LinkReviews from '@/components/admin/LinkReviews';
 import AdminQueues from '@/components/admin/AdminQueues';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AdminLayout from '@/components/admin/AdminLayout';
@@ -49,6 +50,7 @@ function AdminDashboardContent() {
           <AdminHeader title={tAdmin('title')} />
 
           <AdminQueues />
+          <LinkReviews />
 
           <h2 className="mb-2 text-xl font-semibold">{t('nav.Users')}</h2>
           {!statsLoading && !statsError && userStats?.latest && (

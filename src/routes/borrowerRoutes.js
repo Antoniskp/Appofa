@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { validPublication } = require('../services/borrowerObservatory');
 const Membership = require('../models/BorrowerMembership');
+const verifiedEmail = require('../middleware/verifiedEmail');
 const auth = require('../middleware/auth');
 const optionalAuth = require('../middleware/optionalAuth');
 const csrf = require('../middleware/csrfProtection');
@@ -36,7 +37,12 @@ async function overview(req, res) {
 }
 
 router.get('/', apiLimiter, optionalAuth, overview);
-router.put('/:servicer', apiLimiter, auth, authVoteLimiter, csrf, async (req, res) => {
+function verifyVoteOrPublication(req, res, next) {
+  return req.body?.priority != null || req.body?.publication != null
+    ? verifiedEmail(req, res, next) : next();
+}
+
+router.put('/:servicer', apiLimiter, auth, authVoteLimiter, csrf, verifyVoteOrPublication, async (req, res) => {
   const { servicer } = req.params;
   const { priority, band, publication = null } = req.body || {};
   if (!groups.includes(servicer) || (priority !== null && !priorities.includes(priority)) ||

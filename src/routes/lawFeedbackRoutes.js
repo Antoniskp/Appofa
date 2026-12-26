@@ -1,5 +1,6 @@
 'use strict';
 
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const { col, fn, UniqueConstraintError } = require('sequelize');
 const { Report, User } = require('../models');
@@ -95,7 +96,7 @@ router.get('/', handle(async (req, res, ids) => {
   return res.json(await summarize(target, userId, eligible));
 }));
 
-router.put('/vote', csrfProtection, handle(async (req, res, ids) => {
+router.put('/vote', csrfProtection, verifiedEmail, handle(async (req, res, ids) => {
   const { choice } = req.body;
   if (choice !== 'support' && choice !== 'oppose' && choice !== null) {
     throw feedbackError(400, 'Επίλεξε «Υπέρ», «Κατά» ή απόσυρε την ψήφο σου.');

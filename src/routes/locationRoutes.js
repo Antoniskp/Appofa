@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const locationController = require('../controllers/locationController');
@@ -25,12 +26,12 @@ const regionalAdminCsrf = (req, res, next) => req.user.role === REGIONAL_ADMIN
 // Public routes
 router.get('/:locationId/projects', optionalAuthMiddleware, apiLimiter, projects.read);
 router.get('/:locationId/projects/:id', optionalAuthMiddleware, apiLimiter, projects.read);
-router.post('/:locationId/projects', apiLimiter, authMiddleware, sectionStaff, csrfProtection, projects.save);
-router.put('/:locationId/projects/:id', apiLimiter, authMiddleware, sectionStaff, csrfProtection, projects.save);
+router.post('/:locationId/projects', apiLimiter, authMiddleware, sectionStaff, csrfProtection, verifiedEmail, projects.save);
+router.put('/:locationId/projects/:id', apiLimiter, authMiddleware, sectionStaff, csrfProtection, verifiedEmail, projects.save);
 router.get('/:locationId/improvements', optionalAuthMiddleware, apiLimiter, improvements.list);
-router.post('/:locationId/improvements', createLimiter, authMiddleware, csrfProtection, improvements.create);
-router.patch('/:locationId/improvements/:id', apiLimiter, authMiddleware, csrfProtection, improvements.revise);
-router.patch('/:locationId/improvements/:id/review', apiLimiter, authMiddleware, csrfProtection, improvements.review);
+router.post('/:locationId/improvements', createLimiter, authMiddleware, csrfProtection, verifiedEmail, improvements.create);
+router.patch('/:locationId/improvements/:id', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, improvements.revise);
+router.patch('/:locationId/improvements/:id/review', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, improvements.review);
 router.get('/', locationController.getLocations);
 router.get('/municipality-centers', apiLimiter, locationController.getMunicipalityCenters);
 router.get('/map-activity', apiLimiter, require('../controllers/homeMapController').list);
@@ -70,7 +71,7 @@ router.get('/:locationId/platform-roles', apiLimiter, authMiddleware, platformRo
 router.post('/:locationId/platform-roles', apiLimiter, authMiddleware, platformRoleStaff, csrfProtection, locationPlatformRoleController.addAssignment);
 router.delete('/:locationId/platform-roles/:assignmentId', apiLimiter, authMiddleware, platformRoleStaff, csrfProtection, locationPlatformRoleController.removeAssignment);
 router.get('/:locationId/elections', optionalAuthMiddleware, apiLimiter, locationElectionController.getElections);
-router.post('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware, csrfProtection, locationElectionController.castVote);
+router.post('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, locationElectionController.castVote);
 router.delete('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware, csrfProtection, locationElectionController.removeVote);
 
 // Electoral district mapping routes

@@ -1,3 +1,4 @@
+const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const { col, literal, Op, UniqueConstraintError } = require('sequelize');
 const sequelize = require('../config/database');
@@ -82,7 +83,11 @@ router.get('/', optionalAuth, apiLimiter, (req, res) => list(req, res, publicWhe
 router.get('/mine', auth, apiLimiter, (req, res) => list(req, res, { authorId: req.user.id }, reviewFields));
 router.get('/review', auth, admin, apiLimiter, (req, res) => list(req, res, {}, reviewFields, true));
 
-router.post('/', auth, createLimiter, csrf, async (req, res) => {
+function verifyPublicFeedback(req, res, next) {
+  return req.body?.isPrivate === true ? next() : verifiedEmail(req, res, next);
+}
+
+router.post('/', auth, createLimiter, csrf, verifyPublicFeedback, async (req, res) => {
   const { requestId, type, isPrivate, sourcePath } = req.body || {};
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
   const details = typeof req.body?.details === 'string' ? req.body.details.trim() : '';
@@ -114,7 +119,7 @@ router.param('id', (_req, res, next, id) => {
   return next();
 });
 
-router.put('/:id/vote', auth, apiLimiter, authVoteLimiter, csrf, async (req, res) => {
+router.put('/:id/vote', auth, apiLimiter, authVoteLimiter, csrf, verifiedEmail, async (req, res) => {
   const { voted } = req.body || {};
   if (typeof voted !== 'boolean') return res.status(400).json({ message: 'Invalid vote.' });
 
@@ -137,7 +142,7 @@ router.put('/:id/vote', auth, apiLimiter, authVoteLimiter, csrf, async (req, res
   return res.json(result);
 });
 
-router.patch('/:id/review', auth, admin, apiLimiter, csrf, async (req, res) => {
+router.patch('/:id/review', auth, admin, apiLimiter, csrf, verifiedEmail, async (req, res) => {
   const { status, published } = req.body || {};
   if (!statuses.includes(status) || typeof published !== 'boolean' || (status === 'pending' && published)) {
     return res.status(400).json({ message: 'Invalid review settings.' });

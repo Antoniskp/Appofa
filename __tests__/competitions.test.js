@@ -21,7 +21,7 @@ beforeAll(async () => {
   await migration.down(sequelize.getQueryInterface());
   await migration.up(sequelize.getQueryInterface(), require('sequelize'));
   [admin, reader, a, b] = await Promise.all(['admin', 'reader', 'Alice', 'Bob'].map(username =>
-    User.create({ username, email: username + '@example.test', password: 'Password123!', isVerified: true,
+    User.create({ emailVerified: true, username, email: username + '@example.test', password: 'Password123!', isVerified: true,
       role: username === 'admin' ? 'admin' : 'viewer', firstNameNative: username,
       slug: username, claimStatus: 'unclaimed', profileVisibility: username === 'reader' ? 'hidden' : 'public' })));
 });
@@ -56,6 +56,7 @@ test('independent picks, changeable votes, public profiles only', async () => {
 
 test('user search, picks and votes respect the viewer’s access', async () => {
   const user = await User.create({
+    emailVerified: true,
     username: 'riverbank', email: 'river@example.test', password: 'Password123!',
     firstNameNative: 'Alex', lastNameNative: 'Smith',
   });

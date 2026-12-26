@@ -49,6 +49,7 @@ describe('Location Elections API', () => {
     });
 
     residentA = await User.create({
+      emailVerified: true,
       username: 'residentA',
       email: 'residentA@test.com',
       password: 'password123',
@@ -56,6 +57,7 @@ describe('Location Elections API', () => {
     });
 
     residentB = await User.create({
+      emailVerified: true,
       username: 'residentB',
       email: 'residentB@test.com',
       password: 'password123',
@@ -63,6 +65,7 @@ describe('Location Elections API', () => {
     });
 
     outsider = await User.create({
+      emailVerified: true,
       username: 'outsider',
       email: 'outsider@test.com',
       password: 'password123',

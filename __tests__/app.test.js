@@ -54,6 +54,7 @@ describe('News Application Integration Tests', () => {
     moderatorLocationId = moderatorLocation.id;
 
     await User.create({
+      emailVerified: true,
       username: 'testadmin',
       email: 'admin@test.com',
       password: 'admin123',
@@ -142,6 +143,7 @@ describe('News Application Integration Tests', () => {
       expect(csrfCookie).toBeDefined();
       expect(response.body.data.user.role).toBe('viewer');
       viewerUserId = response.body.data.user.id;
+      await User.update({ emailVerified: true }, { where: { id: viewerUserId } });
       const viewerCookie = response.headers['set-cookie'].find((cookie) => cookie.startsWith('auth_token='));
       viewerToken = viewerCookie.split(';')[0].replace('auth_token=', '');
     });
@@ -162,6 +164,7 @@ describe('News Application Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.user.role).toBe('viewer');
       editorUserId = response.body.data.user.id;
+      await User.update({ emailVerified: true }, { where: { id: editorUserId } });
     });
 
     test('admin should update editor role', async () => {
@@ -209,6 +212,7 @@ describe('News Application Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.user.role).toBe('viewer');
       moderatorUserId = response.body.data.user.id;
+      await User.update({ emailVerified: true }, { where: { id: moderatorUserId } });
     });
 
     test('admin should update moderator role', async () => {
