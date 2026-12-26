@@ -14,7 +14,12 @@ const express = require('express');
 const sharp = require('sharp');
 
 // Stub email delivery while using the real application for account and session flows.
-require('../src/services/mailService').sendMail = async () => ({ messageId: 'local-e2e' });
+const verificationLinks = new Map();
+require('../src/services/mailService').sendMail = async ({ to, text }) => {
+  const link = text?.split('\n').find(line => line.startsWith(process.env.FRONTEND_URL + '/verify-email?token='));
+  if (link) verificationLinks.set(to, link);
+  return { messageId: 'local-e2e' };
+};
 const app = require('../src/index');
 const {
   sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, CandidateRegistration,
@@ -24,7 +29,7 @@ const {
 async function start() {
   if (sequelize.getDialect() !== 'sqlite' || sequelize.options.storage !== ':memory:') throw new Error('E2E requires an in-memory database');
   await sequelize.sync({ force: true });
-  const author = await User.create({ username: 'e2e-author', email: 'author@example.test', password: 'TestPassword123!', role: 'admin' });
+  const author = await User.create({ username: 'e2e-author', email: 'author@example.test', password: 'TestPassword123!', role: 'admin', emailVerified: true });
   const photoUrl = '/uploads/media/article-viewer-test.webp';
   const articlePhoto = await sharp({ create: { width: 512, height: 320, channels: 3, background: '#246c9f' } }).webp().toBuffer();
   const articleCover = await MediaAsset.create({
@@ -111,6 +116,12 @@ async function start() {
     bio: 'A public profile with a portrait.',
   });
   const testApp = express();
+  testApp.get('/test/verification-link', (req, res) => {
+    const link = verificationLinks.get(req.query.email);
+    if (!link) return res.sendStatus(404);
+    verificationLinks.delete(req.query.email);
+    res.set('Cache-Control', 'no-store').json({ link });
+  });
   testApp.get(photoUrl, (_req, res) => res.type('image/webp').send(articlePhoto));
   testApp.use(app);
   const server = testApp.listen(Number(process.env.E2E_API_PORT || 3100), '127.0.0.1', () => console.log('Disposable E2E API ready'));

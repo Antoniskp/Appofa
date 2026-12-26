@@ -71,6 +71,22 @@ test('registers, submits a proposal, votes and rejects admin access', async ({ p
   await expect(page.getByRole('heading', { name: en.signupJourney.account_ready })).toBeVisible();
   await expect(page.getByRole('heading', { name: en.signupJourney.verification_title })).toBeVisible();
 
+  expect(profile.data.user.emailVerified).toBe(false);
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'csrf_token');
+  const blocked = await page.request.post('/api/suggestions', {
+    headers: { 'x-csrf-token': csrf.value },
+    data: { title: 'Before verification', body: 'This proposal must stay unpublished.' },
+  });
+  expect(blocked.status()).toBe(403);
+  expect((await blocked.json()).code).toBe('EMAIL_VERIFICATION_REQUIRED');
+
+  const mailbox = await page.request.get(`http://127.0.0.1:${process.env.E2E_API_PORT || 3100}/test/verification-link`, {
+    params: { email: `${username}@example.test` },
+  });
+  expect(mailbox.ok()).toBe(true);
+  await page.goto((await mailbox.json()).link);
+  await expect(page.getByRole('heading', { name: en.auth.verify_email_success_title })).toBeVisible();
+
   await page.goto('/suggestions/new');
   const title = `Safer paths ${username}`;
   await page.locator('[name="title"]').fill(title);

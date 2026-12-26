@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { suggestionAPI } from '@/lib/api/suggestions';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { MAP_ISSUE_TYPES } from '@/lib/constants/mapIssues';
+import { STANDARD_MAP_TILES } from '@/lib/map-tiles';
 import { formatDate } from '@/lib/utils/formatDate';
 
 const EMPTY_FILTERS = { area: '', category: '', olderThan: '', page: 1 };
@@ -36,16 +37,57 @@ const icons = new Map([
   ['Ασφάλεια & Πολιτική Προστασία', ShieldCheckIcon], ['Λειτουργίες Εφαρμογής', CpuChipIcon],
 ]);
 
+function hasPoint({ mapLat, mapLng }) {
+  return !!String(mapLat ?? '').trim() && !!String(mapLng ?? '').trim()
+    && Math.abs(mapLat) <= 85.05112878 && Math.abs(mapLng) <= 180;
+}
+
+function PointThumbnail({ item, fallback }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return fallback;
+
+  // Web Mercator coordinates in tile units. Include neighbors only where
+  // the 80px crop around the pin crosses a tile edge.
+  const zoom = 16;
+  const count = 2 ** zoom;
+  const x = (1 + item.mapLng / 180) * count / 2;
+  const y = (1 - Math.asinh(Math.tan(item.mapLat * Math.PI / 180)) / Math.PI) * count / 2;
+  const size = 160;
+  const radius = 40 / size;
+  const tiles = [];
+  for (let col = Math.floor(x - radius); col < x + radius; col++) {
+    for (let row = Math.floor(y - radius); row < y + radius; row++) {
+      if (row < 0 || row >= count) continue;
+      const src = STANDARD_MAP_TILES.url.replace('{z}', zoom).replace('{x}', (col + count) % count).replace('{y}', row);
+      tiles.push(
+        <Image key={src} src={src} unoptimized alt="" width={size} height={size}
+          referrerPolicy={STANDARD_MAP_TILES.referrerPolicy} onError={() => setFailed(true)}
+          className="absolute max-w-none" style={{
+            left: `calc(50% + ${Math.round((col - x) * size)}px)`,
+            top: `calc(50% + ${Math.round((row - y) * size)}px)`,
+          }} />
+      );
+    }
+  }
+  return (
+    <div className="relative size-full bg-slate-100">
+      {tiles}
+      <MapPinIcon className="absolute bottom-1/2 left-1/2 size-6 -translate-x-1/2 fill-red-600 stroke-white drop-shadow" />
+    </div>
+  );
+}
+
 function ActivityThumbnail({ item }) {
   const [failedUrl, setFailedUrl] = useState(null);
   const proposal = item.kind === 'proposal';
   const Icon = icons.get(item.mapIssueType) || icons.get(item.category) || (proposal ? LightBulbIcon : MegaphoneIcon);
+  const icon = <Icon className="size-7 sm:size-9" />;
   return (
     <div aria-hidden="true" className={`grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl sm:size-20 ${proposal ? 'bg-teal-50 text-teal-800' : 'bg-orange-50 text-orange-900'}`}>
       {item.photoUrl && failedUrl !== item.photoUrl ? (
         <Image src={item.photoUrl} width={80} height={80} alt="" className="size-full object-cover"
           unoptimized={item.photoUrl.startsWith('/uploads/')} onError={() => setFailedUrl(item.photoUrl)} />
-      ) : <Icon className="size-7 sm:size-9" />}
+      ) : hasPoint(item) ? <PointThumbnail item={item} fallback={icon} /> : icon}
     </div>
   );
 }
@@ -164,6 +206,10 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
             </li>
           ))}
         </ul>
+      )}
+      {!loading && !error && rows.some(hasPoint) && (
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+          className="mt-2 block text-right text-xs text-slate-600 underline">© OpenStreetMap contributors</a>
       )}
       {!loading && !error && (data?.pagination?.totalPages > 1 || filters.page > 1) && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">

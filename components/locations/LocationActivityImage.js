@@ -8,10 +8,12 @@ import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 export default function LocationActivityImage({ item }) {
   const [failedSource, setFailedSource] = useState(null);
   const suggestionPhoto = item.photos?.find((photo) => photo?.url);
-  const source = suggestionPhoto?.url || item.coverImage?.variants?.thumbnail?.url || (item.bannerImageUrl ? articleBannerImage(item) : item.sourceMeta?.thumbnailUrl);
+  const fallback = defaultArticleImage(item);
+  const banner = articleBannerImage(item);
+  const source = suggestionPhoto?.url || item.coverImage?.variants?.thumbnail?.url
+    || (banner !== fallback ? banner : item.sourceMeta?.thumbnailUrl);
   const image = source && source !== failedSource ? source : null;
 
-  const fallback = defaultArticleImage(item);
   const thumbnail = (
     <Image
       src={image || fallback}

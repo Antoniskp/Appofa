@@ -43,6 +43,24 @@ test('municipal updates count items in the selected area and preserve author pri
   await act(async () => root.unmount());
 });
 
+test('municipal videos show saved thumbnails in place of placeholder banners and keep custom covers', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const video = { type: 'video', title: 'Ithaca', sourceMeta: { thumbnailUrl: '/uploads/tiktok-covers/ithaca.webp' } };
+  const items = [
+    { ...video, id: 1, bannerImageUrl: '/images/branding/news default.png' },
+    { ...video, id: 2, bannerImageUrl: '/images/branding/news%20default.png' },
+    { ...video, id: 3, bannerImageUrl: '/uploads/custom.webp' },
+  ];
+  try {
+    await act(() => root.render(React.createElement(MunicipalUpdates, { items, location: { id: 1, name: 'Ιθάκη' } })));
+    expect([...container.querySelectorAll('article img')].map(img => img.getAttribute('src')))
+      .toEqual([video.sourceMeta.thumbnailUrl, video.sourceMeta.thumbnailUrl, '/uploads/custom.webp']);
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+
 describe('LocationTabs suggestion anonymity', () => {
   afterEach(() => {
     document.body.innerHTML = '';

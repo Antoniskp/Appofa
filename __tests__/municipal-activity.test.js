@@ -38,6 +38,7 @@ beforeAll(async () => {
     authorId: users.resident.id, locationId: neighborhood.id, hideCreator: true, ...overrides,
   });
   waiting = await report('Waiting for reply', {
+    mapLat: 38, mapLng: 23,
     category: 'Περιβάλλον & Ενέργεια',
     photos: [{ url: '/uploads/report.jpg', caption: 'Report' }, { url: '/uploads/second.jpg' }],
   });
@@ -94,6 +95,7 @@ test('public activity includes the location tree, protects the author, and shows
   expect(result.body.data.map(item => item.id)).not.toContain(hidden.id);
   expect(result.body.data.map(item => item.id)).not.toContain(outside.id);
   const card = result.body.data.find(item => item.id === waiting.id);
+  expect([Number(card.mapLat), Number(card.mapLng)]).toEqual([38, 23]);
   expect(card).toMatchObject({ category: 'Περιβάλλον & Ενέργεια', photoUrl: '/uploads/report.jpg' });
   expect(card).not.toHaveProperty('photos');
   expect(card).not.toHaveProperty('authorId');
