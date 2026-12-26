@@ -33,7 +33,7 @@ test('Greek name days and celebrations appear in both calendar views', async ({ 
   await expect(george.last()).toHaveAttribute('href', 'https://greeknamedays.online/en/articles/st-george-after-easter');
 
   await page.goto('/locations/greece?tab=events');
-  const locationCalendar = page.locator('#tabpanel-events');
+  const locationCalendar = page.locator('#location-calendar');
   await locationCalendar.getByLabel(t.month, { exact: true }).fill('2026-12');
   await expect(locationCalendar.getByRole('link', { name: /Saint Nicholas/ }).first()).toBeVisible();
 });

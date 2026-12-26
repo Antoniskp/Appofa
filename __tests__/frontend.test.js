@@ -520,11 +520,14 @@ describe('Frontend smoke tests', () => {
     const pills = ['Όλες οι κατηγορίες', 'Θάλασσα', 'Τεχνολογία', 'Κόσμος', 'Ελλάδα'];
     expect(Array.from(categoryGroup.querySelectorAll(':scope > a'), link => link.textContent)).toEqual(pills);
 
-    const categoryMenu = categoryGroup.querySelector('details');
-    expect(categoryMenu.querySelector('summary').textContent).toBe('Περισσότερες');
-    expect(categoryMenu.open).toBe(false);
-    await act(async () => categoryMenu.querySelector('summary').click());
-    expect(categoryMenu.open).toBe(true);
+    const trigger = categoryGroup.querySelector('button[aria-controls]');
+    const categoryMenu = document.getElementById(trigger.getAttribute('aria-controls'));
+    expect(trigger.textContent).toBe('Περισσότερες');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(categoryMenu.hidden).toBe(true);
+    await act(async () => trigger.click());
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(categoryMenu.hidden).toBe(false);
     expect(Array.from(categoryMenu.querySelectorAll('a'), link => link.textContent)).toEqual(
       newsCategories.map(category => category.label).filter(label => !pills.includes(label)),
     );
@@ -558,22 +561,29 @@ describe('Frontend smoke tests', () => {
       locationPath: [],
     }));
 
-    const menu = container.querySelector('details');
-    const summary = menu.querySelector('summary');
+    const trigger = container.querySelector('button[aria-controls]');
+    const menu = document.getElementById(trigger.getAttribute('aria-controls'));
     const categoryLink = menu.querySelector('a[href^="/news/category/"]');
 
-    await act(async () => summary.click());
-    await act(async () => summary.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
-    expect(menu.open).toBe(true);
+    await act(async () => trigger.click());
+    await act(async () => trigger.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(menu.hidden).toBe(false);
 
     await act(async () => categoryLink.click());
-    expect(menu.open).toBe(false);
-    expect(document.activeElement).toBe(summary);
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
 
-    await act(async () => summary.click());
+    await act(async () => trigger.click());
+    await act(async () => categoryLink.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+
+    await act(async () => trigger.click());
     const search = container.querySelector('input[type="search"]');
     await act(async () => search.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
-    expect(menu.open).toBe(false);
+    expect(menu.hidden).toBe(false);
+    await act(async () => search.click());
+    expect(menu.hidden).toBe(true);
 
     await act(async () => root.unmount());
   });

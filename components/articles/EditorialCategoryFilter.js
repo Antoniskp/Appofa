@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
@@ -13,6 +13,9 @@ export default function EditorialCategoryFilter({
 }) {
   const t = useTranslations('articles');
   const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
   const options = new Map(categories.map(option => [option.value, option]));
   for (const value of [...Object.keys(counts ?? {}), category]) {
     if (value && !options.has(value)) options.set(value, { value, label: value });
@@ -30,19 +33,20 @@ export default function EditorialCategoryFilter({
   }
 
   useEffect(() => {
-    function dismissOnOutsidePointer(event) {
+    if (!expanded) return;
+    function dismissOnOutsideClick(event) {
       const menu = menuRef.current;
-      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+      if (menu && !menu.contains(event.target)) setExpanded(false);
     }
 
-    document.addEventListener('pointerdown', dismissOnOutsidePointer, true);
-    return () => document.removeEventListener('pointerdown', dismissOnOutsidePointer, true);
-  }, []);
+    // Let the outside target receive its click before the inline panel collapses.
+    document.addEventListener('click', dismissOnOutsideClick, true);
+    return () => document.removeEventListener('click', dismissOnOutsideClick, true);
+  }, [expanded]);
 
   function closeMenu() {
-    const menu = menuRef.current;
-    menu.open = false;
-    menu.querySelector('summary').focus();
+    setExpanded(false);
+    triggerRef.current?.focus();
   }
 
   function renderOption({ value, label }, inMenu = false) {
@@ -85,24 +89,25 @@ export default function EditorialCategoryFilter({
       {renderOption({ value: '', label })}
       {pills.map(option => renderOption(option))}
       {remaining.length > 0 && (
-        <details ref={menuRef} className="group"
-          onBlur={({ currentTarget, relatedTarget }) => {
-            if (relatedTarget && !currentTarget.contains(relatedTarget)) currentTarget.open = false;
-          }}
+        <div ref={menuRef} className="contents"
           onKeyDown={event => {
-            if (event.key === 'Escape' && event.currentTarget.open) {
+            if (event.key === 'Escape' && expanded) {
               event.preventDefault();
               closeMenu();
             }
           }}>
-          <summary className={`${pill} ${inactive} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+          <button ref={triggerRef} type="button" className={`${pill} ${inactive} cursor-pointer`}
+            aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(open => !open)}>
             {t('more_categories')}
-            <ChevronDownIcon className="h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <div className="absolute left-0 top-full z-10 mt-1 grid max-h-[60vh] w-full max-w-[34rem] overflow-auto rounded-md border border-brand-border bg-white p-2 shadow-lg sm:grid-cols-2">
+            <ChevronDownIcon className={`h-4 w-4 shrink-0 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          <div id={panelId} hidden={!expanded}
+            className={expanded
+              ? 'grid min-w-0 basis-full rounded-md border border-brand-border bg-white p-2 sm:grid-cols-2 md:absolute md:left-0 md:top-full md:z-10 md:mt-1 md:max-h-[60vh] md:w-full md:max-w-[34rem] md:overflow-auto md:shadow-lg'
+              : 'hidden'}>
             {remaining.map(option => renderOption(option, true))}
           </div>
-        </details>
+        </div>
       )}
     </div>
   );
