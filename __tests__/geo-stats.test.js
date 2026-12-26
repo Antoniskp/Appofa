@@ -176,7 +176,7 @@ describe('Geo Stats Admin API', () => {
       expect(data.topPaths).toEqual([{ path: '/', visits: 1 }]);
       expect(data.recentVisits).toHaveLength(1);
       expect(data.ipGroups).toHaveLength(1);
-      expect(data.loginViews).toEqual({ human: 0, crawler: 1 });
+      expect(data.loginViews).toEqual({ human: 0, crawler: 1, suspected: 0 });
       expect(data.signInStats.email).toMatchObject({ started: 1, expired: 1, pending: 0 });
       const bots = (await read('crawler')).body.data;
       expect(bots.totalVisits).toBe(2);
@@ -248,6 +248,92 @@ describe('Geo Stats Admin API', () => {
       expect(hidden.body.data.topPaths.some(row => row.path === path)).toBe(false);
     } finally {
       await GeoVisit.destroy({ where: { path } });
+    }
+  });
+
+  it('keeps suspected anonymous automation separate from unknown traffic in every view table', async () => {
+    const row = await GeoVisit.create({
+      path: '/suspected-test', countryCode: 'CN', ipAddress: '222.141.5.73', userAgent: 'Mozilla/5.0',
+    });
+    try {
+      const read = trafficType => request(app).get('/api/admin/geo-stats/visits')
+        .query({ trafficType, countryCode: 'CN' }).set('Authorization', 'Bearer ' + adminToken).expect(200);
+      const suspected = (await read('suspected')).body.data;
+      expect(suspected.totalVisits).toBe(1);
+      expect(suspected.trafficSummary).toMatchObject({ human: 0, crawler: 0, suspected: 1 });
+      expect(suspected.byCountry[0].visits).toBe(1);
+      expect(suspected.topPaths).toEqual([{ path: '/suspected-test', visits: 1 }]);
+      expect(suspected.activityGroups[0].trafficType).toBe('suspected');
+      expect(suspected.ipGroups[0].trafficType).toBe('suspected');
+      expect(suspected.recentVisits[0].trafficType).toBe('suspected');
+      expect((await read('human')).body.data.totalVisits).toBe(0);
+    } finally { await row.destroy(); }
+  });
+
+  it('records only consented optional page events, verifies account instead of trusting body and supports revocation', async () => {
+    const { ProductVisit } = require('../src/models');
+    const visitorId = '918dda42-70c5-43dc-855d-e972682ea7a3';
+    const track = (body, ua = 'Mozilla/5.0', ip = '203.0.113.1') => request(app)
+      .post('/api/admin/geo-stats/product-track').set('user-agent', ua)
+      .set('x-forwarded-for', ip).send(body);
+    await track({ visitorId }).expect(400);
+    await track({ visitorId: '203.0.113.1', analyticsConsent: true }).expect(400);
+    const crawler = await track({ visitorId, analyticsConsent: true }, 'Googlebot/2.1').expect(200);
+    expect(crawler.body.recorded).toBe(false);
+    const suspect = await track({ visitorId, analyticsConsent: true }, 'Mozilla/5.0', '222.141.5.73').expect(200);
+    expect(suspect.body.recorded).toBe(false);
+    expect(await ProductVisit.count()).toBe(0);
+    await track({ visitorId, analyticsConsent: true, userId: adminId, path: '/irrelevant' }).expect(200);
+    let rows = await ProductVisit.findAll({ raw: true });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].userId).toBeNull();
+    expect(rows[0].browserKey).toBe(crypto.createHash('sha256').update(visitorId).digest('hex'));
+    expect(rows[0]).not.toHaveProperty('path');
+    expect(rows[0]).not.toHaveProperty('ipAddress');
+    expect(rows[0]).not.toHaveProperty('userAgent');
+    await request(app).post('/api/admin/geo-stats/product-track')
+      .set('user-agent', 'Mozilla/5.0').set('Authorization', 'Bearer ' + adminToken)
+      .send({ visitorId, analyticsConsent: true }).expect(200);
+    rows = await ProductVisit.findAll({ raw: true });
+    expect(rows).toHaveLength(2);
+    expect(rows.some(row => row.userId === adminId)).toBe(true);
+    await request(app).post('/api/admin/geo-stats/product-revoke')
+      .send({ visitorId: rows[0].browserKey }).expect(400);
+    await request(app).post('/api/admin/geo-stats/product-revoke').send({ visitorId }).expect(200);
+    expect(await ProductVisit.count()).toBe(0);
+  });
+
+  it('joins real new account creation and retained votes in mature cohorts, not anonymous IP history', async () => {
+    const { ProductVisit, SuggestionVote } = require('../src/models');
+    const daysAgo = days => new Date(Date.now() - days * 86400000);
+    const account = await User.create({
+      username: 'geo_funnel_account', email: 'geo-funnel@test.com', password: 'Test1234!',
+      firstNameNative: 'Geo', lastNameNative: 'Funnel', role: 'viewer', createdAt: daysAgo(39),
+    });
+    const suggestion = await Suggestion.findOne();
+    const browserKey = 'f'.repeat(64);
+    try {
+      await ProductVisit.bulkCreate([
+        { browserKey, userId: null, createdAt: daysAgo(40) },
+        { browserKey, userId: account.id, createdAt: daysAgo(39) },
+        { browserKey, userId: account.id, createdAt: daysAgo(33) },
+        { browserKey, userId: account.id, createdAt: daysAgo(10) },
+      ]);
+      await SuggestionVote.create({
+        userId: account.id, targetType: 'suggestion', targetId: suggestion.id, value: 1, createdAt: daysAgo(38),
+      });
+      const res = await request(app).get('/api/admin/geo-stats/visits')
+        .query({ period: '30d' }).set('Authorization', 'Bearer ' + adminToken).expect(200);
+      const a = res.body.data.productAnalytics;
+      expect(a.unavailable).toBeUndefined();
+      expect(a.funnel).toMatchObject({ eligibleBrowsers: 1, registered: 1, firstVoters: 1 });
+      expect(a.browsers).toMatchObject({ active: 1, returning: 1 });
+      expect(a.browserRetention.find(row => row.days === 30)).toMatchObject({ eligible: 1, returned: 1, rate: 100 });
+      expect(JSON.stringify(a)).not.toContain(browserKey);
+    } finally {
+      await ProductVisit.destroy({ where: { browserKey } });
+      await SuggestionVote.destroy({ where: { userId: account.id } });
+      await account.destroy();
     }
   });
 

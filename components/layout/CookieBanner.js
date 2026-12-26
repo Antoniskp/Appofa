@@ -17,6 +17,10 @@ export function getGdprConsent() {
     return {
       necessary: true,
       analytics: typeof parsed.analytics === 'boolean' ? parsed.analytics : false,
+      // Prior choices expressly mentioned Google Analytics only. Ask existing
+      // opt-ins again before adding optional first-party browser measurement.
+      productAnalytics: parsed.version === 2 && parsed.analytics === true,
+      version: parsed.version === 2 ? 2 : 1,
       functional: typeof parsed.functional === 'boolean' ? parsed.functional : false,
       timestamp: typeof parsed.timestamp === 'string' ? parsed.timestamp : new Date().toISOString(),
     };
@@ -28,6 +32,7 @@ export function getGdprConsent() {
 function saveConsent(analytics, functional) {
   const consent = {
     necessary: true,
+    version: 2,
     analytics,
     functional,
     timestamp: new Date().toISOString(),
@@ -51,14 +56,15 @@ export default function CookieBanner() {
       setFunctional(false);
       setVisible(true);
     } else {
-      setAnalytics(existing.analytics);
+      setAnalytics(existing.productAnalytics);
       setFunctional(existing.functional);
+      if (existing.analytics && existing.version !== 2) setVisible(true);
     }
 
     const handleOpen = () => {
       const current = getGdprConsent();
       if (current) {
-        setAnalytics(current.analytics);
+        setAnalytics(current.productAnalytics);
         setFunctional(current.functional);
       } else {
         setAnalytics(false);

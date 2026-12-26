@@ -2,6 +2,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { resolveSession } = require('../services/sessionService');
 const ipAccessService = require('../services/ipAccessService');
 const { normalizeIp } = require('../utils/normalizeIp');
+const { verifyInternalIpAccess } = require('../utils/internalIpAccessToken');
 
 const API_LIMIT_ANONYMOUS = 200;
 const API_LIMIT_AUTHENTICATED = 1000;
@@ -250,30 +251,90 @@ const authVoteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const throttleBuckets = new Map();
+const THROTTLE_WINDOW_MS = 60 * 1000;
+let lastPrune = 0;
+
+// The bucket is keyed by the rule, not each IP. Rotating addresses within a
+// configured CIDR therefore does not reset the budget.
+const enforceIpAccess = async (clientIp, res, next, countThrottle = true) => {
+  const rules = await ipAccessService.getIpRulesCache();
+  if (rules.whitelist.has(clientIp)) return next();
+  if (rules.blacklist.has(clientIp)) {
+    return res.status(403).json({ success: false, message: 'Access denied.' });
+  }
+
+  if (!countThrottle) return next();
+
+  const now = Date.now();
+  if (now - lastPrune >= THROTTLE_WINDOW_MS) {
+    for (const [key, bucket] of throttleBuckets) {
+      if (bucket.resetTime <= now) throttleBuckets.delete(key);
+    }
+    lastPrune = now;
+  }
+  const matches = rules.throttle?.matching(clientIp, now) || [];
+  const buckets = matches.map(rule => {
+    const key = rule.ip + ':' + rule.expiry + ':' + rule.limit;
+    let bucket = throttleBuckets.get(key);
+    if (!bucket || bucket.resetTime <= now) {
+      bucket = { count: 0, resetTime: now + THROTTLE_WINDOW_MS };
+      throttleBuckets.set(key, bucket);
+    }
+    return { rule, bucket };
+  });
+  const denied = buckets.filter(({ rule, bucket }) => bucket.count >= rule.limit);
+  if (denied.length > 0) {
+    const resetTime = Math.max(...denied.map(({ bucket }) => bucket.resetTime));
+    const retryAfter = Math.max(1, Math.ceil((resetTime - now) / 1000));
+    res.set('Retry-After', String(retryAfter));
+    return res.status(429).json({
+      success: false, message: 'Temporary network request limit reached. Please try again later.',
+      code: 'NETWORK_RATE_LIMITED', retryAfter, resetTime,
+    });
+  }
+  for (const { bucket } of buckets) bucket.count += 1;
+  return next();
+};
+
+// Nginx always supplies X-Forwarded-For and X-Real-IP. The special internal
+// Next.js check accepts only a direct loopback connection with neither header;
+// a public client cannot specify its own source IP here (including via headers).
+const isDirectLocalRequest = (req) => (
+  ['127.0.0.1', '::1'].includes(normalizeIp(req.socket?.remoteAddress)) &&
+  ['x-forwarded-for', 'x-real-ip', 'forwarded', 'cf-connecting-ip'].every(header => req.headers?.[header] === undefined)
+);
+
+const internalIpAccessCheck = async (req, res, next) => {
+  try {
+    if (!isDirectLocalRequest(req) || !verifyInternalIpAccess(req.body?.ip, req.headers?.['x-appofa-ip-access-token'])) return res.status(404).end();
+    const ip = normalizeIp(req.body?.ip);
+    if (!ip) return res.status(400).end();
+    return await enforceIpAccess(ip, res, () => res.status(204).end());
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const ipBlockMiddleware = async (req, res, next) => {
   try {
     if (process.env.NODE_ENV === 'test') return next();
 
     // The deployment probe connects directly to the backend over loopback.
-    const localHealthProbe = req.method === 'GET' && req.path === '/api/health' &&
-      ['127.0.0.1', '::1'].includes(normalizeIp(req.socket?.remoteAddress)) &&
-      req.headers['x-forwarded-for'] === undefined &&
-      req.headers['x-real-ip'] === undefined && req.headers.forwarded === undefined;
-    if (localHealthProbe) return next();
+    if (req.method === 'GET' && req.path === '/api/health' && isDirectLocalRequest(req)) return next();
 
-    const rules = await ipAccessService.getIpRulesCache();
-    const clientIp = normalizeIp(req.ip) || req.ip;
-    // Whitelist takes precedence over blacklist so trusted admin/test IPs
-    // are never accidentally denied by auto-block rules.
-    if (rules.whitelist.has(clientIp)) return next();
-    if (rules.blacklist.has(clientIp)) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
-    }
-    next();
+    // Express derives req.ip from trusted proxy configuration, not raw headers.
+    const trustedInternalGeoLookup = req.method === 'GET' && req.path === '/api/geo/detect' &&
+      ['127.0.0.1', '::1'].includes(normalizeIp(req.socket?.remoteAddress)) &&
+      verifyInternalIpAccess(req.ip, req.headers?.['x-appofa-ip-access-token'], Date.now(), 'geo-detect');
+    // Next already charged this navigation; do not charge its signed internal
+    // country lookup again. All public /geo/detect requests are counted.
+    return await enforceIpAccess(normalizeIp(req.ip), res, next, !trustedInternalGeoLookup);
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
+
 
 module.exports = {
   apiLimiter,
@@ -290,4 +351,5 @@ module.exports = {
   authVoteLimiter,
   makeRateLimitHandler,
   ipBlockMiddleware,
+  internalIpAccessCheck,
 };

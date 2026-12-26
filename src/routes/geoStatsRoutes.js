@@ -1,4 +1,6 @@
 const { getSignInStats } = require('../services/signInStats');
+const { classifyTraffic, discoverSuspectNetworks } = require('../services/geoTrafficClassification');
+const { browserKeyFor, getProductAnalytics } = require('../services/productAnalytics');
 const express = require('express');
 const crypto = require('crypto');
 const { resolveSession } = require('../services/sessionService');
@@ -8,6 +10,7 @@ const { getCookie } = require('../utils/cookies');
 const {
   sequelize,
   GeoVisit,
+  ProductVisit,
   User,
   CountryFunding,
   Location,
@@ -78,44 +81,6 @@ const getServerDetectedCountryCode = (req, ipAddress) => {
   }
 };
 
-const CRAWLER_USER_AGENT_PATTERNS = [
-  { key: 'google', label: 'Google', pattern: /(googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|googleother)/i },
-  { key: 'bing', label: 'Bing / Microsoft', pattern: /(bingbot|adidxbot|msnbot|bingpreview)/i },
-  { key: 'yandex', label: 'Yandex', pattern: /(yandexbot|yandeximages|yandexmobilebot)/i },
-  { key: 'facebook', label: 'Meta / Facebook', pattern: /(facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher)/i },
-  { key: 'twitter', label: 'X / Twitter', pattern: /(twitterbot)/i },
-  { key: 'linkedin', label: 'LinkedIn', pattern: /(linkedinbot)/i },
-  { key: 'slack', label: 'Slack', pattern: /(slackbot|slack-imgproxy)/i },
-  { key: 'discord', label: 'Discord', pattern: /(discordbot)/i },
-  { key: 'ahrefs', label: 'Ahrefs', pattern: /(ahrefsbot)/i },
-  { key: 'semrush', label: 'Semrush', pattern: /(semrushbot)/i },
-  { key: 'generic', label: 'Other crawlers', pattern: /(bot|crawl|headlesschrome|lighthouse|phantomjs|spider|scraper|preview|fetcher|indexer|monitoring|uptime)/i },
-];
-
-const classifyUserAgent = (userAgent) => {
-  const ua = String(userAgent || '').trim();
-  if (!ua) {
-    return {
-      trafficType: 'human',
-      crawlerKey: 'human',
-      crawlerLabel: 'Human / unknown',
-    };
-  }
-  const match = CRAWLER_USER_AGENT_PATTERNS.find((item) => item.pattern.test(ua));
-  if (!match) {
-    return {
-      trafficType: 'human',
-      crawlerKey: 'human',
-      crawlerLabel: 'Human / unknown',
-    };
-  }
-  return {
-    trafficType: 'crawler',
-    crawlerKey: match.key,
-    crawlerLabel: match.label,
-  };
-};
-
 const bumpGroup = (map, key, defaults, row) => {
   const existing = map.get(key) || {
     ...defaults,
@@ -178,6 +143,47 @@ router.post('/track', apiLimiter, async (req, res, next) => {
       locale: locale ? String(locale).slice(0, 10) : null,
       userAgent: req.headers['user-agent'] ? String(req.headers['user-agent']).slice(0, 500) : null,
     });
+    return res.json({ success: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Separate optional product analytics. A browser-generated random ID is
+// accepted only on an explicit first-party analytics opt-in; identity comes
+// from the verified server session, never a request body account identifier.
+// Do not persist IPs, UA strings, paths or referrers in this table.
+router.post('/product-track', apiLimiter, async (req, res, next) => {
+  try {
+    const browserKey = browserKeyFor(req.body?.visitorId);
+    if (req.body?.analyticsConsent !== true || !browserKey) {
+      return res.status(400).json({ success: false, message: 'Valid analytics opt-in and visitor ID required.' });
+    }
+    const session = await resolveSession(req);
+    const userId = session?.id || null;
+    const ipAddress = getValidTrackingIp(
+      req.headers['cf-connecting-ip'], req.headers['x-real-ip'],
+      getFirstForwardedIp(req.headers['x-forwarded-for']), req.ip
+    );
+    const classification = classifyTraffic({ ipAddress, userId, userAgent: req.headers['user-agent'] });
+    if (classification.trafficType !== 'human' || !req.headers['user-agent']) {
+      return res.json({ success: true, recorded: false });
+    }
+    await ProductVisit.create({ browserKey, userId });
+    return res.json({ success: true, recorded: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// The high-entropy original browser ID authorizes deletion of that browser's
+// optional records only, including for anonymous visitors. The stored digest
+// cannot be used as a deletion credential.
+router.post('/product-revoke', apiLimiter, async (req, res, next) => {
+  try {
+    const browserKey = browserKeyFor(req.body?.visitorId);
+    if (!browserKey) return res.status(400).json({ success: false, message: 'Valid visitor ID required.' });
+    await ProductVisit.destroy({ where: { browserKey } });
     return res.json({ success: true });
   } catch (err) {
     return next(err);
@@ -259,7 +265,7 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
       where.countryCode = String(req.query.countryCode).trim().toUpperCase();
     }
 
-    const [allVisitRows, signInStats] = await Promise.all([
+    const [allVisitRows, signInStats, productAnalytics] = await Promise.all([
       GeoVisit.findAll({
         attributes: ['id', 'userId', 'ipAddress', 'path', 'countryCode', 'countryName', 'createdAt', 'isAuthenticated', 'isDiaspora', 'userAgent'],
         include: [{ model: User, as: 'user', attributes: ['username'], required: false }],
@@ -267,23 +273,26 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
         order: [['createdAt', 'DESC'], ['id', 'DESC']],
       }),
       getSignInStats(dateFilter).catch(() => null),
+      getProductAnalytics({ period, hideUserId: req.query.hideMine === 'true' ? req.user.id : null })
+        .catch(() => ({ unavailable: true, reason: 'not-available' })),
     ]);
 
     const countries = new Map();
     const paths = new Map();
     const recentVisitRows = [];
     let totalVisits = 0;
-    const loginViews = { human: 0, crawler: 0 };
-    const trafficTypeCounts = { human: 0, crawler: 0 };
+    const loginViews = { human: 0, crawler: 0, suspected: 0 };
+    const trafficTypeCounts = { human: 0, crawler: 0, suspected: 0 };
     const crawlerGroupMap = new Map();
     const ipGroupMap = new Map();
     const activityGroups = new Map();
 
+    const suspectNetworks = discoverSuspectNetworks(allVisitRows);
     allVisitRows.forEach((row) => {
-      const classification = classifyUserAgent(row.userAgent);
+      const classification = classifyTraffic(row, suspectNetworks);
       trafficTypeCounts[classification.trafficType] += 1;
       if (row.path === '/login') loginViews[classification.trafficType] += 1;
-      if (['human', 'crawler'].includes(req.query.trafficType) && req.query.trafficType !== classification.trafficType) return;
+      if (['human', 'crawler', 'suspected'].includes(req.query.trafficType) && req.query.trafficType !== classification.trafficType) return;
 
       totalVisits += 1;
       if (recentVisitRows.length < 100) recentVisitRows.push(row);
@@ -365,15 +374,17 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
         topPaths: Array.from(paths, ([path, visits]) => ({ path, visits }))
           .sort((a, b) => b.visits - a.visits).slice(0, 10),
         signInStats,
+        productAnalytics,
         loginViews,
         trafficSummary: {
           human: trafficTypeCounts.human,
           crawler: trafficTypeCounts.crawler,
+          suspected: trafficTypeCounts.suspected,
         },
         crawlerGroups,
         ipGroups,
         recentVisits: recentVisitRows.map((row) => ({
-          ...classifyUserAgent(row.userAgent),
+          ...classifyTraffic(row, suspectNetworks),
           ipAddress: row.ipAddress || null,
           path: row.path || null,
           countryCode: row.countryCode || null,

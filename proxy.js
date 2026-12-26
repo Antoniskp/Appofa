@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { signInternalIpAccess } from './src/utils/internalIpAccessToken';
 import { lookupCountryCodeByIp } from './lib/geo/proxyCountryDetection';
 
 const SKIP_REDIRECT_PREFIXES = ['/_next/', '/api/', '/favicon', '/country', '/login', '/register', '/forgot-password', '/reset-password', '/static', '/blocked', '/unknown-country', '/admin'];
@@ -107,6 +108,41 @@ export const resetAccessRulesCacheForTests = () => {
   _rulesCacheExpiry = 0;
 };
 
+// Access enforcement is shared with the Express API, including its subnet
+// budget. The production reverse proxy overwrites forwarded addresses and the
+// application ports are private (VPS_SETUP.md). Do not send cookies or other
+// credentials; require a direct local endpoint and do not follow redirects.
+const checkFrontendIpAccess = async (apiBase, ipAddress) => {
+  if (!ipAddress) return null;
+  try {
+    const base = new URL(apiBase);
+    if (!['http:', 'https:'].includes(base.protocol) ||
+        !['localhost', '127.0.0.1', '[::1]'].includes(base.hostname) || base.username || base.password) return null;
+    const token = signInternalIpAccess(ipAddress);
+    if (!token) return null;
+    const response = await fetch(new URL('/api/internal/ip-access/check', base).toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Appofa-IP-Access-Token': token },
+      body: JSON.stringify({ ip: ipAddress }),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(1500),
+    });
+    if (response.status === 403 || response.status === 429) {
+      const headers = { 'Cache-Control': 'no-store' };
+      const retryAfter = response.headers?.get('Retry-After');
+      if (response.status === 429 && /^\d+$/.test(retryAfter || '')) headers['Retry-After'] = retryAfter;
+      return new Response(response.status === 403 ? 'Access denied.' : 'Temporary network request limit reached. Please try again later.', {
+        status: response.status, headers,
+      });
+    }
+  } catch {
+    // When the API is briefly unavailable during deployment, retain existing
+    // frontend behavior instead of causing a new site-wide outage.
+  }
+  return null;
+};
+
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
   // The optimizer maintains a public cache. Poll attachment access must be
@@ -129,6 +165,13 @@ export async function proxy(request) {
   const shouldSkipRedirect = isSkippableForRedirect(pathname);
   const apiBase = process.env.API_URL || 'http://localhost:3000';
   const ipAddress = getClientIp(request);
+  // API requests are already enforced at Express. Check actual frontend pages
+  // (including login/admin) once before rendering/SSR and avoid double-charging
+  // a forwarded API request.
+  if (!pathname.startsWith('/api/') && !pathname.startsWith('/_next/') && !ASSET_EXTENSION_REGEX.test(pathname)) {
+    const ipAccess = await checkFrontendIpAccess(apiBase, ipAddress);
+    if (ipAccess) return ipAccess;
+  }
   // Preferences are for display only. Always decide access from the IP
   // supplied by the reverse proxy, even if a country cookie is present.
   const fallbackCountry = !shouldSkipRedirect && ipAddress

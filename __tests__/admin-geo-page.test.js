@@ -118,7 +118,17 @@ const visitsData = {
       visits: 5,
     },
   ],
-  trafficSummary: { human: 1, crawler: 1 },
+  trafficSummary: { human: 1, crawler: 1, suspected: 2 },
+  productAnalytics: {
+    periodDays: 7, cohortDays: 90,
+    coverage: { firstObservedAt: '2026-05-01T10:00:00.000Z', measuredPageEvents: 15 },
+    browsers: { active: 5, sessions: 7, firstObserved: 2, returning: 3 },
+    accounts: { active: 2, firstObserved: 1, returning: 1 },
+    browserRetention: [{ days: 1, eligible: 4, returned: 2 }, { days: 7, eligible: 3, returned: 1 }, { days: 30, eligible: 1, returned: 0 }],
+    accountRetention: [{ days: 1, eligible: 2, returned: 1 }, { days: 7, eligible: 1, returned: 0 }, { days: 30, eligible: 0, returned: 0 }],
+    funnel: { windowDays: 30, eligibleBrowsers: 3, registered: 2, firstVoters: 1, ambiguousBrowsers: 0 },
+    participation: { registeredAccounts: 3, firstTimeVoters: 2, returningVoters: 1 },
+  },
   loginViews: { human: 3, crawler: 7 },
   signInStats: {
     email: { started: 8, completed: 3, newAccounts: 1, failed: 2, expired: 2, pending: 1 },
@@ -209,6 +219,21 @@ describe('Admin geo page traffic tables', () => {
       root.unmount();
     });
     document.body.innerHTML = '';
+  });
+
+  test('shows product cohorts with the measured denominator and separate suspected-traffic filter', async () => {
+    await act(async () => { root.render(React.createElement(AdminGeoPage)); await flushPromises(); });
+    expect(container.textContent).toContain('Πραγματική συμμετοχή και επιστροφή χρηστών');
+    expect(container.textContent).toContain('D30');
+    expect(container.textContent).toContain('2 / 4 (50%)');
+    expect(container.textContent).toContain('— (0 ώριμες)');
+    expect(container.textContent).toContain('Επίσκεψη → εγγραφή → πρώτη ψήφος');
+    expect(container.textContent).toContain('Ώριμες αρχικές ανώνυμες επισκέψεις (browsers)3');
+    const suspectedButton = findButton(container, 'Ύποπτος αυτοματισμός');
+    expect(suspectedButton).toBeTruthy();
+    await click(suspectedButton);
+    expect(suspectedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('Πραγματική συμμετοχή και επιστροφή χρηστών');
   });
 
   test('truncates long paths in traffic tables and keeps hover titles, nowrap dates, and scan-friendly IPs', async () => {

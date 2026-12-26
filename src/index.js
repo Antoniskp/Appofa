@@ -14,7 +14,7 @@ const { sequelize } = require('./models');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const registerRoutes = require('./routes');
-const { ipBlockMiddleware } = require('./middleware/rateLimiter');
+const { ipBlockMiddleware, internalIpAccessCheck } = require('./middleware/rateLimiter');
 const { suspiciousPathMiddleware } = require('./middleware/suspiciousPathMiddleware');
 const countryBlockMiddleware = require('./middleware/countryBlockMiddleware');
 const { deduplicateHeroSettings } = require('./controllers/heroSettingsController');
@@ -34,6 +34,9 @@ app.use(helmet(helmetConfig));
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Private loopback-only check used by Next.js before serving a page.
+app.post('/api/internal/ip-access/check', internalIpAccessCheck);
 
 // Serve uploaded files (avatars, location images) as static assets.
 // Use __dirname so this resolves correctly regardless of working directory at start-up.
@@ -134,12 +137,14 @@ const startServer = async () => {
     const { startProposalDigestScheduler } = require('./jobs/proposalDigestScheduler');
     const { startOnboardingFollowupScheduler } = require('./jobs/onboardingFollowupScheduler');
     const { startFailedSignInCleanup } = require('./services/failedSignInService');
+    const { startProductAnalyticsCleanup } = require('./services/productAnalytics');
     startNotificationCleanupJob();
     require('./jobs/tiktokCoverScheduler').startTikTokCoverScheduler();
     startNewsletterCampaignScheduler();
     startProposalDigestScheduler();
     startOnboardingFollowupScheduler();
     startFailedSignInCleanup();
+    startProductAnalyticsCleanup();
   } catch (error) {
     console.error('Unable to start server:', error);
     process.exit(1);

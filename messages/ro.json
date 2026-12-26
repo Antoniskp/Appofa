@@ -3473,7 +3473,7 @@
   },
   "gdpr": {
     "banner_title": "Cookie settings",
-    "banner_description": "We use analytics cookies (Google Analytics) only if you accept them, to help us improve Appofasi. You can change your choice at any time from cookie settings. For security and abuse prevention, we record visitor entry data (IP address, country, page path).",
+    "banner_description": "Folosim analize opționale (Google Analytics și măsurarea revenirii pe Appofasi cu un identificator aleatoriu de browser asociat contului dvs. când sunteți autentificat) numai cu acordul dvs. Îl puteți retrage din setările cookie. Separat, pentru securitate și prevenirea abuzurilor, înregistrăm datele de acces (adresa IP, țara, calea paginii).",
     "banner_settings_hint": "You can reopen cookie settings anytime from the footer.",
     "accept_all": "Accept All",
     "reject_non_essential": "Reject Non-Essential",
@@ -3482,7 +3482,7 @@
     "necessary_title": "Necessary",
     "necessary_description": "Required for the website to function, including security and anti-tampering visitor entry logging. Cannot be disabled.",
     "analytics_title": "Analytics",
-    "analytics_description": "Help us understand how visitors use the site.",
+    "analytics_description": "Măsurători agregate ale vizitelor, sesiunilor, revenirii și participării. Appofasi păstrează un identificator aleatoriu pseudonimizat de browser, ora vizitei și ID-ul contului când sunteți autentificat, timp de până la 120 de zile. Opțiunile de vot nu sunt stocate în jurnalul de analiză.",
     "functional_title": "Functional",
     "functional_description": "Enable personalised features and tracking."
   },

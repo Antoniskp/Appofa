@@ -536,6 +536,7 @@ router.delete('/dream-team/holders/:id', apiLimiter, authMiddleware, checkRole('
 
 const ipAccessService = require('../services/ipAccessService');
 const { normalizeIp } = require('../utils/normalizeIp');
+const { parseIpRule, normalizeIpRule } = require('../utils/ipRule');
 
 router.get('/ip-rules', apiLimiter, authMiddleware, checkRole('admin'), async (req, res, next) => {
   try {
@@ -547,12 +548,16 @@ router.get('/ip-rules', apiLimiter, authMiddleware, checkRole('admin'), async (r
 router.post('/ip-rules', apiLimiter, authMiddleware, checkRole('admin'), csrfProtection, async (req, res, next) => {
   try {
     const rawIp = req.body.ip;
-    const { type, reason } = req.body;
-    const ip = normalizeIp(rawIp);
-    if (!ip || !['whitelist', 'blacklist'].includes(type)) {
-      return res.status(400).json({ success: false, message: 'A valid IP address and type (whitelist|blacklist) are required.' });
+    const { type, reason, durationHours, rateLimitPerMinute } = req.body;
+    const parsed = parseIpRule(rawIp);
+    if (!parsed || !['whitelist', 'blacklist'].includes(type)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid IP address or narrow IPv4 CIDR (/24 to /32), and rule type.' });
     }
-    const rule = await ipAccessService.addRule(ip, type, reason || null, req.user.id);
+    // Prevent an administrator from blocking/throttling their current address.
+    if (type === 'blacklist' && parsed.matches(req.ip)) {
+      return res.status(400).json({ success: false, message: 'A restrictive rule cannot include your current IP address.' });
+    }
+    const rule = await ipAccessService.addRule(parsed.canonical, type, reason || null, req.user.id, { durationHours, rateLimitPerMinute });
     res.status(201).json({ success: true, data: rule });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
@@ -564,8 +569,8 @@ router.post('/ip-rules', apiLimiter, authMiddleware, checkRole('admin'), csrfPro
 
 router.delete('/ip-rules/:ip', apiLimiter, authMiddleware, checkRole('admin'), csrfProtection, async (req, res, next) => {
   try {
-    const raw = decodeURIComponent(req.params.ip);
-    const ip = normalizeIp(raw) || raw;
+    const raw = req.params.ip;
+    const ip = normalizeIpRule(raw) || raw;
     const deleted = await ipAccessService.removeRule(ip);
     if (!deleted) return res.status(404).json({ success: false, message: 'Rule not found.' });
     res.json({ success: true, message: 'Rule removed.' });
@@ -579,7 +584,7 @@ router.post('/ip-rules/check', apiLimiter, authMiddleware, checkRole('admin'), c
     const ip = normalizeIp(rawIp);
     if (!ip) return res.status(400).json({ success: false, message: 'Invalid IP address format.' });
     const rules = await ipAccessService.getIpRulesCache();
-    const status = rules.whitelist.has(ip) ? 'whitelist' : rules.blacklist.has(ip) ? 'blacklist' : 'none';
+    const status = rules.whitelist.has(ip) ? 'whitelist' : rules.blacklist.has(ip) ? 'blacklist' : rules.throttle?.has(ip) ? 'throttle' : 'none';
     res.json({ success: true, ip, status });
   } catch (err) { next(err); }
 });

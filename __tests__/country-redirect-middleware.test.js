@@ -114,6 +114,34 @@ describe('country redirect middleware', () => {
     else process.env.NEXT_PUBLIC_API_URL = originalPublicApiUrl;
   });
 
+  test.each([403, 429])('enforces a network rule on frontend page requests (%i)', async (status) => {
+    mockFetch.mockImplementationOnce(async (url, options) => {
+      expect(url).toBe('http://localhost:3000/api/internal/ip-access/check');
+      expect(options.redirect).toBe('error');
+      expect(JSON.parse(options.body)).toEqual({ ip: '222.141.5.73' });
+      const { verifyInternalIpAccess } = require('../src/utils/internalIpAccessToken');
+      expect(verifyInternalIpAccess('222.141.5.73', options.headers['X-Appofa-IP-Access-Token'])).toBe(true);
+      expect(options.headers.Cookie).toBeUndefined();
+      return { status, headers: new Headers({ 'Retry-After': '45' }) };
+    });
+    const response = await middleware(makeRequest({ pathname: '/locations/ithaca', realIp: '222.141.5.73' }));
+    expect(response.status).toBe(status);
+    if (status === 429) expect(response.headers.get('Retry-After')).toBe('45');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  test('private frontend check fails open on unavailable backend and does not recurse into API', async () => {
+    mockFetch.mockImplementationOnce(async () => { throw new Error('Backend restarting'); });
+    const response = await middleware(makeRequest({ pathname: '/login', realIp: '222.141.5.73' }));
+    expect(response.type).toBe('next');
+    mockFetch.mockClear();
+    expect((await middleware(makeRequest({ pathname: '/api/articles', realIp: '222.141.5.73' }))).type).toBe('next');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+
   test('skips configured paths', async () => {
     const response = await middleware(makeRequest({ pathname: '/api/geo/detect', countryHeader: 'GR' }));
     expect(response.type).toBe('next');
@@ -392,6 +420,7 @@ describe('country redirect middleware', () => {
   });
 
   test('redirects blocked countries to /blocked', async () => {
+    mockFetch.mockImplementationOnce(async url => { expect(url).toContain('/api/internal/ip-access/check'); return { status: 204 }; });
     mockFetch.mockImplementationOnce(async (url, options) => {
       expect(url).toContain('/geo/detect');
       expect(options.headers.get('x-forwarded-for')).toBe('203.0.113.8');
@@ -419,6 +448,7 @@ describe('country redirect middleware', () => {
   });
 
   test('redirects blocked countries to custom redirect path when configured', async () => {
+    mockFetch.mockImplementationOnce(async url => { expect(url).toContain('/api/internal/ip-access/check'); return { status: 204 }; });
     mockFetch.mockImplementationOnce(async (url, options) => {
       expect(url).toContain('/geo/detect');
       expect(options.headers.get('x-forwarded-for')).toBe('203.0.113.8');

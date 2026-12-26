@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminHeader from '@/components/admin/AdminHeader';
+import ProductAnalyticsPanel from '@/components/admin/ProductAnalyticsPanel';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import Modal, { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ToastProvider';
@@ -23,6 +24,7 @@ const LOG_RETENTION_OPTIONS = [1, 30, 90, 180];
 const TRAFFIC_FILTERS = [
   { key: 'human', label: 'Άνθρωποι / άγνωστο' },
   { key: 'crawler', label: 'Ρομπότ' },
+  { key: 'suspected', label: 'Ύποπτος αυτοματισμός' },
   { key: 'all', label: 'Όλα' },
 ];
 
@@ -229,6 +231,7 @@ function GeoAdminContent() {
       diaspora: byCountry.reduce((sum, row) => sum + Number(row.diaspora || 0), 0),
       realTraffic: Number(visits?.trafficSummary?.human || 0),
       crawlerTraffic: Number(visits?.trafficSummary?.crawler || 0),
+      suspectedTraffic: Number(visits?.trafficSummary?.suspected || 0),
     };
   }, [visits]);
 
@@ -659,9 +662,9 @@ function GeoAdminContent() {
 
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
               <p className="font-semibold">Τι μετρά αυτή η σελίδα</p>
-              <p>Καταγεγραμμένες προβολές σελίδων, όχι μοναδικούς επισκέπτες ή συνεδρίες. Η περίοδος εφαρμόζεται σε όλα τα σύνολα της καρτέλας.</p>
-              <p>Η καταγραφή Geo λειτουργεί ανεξάρτητα από τη συγκατάθεση για Google Analytics. Επισκέψεις χωρίς JavaScript ή με αποτυχημένη αποστολή δεν εμφανίζονται εδώ.</p>
-              <p>Η κατηγορία «Άνθρωποι / άγνωστο» σημαίνει ότι δεν αναγνωρίστηκε crawler από το user agent· δεν επιβεβαιώνει ότι ο επισκέπτης είναι άνθρωπος. Διαγραμμένα logs δεν περιλαμβάνονται ούτε στο «Όλο το ιστορικό».</p>
+              <p>Καταγεγραμμένες προβολές σελίδων, όχι μοναδικούς επισκέπτες ή συνεδρίες. Η περίοδος εφαρμόζεται στα σύνολα των αρχείων Geo.</p>
+              <p>Η λειτουργική καταγραφή Geo για ασφάλεια είναι ξεχωριστή από τα προαιρετικά analytics. Επισκέψεις χωρίς JavaScript ή με αποτυχημένη αποστολή δεν εμφανίζονται εδώ.</p>
+              <p>Η κατηγορία «Άνθρωποι / άγνωστο» δεν επιβεβαιώνει ανθρώπινη επίσκεψη. Τα αναγνωρισμένα ρομπότ ταξινομούνται από το user agent. Ο ύποπτος αυτοματισμός επισημαίνεται από επαναλαμβανόμενα μοτίβα ανώνυμων IP στο ίδιο /24 ή από το τεκμηριωμένο δίκτυο 222.141.5.0/24. Είναι ένδειξη, όχι απόδειξη ούτε αυτόματος αποκλεισμός. Διαγραμμένα logs δεν περιλαμβάνονται στο ιστορικό.</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Τύπος επισκεψιμότητας">
@@ -683,11 +686,12 @@ function GeoAdminContent() {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {[
                 { label: 'Καταγεγραμμένες προβολές με φίλτρο', value: summary.totalVisits },
                 { label: 'Άνθρωποι / άγνωστο συνολικά', value: summary.realTraffic },
                 { label: 'Αναγνωρισμένα ρομπότ συνολικά', value: summary.crawlerTraffic },
+                { label: 'Ύποπτος αυτοματισμός συνολικά', value: summary.suspectedTraffic },
                 { label: 'Μοναδικές Χώρες', value: summary.uniqueCountries },
               ].map((card) => (
                 <div key={card.label} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
@@ -697,6 +701,8 @@ function GeoAdminContent() {
               ))}
             </div>
 
+            {!showVisitsSkeleton && <ProductAnalyticsPanel data={visits?.productAnalytics} />}
+
             {!showVisitsSkeleton && (
               <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
                 <h2 className="font-semibold">Σύνδεση και εγγραφή</h2>
@@ -704,6 +710,7 @@ function GeoAdminContent() {
                   <p className="text-sm text-gray-700">
                     Προβολές /login · Άνθρωποι / άγνωστο <strong>{visits.loginViews.human}</strong>
                     {' · '}Ρομπότ <strong>{visits.loginViews.crawler}</strong>
+                    {' · '}Ύποπτος αυτοματισμός <strong>{visits.loginViews.suspected || 0}</strong>
                   </p>
                 )}
                 <p className="text-sm text-gray-600">
@@ -803,7 +810,7 @@ function GeoAdminContent() {
                             </td>
                             <td className="px-4 py-3 text-xs text-gray-700 font-mono tracking-tight whitespace-nowrap">{row.ipAddress || '—'}</td>
                             <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
-                              {row.trafficType === 'crawler' ? (
+                              {['crawler', 'suspected'].includes(row.trafficType) ? (
                                 <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">{row.crawlerLabel}</span>
                               ) : (
                                 <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">Άνθρωποι / άγνωστο</span>
@@ -968,7 +975,7 @@ function GeoAdminContent() {
                             <tr key={row.key} className="hover:bg-gray-50">
                               <td className="px-4 py-3 text-sm text-gray-900">
                                 <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
-                                  row.trafficType === 'crawler' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                                  ['crawler', 'suspected'].includes(row.trafficType) ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
                                 }`}>
                                   {row.label}
                                 </span>
@@ -1006,7 +1013,7 @@ function GeoAdminContent() {
                             <tr key={row.ipAddress || 'no-ip'} className="hover:bg-gray-50">
                               <td className="px-4 py-3 text-xs text-gray-700 font-mono tracking-tight whitespace-nowrap">{row.ipAddress || '—'}</td>
                               <td className="px-4 py-3 text-sm text-gray-700">
-                                {row.trafficType === 'crawler' ? row.crawlerLabel : 'Άνθρωποι / άγνωστο'}
+                                {['crawler', 'suspected'].includes(row.trafficType) ? row.crawlerLabel : 'Άνθρωποι / άγνωστο'}
                               </td>
                               <td className="px-4 py-3 text-sm text-gray-700">{row.visits || 0}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 whitespace-nowrap">

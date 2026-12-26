@@ -723,6 +723,7 @@ module.exports = {
   Notification,
   IpAccessRule,
   GeoVisit,
+  ProductVisit: require('./ProductVisit'),
   CountryFunding,
   CountryAccessRule,
   GeoAccessSetting,

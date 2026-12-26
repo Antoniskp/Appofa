@@ -47,3 +47,12 @@ describe('CookieBanner consent parsing', () => {
     );
   });
 });
+
+test('legacy GA opt-in does not silently authorize newly added first-party analytics', () => {
+  localStorage.setItem('gdpr_consent', JSON.stringify({ analytics: true }));
+  expect(getGdprConsent()).toMatchObject({ analytics: true, productAnalytics: false });
+  localStorage.setItem('gdpr_consent', JSON.stringify({ version: 2, analytics: true }));
+  expect(getGdprConsent()).toMatchObject({ analytics: true, productAnalytics: true });
+  localStorage.setItem('gdpr_consent', JSON.stringify({ version: 2, analytics: false }));
+  expect(getGdprConsent()).toMatchObject({ analytics: false, productAnalytics: false });
+});

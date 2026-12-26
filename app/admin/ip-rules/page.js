@@ -25,7 +25,13 @@ const isValidIp = (ip) => {
   }
 };
 
-const EMPTY_FORM = { ip: '', type: 'blacklist', reason: '' };
+const isValidIpOrCidr = (ip) => {
+  if (!ip.includes('/')) return isValidIp(ip);
+  const match = ip.match(/^((?:\d{1,3}\.){3}\d{1,3})\/(2[4-9]|3[0-2])$/);
+  return Boolean(match && isValidIp(match[1]));
+};
+const displayRuleType = (rule) => rule.rateLimitPerMinute == null ? rule.type : 'throttle';
+const EMPTY_FORM = { ip: '', type: 'throttle', reason: '', durationHours: '168', rateLimitPerMinute: '20' };
 
 function IpRulesContent() {
   const { addToast } = useToast();
@@ -44,23 +50,28 @@ function IpRulesContent() {
     [],
     {
       initialData: [],
-      transform: (res) => res?.data || [],
+      transform: (res) => (res?.data || []).map(rule => ({ ...rule, isExpired: Boolean(rule.expiresAt && new Date(rule.expiresAt).getTime() <= Date.now()) })),
     }
   );
 
   const filteredRules = typeFilter === 'all'
     ? rules
-    : rules.filter((r) => r.type === typeFilter);
+    : rules.filter((r) => displayRuleType(r) === typeFilter);
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!isValidIp(form.ip.trim())) {
-      addToast('Invalid IP address format.', { type: 'error' });
+    if (!isValidIpOrCidr(form.ip.trim()) || (form.type === 'whitelist' && form.ip.includes('/'))) {
+      addToast('Enter a valid IP or narrow IPv4 range (/24 to /32). Whitelists require an individual IP.', { type: 'error' });
       return;
     }
     setSaving(true);
     try {
-      const res = await addIpRule(form.ip.trim(), form.type, form.reason || null);
+      const temporary = form.type === 'throttle' || form.ip.includes('/');
+      const options = {
+        ...(temporary || form.durationHours ? { durationHours: Number(form.durationHours || '168') } : {}),
+        ...(form.type === 'throttle' ? { rateLimitPerMinute: Number(form.rateLimitPerMinute) } : {}),
+      };
+      const res = await addIpRule(form.ip.trim(), form.type === 'throttle' ? 'blacklist' : form.type, form.reason || null, options);
       if (res?.success) {
         addToast('IP rule added.', { type: 'success' });
         setShowForm(false);
@@ -117,11 +128,12 @@ function IpRulesContent() {
   const typeBadge = (type) =>
     type === 'whitelist'
       ? 'bg-green-100 text-green-800'
-      : 'bg-red-100 text-red-800';
+      : type === 'throttle' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800';
 
   const checkStatusBadge = (status) => {
     if (status === 'whitelist') return 'bg-green-100 text-green-800';
     if (status === 'blacklist') return 'bg-red-100 text-red-800';
+    if (status === 'throttle') return 'bg-amber-100 text-amber-800';
     return 'bg-gray-100 text-gray-700';
   };
 
@@ -137,11 +149,16 @@ function IpRulesContent() {
       {showForm && (
         <div className="mx-4 mb-6 bg-white border border-gray-200 rounded-xl shadow-sm p-6">
           <h2 className="text-lg font-semibold mb-4">Add IP Rule</h2>
+          <p className="mb-4 text-sm text-gray-600">
+            Restrict a specific address or narrow IPv4 network. Network throttles share one request budget across all
+            addresses in the range and expire automatically. They apply to pages and API requests, not static assets.
+            Add an exact whitelist only for a trusted address that must be exempt.
+          </p>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  IP Address <span className="text-red-500">*</span>
+                  IP Address or CIDR <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -149,7 +166,7 @@ function IpRulesContent() {
                   value={form.ip}
                   onChange={(e) => setForm((f) => ({ ...f, ip: e.target.value }))}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="192.168.1.1 or ::1"
+                  placeholder="222.141.5.0/24 or 192.0.2.1"
                 />
               </div>
               <div>
@@ -161,6 +178,7 @@ function IpRulesContent() {
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
+                  <option value="throttle">Throttle (shared requests per minute)</option>
                   <option value="blacklist">Blacklist (block)</option>
                   <option value="whitelist">Whitelist (bypass rate limits)</option>
                 </select>
@@ -177,6 +195,34 @@ function IpRulesContent() {
                   placeholder="e.g. abuse, trusted server"
                 />
               </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="block text-sm font-medium text-gray-700">
+                Duration
+                <select
+                  value={form.durationHours || ((form.type === 'throttle' || form.ip.includes('/')) ? '168' : '')}
+                  onChange={(e) => setForm((f) => ({ ...f, durationHours: e.target.value }))}
+                  className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                >
+                  {form.type !== 'throttle' && !form.ip.includes('/') && <option value="">Permanent (individual IP only)</option>}
+                  <option value="1">1 hour</option>
+                  <option value="24">1 day</option>
+                  <option value="72">3 days</option>
+                  <option value="168">7 days</option>
+                  <option value="720">30 days</option>
+                </select>
+              </label>
+              {form.type === 'throttle' && (
+                <label className="block text-sm font-medium text-gray-700">
+                  Shared requests per minute
+                  <input
+                    type="number" min="10" max="600" step="1" required
+                    value={form.rateLimitPerMinute}
+                    onChange={(e) => setForm((f) => ({ ...f, rateLimitPerMinute: e.target.value }))}
+                    className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                  />
+                </label>
+              )}
             </div>
             <div className="flex gap-3">
               <button
@@ -229,7 +275,7 @@ function IpRulesContent() {
 
       {/* Filter Tabs */}
       <div className="mx-4 mb-4 flex gap-2">
-        {['all', 'whitelist', 'blacklist'].map((t) => (
+        {['all', 'whitelist', 'blacklist', 'throttle'].map((t) => (
           <button
             key={t}
             onClick={() => setTypeFilter(t)}
@@ -263,6 +309,7 @@ function IpRulesContent() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reason</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Expires</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
@@ -271,14 +318,22 @@ function IpRulesContent() {
                   <tr key={rule.ip} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-mono text-sm text-gray-900">{rule.ip}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${typeBadge(rule.type)}`}>
-                        {rule.type}
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${typeBadge(displayRuleType(rule))}`}>
+                        {displayRuleType(rule)}{rule.rateLimitPerMinute != null ? ' (' + rule.rateLimitPerMinute + '/min)' : ''}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">{rule.reason || '—'}</td>
                     <td className="px-4 py-3 text-sm text-gray-600">{rule.createdBy?.username || '—'}</td>
                     <td className="px-4 py-3 text-sm text-gray-500">
                       {rule.createdAt ? new Date(rule.createdAt).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {rule.expiresAt ? (
+                        <>
+                          {new Date(rule.expiresAt).toLocaleString()}
+                          {rule.isExpired ? ' (expired)' : ''}
+                        </>
+                      ) : 'Permanent'}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

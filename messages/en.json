@@ -3473,7 +3473,7 @@
   },
   "gdpr": {
     "banner_title": "Cookie settings",
-    "banner_description": "We use analytics cookies (Google Analytics) only if you accept them, to help us improve Appofasi. You can change your choice at any time from cookie settings. For security and abuse prevention, we record visitor entry data (IP address, country, page path).",
+    "banner_description": "We use optional analytics (Google Analytics and Appofasi return-visit measurements with a random browser identifier linked to your account when signed in) only with your opt-in. You can withdraw it in cookie settings. Separately, for security and abuse prevention, we record entry data (IP address, country, page path).",
     "banner_settings_hint": "You can reopen cookie settings anytime from the footer.",
     "accept_all": "Accept All",
     "reject_non_essential": "Reject Non-Essential",
@@ -3482,7 +3482,7 @@
     "necessary_title": "Necessary",
     "necessary_description": "Required for the website to function, including security and anti-tampering visitor entry logging. Cannot be disabled.",
     "analytics_title": "Analytics",
-    "analytics_description": "Help us understand how visitors use the site.",
+    "analytics_description": "Aggregate measurements of visits, sessions, retention and participation. Appofasi keeps a pseudonymous random browser identifier, visit time, and account ID when signed in for up to 120 days. Vote choices are not stored in the analytics log.",
     "functional_title": "Functional",
     "functional_description": "Enable personalised features and tracking."
   },
