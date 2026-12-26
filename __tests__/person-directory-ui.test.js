@@ -47,8 +47,9 @@ test('role shortcuts replace the previous role and keep the search', async () =>
   try {
     await render();
     const buttons = container.querySelectorAll('[aria-label="Επιλογή ιδιότητας"] button');
-    expect(buttons[4].getAttribute('aria-pressed')).toBe('true');
-    for (const [index, role] of [[1, 'minister'], [2, 'mayor'], [3, 'parliamentary'], [4, 'actor'], [5, 'journalist'], [0, '']]) {
+    expect(buttons[5].getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[4].textContent).toBe('Ευρωβουλευτές');
+    for (const [index, role] of [[1, 'minister'], [2, 'mayor'], [3, 'parliamentary'], [4, 'mep'], [5, 'actor'], [6, 'journalist'], [0, '']]) {
       await act(async () => buttons[index].click());
       await render();
       expect(window.location.search).toBe('?search=test' + (role ? '&role=' + role : ''));

@@ -25,7 +25,8 @@ const icons = { category: Squares2X2Icon, role: UserCircleIcon, area: MapPinIcon
 const main = Object.keys(icons);
 const quickRoles = [
   ['', 'Όλες οι ιδιότητες'], ['minister', 'Υπουργοί'], ['mayor', 'Δήμαρχοι'],
-  ['parliamentary', 'Βουλευτές'], ['actor', 'Ηθοποιοί'], ['journalist', 'Δημοσιογράφοι'],
+  ['parliamentary', 'Βουλευτές'], ['mep', 'Ευρωβουλευτές'],
+  ['actor', 'Ηθοποιοί'], ['journalist', 'Δημοσιογράφοι'],
 ];
 const roleNames = new Map(quickRoles);
 const extra = Object.keys(labels).filter(key => !main.includes(key));
