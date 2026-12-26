@@ -24,6 +24,7 @@ const USERS_PER_PAGE = 20;
 
 function AdminUsersContent() {
   const t = useTranslations('adminUsers');
+  const tRegional = useTranslations('regionalAdmin');
   const format = useFormatter();
   const tConsultations = useTranslations('consultations');
   const tVoting = useTranslations('democracy');
@@ -183,9 +184,11 @@ function AdminUsersContent() {
 
           {/* Stats Cards */}
           {!loading && !error && stats?.byRole && (
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4 mb-6">
               <StatsCard title={t(placeholderFilter === 'false' ? 'registered' : 'profiles')} value={stats.total || 0} icon={UserGroupIcon} />
               <StatsCard title={t('admins')} value={stats.byRole.admin || 0} icon={ShieldCheckIcon} />
+              <StatsCard title={tRegional('regionalAdmins')} value={stats.byRole.regional_admin || 0} icon={ShieldCheckIcon} />
+              <StatsCard title={t('candidates')} value={stats.byRole.candidate || 0} icon={UserIcon} />
               <StatsCard title={t('moderators')} value={stats.byRole.moderator || 0} icon={ShieldExclamationIcon} />
               <StatsCard title={t('editors')} value={stats.byRole.editor || 0} icon={UserIcon} />
               <StatsCard title={t('viewers')} value={stats.byRole.viewer || 0} icon={UserIcon} />
@@ -215,6 +218,7 @@ function AdminUsersContent() {
                   className="max-w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{t('all')}</option>
+                  <option value="candidate">{t('roles.candidate')}</option>
                   <option value="admin">{t('roles.admin')}</option>
                   <option value="regional_admin">{t('roles.regional_admin')}</option>
                   <option value="moderator">{t('roles.moderator')}</option>
@@ -352,6 +356,7 @@ function AdminUsersContent() {
                               <option value="editor">{t('roles.editor')}</option>
                               <option value="moderator">{t('roles.moderator')}</option>
                               <option value="admin">{t('roles.admin')}</option>
+                              {u.role === 'candidate' && <option value="candidate" disabled>{t('roles.candidate')}</option>}
                               {u.role === 'regional_admin' && <option value="regional_admin" disabled>{t('roles.regional_admin')}</option>}
                             </select>
                           </Tooltip>

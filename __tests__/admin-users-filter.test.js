@@ -19,6 +19,18 @@ describe('Admin registered-user list and counts', () => {
       { userId: moderator.id, locationId: child.id, roleKey: 'moderator' },
     ]);
   });
+  test('candidate accounts appear in filtered counts for admins and moderators', async () => {
+    const candidate = await User.create({ username: 'testcandidate', email: 'candidate@test.local', role: 'candidate', homeLocationId: place.id });
+    try {
+      for (const actor of [admin, moderator]) {
+        const result = await service.getAdminUsers(actor.id, actor.role, { role: 'candidate' });
+        expect(result.users.map(user => user.id)).toEqual([candidate.id]);
+        expect(result.stats.byRole.candidate).toBe(1);
+      }
+    } finally {
+      await candidate.destroy();
+    }
+  });
   afterAll(() => sequelize.close());
   test('defaults to registered accounts and counts each user once across role assignments', async () => {
     const result = await service.getAdminUsers(admin.id, 'admin', { limit: 2 });
@@ -40,7 +52,7 @@ describe('Admin registered-user list and counts', () => {
     const result = await service.getAdminUsers(admin.id, 'admin', { search: 'real', role: 'viewer', page: 99, limit: 1 });
     expect(result.pagination.currentPage).toBe(1);
     expect(result.pagination.totalItems).toBe(1);
-    expect(result.stats).toEqual({ total: 1, byRole: { admin: 0, regional_admin: 0, moderator: 0, editor: 0, viewer: 1 } });
+    expect(result.stats).toEqual({ total: 1, byRole: { admin: 0, regional_admin: 0, moderator: 0, editor: 0, candidate: 0, viewer: 1 } });
     expect(result.users[0].username).toBe('realviewer');
   });
   test('moderator statistics cover their full scope, not just the current page', async () => {

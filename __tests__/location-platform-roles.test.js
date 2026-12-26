@@ -219,6 +219,27 @@ describe('Location platform-roles endpoints', () => {
   // ---------------------------------------------------------------------------
   // 7. No homeLocationId
   // ---------------------------------------------------------------------------
+  it.each([['editor', 409], ['candidate', 409], ['viewer', 400]])(
+    'both moderator assignment paths preserve %s accounts on rejection',
+    async (role, status) => {
+      const loc = await Location.create({ name: 'Guard ' + role, slug: 'guard-' + role, type: 'country' });
+      const user = await User.create({
+        username: 'guard_' + role, email: role + '@guard.test', role,
+        homeLocationId: role === 'viewer' ? null : loc.id,
+      });
+      for (const [req, body] of [
+        [request(app).post('/api/locations/' + loc.id + '/platform-roles'), { userId: user.id, roleKey: 'moderator' }],
+        [request(app).put('/api/auth/users/' + user.id + '/role'), { role: 'moderator', locationId: loc.id }],
+      ]) {
+        const csrf = makeCsrf();
+        await req.set('Cookie', ['auth_token=' + adminToken, 'csrf_token=' + csrf])
+          .set('x-csrf-token', csrf).send(body).expect(status);
+        expect((await user.reload()).role).toBe(role);
+        expect(await UserLocationRole.count({ where: { userId: user.id } })).toBe(0);
+      }
+    }
+  );
+
   describe('7. User with no homeLocationId', () => {
     it('returns 400 when user has no homeLocationId', async () => {
       const loc = await Location.create({ name: 'PLR Country G', slug: 'plr-country-g', type: 'country' });

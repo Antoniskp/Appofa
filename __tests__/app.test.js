@@ -212,7 +212,7 @@ describe('News Application Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.user.role).toBe('viewer');
       moderatorUserId = response.body.data.user.id;
-      await User.update({ emailVerified: true }, { where: { id: moderatorUserId } });
+      await User.update({ emailVerified: true, homeLocationId: moderatorLocationId }, { where: { id: moderatorUserId } });
     });
 
     test('admin should update moderator role', async () => {

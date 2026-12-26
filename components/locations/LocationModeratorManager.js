@@ -50,7 +50,9 @@ function UserSearchPicker({ onSelect, onClose, regional, delegateId }) {
         if (active) {
           setResults(items.filter(user => delegateId
             ? user.id !== delegateId
-            : !regional || ['viewer', 'regional_admin'].includes(user.role)));
+            : regional
+              ? ['viewer', 'regional_admin'].includes(user.role)
+              : user.homeLocationId && ['viewer', 'moderator', 'admin'].includes(user.role)));
         }
       } catch {
         if (active) setSearchError(true);

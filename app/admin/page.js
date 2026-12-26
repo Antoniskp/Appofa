@@ -18,6 +18,7 @@ const shortcutPaths = ['/admin/users', '/admin/articles', '/admin/communications
 
 function AdminDashboardContent() {
   const t = useTranslations('adminWorkspace');
+  const tUsers = useTranslations('adminUsers');
   const tAdmin = useTranslations('admin');
   const tRegional = useTranslations('regionalAdmin');
   const { user } = useAuth();
@@ -29,6 +30,7 @@ function AdminDashboardContent() {
     ['regional_admin', tRegional('regionalAdmins'), ShieldCheckIcon],
     ['moderator', tAdmin('moderators'), UserIcon],
     ['editor', tAdmin('editors'), UserIcon],
+    ['candidate', tUsers('candidates'), UserIcon],
     ['viewer', tAdmin('viewers'), UserIcon],
   ];
   const { data: userStats, loading: statsLoading, error: statsError, refetch: retryStats } = useAsyncData(

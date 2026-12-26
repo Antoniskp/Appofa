@@ -17,8 +17,8 @@
 
 const { UserLocationRole, User, Location, sequelize } = require('../models');
 const { recordAdminActivity } = require('../services/adminActivityService');
-const { getAncestorLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
-const { canDelegateRegionalAdmin, REGIONAL_ADMIN, REGIONAL_LOCATION_TYPES } = require('../services/locationManagementPermissions');
+const { getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
+const { validateModeratorAssignment, canDelegateRegionalAdmin, REGIONAL_ADMIN, REGIONAL_LOCATION_TYPES } = require('../services/locationManagementPermissions');
 
 const ALLOWED_ROLE_KEYS = ['moderator', REGIONAL_ADMIN];
 const regionalScopeMessage = 'Regional admins can only manage regional admin assignments in child locations.';
@@ -197,25 +197,6 @@ exports.addAssignment = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    // Ancestor-chain validation for moderator assignments:
-    // The assigned location must be the user's home location or one of its ancestors.
-    if (roleKey === 'moderator') {
-      if (!user.homeLocationId) {
-        return res.status(400).json({
-          success: false,
-          message: 'User does not have a home location set. Set a home location first.',
-        });
-      }
-      const ancestorIds = await getAncestorLocationIds(user.homeLocationId, true);
-      if (!ancestorIds.includes(parsedLocationId)) {
-        return res.status(400).json({
-          success: false,
-          message:
-            'The assigned location must be the user\'s home location or one of its ancestor locations.',
-        });
-      }
-    }
-
     // Duplicate check (DB constraint will also catch this, but provide a clear message)
     const existing = await UserLocationRole.findOne({
       where: { userId: parsedUserId, locationId: parsedLocationId, roleKey },
@@ -234,8 +215,9 @@ exports.addAssignment = async (req, res) => {
       if (roleKey === REGIONAL_ADMIN && (target.claimStatus !== null || !['viewer', REGIONAL_ADMIN].includes(previousRole))) {
         throw Object.assign(new Error('Select a viewer account or an existing regional admin.'), { status: 409 });
       }
-      if (roleKey === 'moderator' && previousRole === REGIONAL_ADMIN) {
-        throw Object.assign(new Error('Change this account’s regional admin role before assigning it as a moderator.'), { status: 409 });
+      if (roleKey === 'moderator') {
+        const error = await validateModeratorAssignment(target, parsedLocationId, transaction);
+        if (error) throw Object.assign(new Error(error.message), { status: error.status });
       }
       const row = await UserLocationRole.create({ userId: parsedUserId, locationId: parsedLocationId, roleKey }, { transaction });
       if (previousRole !== roleKey && previousRole !== 'admin') {
@@ -276,7 +258,7 @@ exports.addAssignment = async (req, res) => {
         message: 'This user already has this role assignment for the location.',
       });
     }
-    if (err.status === 403 || err.status === 409) {
+    if ([400, 403, 409].includes(err.status)) {
       return res.status(err.status).json({ success: false, message: err.message });
     }
     console.error('addAssignment error:', err);

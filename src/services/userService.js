@@ -10,7 +10,8 @@ const {
   normalizeInteger,
   normalizePublicHttpUrl
 } = require('../utils/validators');
-const { getDescendantLocationIds, getAncestorLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
+const { validateModeratorAssignment } = require('./locationManagementPermissions');
+const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
 const dbConfig = require('../config/database');
 const { normalizeGreek, sanitizeForLike } = require('../utils/greekNormalize');
 const {
@@ -79,9 +80,12 @@ class ServiceError extends Error {
   }
 }
 
+function emptyRoleCounts() {
+  return Object.fromEntries(User.getAttributes().role.values.map(role => [role, 0]));
+}
+
 async function buildUserStats(where = { claimStatus: null }) {
   const totalUsers = await User.count({ where });
-  const roles = ['admin', 'regional_admin', 'moderator', 'editor', 'viewer'];
   const counts = await User.findAll({
     attributes: [
       'role',
@@ -90,10 +94,7 @@ async function buildUserStats(where = { claimStatus: null }) {
     group: ['role'],
     where
   });
-  const byRole = roles.reduce((acc, role) => {
-    acc[role] = 0;
-    return acc;
-  }, {});
+  const byRole = emptyRoleCounts();
   counts.forEach((item) => {
     const role = item.get('role');
     if (byRole[role] !== undefined) {
@@ -105,7 +106,7 @@ async function buildUserStats(where = { claimStatus: null }) {
 }
 
 function buildUserStatsFromList(users = []) {
-  const byRole = { admin: 0, regional_admin: 0, moderator: 0, editor: 0, viewer: 0 };
+  const byRole = emptyRoleCounts();
   users.forEach((user) => {
     if (byRole[user.role] !== undefined) {
       byRole[user.role] += 1;
@@ -872,17 +873,9 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
 
     if (user.disabledAt) throw new ServiceError(409, 'Account is disabled.');
 
-    // For moderator role assignment: validate that the target location is an
-    // ancestor (or exact home) of the target user's homeLocationId.
-    if (role === 'moderator' && user.homeLocationId) {
-      const ancestorIds = await getAncestorLocationIds(user.homeLocationId, true, transaction);
-      if (!ancestorIds.includes(Number(validatedModeratorLocationId))) {
-        const err = new Error(
-          'Moderator location must be the user\'s home location or one of its ancestor locations.'
-        );
-        err.status = 400;
-        throw err;
-      }
+    if (role === 'moderator') {
+      const error = await validateModeratorAssignment(user, validatedModeratorLocationId, transaction);
+      if (error) throw new ServiceError(error.status, error.message);
     }
 
     const previousRole = user.role;
