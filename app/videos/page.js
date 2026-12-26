@@ -7,29 +7,15 @@ import { PlusCircleIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
 import { articleAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
-import EditorialCategoryFilter from '@/components/articles/EditorialCategoryFilter';
+import { EditorialCardGrid, EditorialFeedHeader, EditorialFeedToolbar, EditorialFrontPage, editorialGrid } from '@/components/articles/EditorialFeed';
 import NewsProfilePicker from '@/components/articles/NewsProfilePicker';
-import VideoThumbnailCard from '@/components/articles/VideoThumbnailCard';
+import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
-import SearchInput from '@/components/ui/SearchInput';
 import LocationFilterBreadcrumb from '@/components/ui/LocationFilterBreadcrumb';
 import { useAuth } from '@/lib/auth-context';
 import { useArticleCategoryCounts } from '@/hooks/useArticleCategoryCounts';
 
 const PAGE_SIZE = 18;
-
-/** Compact portrait skeleton cell for the video grid */
-function VideoGridSkeleton() {
-  return (
-    <div className="rounded-xl overflow-hidden bg-white shadow-sm border border-gray-100 animate-pulse">
-      <div className="bg-gray-200 w-full" style={{ aspectRatio: '16/9' }} />
-      <div className="p-2.5 space-y-1.5">
-        <div className="h-3.5 bg-gray-200 rounded w-5/6" />
-        <div className="h-3 bg-gray-100 rounded w-1/2" />
-      </div>
-    </div>
-  );
-}
 
 function VideosContent() {
   const { user } = useAuth();
@@ -166,50 +152,33 @@ function VideosContent() {
     return () => observer.disconnect();
   }, [hasMore, fetchPage]);
 
-  const handleSearchChange = (e) => setSearch(e.target.value);
+  const frontPage = !search && !category && !locationId && !videoKind && !tag && !personId && !organizationId;
 
   return (
-    <div className="bg-gray-50 min-h-screen py-8">
+    <div className="min-h-screen bg-ivory py-6 sm:py-9">
       <div className="app-container">
-        <header className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">{tVideos('title')}</h1>
-          <p className="mt-2 text-gray-600">{tVideos('subtitle')}</p>
-        </header>
-        <div className="mb-6 flex flex-wrap gap-2" aria-label={tVideos('kind_label')}>
+        <EditorialFeedHeader title={tVideos('title')} action={user && (
+          <Link href="/videos/new" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">
+            <PlusCircleIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+            {tVideos('add_video')}
+          </Link>
+        )}>
+          {tVideos('subtitle')}
+        </EditorialFeedHeader>
+        <EditorialFeedToolbar categories={videoCategoryOptions} categoryCounts={categoryCounts}
+          category={category} onSelect={setCategory} allLabel={tVideos('all_topics')} showCounts
+          query={search} onSearch={setSearch} />
+        <div className="my-3 flex flex-wrap gap-2" aria-label={tVideos('kind_label')}>
           {['', 'educational', 'news'].map((kind) => (
             <button key={kind} type="button" aria-pressed={videoKind === kind}
               onClick={() => { setVideoKind(kind); setCategory(''); }}
-              className={`rounded-xl border px-5 py-3 text-sm font-semibold transition-colors ${videoKind === kind ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-blue-50'}`}>
+              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${videoKind === kind ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-blue-50'}`}>
               {tVideos(kind || 'all')}
             </button>
           ))}
         </div>
-        {/* Location Breadcrumb */}
-        <LocationFilterBreadcrumb
-          value={locationId}
-          onChange={(id) => setLocationId(id)}
-        />
-
-        {/* Search and Category Pills */}
-        <div className="flex flex-col gap-4 mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <SearchInput
-              name="search"
-              placeholder="Αναζήτηση βίντεο..."
-              value={search}
-              onChange={handleSearchChange}
-              className="w-full sm:flex-grow sm:max-w-md min-w-0"
-            />
-            {user && (
-              <Link
-                href="/videos/new"
-                className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium sm:justify-start sm:whitespace-nowrap"
-              >
-                <PlusCircleIcon className="h-5 w-5 shrink-0" />
-                Προσθήκη Βίντεο
-              </Link>
-            )}
-          </div>
+        <div className="flex flex-col gap-3 pb-6 sm:pb-8">
+          <LocationFilterBreadcrumb value={locationId} onChange={setLocationId} />
           <div className="grid gap-3 sm:grid-cols-2">
             <NewsProfilePicker kind="people" single selected={selectedProfile('personId', personId)}
               onChange={(profiles) => updateProfile('personId', profiles)} />
@@ -227,22 +196,11 @@ function VideosContent() {
               {tag} <span aria-hidden="true">×</span>
             </Link>
           )}
-          <div>
-            <p className="mb-2 text-sm font-semibold text-gray-700">{tVideos('topics')}</p>
-            <EditorialCategoryFilter categories={videoCategoryOptions} counts={categoryCounts}
-              category={category} onSelect={setCategory} allLabel={tVideos('all_topics')} showCounts />
-          </div>
         </div>
 
-        {/* Initial loading skeletons */}
         {initialLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <VideoGridSkeleton />
-            <VideoGridSkeleton />
-            <VideoGridSkeleton />
-            <VideoGridSkeleton />
-            <VideoGridSkeleton />
-            <VideoGridSkeleton />
+          <div className={`${editorialGrid} sm:[&>*]:col-span-3 lg:[&>*]:col-span-2`}>
+            <SkeletonLoader type="card" count={3} />
           </div>
         )}
 
@@ -273,16 +231,8 @@ function VideosContent() {
 
         {/* Video grid */}
         {!initialLoading && !error && videos.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {videos.map((video) => (
-              <div
-                key={video.id}
-                className="animate-fadeIn"
-              >
-                <VideoThumbnailCard article={video} />
-              </div>
-            ))}
-          </div>
+          frontPage ? <EditorialFrontPage articles={videos} moreLabel={tVideos('more_videos')} /> :
+            <EditorialCardGrid articles={videos} heading="h2" />
         )}
 
         {/* Infinite scroll sentinel */}
@@ -311,7 +261,7 @@ export default function VideosPage() {
 
   return (
     <Suspense fallback={
-      <div className="bg-gray-50 min-h-screen py-8 flex items-center justify-center">
+      <div className="min-h-screen bg-ivory py-6 sm:py-9 flex items-center justify-center">
         <p className="text-gray-600">{tCommon('loading')}</p>
       </div>
     }>

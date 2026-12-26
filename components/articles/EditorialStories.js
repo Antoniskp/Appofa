@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { CameraIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { VideoPreview } from './VideoThumbnailCard';
 import EditorialImage from '@/components/EditorialImage';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
@@ -40,7 +41,18 @@ function StoryDate({ article, showTime = false }) {
   );
 }
 
-function StoryCover({ article, className, sizes, loading }) {
+function StoryCover({ article, ...props }) {
+  if (article.type === 'video') {
+    return (
+      <Link href={editorialPath(article)} aria-label={article.title} className={`group relative block ${props.className}`}>
+        <VideoPreview article={article} videoTitle={article.title} embedded sizes={props.sizes} loading={props.loading} />
+      </Link>
+    );
+  }
+  return <PhotoCover article={article} {...props} />;
+}
+
+function PhotoCover({ article, className, sizes, loading }) {
   const [failedSources, setFailedSources] = useState([]);
   const fallback = defaultArticleImage(article);
   const banner = articleBannerImage(article);
@@ -79,9 +91,11 @@ function StoryCover({ article, className, sizes, loading }) {
 
 export function EditorialLead({ article, heading: Heading = 'h2', zoomCover = false, showMedia = false, fillColumn = false }) {
   const t = useTranslations('home');
+  const tArticles = useTranslations('articles');
   const summary = editorialPreview(article, 220);
   const cover = article.coverImage?.variants?.articleCover?.url || articleBannerImage(article);
-  const label = article.type === 'news'
+  const label = article.type === 'video' ? article.category || tArticles('video')
+    : article.type === 'news'
     ? article.category || t('content_badge_news')
     : article.type === 'analysis' ? t('content_badge_analysis') : t('content_badge_article');
 
@@ -159,7 +173,7 @@ export function EditorialStoryCard({ article, heading: Heading = 'h3' }) {
   const t = useTranslations('common');
   const summary = editorialPreview(article, 160);
   const isNews = article.type === 'news';
-  const author = isNews ? null : article.hideAuthor ? t('anonymous') : article.author?.username;
+  const author = isNews ? null : article.hideAuthor ? t('anonymous') : (article.type === 'video' && article.sourceMeta?.authorName) || article.author?.username;
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-brand-border bg-white">

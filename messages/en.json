@@ -5230,6 +5230,8 @@
     "all": "All videos",
     "educational": "Educational",
     "news": "News",
+    "add_video": "Add video",
+    "more_videos": "More videos",
     "kind_label": "Video kind",
     "choose_kind": "Choose a kind",
     "topics": "Topics",

@@ -36,6 +36,67 @@ function ProviderBadge({ provider }) {
   return null;
 }
 
+export function VideoPreview({ article, videoTitle, isHomepage = false, embedded = false, sizes, loading = 'lazy' }) {
+  const { sourceProvider, sourceMeta, category } = article;
+  const [failedThumbnails, setFailedThumbnails] = useState([]);
+  const [loadedThumbnail, setLoadedThumbnail] = useState(null);
+  const banner = articleBannerImage(article);
+  const cover = article.coverImage?.variants?.thumbnail?.url || (banner !== defaultArticleImage(article) && banner);
+  const isTikTok = sourceProvider === 'tiktok';
+  const useCoverFallback = embedded || isHomepage || sourceProvider === 'facebook' || isTikTok;
+  const thumbnail = useCoverFallback
+    ? [sourceMeta?.thumbnailUrl, cover].find(src =>
+      src && !failedThumbnails.includes(src) && !(isTikTok && isExpiredTikTokCover(src)))
+    : sourceMeta?.thumbnailUrl;
+
+  return (
+    <div className={`overflow-hidden bg-gray-900 ${embedded ? 'absolute inset-0' : isHomepage ? 'relative aspect-[16/10]' : 'relative aspect-video'}`}>
+      {thumbnail ? (
+        <Image
+          src={thumbnail}
+          alt={isHomepage ? '' : videoTitle}
+          fill
+          sizes={sizes || "(max-width: 768px) 100vw, 33vw"}
+          className={isHomepage ? `object-contain ${loadedThumbnail === thumbnail ? '' : 'opacity-0'}` : 'object-cover'}
+          loading={loading}
+          onLoad={isHomepage ? () => setLoadedThumbnail(thumbnail) : undefined}
+          onError={useCoverFallback ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
+        />
+      ) : isTikTok ? (
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-teal-800 via-slate-900 to-rose-800" />
+      ) : (
+        !isHomepage && <div className="w-full h-full flex items-center justify-center bg-gray-900">
+          <span className="text-white text-3xl">▶</span>
+        </div>
+      )}
+
+      {/* Dark overlay on hover */}
+      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200" />
+
+      {/* Play button overlay */}
+      <div aria-hidden="true" className={`absolute flex items-center justify-center pointer-events-none ${isHomepage && thumbnail ? 'bottom-2 right-2' : 'inset-0'}`}>
+        <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity duration-200">
+          <span className="text-white text-base ml-0.5">▶</span>
+        </div>
+      </div>
+
+      {/* Provider badge — bottom-left */}
+      <div className="absolute bottom-2 left-2">
+        <ProviderBadge provider={sourceProvider} />
+      </div>
+
+      {/* Category badge — top-right */}
+      {!embedded && !isHomepage && category && (
+        <div className="absolute top-2 right-2">
+          <span className="text-xs font-medium text-blue-700 bg-white/90 border border-blue-100 px-1.5 py-0.5 rounded-full shadow-sm">
+            {category}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * VideoThumbnailCard
  *
@@ -49,15 +110,12 @@ function ProviderBadge({ provider }) {
 export default function VideoThumbnailCard({ article, variant }) {
   const tArticles = useTranslations('articles');
   const format = useFormatter();
-  const [failedThumbnails, setFailedThumbnails] = useState([]);
-  const [loadedThumbnail, setLoadedThumbnail] = useState(null);
   if (!article) return null;
 
   const {
     id,
     title,
     category,
-    sourceProvider,
     sourceMeta,
     author,
     createdAt,
@@ -65,14 +123,6 @@ export default function VideoThumbnailCard({ article, variant }) {
 
   const isHomepage = variant === 'homepage';
   const videoTitle = title || sourceMeta?.title || tArticles('video');
-  const banner = articleBannerImage(article);
-  const cover = article.coverImage?.variants?.thumbnail?.url || (banner !== defaultArticleImage(article) && banner);
-  const isTikTok = sourceProvider === 'tiktok';
-  const useCoverFallback = isHomepage || sourceProvider === 'facebook' || isTikTok;
-  const thumbnail = useCoverFallback
-    ? [sourceMeta?.thumbnailUrl, cover].find(src =>
-      src && !failedThumbnails.includes(src) && !(isTikTok && isExpiredTikTokCover(src)))
-    : sourceMeta?.thumbnailUrl;
   const authorName = sourceMeta?.authorName || author?.username || null;
   const articleHref = editorialPath({ id, title, type: 'video' });
   const date = new Date(createdAt);
@@ -84,51 +134,7 @@ export default function VideoThumbnailCard({ article, variant }) {
       className="rounded-xl overflow-hidden bg-white shadow-sm border border-gray-100 transition-all duration-200 hover:shadow-md hover:scale-[1.02] flex flex-col group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       aria-label={videoTitle}
     >
-      {/* Thumbnail area */}
-      <div className={`relative overflow-hidden bg-gray-900 ${isHomepage ? 'aspect-[16/10]' : 'aspect-video'}`}>
-        {thumbnail ? (
-          <Image
-            src={thumbnail}
-            alt={isHomepage ? '' : videoTitle}
-            fill
-            sizes="(max-width: 768px) 100vw, 33vw"
-            className={isHomepage ? `object-contain ${loadedThumbnail === thumbnail ? '' : 'opacity-0'}` : 'object-cover'}
-            loading="lazy"
-            onLoad={isHomepage ? () => setLoadedThumbnail(thumbnail) : undefined}
-            onError={useCoverFallback ? () => setFailedThumbnails(urls => [...urls, thumbnail]) : undefined}
-          />
-        ) : isTikTok ? (
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-teal-800 via-slate-900 to-rose-800" />
-        ) : (
-          !isHomepage && <div className="w-full h-full flex items-center justify-center bg-gray-900">
-            <span className="text-white text-3xl">▶</span>
-          </div>
-        )}
-
-        {/* Dark overlay on hover */}
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200" />
-
-        {/* Play button overlay */}
-        <div aria-hidden="true" className={`absolute flex items-center justify-center pointer-events-none ${isHomepage && thumbnail ? 'bottom-2 right-2' : 'inset-0'}`}>
-          <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity duration-200">
-            <span className="text-white text-base ml-0.5">▶</span>
-          </div>
-        </div>
-
-        {/* Provider badge — bottom-left */}
-        <div className="absolute bottom-2 left-2">
-          <ProviderBadge provider={sourceProvider} />
-        </div>
-
-        {/* Category badge — top-right */}
-        {!isHomepage && category && (
-          <div className="absolute top-2 right-2">
-            <span className="text-xs font-medium text-blue-700 bg-white/90 border border-blue-100 px-1.5 py-0.5 rounded-full shadow-sm">
-              {category}
-            </span>
-          </div>
-        )}
-      </div>
+      <VideoPreview article={article} videoTitle={videoTitle} isHomepage={isHomepage} />
 
       {/* Metadata below thumbnail */}
       {isHomepage ? (

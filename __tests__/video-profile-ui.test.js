@@ -16,7 +16,6 @@ jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({}) }));
 jest.mock('@/hooks/useArticleCategoryCounts', () => ({ useArticleCategoryCounts: () => ({}) }));
 jest.mock('@/components/ui/LocationFilterBreadcrumb', () => () => null);
 jest.mock('@/components/articles/EditorialCategoryFilter', () => () => null);
-jest.mock('@/components/articles/VideoThumbnailCard', () => ({ article }) => article.title);
 
 const VideosPage = require('@/app/videos/page').default;
 const ProfileRelatedVideos = require('@/components/articles/ProfileRelatedVideos').default;

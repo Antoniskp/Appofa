@@ -18,7 +18,7 @@ export function EditorialFeedHeader({ title, children, action }) {
   );
 }
 
-export function EditorialFeedToolbar({ categories, categoryCounts, category, categoryHref, query, onSearch }) {
+export function EditorialFeedToolbar({ categories, categoryCounts, category, categoryHref, onSelect, allLabel, showCounts, query, onSearch }) {
   const t = useTranslations('articles');
   const tSearch = useTranslations('siteSearch');
   const [previousQuery, setPreviousQuery] = useState(query);
@@ -32,7 +32,7 @@ export function EditorialFeedToolbar({ categories, categoryCounts, category, cat
     <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-brand-border py-2">
       <div className="min-w-0 grow basis-full empty:hidden sm:basis-96">
         <EditorialCategoryFilter categories={categories} counts={categoryCounts}
-          category={category} categoryHref={categoryHref} />
+          category={category} categoryHref={categoryHref} onSelect={onSelect} allLabel={allLabel} showCounts={showCounts} />
       </div>
       <form
         role="search"
@@ -104,7 +104,7 @@ export function EditorialFrontPage({ articles, moreLabel }) {
   return (
     <>
       <div className={second ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:gap-8' : 'max-w-3xl'}>
-        <EditorialLead article={lead} zoomCover showMedia={lead.type === 'news'} fillColumn={second && lead.type === 'news'} />
+        <EditorialLead article={lead} zoomCover showMedia={lead.type === 'news'} fillColumn={Boolean(second)} />
         {second && (
           <div className="min-w-0 border-t-2 border-charcoal pt-3 md:border-l md:border-t-0 md:border-brand-border md:pl-6 md:pt-0">
             <ul className="grid gap-3">
