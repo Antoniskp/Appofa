@@ -12,6 +12,7 @@ import { useFetchArticle } from '@/hooks/useFetchArticle';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRegisterAnalysisArticlePath } from '@/components/layout/AnalysisArticleNavigation';
 import { getArticleListPath } from '@/lib/utils/taxonomyLinks';
+import { editorialPath } from '@/lib/utils/editorialPath';
 
 function EditArticlePageContent() {
   const tArticles = useTranslations('articles');
@@ -47,10 +48,14 @@ function EditArticlePageContent() {
     try {
       const response = await articleAPI.update(params.id, formData);
       if (response.success) {
-        const updatedType = response.data?.article?.type || formData.type || article.type;
+        const saved = response.data?.article;
+        const updatedType = saved?.type || formData.type || article.type;
         success(tArticles(updatedType === 'analysis' ? 'analysis.updated_successfully' : 'updated_successfully'));
-        const redirectPath = updatedType === 'news' ? `/news/${params.id}` : `/articles/${params.id}`;
-        router.push(redirectPath);
+        router.push(editorialPath({
+          id: article.id,
+          type: updatedType,
+          title: saved?.title ?? formData.title ?? article.title,
+        }));
       } else {
         setSubmitError(response.message || tArticles('update_failed'));
       }
@@ -91,7 +96,8 @@ function EditArticlePageContent() {
   }
 
   const isNews = article.type === 'news';
-  const articleDetailPath = isNews ? `/news/${article.id}` : `/articles/${article.id}`;
+  const articleDetailPath = article.type === 'video' ? editorialPath(article)
+    : isNews ? `/news/${article.id}` : `/articles/${article.id}`;
   const backLabel = tArticles(isAnalysis ? 'analysis.back' : 'back_to_article');
 
   if (!canEditArticle(article)) {

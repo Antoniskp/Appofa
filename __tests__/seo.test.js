@@ -128,6 +128,17 @@ test('video metadata and the sitemap use the same detail URL', async () => {
   expect((await sitemap()).map(entry => entry.url)).toContain(canonical);
 });
 
+test('a renamed video redirects once to the fresh title without caching the redirect permanently', async () => {
+  const article = { id: 42, title: 'New title', type: 'video' };
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true, json: async () => ({ data: { article } }),
+  });
+  await expect(getCanonicalEditorialArticle('videos', { id: '42-old-title' }, { t: '30' }))
+    .rejects.toMatchObject({ digest: expect.stringContaining(';/videos/42-new-title?t=30;307;') });
+  await expect(getCanonicalEditorialArticle('videos', { id: '42-new-title' })).resolves.toEqual(article);
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/articles/42'), expect.objectContaining({ cache: 'no-store' }));
+});
+
 test('editorial aliases use one permanent redirect and retain repeated query parameters', async () => {
   const article = { id: 42, title: 'Δημόσιες συγκοινωνίες', type: 'news' };
   global.fetch = jest.fn().mockResolvedValue({

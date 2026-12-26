@@ -21,7 +21,7 @@ jest.mock('next/link', () => ({
 }));
 jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/api', () => ({
-  articleAPI: { getById: jest.fn(), getAll: jest.fn(), delete: jest.fn() },
+  articleAPI: { getById: jest.fn(), getAll: jest.fn(), delete: jest.fn(), update: jest.fn() },
   bookmarkAPI: { getCount: jest.fn().mockResolvedValue({ data: { count: 0 } }) },
   pollAPI: { getAll: jest.fn().mockResolvedValue({ data: [] }) },
   suggestionAPI: { getAll: jest.fn().mockResolvedValue({ data: [] }) },
@@ -31,8 +31,10 @@ jest.mock('@/components/comments/CommentsThread', () => () => null);
 jest.mock('@/components/RichArticleContent', () => () => null);
 jest.mock('@/components/articles/RelatedArticles', () => () => null);
 jest.mock('@/components/polls/RelatedPolls', () => () => null);
-jest.mock('@/components/articles/ArticleForm', () => ({ onDelete }) => (
-  require('react').createElement('button', { type: 'button', onClick: onDelete }, 'Confirm deletion')
+jest.mock('@/components/articles/ArticleForm', () => ({ onDelete, onSubmit }) => (
+  require('react').createElement('div', null,
+    require('react').createElement('button', { type: 'button', onClick: onDelete }, 'Confirm deletion'),
+    require('react').createElement('button', { type: 'submit', onClick: () => onSubmit({ title: 'New title' }) }, 'Save'))
 ));
 
 const { articleAPI, topicAPI } = require('@/lib/api');
@@ -85,6 +87,18 @@ test.each([
   const breadcrumb = container.querySelector('article nav a');
   expect(breadcrumb.getAttribute('href')).toBe(href);
   expect(breadcrumb.textContent).toBe(label);
+});
+
+test('saving a video title opens its updated video URL directly', async () => {
+  mockParams = { id: '42' };
+  mockUser = { id: 5, role: 'editor' };
+  const video = { ...analysis, type: 'video', authorId: 5 };
+  articleAPI.getById.mockResolvedValueOnce({ success: true, data: { article: video } });
+  articleAPI.update.mockResolvedValueOnce({ success: true, data: { article: { ...video, title: 'New title' } } });
+  await act(async () => root.render(React.createElement(ToastProvider, null, React.createElement(EditArticle))));
+  await act(async () => container.querySelector('button[type="submit"]').click());
+  expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  expect(mockRouter.push).toHaveBeenCalledWith('/videos/42-new-title');
 });
 
 test('returns to Analyses after deleting an analysis from the edit page', async () => {
