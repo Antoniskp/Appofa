@@ -10,12 +10,12 @@ export const metadata = {
 };
 
 export default async function CurriculumPage({ searchParams }) {
-  const { grade } = await searchParams;
+  const { grade, view } = await searchParams;
   const id = grades.find(item => item.id === grade)?.id || 'd1';
   return (
     <StaticPageLayout title="Το σχολείο που θέλουμε" maxWidth="max-w-5xl" showHelpfulLinks={false}
       breadcrumb={<Link href="/education">← Εκπαίδευση</Link>}>
-      <Curriculum key={id} id={id} />
+      <Curriculum key={id} id={id} voting={view === 'vote'} />
     </StaticPageLayout>
   );
 }

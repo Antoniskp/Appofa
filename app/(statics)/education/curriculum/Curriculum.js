@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
@@ -10,7 +11,7 @@ import styles from './curriculum.module.css';
 
 const levels = [...new Set(grades.map(item => item.level))];
 const choices = { required: 'Υποχρεωτικό', optional: 'Επιλογής', no: 'Όχι', unsure: 'Δεν ξέρω' };
-const path = id => '/education/curriculum?grade=' + id;
+const path = (id, voting) => '/education/curriculum?grade=' + id + (voting ? '&view=vote' : '');
 
 function Ballot({ name, hours, description, subject, state }) {
   const { data, busy, save, canVote } = state;
@@ -76,13 +77,36 @@ function ProposalForm({ grade, state }) {
   );
 }
 
-function ClassVote({ grade, canVote, track, setTrack }) {
-  const tracks = Object.keys(grade.tracks || {});
+function CourseTable({ grade, groups, hours }) {
+  return (
+    <table className={styles.courses} aria-label={grade.label + ' ' + grade.level}>
+      <thead>
+        <tr>
+          <th scope="col">{grade.level === 'Νηπιαγωγείο' ? 'Δραστηριότητα' : 'Μάθημα'}</th>
+          <th scope="col">Ώρες / εβδομάδα</th>
+        </tr>
+      </thead>
+      {groups.map(group => (
+        <tbody key={group.title}>
+          {groups.length > 1 && <tr><th colSpan={2} scope="rowgroup">{group.title}</th></tr>}
+          {Object.entries(group.rows).map(([name, count]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{count}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
+      <tfoot><tr><th scope="row">Σύνολο εβδομάδας</th><td>{hours}</td></tr></tfoot>
+    </table>
+  );
+}
+
+function ClassVote({ grade, canVote, track, groups }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const { groups, hours } = timetable(grade, track);
   const endpoint = '/api/curriculum/' + grade.id;
 
   useEffect(() => {
@@ -114,24 +138,6 @@ function ClassVote({ grade, canVote, track, setTrack }) {
   const state = { data, busy, save, canVote };
   return (
     <>
-      <div className={styles.heading}>
-        <h2>{grade.label} · {grade.level}</h2>
-        <strong>{hours} διδακτικές ώρες / εβδομάδα</strong>
-      </div>
-      {tracks.length > 0 && <label>
-        {grade.id === 'e2' ? 'Τομέας' : grade.id === 'e3' ? 'Ειδικότητα' : 'Ομάδα προσανατολισμού'}
-        <select value={track} onChange={event => setTrack(event.target.value)}>
-          {tracks.map(name => <option key={name}>{name}</option>)}
-        </select>
-      </label>}
-      <div className={styles.sources}>
-        {grade.note} {grade.common['Θρησκευτικά / Ηθική'] && 'Η Ηθική αφορά μαθητές με απαλλαγή από τα Θρησκευτικά.'}
-        <div>Υπουργείο Παιδείας · {grade.sources.map(source => {
-          const [issue, date] = source.split('/');
-          return <a key={source} href={'https://api.et.gr/apiFEK/2/' + date + '/' + issue + '/pdf'}
-            target="_blank" rel="noreferrer">ΦΕΚ Β΄ {source} ↗</a>;
-        })}</div>
-      </div>
       <h3>Ποια μαθήματα θέλεις σε αυτή την τάξη;</h3>
       <small>Το «υπέρ» περιλαμβάνει υποχρεωτικό και επιλογής επί όλων των ψήφων. Τα αποτελέσματα αφορούν μόνο όσους συμμετείχαν στην Απόφαση.</small>
       {canVote && <small>Άλλαξε την ψήφο σου ή πάτησε ξανά την ίδια επιλογή για ανάκληση.</small>}
@@ -158,28 +164,61 @@ function ClassVote({ grade, canVote, track, setTrack }) {
   );
 }
 
-export default function Curriculum({ id }) {
+export default function Curriculum({ id, voting }) {
+  const router = useRouter();
   const { user, loading } = useAuth();
   const grade = grades.find(item => item.id === id);
+  const tracks = Object.keys(grade.tracks || {});
   const [track, setTrack] = useState(Object.keys(grade.tracks || {})[0] || '');
+  const { groups, hours } = timetable(grade, track);
   return (
     <div className={styles.root}>
-      <div className={styles.picker}>
-        <strong>Ελλάδα · {year} · Ημερήσια σχολεία</strong>
-        <nav aria-label="Βαθμίδα">
-          {levels.map(level => <Link key={level} aria-current={level === grade.level}
-            href={path(grades.find(item => item.level === level).id)} scroll={false}>{level}</Link>)}
-        </nav>
-        <nav aria-label="Τάξη">
-          {grades.filter(item => item.level === grade.level).map(item => (
-            <Link key={item.id} aria-current={id === item.id} href={path(item.id)} scroll={false}>{item.label}</Link>
-          ))}
-        </nav>
+      <div className={styles.heading}>
+        <span>Ελλάδα · {year} · Ημερήσια σχολεία</span>
+        <strong>{hours} διδακτικές ώρες / εβδομάδα</strong>
       </div>
-      {!loading && !user && <div><Link href={buildAuthPath('/login', path(id))}>Συνδέσου</Link> με επιβεβαιωμένο email για να ψηφίσεις ή να προτείνεις μάθημα.</div>}
-      {user?.emailVerified === false && <div>Επιβεβαίωσε το email σου για να ψηφίσεις ή να προτείνεις μάθημα.</div>}
-      <ClassVote grade={grade} key={user?.id || 'guest'} track={track} setTrack={setTrack}
-        canVote={Boolean(user) && user.emailVerified !== false} />
+      <div className={styles.picker}>
+        <select aria-label="Βαθμίδα" value={grade.level} onChange={event => {
+          const first = grades.find(item => item.level === event.target.value);
+          router.push(path(first.id, voting), { scroll: false });
+        }}>
+          {levels.map(level => <option key={level}>{level}</option>)}
+        </select>
+        <select aria-label="Τάξη" value={id}
+          onChange={event => router.push(path(event.target.value, voting), { scroll: false })}>
+          {grades.filter(item => item.level === grade.level).map(item => (
+            <option key={item.id} value={item.id}>{item.label}{grade.level !== 'Νηπιαγωγείο' && ' τάξη'}</option>
+          ))}
+        </select>
+        {tracks.length > 0 && (
+          <select aria-label={grade.id === 'e2' ? 'Τομέας' : grade.id === 'e3' ? 'Ειδικότητα' : 'Ομάδα προσανατολισμού'}
+            value={track} onChange={event => setTrack(event.target.value)}>
+            {tracks.map(name => <option key={name}>{name}</option>)}
+          </select>
+        )}
+      </div>
+      <nav className={styles.views} aria-label="Προβολή">
+        <Link href={path(id, false)} aria-current={!voting} scroll={false}>Επίσημο πρόγραμμα</Link>
+        <Link href={path(id, true)} aria-current={voting} scroll={false}>Ψηφοφορία και προτάσεις</Link>
+      </nav>
+      {voting ? (
+        <>
+          {!loading && !user && <div><Link href={buildAuthPath('/login', path(id, true))}>Συνδέσου</Link> με επιβεβαιωμένο email για να ψηφίσεις ή να προτείνεις μάθημα.</div>}
+          {user?.emailVerified === false && <div>Επιβεβαίωσε το email σου για να ψηφίσεις ή να προτείνεις μάθημα.</div>}
+          <ClassVote grade={grade} key={user?.id || 'guest'} track={track} groups={groups}
+            canVote={Boolean(user) && user.emailVerified !== false} />
+        </>
+      ) : (
+        <CourseTable grade={grade} groups={groups} hours={hours} />
+      )}
+      <div className={styles.sources}>
+        {grade.note} {grade.common['Θρησκευτικά / Ηθική'] && 'Η Ηθική αφορά μαθητές με απαλλαγή από τα Θρησκευτικά.'}
+        <div>Υπουργείο Παιδείας · {grade.sources.map(source => {
+          const [issue, date] = source.split('/');
+          return <a key={source} href={'https://api.et.gr/apiFEK/2/' + date + '/' + issue + '/pdf'}
+            target="_blank" rel="noreferrer">ΦΕΚ Β΄ {source} ↗</a>;
+        })}</div>
+      </div>
     </div>
   );
 }

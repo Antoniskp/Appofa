@@ -6,20 +6,28 @@
   gap: 1rem;
 }
 .root a { color: var(--brand); text-decoration: underline; }
-.picker, .form {
+.picker {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: .5rem;
+}
+.picker select:last-child:nth-child(3) { grid-column: 1 / -1; }
+.root .picker select { margin: 0; min-width: 0; font-weight: 600; }
+.heading { font-size: .94rem; }
+.form {
   display: grid;
   gap: .85rem;
   padding: 1.15rem;
   background: #f3f6f7;
   border-radius: 1rem;
 }
-.picker nav, .choices, .heading, .row {
+.choices, .heading, .row {
   display: flex;
   gap: .45rem;
   flex-wrap: wrap;
   align-items: center;
 }
-.picker nav a, .root button {
+.root button {
   padding: .6rem .8rem;
   border: 1px solid #cbd5dc;
   border-radius: .65rem;
@@ -32,8 +40,8 @@
   color: #243c52;
 }
 .root button:enabled, .root summary { cursor: pointer; }
-.picker nav a:hover, .root button:enabled:hover { border-color: var(--brand); }
-.picker nav a[aria-current="true"], .root button[aria-pressed="true"], .form button {
+.root button:enabled:hover { border-color: var(--brand); }
+.root button[aria-pressed="true"], .form button {
   background: var(--brand);
   color: white;
   border-color: var(--brand);
@@ -45,6 +53,43 @@
 .hours { margin-left: .65rem; font-size: .88rem; white-space: nowrap; }
 .root small, .sources { display: block; color: #526375; font-size: .88rem; }
 .sources a { display: inline-block; margin-right: .8rem; }
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border-bottom: 1px solid #cad6dc;
+}
+.views a {
+  display: grid;
+  place-items: center;
+  padding: .65rem .25rem;
+  color: #475569;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  text-align: center;
+  border-bottom: 3px solid transparent;
+}
+.views a:hover { background: #f3f6f7; }
+.views a[aria-current="true"] { color: #075c50; border-color: #087564; background: #edf8f5; }
+.courses {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #d5dfe6;
+  border-radius: .75rem;
+  overflow: hidden;
+  font-size: 1.06rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.courses th, .courses td { padding: .64rem 1rem; text-align: left; }
+.courses thead { background: #233e55; color: white; }
+.courses thead th:last-child, .courses td { width: 12rem; text-align: center; }
+.courses tbody th { font-weight: 600; }
+.courses tbody tr:nth-child(even) { background: #f5f8fa; }
+.courses td { font-weight: 700; font-variant-numeric: tabular-nums; color: #075c50; }
+.courses [scope="rowgroup"], .courses tfoot { background: #dfeeea; color: #164c45; }
 .row { border-bottom: 1px solid #e1e6ea; padding: 1rem 0; gap: .9rem; }
 .row > div:first-child { flex: 1 1 15rem; min-width: 0; }
 .choices { font-size: .82rem; gap: .3rem; }
@@ -64,7 +109,11 @@
 .error { position: sticky; top: 5rem; color: #922626; padding: .75rem; background: #fff1ed; z-index: 1; }
 .root section { scroll-margin-top: 6rem; }
 @media (max-width: 640px) {
+  .courses { font-size: 1rem; }
+  .courses th, .courses td { padding: .55rem .65rem; }
+  .courses thead th:last-child, .courses td { width: 6.5rem; }
+  .courses thead, .views { font-size: .88rem; }
   .choices { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
-  .picker { padding: .7rem; }
-  .picker nav a { padding: .55rem; font-size: .9rem; }
+  .root { gap: .6rem; }
+  .root .picker select { font-size: .9rem; padding: .5rem .3rem; min-height: 44px; }
 }
