@@ -237,73 +237,60 @@ export default function HomeHero() {
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ivory/20 to-transparent pointer-events-none" />
 
         <div className={`relative app-container py-10 sm:py-12 ${areaKey ? 'md:py-12' : 'md:py-16'}`}>
-          <div className="grid animate-fade-in lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="max-w-4xl animate-fade-in">
+            {!authLoading && user && (
+              <p className="text-sm mb-2 text-sand font-medium">
+                Καλώς ήρθες, {user.firstNameNative || user.username}!
+              </p>
+            )}
 
-            {/* Left – text & actions */}
-            <div className="min-w-0 max-w-4xl">
-              {!authLoading && user && (
-                <p className="text-sm mb-2 text-sand font-medium">
-                  Καλώς ήρθες, {user.firstNameNative || user.username}!
-                </p>
-              )}
-
-              <h1 className={`max-w-4xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl ${areaKey ? 'md:text-4xl' : 'md:text-5xl'}`}>{areaKey ? (area?.name ? `Τι συμβαίνει στην περιοχή σου: ${area.name}` : 'Τι συμβαίνει στην περιοχή σου') : user ? DEFAULT_TITLE : journey('hero_title')}</h1>
-              {!areaKey && <p className="mt-5 max-w-2xl text-base leading-7 text-white/85 sm:text-lg sm:leading-8">{user ? DEFAULT_SUBTITLE : journey('hero_body')}</p>}
-              {user && <div className="mt-5 max-w-2xl text-sm leading-6 text-white/85">
-                <p className="font-semibold text-sand">{t('diversityTitle')}</p>
-                <p className="mt-1">{t('diversityInvitation')}</p>
-              </div>}
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link href="/quiz" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-copper px-5 py-3 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-                  {quiz('cta')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                </Link>
-                {!user && <Link href="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-charcoal shadow-lg transition hover:-translate-y-0.5 hover:bg-ivory hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{journey('register_free')} <ArrowRightIcon className="h-4 w-4" /></Link>}
-                <Link href={user ? areaHref : '/locations'} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-3 font-semibold transition hover:-translate-y-0.5 ${user ? 'bg-white text-charcoal shadow-lg hover:bg-ivory' : 'border border-white/45 bg-white/10 text-white backdrop-blur-sm hover:border-white/80 hover:bg-white/15'}`}>
-                  <MapPinIcon className="h-5 w-5" />{areaKey ? 'Δες τα θέματα της περιοχής σου' : user ? 'Επίλεξε την περιοχή σου' : journey('preview_topics')}
-                </Link>
-                {user && <Link href="/polls" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/45 bg-white/10 px-5 py-3 font-semibold text-white backdrop-blur-sm transition hover:border-white/80 hover:bg-white/15">Ψήφισε σε ένα θέμα <ArrowRightIcon className="h-4 w-4" /></Link>}
-              </div>
-              <div className="mb-5 mt-3 flex flex-wrap items-center gap-x-6 text-white">
-                <Link href="/invitations" className="inline-flex min-h-11 items-center gap-2 font-semibold underline decoration-sand/60 underline-offset-4 hover:decoration-white">
-                  <EnvelopeOpenIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-sand" />
-                  {platform('pages.invitations.title')}
-                  <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                </Link>
-                <Link href="/political-leaders" className="inline-flex min-h-11 items-center text-sm font-semibold text-sand hover:underline">
-                  {leaders('title')}
-                </Link>
-              </div>
+            <h1 className={`max-w-4xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl ${areaKey ? 'md:text-4xl' : 'md:text-5xl'}`}>{areaKey ? (area?.name ? `Τι συμβαίνει στην περιοχή σου: ${area.name}` : 'Τι συμβαίνει στην περιοχή σου') : user ? DEFAULT_TITLE : journey('hero_title')}</h1>
+            {!areaKey && <p className="mt-5 max-w-2xl text-base leading-7 text-white/85 sm:text-lg sm:leading-8">{user ? DEFAULT_SUBTITLE : journey('hero_body')}</p>}
+            {user && <div className="mt-5 max-w-2xl text-sm leading-6 text-white/85">
+              <p className="font-semibold text-sand">{t('diversityTitle')}</p>
+              <p className="mt-1">{t('diversityInvitation')}</p>
+            </div>}
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link
+                href={user ? areaHref : '/locations'}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-copper px-5 py-3 text-center font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                <MapPinIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+                {areaKey ? 'Δες τα θέματα της περιοχής σου' : user ? 'Επίλεξε την περιοχή σου' : journey('preview_topics')}
+              </Link>
+              <Link
+                href="/quiz"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/60 bg-black/10 px-5 py-3 font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                {quiz('cta')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </Link>
             </div>
-            <Link
-              href="/contribute/ai"
-              className="group mb-7 rounded-2xl bg-[#f8e9d3] bg-[url('/images/ai-town.svg')] bg-[length:auto_3.5rem] min-[380px]:bg-[length:auto_4.5rem] bg-right-bottom bg-no-repeat p-5 text-[#163f40] shadow-lg transition-shadow hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mb-0 lg:self-center lg:bg-[length:auto_9rem] lg:px-7 lg:pb-36 lg:pt-7"
-            >
-              <h2 className="max-w-md text-balance text-xl font-semibold leading-tight tracking-tight lg:text-2xl">{guide('ai_title')}</h2>
-              <p className="mt-3 hidden text-sm leading-relaxed lg:block">{guide('ai_invite')}</p>
-              <span className="mt-4 inline-flex max-w-[60%] items-center gap-2 text-sm font-semibold text-blue-700 group-hover:underline lg:max-w-none">
-                {guide('ai_open')} <ArrowRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </span>
-            </Link>
-            <div className="min-w-0 max-w-4xl">
-              {!user && <ul className="mb-6 grid max-w-3xl gap-3 text-sm leading-6 text-white/90 sm:grid-cols-3">
-                {['benefitArea', 'benefitHistory', 'benefitProposals'].map(key => <li key={key} className="border-l-2 border-sand/60 pl-3">{actions(key)}</li>)}
-              </ul>}
-              <p className="mb-5 max-w-3xl text-sm leading-6 text-white/80">{journey('advisory_note')}</p>
-              {!user && <details className="mb-5 max-w-2xl text-sm leading-6 text-white/85">
-                <summary className="cursor-pointer py-2 font-semibold">{journey('who_can_join')}</summary>
-                <p className="mt-2">{t('diversityInvitation')}</p>
-                <p className="mt-2">{journey('identity_note')}</p>
-              </details>}
-              <nav aria-label="Συνέχισε τη συμμετοχή σου" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-white/85">
-                {areaKey && <Link href="/profile#location-politics">Αλλαγή περιοχής</Link>}
-                {user && <Link href="/following">Θέματα που ακολουθείς</Link>}
-                <Link href="/progress">Δες την πρόοδο των προτάσεων</Link>
-              </nav>
-
-            </div>
+            {!user && <ul className="mt-6 grid max-w-3xl gap-3 text-sm leading-6 text-white/90 sm:grid-cols-3">
+              {['benefitArea', 'benefitHistory', 'benefitProposals'].map(key => <li key={key} className="border-l-2 border-sand/60 pl-3">{actions(key)}</li>)}
+            </ul>}
+            <p className="mt-5 max-w-3xl text-sm leading-6 text-white/80">{journey('advisory_note')}</p>
+            {!user && <details className="mt-2 max-w-2xl text-sm leading-6 text-white/85">
+              <summary className="cursor-pointer py-2 font-semibold">{journey('who_can_join')}</summary>
+              <p className="mt-2">{t('diversityInvitation')}</p>
+              <p className="mt-2">{journey('identity_note')}</p>
+            </details>}
           </div>
         </div>
       </section>
+      <nav aria-label="Συνέχισε τη συμμετοχή σου" className="border-b border-brand-border bg-ivory">
+        <div className="app-container flex flex-wrap items-center gap-x-6 py-2 text-sm font-semibold text-charcoal [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:gap-2 [&>a]:underline-offset-4 [&>a:hover]:underline">
+          {user ? <Link href="/polls">Ψήφισε σε ένα θέμα</Link> : <Link href="/register">{journey('register_free')}</Link>}
+          {areaKey && <Link href="/profile#location-politics">Αλλαγή περιοχής</Link>}
+          {user && <Link href="/following">Θέματα που ακολουθείς</Link>}
+          <Link href="/progress">Δες την πρόοδο των προτάσεων</Link>
+          <Link href="/invitations">
+            <EnvelopeOpenIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-copper" />
+            {platform('pages.invitations.title')}
+          </Link>
+          <Link href="/political-leaders">{leaders('title')}</Link>
+          <Link href="/contribute/ai">{guide('ai_title')}</Link>
+        </div>
+      </nav>
     </>
   );
 }

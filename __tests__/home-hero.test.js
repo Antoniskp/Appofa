@@ -81,12 +81,22 @@ describe('HomeHero CTA link behavior', () => {
     document.body.innerHTML = '';
   });
 
-  test.each([null, { username: 'citizen', homeLocation: { id: 1, name: 'Άρτα' } }])('links to the AI guide and political invitation for %j', async user => {
+  test.each([
+    [null, '/locations'],
+    [{ username: 'citizen' }, '/profile#location-politics'],
+    [{ username: 'citizen', homeLocation: { id: 1, name: 'Άρτα' } }, '/locations/1'],
+  ])('prioritizes local topics and keeps extra links below the hero for %j', async (user, href) => {
     useAuth.mockReturnValue({ user, loading: false });
     const { container, root } = await renderHero();
     expect(container.querySelector('a[href="/quiz"]').textContent).toContain(require('../messages/el.json').policyQuiz.cta);
-    const card = container.querySelector('a[href="/contribute/ai"]');
-    expect(card.textContent).toContain(require('../messages/el.json').static_pages.ai_title);
+    const hero = container.querySelector('section');
+    const links = [...hero.querySelectorAll('a')];
+    expect(links.map(link => link.getAttribute('href'))).toEqual([href, '/quiz']);
+    expect(links[0].classList.contains('bg-copper')).toBe(true);
+    expect(links[1].classList.contains('bg-copper')).toBe(false);
+    const nav = container.querySelector('section + nav');
+    expect(nav.querySelector('a[href="/contribute/ai"]').textContent).toContain(require('../messages/el.json').static_pages.ai_title);
+    expect(nav.querySelector(user ? 'a[href="/polls"]' : 'a[href="/register"]')).toBeTruthy();
     expect(container.querySelector('a[href="/political-leaders"]').textContent).toContain(require('../messages/el.json').politicalLeaders.title);
     expect(container.querySelector('a[href="/invitations"]').textContent).toContain(require('../messages/el.json').platformGuide.pages.invitations.title);
     await act(async () => root.unmount());
