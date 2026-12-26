@@ -212,6 +212,11 @@ function MinisterCard({ position }) {
       <div className="min-w-0 flex-1">
         {/* Title */}
         <p className="text-sm font-semibold text-gray-800 leading-snug mb-2">{position.title}</p>
+        {position.slug === 'ypoyrgos-paideias' && (
+          <Link className="mb-2 block text-sm text-[var(--brand)] underline" href="/education/curriculum">
+            Μαθήματα ανά τάξη και ψηφοφορία →
+          </Link>
+        )}
 
         {/* Holder */}
         {holderName ? (

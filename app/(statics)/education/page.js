@@ -68,6 +68,12 @@ export default function EducationPage() {
       </section>
 
       <section className="rounded-xl border border-brand-border bg-ivory p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Το σχολείο που θέλουμε</h2>
+        <p>Δες το ωρολόγιο πρόγραμμα κάθε τάξης, ψήφισε για τα μαθήματα και πρότεινε νέα.</p>
+        <Link href="/education/curriculum" className="font-semibold text-[var(--brand)] underline">Διάλεξε τάξη →</Link>
+      </section>
+
+      <section className="rounded-xl border border-brand-border bg-ivory p-5 sm:p-6">
         <div className="flex items-center gap-3">
           <Squares2X2Icon className="h-6 w-6 shrink-0 text-[var(--brand)]" aria-hidden="true" />
           <h2 className="text-xl font-semibold text-charcoal">{directory.title}</h2>

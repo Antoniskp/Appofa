@@ -1,0 +1,70 @@
+.root {
+  color: #233446;
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.root a { color: var(--brand); text-decoration: underline; }
+.picker, .form {
+  display: grid;
+  gap: .85rem;
+  padding: 1.15rem;
+  background: #f3f6f7;
+  border-radius: 1rem;
+}
+.picker nav, .choices, .heading, .row {
+  display: flex;
+  gap: .45rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.picker nav a, .root button {
+  padding: .6rem .8rem;
+  border: 1px solid #cbd5dc;
+  border-radius: .65rem;
+  text-decoration: none;
+  background: white;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: center;
+  font-weight: 600;
+  color: #243c52;
+}
+.root button:enabled, .root summary { cursor: pointer; }
+.picker nav a:hover, .root button:enabled:hover { border-color: var(--brand); }
+.picker nav a[aria-current="true"], .root button[aria-pressed="true"], .form button {
+  background: var(--brand);
+  color: white;
+  border-color: var(--brand);
+}
+.root h2 { font-size: 1.35rem; font-weight: 700; }
+.root h3 { font-weight: 650; margin-top: 1rem; }
+.heading, .row { justify-content: space-between; }
+.heading strong, .hours { color: #096553; }
+.hours { margin-left: .65rem; font-size: .88rem; white-space: nowrap; }
+.root small, .sources { display: block; color: #526375; font-size: .88rem; }
+.sources a { display: inline-block; margin-right: .8rem; }
+.row { border-bottom: 1px solid #e1e6ea; padding: 1rem 0; gap: .9rem; }
+.row > div:first-child { flex: 1 1 15rem; min-width: 0; }
+.choices { font-size: .82rem; gap: .3rem; }
+.choices button { padding: .5rem; }
+.choices b { margin-left: .2rem; }
+.root select, .form input:not([type=checkbox]), .form textarea {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+  border-radius: .6rem;
+  padding: .65rem;
+  border: 1px solid #b7c5d1;
+  background: white;
+}
+.form fieldset { margin-top: .75rem; }
+.form fieldset label { display: inline-block; padding: .5rem .85rem .5rem 0; }
+.error { position: sticky; top: 5rem; color: #922626; padding: .75rem; background: #fff1ed; z-index: 1; }
+.root section { scroll-margin-top: 6rem; }
+@media (max-width: 640px) {
+  .choices { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
+  .picker { padding: .7rem; }
+  .picker nav a { padding: .55rem; font-size: .9rem; }
+}

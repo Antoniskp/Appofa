@@ -690,6 +690,7 @@ module.exports = {
   Endorsement,
   Suggestion,
   LinkReview: require('./LinkReview'),
+  ...require('./Curriculum'),
   Solution,
   SuggestionVote,
   LinkPreviewCache,

@@ -28,7 +28,7 @@ jest.mock('next/link', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({ href, children, ...props }) =>
+    default: ({ href, children, scroll: _scroll, ...props }) =>
       React.createElement('a', { href, ...props }, children),
   };
 });
@@ -374,12 +374,14 @@ describe('FilterBar expanded-below layout', () => {
 
 describe('civic-questions page toolbar', () => {
   const CivicQuestionsPage = require('../app/civic-questions/page').default;
+  const { useSearchParams } = require('next/navigation');
   const { civicQuestionAPI } = require('@/lib/api');
   let container;
   let root;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    useSearchParams.mockReturnValue(new URLSearchParams());
     civicQuestionAPI.getFeatured.mockResolvedValue({ success: true, data: null });
     civicQuestionAPI.getCategories.mockResolvedValue({ success: true, data: ['Energy', 'Transport'] });
     civicQuestionAPI.getAll.mockResolvedValue({ success: true, data: [], pagination: { total: 0, totalPages: 1 } });
@@ -418,7 +420,6 @@ describe('civic-questions page toolbar', () => {
   });
 
   test('municipal results keep the location when switching to open votes and creating a question', async () => {
-    const { useSearchParams } = require('next/navigation');
     useSearchParams.mockReturnValue(new URLSearchParams('locationId=42&status=closed'));
     require('@/lib/api').locationAPI.getById.mockResolvedValue({ location: { id: 42, name: 'Town', type: 'municipality' } });
     await act(async () => { root.render(React.createElement(CivicQuestionsPage)); });
@@ -427,7 +428,6 @@ describe('civic-questions page toolbar', () => {
     expect(container.querySelector('a[href="/civic-questions/create?locationId=42"]')).toBeTruthy();
     await act(async () => { container.querySelectorAll('button[aria-pressed]')[1].click(); });
     expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ locationId: 42, status: 'open' }));
-    useSearchParams.mockReset();
   });
 
   test('expands filters separately while keeping search, sorting, and creation available', async () => {

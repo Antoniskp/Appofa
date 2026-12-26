@@ -53,6 +53,7 @@ const routes = [
   { prefix: '/api/admin', router: adminRoutes },
   { prefix: '/api/locations', router: locationRoutes },
   { prefix: '/api/polls', router: pollRoutes },
+  { prefix: '/api/curriculum', router: require('./curriculumRoutes') },
   { prefix: '/api/civic-questions', router: civicQuestionRoutes },
   { prefix: '/api/founding-initiative', router: require('./foundingInitiativeRoutes') },
   { prefix: '/api/bookmarks', router: bookmarkRoutes },
