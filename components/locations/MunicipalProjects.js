@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import { apiRequest } from '@/lib/api/client';
 import options from '@/lib/municipalProjectOptions.json';
+import ProjectParticipation from './ProjectParticipation';
 import ProjectEditor from './ProjectEditor';
 
 const button = 'rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800';
@@ -120,6 +121,7 @@ function ProjectList({ projects, path }) {
 }
 
 function Tracker({ endpoint }) {
+  const participation = useTranslations('projectParticipation');
   const t = useTranslations('municipality.tracker');
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
@@ -140,13 +142,13 @@ function Tracker({ endpoint }) {
   if (!data) return <p role="status">{t('loading')}</p>;
   const { location, project, projects, history, canManage } = data;
   const path = '/locations/' + encodeURIComponent(location.slug || location.id);
-  function saved(record) {
+  function saved(record, opinions) {
     setEditing(false);
     if (!project) {
       setData({ ...data, projects: [record, ...projects] });
     } else {
       const entry = { revision: record.revision, snapshot: record.current };
-      setData({ ...data, project: record, history: record.isPublished ? [entry, ...history] : history });
+      setData({ ...data, project: record, opinions, history: record.isPublished ? [entry, ...history] : history });
     }
   }
 
@@ -165,6 +167,7 @@ function Tracker({ endpoint }) {
     {!project ? <ProjectList key={projects.length} projects={projects} path={path} /> : <>
       <Stage data={project.current} draft={!project.isPublished} />
       <Facts data={project.current} />
+      {project.isPublished && <a className="inline-block text-sm font-semibold text-blue-700 underline" href="#participation">{participation('participate')}</a>}
       {!project.isPublished && <Update data={project.current} />}
       {history.length > 0 && <h2 className="text-xl font-semibold">{t('history')}</h2>}
       <ol className="space-y-5 border-l border-slate-300 pl-5">
@@ -179,6 +182,7 @@ function Tracker({ endpoint }) {
           </>}
         </li>)}
       </ol>
+      {project.isPublished && <ProjectParticipation projectId={project.id} endpoint={endpoint} initial={data.opinions} />}
     </>}
   </>;
 }

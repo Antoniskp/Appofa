@@ -6,7 +6,8 @@ const { createRoot } = require('react-dom/client');
 const { apiRequest } = require('@/lib/api/client');
 const MunicipalProjects = require('../components/locations/MunicipalProjects').default;
 
-jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+let mockUser = null;
+jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/api/client', () => ({ apiRequest: jest.fn() }));
 jest.mock('next/link', () => ({ href, children }) => require('react').createElement('a', { href }, children));
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  mockUser = null;
   apiRequest.mockReset();
 });
 afterEach(async () => {
@@ -64,4 +66,29 @@ test('project detail retains old milestones and requires a fresh update note', a
   expect(container.querySelectorAll('a[target="_blank"]')).toHaveLength(2);
   await act(async () => container.querySelector('button').click());
   expect(container.querySelector('[name="note"]').value).toBe('');
+});
+
+test('published projects display two independent choices and a file-enabled discussion', async () => {
+  mockUser = { id: 8 };
+  const blank = { positive: 0, negative: 0, neutral: 0, mine: null };
+  const opinions = { support: blank, execution: { ...blank, mine: 'negative', negative: 1 } };
+  apiRequest.mockResolvedValueOnce({ location, project, history: [], opinions })
+    .mockResolvedValueOnce({ data: { comments: [], totalCount: 0 } });
+  await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 2, projectId: 3 })));
+  const [support, execution] = container.querySelectorAll('#participation fieldset');
+  expect(support.textContent).toContain('Στηρίζετε το έργο');
+  expect(execution.querySelector('[aria-pressed=true]').textContent).toContain('Όχι');
+  expect(container.querySelector('input[type=file]').multiple).toBe(true);
+  apiRequest.mockResolvedValueOnce({ opinions: { ...opinions, support: { ...blank, positive: 1, mine: 'positive' } } });
+  await act(async () => support.querySelector('button').click());
+  const [url, options] = apiRequest.mock.calls.at(-1);
+  expect(url).toBe('/api/locations/2/projects/3/vote');
+  expect(JSON.parse(options.body)).toEqual({ question: 'support', answer: 'positive' });
+  expect(support.querySelector('[aria-pressed=true]').textContent).toContain('Ναι');
+  expect(execution.querySelector('[aria-pressed=true]').textContent).toContain('Όχι');
+});
+
+test('draft details have no participation controls', async () => {
+  await render({ project: { ...project, isPublished: false }, history: [], canManage: true }, 3);
+  expect(container.querySelector('#participation')).toBeNull();
 });

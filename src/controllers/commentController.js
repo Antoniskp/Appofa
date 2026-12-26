@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision, sequelize } = require('../models');
+const projectFiles = require('../services/projectCommentFiles');
+const { MunicipalProject, CommentFile, Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision, sequelize } = require('../models');
 const { recordAdminActivity } = require('../services/adminActivityService');
 const badgeService = require('../services/badgeService');
 const notificationService = require('../services/notificationService');
@@ -10,7 +11,7 @@ const { canViewProfile, isValidProfileVisibility, VALID_PROFILE_VISIBILITY } = r
 
 const MAX_DEPTH = 5;
 const PAGE_SIZE = 20;
-const ENTITY_TYPES = ['article', 'poll', 'user_profile', 'civic_question', 'location', 'position'];
+const ENTITY_TYPES = ['article', 'poll', 'user_profile', 'civic_question', 'location', 'position', 'project'];
 const AUTHOR_INCLUDE = { model: User, as: 'author', attributes: ['id', 'username', 'avatar', 'avatarColor'] };
 const COMMENT_INCLUDE = [AUTHOR_INCLUDE, { model: User, as: 'moderator', attributes: ['id', 'username'] }];
 
@@ -19,6 +20,10 @@ const COMMENT_INCLUDE = [AUTHOR_INCLUDE, { model: User, as: 'moderator', attribu
  * Returns null if the entity is not found.
  */
 async function getEntitySettings(entityType, entityId) {
+  if (entityType === 'project') {
+    const entity = await MunicipalProject.findOne({ where: { id: entityId, isPublished: true }, attributes: ['id', 'locationId'] });
+    return entity && { entity, ownerId: null, enabled: true, locked: false };
+  }
   if (entityType === 'position') {
     const entity = await OrganizationPosition.findOne({
       attributes: ['id', 'organizationId'],
@@ -121,7 +126,10 @@ function serializeComment(comment, user) {
       parentId: data.parentId, status: data.status, body: null,
     };
   }
-  if (data.status === 'hidden' && !isAdminOrModerator(user)) data.body = null;
+  if (data.status === 'hidden') {
+    data.attachments = null;
+    if (!isAdminOrModerator(user)) data.body = null;
+  }
   return data;
 }
 
@@ -301,9 +309,11 @@ const commentController = {
         parentId: parsedParentId,
         body: body.trim()
       };
+      const files = req.files?.length ? await projectFiles.prepare(req.files, entityType) : [];
+      if (files.length) values.attachments = files.map(file => file.metadata);
       let parent = null;
-      const comment = parsedParentId
-        ? await sequelize.transaction(async transaction => {
+      const comment = await sequelize.transaction(async transaction => {
+        if (parsedParentId) {
           // Deletion locks the same row before checking whether it has replies.
           parent = await Comment.findByPk(parsedParentId, { transaction, lock: transaction.LOCK.UPDATE });
           if (!parent || parent.status !== 'visible') throw commentError(404, 'Parent comment not found.');
@@ -314,9 +324,13 @@ const commentController = {
           if (!branch || branch.depth >= MAX_DEPTH) {
             throw commentError(400, `Maximum comment depth of ${MAX_DEPTH} exceeded.`);
           }
-          return Comment.create(values, { transaction });
-        })
-        : await Comment.create(values);
+        }
+        const record = await Comment.create(values, { transaction });
+        for (const [slot, file] of files.entries()) {
+          await CommentFile.create({ commentId: record.id, slot, data: file.data }, { transaction });
+        }
+        return record;
+      });
 
       const created = await Comment.findByPk(comment.id, { include: [AUTHOR_INCLUDE] });
 
@@ -325,7 +339,7 @@ const commentController = {
 
       return res.status(201).json({ success: true, message: 'Comment created successfully.', data: { comment: created } });
     } catch (error) {
-      if ([400, 404].includes(error.status)) {
+      if ([400, 404, 503].includes(error.status)) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
       console.error('Create comment error:', error);
@@ -370,8 +384,10 @@ const commentController = {
         if (!target || target.status === 'deleted') throw commentError(404, 'Comment not found.');
 
         const reply = await Comment.findOne({ where: { parentId: target.id }, attributes: ['id'], transaction });
+        if (target.attachments) await CommentFile.destroy({ where: { commentId: target.id }, transaction });
         if (reply) {
           await target.update({
+            attachments: null,
             status: 'deleted', body: '', moderatedByUserId: null, moderatedAt: null, moderationReason: null,
           }, { transaction });
         } else {

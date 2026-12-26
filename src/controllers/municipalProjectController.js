@@ -1,4 +1,4 @@
-const { sequelize, Location, MunicipalProject, ProjectUpdate } = require('../models');
+const { sequelize, Location, MunicipalProject, ProjectUpdate, ProjectVote } = require('../models');
 const { canManage } = require('../services/locationManagementPermissions');
 const options = require('../../lib/municipalProjectOptions.json');
 
@@ -75,6 +75,38 @@ const handle = fn => async (req, res) => {
   }
 };
 
+async function opinions(projectId, user) {
+  const results = {};
+  for (const key of ['support', 'execution']) {
+    results[key] = { positive: 0, neutral: 0, negative: 0, mine: null };
+  }
+  const counts = await ProjectVote.count({ where: { projectId }, group: ['question', 'answer'] });
+  for (const { question, answer, count } of counts) results[question][answer] = Number(count);
+  if (user) {
+    const votes = await ProjectVote.findAll({ where: { projectId, userId: user.id } });
+    for (const vote of votes) results[vote.question].mine = vote.answer;
+  }
+  return results;
+}
+
+exports.vote = handle(async (req, res, location) => {
+  const { question, answer } = req.body || {};
+  if (!['support', 'execution'].includes(question) || !['positive', 'neutral', 'negative', null].includes(answer)) {
+    fail(400, 'Invalid project vote');
+  }
+  const projectId = id(req.params.id);
+  const where = { projectId, userId: req.user.id, question };
+  await sequelize.transaction(async transaction => {
+    const project = await MunicipalProject.findOne({
+      where: { id: projectId, locationId: location.id, isPublished: true }, transaction, lock: transaction.LOCK.SHARE,
+    });
+    if (!project) fail(404, 'Project not found');
+    if (answer === null) await ProjectVote.destroy({ where, transaction });
+    else await ProjectVote.upsert({ ...where, answer }, { transaction });
+  });
+  res.json({ success: true, opinions: await opinions(projectId, req.user) });
+});
+
 exports.read = handle(async (req, res, location, allowed) => {
   const where = { locationId: location.id };
   if (!allowed) where.isPublished = true;
@@ -88,6 +120,7 @@ exports.read = handle(async (req, res, location, allowed) => {
   const history = await ProjectUpdate.findAll({
     where: { projectId: project.id }, attributes: ['revision', 'snapshot', 'createdAt'], order: [['revision', 'DESC']],
   });
+  if (project.isPublished) result.opinions = await opinions(project.id, req.user);
   res.json({ ...result, project, history });
 });
 
@@ -115,5 +148,7 @@ exports.save = handle(async (req, res, location, allowed) => {
     }
     return record;
   });
-  res.status(req.params.id ? 200 : 201).json({ success: true, project });
+  res.status(req.params.id ? 200 : 201).json({
+    success: true, project, opinions: isPublished ? await opinions(project.id, req.user) : null,
+  });
 });

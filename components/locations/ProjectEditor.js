@@ -26,7 +26,7 @@ export default function ProjectEditor({ location, project, onCancel, onSaved }) 
       const result = await apiRequest(project ? path + '/' + project.id : path, {
         method: project ? 'PUT' : 'POST', body: JSON.stringify(data),
       });
-      onSaved(result.project);
+      onSaved(result.project, result.opinions);
     } catch (err) {
       setError(err.status === 409 ? t('conflict') : err.message);
       setSaving(false);

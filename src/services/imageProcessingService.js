@@ -78,7 +78,6 @@ async function processVariant(inputBuffer, preset) {
     .rotate()
     .resize(preset.maxWidth, preset.maxHeight, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: preset.quality })
-    .withMetadata(false)
     .toBuffer({ resolveWithObject: true });
 
   return {

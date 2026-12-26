@@ -178,6 +178,7 @@ async function notifyNewComment(entity, comment, userId, isReply) {
     position: 'positions',
     user_profile: 'users',
     location: 'locations',
+    project: `locations/${entity.locationId}/projects`,
   };
   const identifier = entity.username || entity.slug || entity.id;
   return createNotification({

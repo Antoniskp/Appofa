@@ -8,6 +8,8 @@ const { storeCsrfToken } = require('../src/utils/csrf');
 const app = express();
 app.use(express.json());
 app.use('/api/locations', routes);
+app.use('/api/comments', require('../src/routes/commentRoutes'));
+app.use('/api/reports', require('../src/routes/reportRoutes'));
 let author, outsider, moderator, admin, parent, town, other;
 
 const headers = user => {
@@ -19,8 +21,11 @@ beforeAll(async () => {
   await sequelize.sync({ force: true });
   const migration = require('../src/migrations/20261223000002-municipal-projects');
   const query = sequelize.getQueryInterface();
+  const participation = require('../src/migrations/20261226000001-project-participation');
+  await participation.down(query);
   await migration.down(query);
   await migration.up(query, require('sequelize'));
+  await participation.up(query, require('sequelize'));
   parent = await Location.create({ name: 'Parent', slug: 'parent', type: 'country' });
   town = await Location.create({ name: 'Town', slug: 'town', type: 'municipality', parent_id: parent.id });
   other = await Location.create({ name: 'Other', slug: 'other', type: 'country' });
@@ -85,4 +90,60 @@ test('drafts stay private, publication appends sourced revisions and stale edits
   await request(app).get(path).expect(404);
   expect(await ProjectUpdate.count()).toBe(2);
   expect(await MunicipalProject.count()).toBe(1);
+});
+
+test('each voter can independently change or withdraw support and satisfaction', async () => {
+  const { body: { project } } = await create(admin).expect(201);
+  const url = base() + '/' + project.id;
+  const vote = (question, answer, user = author) => request(app).put(url + '/vote').set(headers(user)).send({ question, answer });
+  await request(app).put(url + '/vote').send({}).expect(401);
+  await vote('unknown', 'positive').expect(400);
+  await vote('support', 'yes').expect(400);
+  await vote('support', 'positive').expect(200);
+  await vote('support', 'positive').expect(200);
+  await vote('execution', 'negative').expect(200);
+  await vote('support', 'neutral', outsider).expect(200);
+  const updated = await vote('support', 'negative').expect(200);
+  expect(updated.body.opinions).toEqual({
+    support: { positive: 0, neutral: 1, negative: 1, mine: 'negative' },
+    execution: { positive: 0, neutral: 0, negative: 1, mine: 'negative' },
+  });
+  const result = await vote('support', null).expect(200);
+  expect(result.body.opinions.support).toMatchObject({ negative: 0, mine: null });
+  const guest = await request(app).get(url).expect(200);
+  expect(guest.body.opinions.execution).toMatchObject({ negative: 1, mine: null });
+  await MunicipalProject.update({ isPublished: false }, { where: { id: project.id } });
+  await vote('execution', 'positive', admin).expect(404);
+  await request(app).get('/api/comments').query({ entityType: 'project', entityId: project.id }).expect(404);
+});
+
+test('project files follow comment visibility and reports link to the project and reply thread', async () => {
+  const { body: { project } } = await create(admin).expect(201);
+  const thread = { entityType: 'project', entityId: project.id, body: 'Site visit' };
+  const upload = () => request(app).post('/api/comments').set(headers(author)).field(thread);
+  await upload().attach('files', Buffer.from('fake'), 'bad.jpg').expect(400);
+  await upload().attach('files', Buffer.from('%PDF-1.4\n/JavaScript\nstartxref\n1\n%%EOF'), 'bad.pdf').expect(400);
+  const sharp = require('sharp');
+  const png = await sharp({ create: { width: 10, height: 10, channels: 3, background: 'blue' } }).withMetadata().png().toBuffer();
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\nstartxref\n9\n%%EOF');
+  const response = await upload().attach('files', png, 'site.png').attach('files', pdf, 'plan.pdf').expect(201);
+  const { id, attachments } = response.body.data.comment;
+  expect(attachments).toEqual([{ type: 'photo' }, { type: 'pdf', name: 'plan.pdf' }]);
+  const url = '/api/comments/' + id;
+  const photo = await request(app).get(url + '/files/0').expect(200).expect('Content-Type', /image\/webp/);
+  expect((await sharp(photo.body).metadata()).exif).toBeUndefined();
+  await request(app).get(url + '/files/1').expect(200).expect('Content-Disposition', /attachment/);
+  await request(app).post('/api/comments').set(headers(outsider)).send({ ...thread, parentId: id }).expect(201);
+  for (const [contentType, contentId] of [['comment', id], ['project', project.id]]) {
+    await request(app).post('/api/reports').set(headers(author)).send({ contentType, contentId, category: 'spam' }).expect(201);
+    const list = await request(app).get('/api/reports').set(headers(admin)).query({ contentType }).expect(200);
+    expect(list.body.data.reports[0].projectUrl).toBe('/locations/' + town.id + '/projects/' + project.id + (contentType === 'comment' ? '#comment-' + id : ''));
+  }
+  await request(app).patch(url + '/hide').set(headers(admin)).expect(200);
+  await request(app).get(url + '/files/0').expect(404);
+  await request(app).patch(url + '/unhide').set(headers(admin)).expect(200);
+  await request(app).get(url + '/files/0').expect(200);
+  await request(app).delete(url).set(headers(author)).expect(200);
+  await request(app).get(url + '/files/1').expect(404);
+  expect(await require('../src/models').CommentFile.count({ where: { commentId: id } })).toBe(0);
 });

@@ -26,6 +26,7 @@ const regionalAdminCsrf = (req, res, next) => req.user.role === REGIONAL_ADMIN
 // Public routes
 router.get('/:locationId/projects', optionalAuthMiddleware, apiLimiter, projects.read);
 router.get('/:locationId/projects/:id', optionalAuthMiddleware, apiLimiter, projects.read);
+router.put('/:locationId/projects/:id/vote', apiLimiter, authMiddleware, csrfProtection, verifiedEmail, projects.vote);
 router.post('/:locationId/projects', apiLimiter, authMiddleware, sectionStaff, csrfProtection, verifiedEmail, projects.save);
 router.put('/:locationId/projects/:id', apiLimiter, authMiddleware, sectionStaff, csrfProtection, verifiedEmail, projects.save);
 router.get('/:locationId/improvements', optionalAuthMiddleware, apiLimiter, improvements.list);

@@ -133,6 +133,17 @@ function CommentItem({
               <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 [overflow-wrap:anywhere]">
                 {isHidden && !isModerator ? <em>{t('hidden_body')}</em> : comment.body}
               </p>
+              {!isHidden && !!comment.attachments?.length && <div className="mt-2 flex flex-wrap items-center gap-2">
+                {comment.attachments.map((file, slot) => {
+                  const href = `/api/comments/${id}/files/${slot}`;
+                  return file.type === 'pdf'
+                    ? <a key={slot} href={href} download className="break-all rounded bg-slate-100 p-2 text-sm text-blue-800 underline">{file.name}</a>
+                    : <a key={slot} href={href} target="_blank" rel="noopener noreferrer">
+                      <Image unoptimized src={href} width={144} height={108} alt={t('photo', { number: slot + 1 })}
+                        className="h-24 w-32 rounded-lg object-cover" />
+                    </a>;
+                })}
+              </div>}
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 {canReply && (
                   <button type="button" className="min-h-7 text-blue-700 hover:underline" aria-expanded={showReplyForm}

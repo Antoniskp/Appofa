@@ -1,9 +1,9 @@
 'use strict';
 
 const { UniqueConstraintError } = require('sequelize');
-const { Report, User, LegalLibraryTarget } = require('../models');
+const { MunicipalProject, Comment, Report, User, LegalLibraryTarget } = require('../models');
 
-const CONTENT_TYPES = ['article', 'person', 'poll', 'comment', 'candidate', 'user'];
+const CONTENT_TYPES = ['article', 'person', 'poll', 'comment', 'candidate', 'user', 'project'];
 const CATEGORIES = ['misinformation', 'harassment', 'spam', 'privacy_violation', 'impersonation', 'inappropriate_content', 'other'];
 const REVIEW_CONTENT_TYPES = [...CONTENT_TYPES, 'law'];
 const REPORT_STATUSES = ['pending', 'reviewed', 'dismissed', 'actioned'];
@@ -12,6 +12,26 @@ function parseListPagination(query = {}) {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
   return { page, limit, offset: (page - 1) * limit };
+}
+
+async function attachTargets(rows) {
+  const reports = await attachLawTargets(rows);
+  const commentIds = reports.filter(row => row.contentType === 'comment').map(row => row.contentId);
+  const comments = commentIds.length ? await Comment.findAll({
+    where: { id: commentIds, entityType: 'project' }, attributes: ['id', 'entityId'], raw: true,
+  }) : [];
+  const parents = new Map(comments.map(row => [row.id, row.entityId]));
+  const projectId = row => row.contentType === 'project' ? row.contentId : row.contentType === 'comment' && parents.get(row.contentId);
+  const ids = reports.map(projectId).filter(Boolean);
+  if (!ids.length) return reports;
+  const projects = await MunicipalProject.findAll({ where: { id: ids }, attributes: ['id', 'locationId'], raw: true });
+  const locations = new Map(projects.map(row => [row.id, row.locationId]));
+  return reports.map(row => {
+    const id = projectId(row);
+    if (!locations.has(id)) return row;
+    const hash = row.contentType === 'comment' ? '#comment-' + row.contentId : '';
+    return { ...row.toJSON(), projectUrl: '/locations/' + locations.get(id) + '/projects/' + id + hash };
+  });
 }
 
 async function attachLawTargets(reports) {
@@ -38,6 +58,10 @@ const reportController = {
     const parsedContentId = parseInt(contentId);
     if (!contentId || !Number.isInteger(parsedContentId) || parsedContentId < 1) {
       return res.status(400).json({ success: false, message: 'Invalid or missing contentId.' });
+    }
+
+    if (contentType === 'project' && !await MunicipalProject.findOne({ where: { id: parsedContentId, isPublished: true } })) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
     }
 
     // Validate category
@@ -123,7 +147,7 @@ const reportController = {
     return res.status(200).json({
       success: true,
       data: {
-        reports: await attachLawTargets(rows),
+        reports: await attachTargets(rows),
         pagination: {
           total: count,
           page,
@@ -147,7 +171,7 @@ const reportController = {
       return res.status(404).json({ success: false, message: 'Report not found.' });
     }
 
-    const [withTarget] = await attachLawTargets([report]);
+    const [withTarget] = await attachTargets([report]);
     return res.status(200).json({ success: true, data: { report: withTarget } });
   },
 
@@ -193,7 +217,7 @@ const reportController = {
       });
     }
 
-    const [withTarget] = await attachLawTargets([report]);
+    const [withTarget] = await attachTargets([report]);
     return res.status(200).json({ success: true, data: { report: withTarget } });
   },
 
@@ -219,7 +243,7 @@ const reportController = {
       order: [['createdAt', 'DESC']]
     });
 
-    return res.status(200).json({ success: true, data: { reports: await attachLawTargets(reports) } });
+    return res.status(200).json({ success: true, data: { reports: await attachTargets(reports) } });
   }
 };
 

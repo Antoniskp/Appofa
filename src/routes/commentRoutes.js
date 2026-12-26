@@ -7,11 +7,14 @@ const optionalAuthMiddleware = require('../middleware/optionalAuth');
 const csrfProtection = require('../middleware/csrfProtection');
 const { apiLimiter, createLimiter } = require('../middleware/rateLimiter');
 
+const files = require('../services/projectCommentFiles');
+router.get('/:id/files/:slot', apiLimiter, files.download);
+
 // GET /api/comments?entityType=&entityId=
 router.get('/', optionalAuthMiddleware, apiLimiter, commentController.getComments);
 
 // POST /api/comments
-router.post('/', createLimiter, authMiddleware, csrfProtection, verifiedEmail, commentController.createComment);
+router.post('/', createLimiter, authMiddleware, csrfProtection, verifiedEmail, files.upload, commentController.createComment);
 
 // PATCH /api/comments/:id/hide
 router.patch('/:id/hide', apiLimiter, authMiddleware, csrfProtection, commentController.hideComment);

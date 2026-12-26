@@ -663,6 +663,8 @@ module.exports = {
   LocationImprovement,
   MunicipalProject,
   ProjectUpdate,
+  ProjectVote: require('./ProjectVote'),
+  CommentFile: require('./CommentFile'),
   LocationEvent,
   CalendarSubscription,
   LocationLink,

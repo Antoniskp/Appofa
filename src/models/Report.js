@@ -5,7 +5,7 @@ const sequelize = require('../config/database');
 const Report = sequelize.define('Report', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   contentType: {
-    type: DataTypes.ENUM('article', 'person', 'poll', 'comment', 'candidate', 'user', 'law'),
+    type: DataTypes.ENUM('article', 'person', 'poll', 'comment', 'candidate', 'user', 'law', 'project'),
     allowNull: false
   },
   contentId: { type: DataTypes.INTEGER, allowNull: false },

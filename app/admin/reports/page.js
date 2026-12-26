@@ -20,7 +20,7 @@ const STATUS_COLORS = {
   actioned: 'bg-red-100 text-red-800',
 };
 
-const CONTENT_TYPES = ['article', 'person', 'poll', 'comment', 'candidate', 'user', 'law'];
+const CONTENT_TYPES = ['article', 'person', 'poll', 'comment', 'candidate', 'user', 'law', 'project'];
 
 function lawTargetUrl(report) {
   if (!report.lawTarget) return undefined;
@@ -176,7 +176,7 @@ function ReportsContent() {
           candidate: `/persons/${row.contentId}`,
           user: `/users/${row.contentId}`,
         };
-        const url = urlMap[row.contentType] || lawTargetUrl(row);
+        const url = urlMap[row.contentType] || row.projectUrl || lawTargetUrl(row);
         return url ? (
           <Link href={url} className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
             {row.lawTarget?.label || row.contentId}
@@ -213,7 +213,7 @@ function ReportsContent() {
     poll: `/polls/${selectedReport.contentId}`,
     candidate: `/persons/${selectedReport.contentId}`,
     user: `/users/${selectedReport.contentId}`,
-  }[selectedReport.contentType] || lawTargetUrl(selectedReport));
+  }[selectedReport.contentType] || selectedReport.projectUrl || lawTargetUrl(selectedReport));
 
   const canDeleteContent = selectedReport && (selectedReport.contentType === 'article' || selectedReport.contentType === 'comment');
 
