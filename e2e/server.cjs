@@ -74,6 +74,7 @@ async function start() {
     { type: 'announcements', content: { items: [{ title: 'Town hall hours this week', body: 'Town hall opens at 9 am.', priority: 2 }] } },
   ].map(section => ({ ...section, locationId: town.id, isPublished: true })));
   // Link the district through the mapping table so it stays outside the geographic tree used by other tests.
+  await Location.create({ name: 'Test International', slug: 'test-international', type: 'international' });
   const homeDistrict = await Location.create({ name: 'Α΄ Αθηνών', slug: 'gr-electoral-athens-a', type: 'electoral_district' });
   await MunicipalityDistrictMap.create({ municipalityId: town.id, electoralDistrictId: homeDistrict.id });
   for (const project of ['desktop', 'mobile']) {

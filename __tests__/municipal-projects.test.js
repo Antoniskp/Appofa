@@ -73,8 +73,14 @@ test('drafts stay private, publication appends sourced revisions and stale edits
   await request(app).get(path).set(headers(outsider)).expect(404);
   expect((await request(app).get(base())).body.projects).toEqual([]);
   expect((await request(app).get(path).set(headers(admin))).body.canManage).toBe(true);
+  const parentPath = '/api/locations/parent/projects';
+  expect((await request(app).get(parentPath).set(headers(admin)).expect(200)).body.projects).toEqual([]);
   const update = fields => request(app).put(path).set(headers(moderator)).send({ ...payload, ...fields });
   await update({ revision: 1 }).expect(200);
+  const aggregate = (await request(app).get(parentPath).expect(200)).body;
+  expect(aggregate.canManage).toBe(false);
+  expect(aggregate.projects).toMatchObject([{ id: project.id, owner: { slug: town.slug } }]);
+  await request(app).get(parentPath + '/' + project.id).expect(404);
   await update({ revision: 1 }).expect(409);
   await update({ revision: 2, status: 'funded', approved: 100, target: '2028', evidence: 'official' }).expect(200);
   const { body } = await request(app).get('/api/locations/town/projects/' + project.id).expect(200);

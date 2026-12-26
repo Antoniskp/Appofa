@@ -101,9 +101,10 @@ function ProjectList({ projects, path }) {
     </div>
     {!visible.length && <p>{t('empty')}</p>}
     <div className="grid gap-3 lg:grid-cols-2">
-      {(expanded ? visible : visible.slice(0, 4)).map(({ id, current, isPublished }) => (
-        <Link key={id} href={path + '/projects/' + id} prefetch={false}
+      {(expanded ? visible : visible.slice(0, 4)).map(({ id, current, isPublished, owner }) => (
+        <Link key={id} href={(owner ? '/locations/' + encodeURIComponent(owner.slug || owner.id) : path) + '/projects/' + id} prefetch={false}
           className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-4 hover:border-blue-500">
+          {owner && <span className="text-sm text-slate-600">{owner.name_local || owner.name}</span>}
           <Stage data={current} draft={!isPublished} />
           <h3 className="text-lg font-semibold text-blue-800">{current.title} →</h3>
           <Milestone data={current} />

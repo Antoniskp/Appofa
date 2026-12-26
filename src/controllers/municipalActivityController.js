@@ -11,7 +11,7 @@ const problems = ['problem', 'problem_request'];
 async function publicOverview(ids) {
   const scope = { locationId: ids, visibility: 'public', organizationId: null };
   const recent = [['updatedAt', 'DESC'], ['id', 'DESC']];
-  // Rank across the whole municipality, independently of the paginated activity feed.
+  // Rank across the whole area, independently of the paginated activity feed.
   const support = literal(`(SELECT COUNT(*) FROM "SuggestionVotes" v
     WHERE v."targetType" = 'suggestion' AND v."targetId" = "Suggestion"."id" AND v."value" = 1)`);
   const [issues, solutions, projects, organizations] = await Promise.all([
@@ -51,19 +51,19 @@ exports.list = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid activity filters.' });
   }
   try {
-    const municipality = await Location.findOne({ where: { id: locationId, type: 'municipality' }, attributes: ['id'] });
-    if (!municipality) return res.status(404).json({ success: false, message: 'Municipality not found.' });
+    const location = await Location.findByPk(locationId, { attributes: ['id', 'type'] });
+    if (!location) return res.status(404).json({ success: false, message: 'Location not found.' });
     if (view === 'overview') {
       const ids = await getDescendantLocationIds(locationId, true);
       return res.json({ success: true, data: await publicOverview(ids) });
     }
-    const canRespond = await canRespondForMunicipality(req.user, locationId);
+    const canRespond = location.type === 'municipality' && await canRespondForMunicipality(req.user, locationId);
     const needsResponse = view === 'needs-response';
     if (needsResponse && !canRespond) return res.status(403).json({ success: false, message: 'Access denied.' });
 
     const ids = await getDescendantLocationIds(locationId, true);
     const areaId = area ? Number(area) : null;
-    if (areaId && !ids.includes(areaId)) return res.status(400).json({ success: false, message: 'Area is outside this municipality.' });
+    if (areaId && !ids.includes(areaId)) return res.status(400).json({ success: false, message: 'Area is outside this location.' });
     const filters = { locationId: areaId || { [Op.in]: ids }, visibility: 'public' };
     if (view === 'issues') filters.type = { [Op.in]: problems };
     if (view === 'proposals') filters.type = { [Op.notIn]: problems };

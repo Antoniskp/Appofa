@@ -1,5 +1,6 @@
 const { sequelize, Location, MunicipalProject, ProjectUpdate, ProjectVote } = require('../models');
 const { canManage } = require('../services/locationManagementPermissions');
+const { getDescendantLocationIds } = require('../utils/locationUtils');
 const options = require('../../lib/municipalProjectOptions.json');
 
 function fail(status, message) {
@@ -58,15 +59,20 @@ function validate(body) {
   return data;
 }
 
-const handle = fn => async (req, res) => {
+const handle = (fn, { allowParentList = false } = {}) => async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   try {
     const key = req.params.locationId;
     const where = /^\d+$/.test(key) ? { id: id(key) } : { slug: key };
     const location = await Location.findOne({
-      where: { ...where, type: 'municipality' }, attributes: ['id', 'slug', 'name', 'name_local'],
+      where, attributes: ['id', 'slug', 'name', 'name_local', 'type'],
     });
-    if (!location) fail(404, 'Municipality not found');
+    if (!location) fail(404, 'Location not found');
+    // Parent pages list public projects. Details and writes stay with the owning municipality.
+    if (location.type !== 'municipality') {
+      if (!allowParentList || req.params.id) fail(404, 'Municipality not found');
+      return await fn(req, res, location, false);
+    }
     const allowed = await canManage(req.user, location.id);
     await fn(req, res, location, allowed);
   } catch (error) {
@@ -107,12 +113,25 @@ exports.vote = handle(async (req, res, location) => {
   res.json({ success: true, opinions: await opinions(projectId, req.user) });
 });
 
-exports.read = handle(async (req, res, location, allowed) => {
+async function readProjects(req, res, location, allowed) {
   const where = { locationId: location.id };
   if (!allowed) where.isPublished = true;
   const result = { success: true, location, canManage: allowed };
   if (!req.params.id) {
+    if (location.type !== 'municipality') {
+      where.locationId = await getDescendantLocationIds(location.id);
+    }
     const projects = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
+    if (location.type !== 'municipality' && projects.length) {
+      const owners = await Location.findAll({
+        where: { id: [...new Set(projects.map(project => project.locationId))] },
+        attributes: ['id', 'slug', 'name', 'name_local'],
+      });
+      const byId = new Map(owners.map(owner => [owner.id, owner]));
+      return res.json({ ...result, projects: projects.map(project => ({
+        ...project.toJSON(), owner: byId.get(project.locationId),
+      })) });
+    }
     return res.json({ ...result, projects });
   }
   const project = await MunicipalProject.findOne({ where: { ...where, id: id(req.params.id) } });
@@ -122,7 +141,9 @@ exports.read = handle(async (req, res, location, allowed) => {
   });
   if (project.isPublished) result.opinions = await opinions(project.id, req.user);
   res.json({ ...result, project, history });
-});
+}
+
+exports.read = handle(readProjects, { allowParentList: true });
 
 exports.save = handle(async (req, res, location, allowed) => {
   if (!allowed) fail(403, 'Municipality access required');

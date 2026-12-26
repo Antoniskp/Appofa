@@ -52,6 +52,18 @@ beforeAll(async () => {
 
 afterAll(() => sequelize.close());
 
+test('parent pages show public activity without inheriting response rights', async () => {
+  const path = '/municipal/' + town.parent_id;
+  const { body } = await as('get', path, 'staff').expect(200);
+  expect(body.canRespond).toBe(false);
+  const ids = body.data.map(item => item.id);
+  expect(ids).toContain(waiting.id);
+  expect(ids).not.toContain(hidden.id);
+  expect(ids).not.toContain(outside.id);
+  await as('get', path + '?view=needs-response', 'staff').expect(403);
+  await request(app).get(path + '?view=overview').expect(200);
+});
+
 test('overview ranks public issues by positive votes and scopes solutions, projects and organizations', async () => {
   const authorId = users.resident.id;
   for (const item of [hidden, outside, waiting, answered]) {

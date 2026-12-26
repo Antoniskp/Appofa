@@ -6,19 +6,16 @@ import { useTranslations } from 'next-intl';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
-const municipalSections = [
+const sections = [
   'location-content', 'location-updates', 'location-projects',
   'location-contacts', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
 
-const areaSections = ['location-content', 'location-questions', 'location-map', 'location-wall', 'location-roles', 'location-local-info'];
-
-export default function MunicipalNav({ isMunicipality = true, activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
+export default function MunicipalNav({ contactsLabel, activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
   const t = useTranslations('municipality');
   const tNav = useTranslations('nav');
   const tCalendar = useTranslations('calendar');
   const params = useSearchParams();
-  const sections = isMunicipality ? municipalSections : areaSections;
   const [section, setSection] = useState(sections[0]);
   const [expanded, setExpanded] = useState(false);
   const bar = useRef(null);
@@ -51,7 +48,7 @@ export default function MunicipalNav({ isMunicipality = true, activeTab, labels,
       window.removeEventListener('scroll', schedule);
       cancelAnimationFrame(frame);
     };
-  }, [sections]);
+  }, []);
 
   useEffect(() => {
     const link = strip.current.querySelector('[aria-current]');
@@ -78,16 +75,11 @@ export default function MunicipalNav({ isMunicipality = true, activeTab, labels,
     query.delete('scope');
     return { id: 'location-content', tab, label, href: '?' + query + '#location-content' };
   }
-  const primary = isMunicipality ? [
+  const primary = [
     { id: 'location-content', label: t('participation') },
     { id: 'location-updates', label: t('updates'), count: counts.updates },
     { id: 'location-projects', label: t('tracker.heading') },
-    { id: 'location-contacts', label: t('shortcuts.municipality') },
-    { id: 'location-local-info', label: t('information') },
-  ] : [
-    { id: 'location-content', label: t('participation') },
-    { id: 'location-questions', label: 'Ερωτήσεις' },
-    { id: 'location-roles', label: 'Εκπρόσωποι' },
+    { id: 'location-contacts', label: contactsLabel || t('shortcuts.municipality') },
     { id: 'location-local-info', label: t('information') },
   ];
   if (hasMap) {
@@ -95,12 +87,9 @@ export default function MunicipalNav({ isMunicipality = true, activeTab, labels,
     query.set('map', 'issues');
     primary.push({ id: 'location-map', label: t('shortcuts.map'), href: mapOpen ? '#location-map' : '?' + query + '#location-map' });
   }
-  if (isMunicipality) primary.push({ id: 'location-calendar', label: tCalendar('title') });
+  primary.push({ id: 'location-calendar', label: tCalendar('title') });
   const more = [
-    ...(isMunicipality ? [{ id: 'location-people', label: tNav('users') }] : [
-      tabLink('users', tNav('users')),
-      tabLink('events', tCalendar('title')),
-    ]),
+    { id: 'location-people', label: tNav('users') },
     tabLink('elections', labels.elections || tCalendar('categories.elections')),
     { id: 'location-wall', label: t('discussion') },
   ];
@@ -129,7 +118,7 @@ export default function MunicipalNav({ isMunicipality = true, activeTab, labels,
   }
 
   return (
-    <nav ref={bar} aria-label={isMunicipality ? t('navigation') : 'Πλοήγηση σελίδας τοποθεσίας'}
+    <nav ref={bar} aria-label={t('navigation')}
       className="sticky top-0 z-[550] mb-5 flex min-w-0 items-center rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false); }}
       onKeyDown={event => {

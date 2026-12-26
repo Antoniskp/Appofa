@@ -64,7 +64,7 @@ function ResourceGroup({ id, title, count, expanded = false, children }) {
   );
 }
 
-export function MunicipalResources({ overview, contacts, documents, cameras, cameraMapHref, loading, children }) {
+export function MunicipalResources({ overview, isMunicipality = true, contacts, documents, cameras, cameraMapHref, loading, children }) {
   const t = useTranslations('municipality');
   const shown = overview.data?.organizations.length;
   const total = overview.data?.organizationCount;
@@ -103,7 +103,7 @@ export function MunicipalResources({ overview, contacts, documents, cameras, cam
         <>
           <ResourceGroup id="location-services" title={t('contactDetails')}>
             {contacts.length ? <LocationSections sections={contacts} compact /> :
-              <p className="text-sm text-slate-600">{t('missingContacts')}</p>}
+              <p className="text-sm text-slate-600">{t(isMunicipality ? 'missingContacts' : 'missingAreaContacts')}</p>}
           </ResourceGroup>
           {links > 0 && (
             <ResourceGroup id="location-documents" title={t('documents')} count={links}>

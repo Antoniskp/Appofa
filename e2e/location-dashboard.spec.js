@@ -50,7 +50,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(activity.getByRole('button', { name: 'Needs a response' })).toHaveCount(0);
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Municipality page navigation' });
+  const nav = page.getByRole('navigation', { name: 'Location page navigation' });
   await expect(nav.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute('href', '#location-map');
   await page.getByRole('link', { name: 'Contact the municipality' }).click();
   await expect(page).toHaveURL(/#location-services$/);
@@ -103,7 +103,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
     await route.fulfill({ response, json: entities });
   });
   await page.goto('/locations/test-municipality?map=list');
-  const nav = page.getByRole('navigation', { name: 'Municipality page navigation' });
+  const nav = page.getByRole('navigation', { name: 'Location page navigation' });
   const link = name => nav.getByRole('link', { name });
   await expect(link('Updates 2')).toBeVisible();
   await expect(link('Map')).toBeVisible();
@@ -219,7 +219,7 @@ test('location navigation and actions share the municipal layout across area typ
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     let reference;
-    for (const slug of ['test-municipality', 'greece', 'attica']) {
+    for (const slug of ['test-municipality', 'greece', 'attica', 'gr-electoral-athens-a', 'test-international']) {
       await page.goto('/locations/' + slug);
       const nav = page.locator('#location-overview + nav');
       await expect(nav.locator('a[href="#location-content"]')).toBeVisible();
@@ -232,10 +232,16 @@ test('location navigation and actions share the municipal layout across area typ
       if (!reference) reference = styles;
       expect(styles).toEqual(reference);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      if (slug !== 'test-municipality') {
-        await nav.locator('a[href="#location-roles"]').click();
-        await expect(page.locator('#location-roles')).toBeInViewport();
-      }
+      const expected = ['location-content', 'location-updates', 'location-projects',
+        'location-contacts', 'location-local-info', 'location-calendar'];
+      await expect(page.locator('#location-calendar')).toBeAttached();
+      const anchors = await nav.locator('a').evaluateAll(nodes => nodes.map(node => node.hash.slice(1)));
+      expect(anchors.filter(id => id !== 'location-map')).toEqual([...expected, 'location-people', 'location-content', 'location-wall']);
+      expect(await page.locator(expected.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id))).toEqual(expected);
+      expect(await page.locator('#location-content [role="tab"]').evaluateAll(nodes => nodes.map(node => node.id)))
+        .toEqual(['tab-issues', 'tab-polls', 'tab-council', 'tab-elections']);
+      await nav.locator('a[href="#location-contacts"]').click();
+      await expect(page.locator('#location-roles')).toBeInViewport();
     }
   }
 });
