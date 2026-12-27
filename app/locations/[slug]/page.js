@@ -17,7 +17,7 @@ import LocationHeader from '@/components/locations/LocationHeader';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import MunicipalPeople, { PEOPLE_TABS } from '@/components/locations/LocationPeople';
 import { MunicipalCandidates, MunicipalResources, useMunicipalOverview } from '@/components/locations/MunicipalOverview';
-import MunicipalNav from '@/components/locations/MunicipalNav';
+import MunicipalNav, { LocationOverview } from '@/components/locations/MunicipalNav';
 import MunicipalProjects from '@/components/locations/MunicipalProjects';
 import LocationContributionPrompt from '@/components/locations/LocationContributionPrompt';
 import LocationEditForm from '@/components/locations/LocationEditForm';
@@ -125,6 +125,7 @@ export default function LocationDetailPage() {
   const [isReportingMapIssue, setIsReportingMapIssue] = useState(false);
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
   const [activityCount, setActivityCount] = useState(null);
+  const [projectCount, setProjectCount] = useState(null);
 
   const locationRequest = useRef(0);
   const mapNavigationTarget = useRef(null);
@@ -181,6 +182,7 @@ export default function LocationDetailPage() {
         const requestId = ++locationRequest.current;
         // Reset secondary state to prevent stale data from previous location
         setActivityCount(null);
+        setProjectCount(null);
         setEntities({ articles: [], users: [], polls: [], usersCount: 0, unclaimed: [], unclaimedCount: 0 });
         setSuggestions([]);
         setCandidates([]);
@@ -698,11 +700,22 @@ export default function LocationDetailPage() {
   const questionKey = {
     country: 'area.parliament', municipality: 'area.municipality', prefecture: 'area.region',
   }[location.type] || 'list.title';
+  const labels = {
+    issues: tMunicipality('activity'),
+    polls: tNav('polls'),
+    council: isMunicipality ? tMunicipality('council') : tQuestions(questionKey),
+  };
+  const counts = {
+    projects: projectCount,
+    issues: activityCount,
+    polls: secondaryLoading ? null : activePolls.length,
+    council: ballot?.id === location.id ? ballot.total : null,
+  };
   const tabLabel = (label, count) => Number.isInteger(count) ? `${label} (${count})` : label;
   const TAB_LABELS = {
-    issues: tabLabel(tMunicipality('activity'), activityCount),
-    polls: tabLabel(tNav('polls'), secondaryLoading ? null : activePolls.length),
-    council: tabLabel(isMunicipality ? tMunicipality('council') : tQuestions(questionKey), ballot?.id === location.id ? ballot.total : null),
+    issues: tabLabel(labels.issues, counts.issues),
+    polls: tabLabel(labels.polls, counts.polls),
+    council: tabLabel(labels.council, counts.council),
     elections: tCalendar('categories.elections'),
     candidates: tabLabel(tNav('candidates'), candidates.length),
   };
@@ -880,6 +893,7 @@ export default function LocationDetailPage() {
               actions={headerActions}
             />
           )}
+          {!isEditing && <LocationOverview isMunicipality={isMunicipality} labels={labels} counts={counts} />}
         </div>
 
         {/* Location overview, participation, representatives and information. */}
@@ -903,7 +917,7 @@ export default function LocationDetailPage() {
                 url.hash = 'location-updates';
                 window.history.replaceState(null, '', url);
               }} />
-            <MunicipalProjects locationId={location.id} />
+            <MunicipalProjects locationId={location.id} onCount={setProjectCount} />
             <section id="location-contacts" aria-labelledby="municipal-contacts-title" className={sectionCard}>
               <h2 id="municipal-contacts-title" className="text-xl font-semibold text-slate-950">{contactsLabel}</h2>
               {roleSection}

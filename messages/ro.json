@@ -5353,6 +5353,11 @@
     }
   },
   "municipality": {
+    "participationIntro": {
+      "town": "Află ce discută consiliul local, urmărește proiectele locale și propune soluții pentru comunitatea ta.",
+      "area": "Urmărește proiectele și deciziile, propune soluții și participă la sondaje.",
+      "independent": "Appofasi este o platformă independentă de participare civică."
+    },
     "tracker": {
       "projects": "Proiecte și angajamente",
       "heading": "Proiecte",

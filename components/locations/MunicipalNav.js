@@ -3,13 +3,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronDownIcon } from '@heroicons/react/24/outline';
+import { BuildingLibraryIcon, ChartBarIcon, ChatBubbleLeftRightIcon, ChevronDownIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
   'location-content', 'location-updates', 'location-projects',
   'location-contacts', 'location-people', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
+
+function tabLink(params, tab, label) {
+  const query = new URLSearchParams(params.toString());
+  query.set('tab', tab);
+  query.delete('scope');
+  return { id: 'location-content', tab, label, href: '?' + query + '#location-content' };
+}
+
+function openTab(event, item) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  if (window.location.search + window.location.hash !== item.href) window.history.pushState(null, '', item.href);
+  document.getElementById(item.id)?.scrollIntoView();
+  document.getElementById('tab-' + item.tab)?.focus({ preventScroll: true });
+}
+
+export function LocationOverview({ isMunicipality, labels, counts }) {
+  const t = useTranslations('municipality');
+  const params = useSearchParams();
+  const cards = [
+    { href: '#location-projects', label: t('tracker.projects'), count: counts.projects, Icon: WrenchScrewdriverIcon },
+    { ...tabLink(params, 'council', labels.council), count: counts.council, Icon: BuildingLibraryIcon },
+    { ...tabLink(params, 'issues', labels.issues), count: counts.issues, Icon: ChatBubbleLeftRightIcon },
+    { ...tabLink(params, 'polls', labels.polls), count: counts.polls, Icon: ChartBarIcon },
+  ];
+  return (
+    <div className="mt-5 border-t border-blue-100 pt-4">
+      <p className="text-sm leading-6 text-slate-700">{t(isMunicipality ? 'participationIntro.town' : 'participationIntro.area')}</p>
+      <p className="mt-1 text-xs text-slate-600">{t('participationIntro.independent')}</p>
+      <ul className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        {cards.map(({ Icon, count, ...item }) => (
+          <li key={item.href}>
+            <a href={item.href} onClick={item.tab ? event => openTab(event, item) : undefined}
+              className="flex h-full flex-col gap-1 rounded-xl border border-blue-100 bg-white p-3 text-sm font-medium text-slate-700 hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-4">
+              <span className="flex items-center justify-between text-blue-700">
+                <strong className="text-2xl tabular-nums">{Number.isInteger(count) ? count : '—'}</strong>
+                <Icon aria-hidden="true" className="size-5" />
+              </span>
+              <span className="[overflow-wrap:anywhere]">{item.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function MunicipalNav({ contactsLabel, activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
   const t = useTranslations('municipality');
@@ -65,12 +111,6 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [expanded]);
 
-  function tabLink(tab, label) {
-    const query = new URLSearchParams(params.toString());
-    query.set('tab', tab);
-    query.delete('scope');
-    return { id: 'location-content', tab, label, href: '?' + query + '#location-content' };
-  }
   const primary = [
     { id: 'location-content', label: t('participation') },
     { id: 'location-updates', label: t('updates'), count: counts.updates },
@@ -86,7 +126,7 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
   primary.push({ id: 'location-calendar', label: tCalendar('title') });
   const more = [
     { id: 'location-people', label: tNav('users') },
-    tabLink('elections', labels.elections || tCalendar('categories.elections')),
+    tabLink(params, 'elections', labels.elections || tCalendar('categories.elections')),
     { id: 'location-wall', label: t('discussion') },
   ];
   const links = [...primary, ...more];
@@ -102,9 +142,7 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
           setExpanded(false);
           if (item.tab) {
-            event.preventDefault();
-            if (window.location.search + window.location.hash !== href) window.history.pushState(null, '', href);
-            document.getElementById(item.id)?.scrollIntoView();
+            openTab(event, item);
           } else if (item.id === 'location-map' && !mapOpen) {
             event.preventDefault();
             onOpenMap();

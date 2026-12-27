@@ -37,6 +37,14 @@ async function render(response, projectId) {
   await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 2, projectId })));
 }
 
+test('overview counts published projects only from the existing list request', async () => {
+  const onCount = jest.fn();
+  apiRequest.mockResolvedValueOnce({ location, projects: [project, { ...project, id: 4, isPublished: false }] });
+  await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 2, onCount })));
+  expect(onCount).toHaveBeenLastCalledWith(1);
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+});
+
 test('public cards link to details and distinguish pending confirmation from a delay', async () => {
   await render({ projects: [project] });
   expect(apiRequest.mock.calls[0][0]).toBe('/api/locations/2/projects?includeDescendants=false');

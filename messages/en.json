@@ -5353,6 +5353,11 @@
     "optional": "optional"
   },
   "municipality": {
+    "participationIntro": {
+      "town": "See what the municipal council is discussing, follow local projects and suggest solutions for your community.",
+      "area": "Follow projects and decisions, suggest solutions and take part in polls.",
+      "independent": "Appofasi is an independent platform for civic participation."
+    },
     "tracker": {
       "projects": "Projects & commitments",
       "heading": "Projects",
