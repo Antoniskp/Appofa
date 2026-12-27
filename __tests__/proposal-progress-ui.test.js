@@ -44,3 +44,20 @@ test('failed saves retain the draft and display the error', async () => {
   expect(container.querySelector('[role="alert"]').textContent).toContain('Progress changed');
   expect(container.querySelector('form')).not.toBeNull();
 });
+
+test('shows six steps and distinguishes consultation from a linked vote', async () => {
+  await render(null);
+  expect(container.querySelectorAll('ol > li')).toHaveLength(6);
+  expect(container.querySelector('[aria-current="step"]').textContent).toContain('💡');
+  for (const [stage, icon] of [['support', '🤝'], ['discussion', '💬'], ['voting', '🗳️'], ['response', '🏛️'], ['completed', '✅']]) {
+    const progress = { stage, history: [], decisionPollId: stage === 'voting' ? 42 : null };
+    await act(async () => root.render(React.createElement(ProposalProgress, { proposal: { ...proposal, progress } })));
+    expect(container.querySelector('[aria-current="step"]').textContent).toContain(icon);
+    if (stage === 'voting') expect(container.querySelector('a[href="/polls/42"]')).toBeTruthy();
+  }
+});
+
+test('reports keep their own workflow', async () => {
+  await act(async () => root.render(React.createElement(ProposalProgress, { proposal: { ...proposal, type: 'problem' } })));
+  expect(container.textContent).not.toMatch(/🤝|🗳/);
+});

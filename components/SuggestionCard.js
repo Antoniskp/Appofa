@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 import SuggestionLocation from '@/components/suggestions/SuggestionLocation';
 import { useTranslations } from 'next-intl';
+import { StageBadge } from '@/components/ProposalJourney';
 import Badge from '@/components/ui/Badge';
 import { TruncatedTextTooltip } from '@/components/ui/Tooltip';
 import InlineSuggestionVote from '@/components/InlineSuggestionVote';
@@ -24,6 +25,7 @@ const TYPE_LABELS = {
 export default function SuggestionCard({ suggestion }) {
   const tCommon = useTranslations('common');
   const [failedPhotos, setFailedPhotos] = useState([]);
+  const [voteUpdate, setVoteUpdate] = useState(null);
   const photo = suggestion.photos?.find(item => item?.url && !failedPhotos.includes(item.url));
 
   const organizationIdentity = suggestion.organization
@@ -47,6 +49,7 @@ export default function SuggestionCard({ suggestion }) {
           <Badge variant="default">
             {TYPE_LABELS[suggestion.type] || suggestion.type}
           </Badge>
+          {suggestion.type !== 'problem' && <StageBadge proposal={{ ...suggestion, ...voteUpdate }} />}
           {suggestion.category && (
             <Badge variant="default">{suggestion.category}</Badge>
           )}
@@ -102,6 +105,7 @@ export default function SuggestionCard({ suggestion }) {
           )}
         </div>
         <InlineSuggestionVote
+          onVoted={setVoteUpdate}
           suggestionId={suggestion.id}
           type={suggestion.type}
           initialUpvotes={suggestion.upvotes ?? 0}

@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/ToastProvider';
 import LoginLink from '@/components/ui/LoginLink';
 import CascadingLocationSelector from '@/components/ui/CascadingLocationSelector';
+import ProposalJourney from '@/components/ProposalJourney';
 import TagInput from '@/components/ui/TagInput';
 import articleCategories from '@/config/articleCategories.json';
 import RecipientSelector from '@/components/suggestions/RecipientSelector';
@@ -34,6 +35,7 @@ export default function NewSuggestionPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { addToast } = useToast();
+  const t = useTranslations('democracy');
   const tCommon = useTranslations('common');
 
   const [form, setForm] = useState({
@@ -221,6 +223,14 @@ export default function NewSuggestionPage() {
                 ))}
               </select>
             </div>
+
+            {form.type !== 'problem' && (
+              <section className="rounded-xl border border-slate-200 p-3">
+                <h2 className="text-sm font-semibold">{t('progressTitle')}</h2>
+                <ProposalJourney />
+                <p className="text-xs text-slate-600">{t('supportHint')}</p>
+              </section>
+            )}
 
             {/* Category */}
             <div>

@@ -108,8 +108,8 @@ const VOTE_LABELS = {
   location_suggestion: { up: 'Good location',   down: 'Bad location'  },
 };
 
-function VoteButtons({ upvotes, downvotes, myVote, onVote, disabled, type }) {
-  const labels = VOTE_LABELS[type] || VOTE_LABELS.idea;
+function VoteButtons({ upvotes, downvotes, myVote, onVote, disabled, type, isProposal }) {
+  const labels = isProposal && type === 'idea' ? { up: 'Υποστηρίζω', down: 'Διαφωνώ' } : VOTE_LABELS[type] || VOTE_LABELS.idea;
   return (
     <div className="flex items-center gap-1.5">
       <button
@@ -254,7 +254,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
   // ── Vote on suggestion ─────────────────────────────────────────────────────
   const handleSuggestionVote = async (value) => {
     if (!user) {
-      addToast('Πρέπει να συνδεθείτε για να ψηφίσετε.', { type: 'info' });
+      addToast('Πρέπει να συνδεθείτε για να συμμετάσχετε.', { type: 'info' });
       return;
     }
     setVotingId('suggestion');
@@ -263,6 +263,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
       if (res.success) {
         setSuggestion((prev) => ({
           ...prev,
+          ...(res.data.progress && { progress: res.data.progress }),
           upvotes: res.data.upvotes,
           downvotes: res.data.downvotes,
           score: res.data.score,
@@ -495,6 +496,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               upvotes={suggestion.upvotes ?? 0}
               downvotes={suggestion.downvotes ?? 0}
               myVote={suggestion.myVote}
+              isProposal
               onVote={handleSuggestionVote}
               disabled={!user || votingId === 'suggestion'}
               type={suggestion.type}
@@ -506,7 +508,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               <LoginLink className="text-blue-500 hover:underline">
                 Συνδεθείτε
               </LoginLink>{' '}
-              για να ψηφίσετε.
+              {suggestion.type === 'idea' ? 'για να υποστηρίξετε την πρόταση.' : 'για να ψηφίσετε.'}
             </p>
           )}
 
@@ -523,7 +525,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
             return (
               <div className="mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500 space-y-1">
                 {upvotes > 0 && (
-                  <p><span className="font-semibold text-green-700">{approvedPct}%</span> του πληθυσμού της τοποθεσίας ενέκρινε αυτή την πρόταση.</p>
+                  <p><span className="font-semibold text-green-700">{approvedPct}%</span> του πληθυσμού της τοποθεσίας υποστήριξε αυτή την πρόταση.</p>
                 )}
                 {downvotes > 0 && (
                   <p><span className="font-semibold text-red-600">{disapprovedPct}%</span> του πληθυσμού της τοποθεσίας διαφώνησε με αυτή την πρόταση.</p>
@@ -536,7 +538,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
         {suggestion.visibility === 'public' && !suggestion.organizationId && (<div className="mb-5"><IssueFollowButton entityType="suggestion" entityId={suggestion.id} /></div>)}
         <ProposalProgress proposal={suggestion} user={user} onUpdated={(data) => setSuggestion((previous) => ({ ...previous, ...data }))} />
         {/* Response Section */}
-        <div>
+        <div id="proposal-discussion" className="scroll-mt-24">
           <h2 className="text-lg font-bold text-gray-900 mb-4">
             {responseConfig.sectionTitle}{' '}
             <span className="text-gray-400 font-normal text-base">

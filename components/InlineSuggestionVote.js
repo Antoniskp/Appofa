@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import RateLimitBanner from '@/components/ui/RateLimitBanner';
 
 const VOTE_LABELS = {
-  idea:                { up: 'Συμφωνώ',         down: 'Διαφωνώ'             },
+  idea:                { up: 'Υποστηρίζω',         down: 'Διαφωνώ'             },
   problem:             { up: 'Είναι πρόβλημα',   down: 'Δεν είναι πρόβλημα' },
   problem_request:     { up: 'Το έχω κι εγώ',    down: 'Δεν αφορά'           },
   location_suggestion: { up: 'Καλή τοποθεσία',   down: 'Κακή τοποθεσία'      },
@@ -29,6 +29,7 @@ export default function InlineSuggestionVote({
   initialUpvotes = 0,
   initialDownvotes = 0,
   initialMyVote = null,
+  onVoted,
 }) {
   const { user } = useAuth();
   const [upvotes, setUpvotes]     = useState(initialUpvotes);
@@ -74,6 +75,7 @@ export default function InlineSuggestionVote({
       // Cards always hide the voter's name; visibility is chosen on the detail page.
       const res = await suggestionAPI.voteSuggestion(suggestionId, value, 'anonymous');
       if (res.success) {
+        onVoted?.(res.data);
         setUpvotes(res.data.upvotes);
         setDownvotes(res.data.downvotes);
         setMyVote(res.data.myVote ?? null);

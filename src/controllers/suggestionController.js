@@ -8,6 +8,7 @@ const { shouldHideSuggestionAuthor } = require('../utils/suggestionAuthorVisibil
 const { syncTags, attachTags } = require('../utils/tagUtils');
 const { getRecipients, resolveRecipient, validRecipientKey } = require('../services/suggestionRecipientService');
 const { resolvePhotos } = require('../services/suggestionPhotoService');
+const { advanceIfSupported } = require('../services/proposalProgressService');
 const { progressPublisher } = require('../services/municipalResponsePermissions');
 
 const SUGGESTION_TYPES = ['idea', 'problem', 'problem_request', 'location_suggestion'];
@@ -746,7 +747,7 @@ const suggestionController = {
         }
       }
 
-      return handleVote(req, res, 'suggestion', targetId);
+      return await handleVote(req, res, 'suggestion', targetId);
     } catch (error) {
       console.error('Vote suggestion error:', error);
       return res.status(500).json({ success: false, message: 'Error processing vote.' });
@@ -862,34 +863,31 @@ async function handleVote(req, res, targetType, targetId) {
   const userId = req.user.id;
   const identityVisibility = identityVisibilityResult.value;
 
-  const existing = await SuggestionVote.findOne({
-    where: { userId, targetType, targetId }
-  });
-
-  if (existing) {
-    if (existing.value === value) {
-      // Same vote → remove (toggle off)
-      if (existing.identityVisibility !== identityVisibility) {
-        await existing.update({ identityVisibility });
-        const data = await buildVoteSummary(targetType, targetId, { value, identityVisibility });
-        return res.json({ success: true, data, message: 'Vote visibility updated.' });
-      }
-      await existing.destroy();
-      const data = await buildVoteSummary(targetType, targetId, null);
-      return res.json({ success: true, data, message: 'Vote removed.' });
-    } else {
-      // Different vote → update
-      await existing.update({ value, identityVisibility });
-      const data = await buildVoteSummary(targetType, targetId, { value, identityVisibility });
-      return res.json({ success: true, data, message: 'Vote updated.' });
+  const vote = { value, identityVisibility };
+  async function recordVote(transaction) {
+    const proposal = transaction && await Suggestion.findByPk(targetId, { transaction, lock: transaction.LOCK.UPDATE });
+    const where = { userId, targetType, targetId };
+    const existing = await SuggestionVote.findOne({ where, transaction });
+    if (existing?.value === value && existing.identityVisibility === identityVisibility) {
+      await existing.destroy({ transaction });
+      return { myVote: null, message: 'Vote removed.' };
     }
-  } else {
-    // No existing vote → create
-    await SuggestionVote.create({ userId, targetType, targetId, value, identityVisibility });
-    const data = await buildVoteSummary(targetType, targetId, { value, identityVisibility });
-    badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
-    return res.json({ success: true, data, message: 'Vote recorded.' });
+    if (existing?.value === value) {
+      await existing.update({ identityVisibility }, { transaction });
+      return { myVote: vote, message: 'Vote visibility updated.' };
+    }
+    if (existing) await existing.update(vote, { transaction });
+    else await SuggestionVote.create({ ...where, ...vote }, { transaction });
+
+    const update = proposal && value === 1 ? await advanceIfSupported(proposal, transaction) : {};
+    return { myVote: vote, update, created: !existing, message: existing ? 'Vote updated.' : 'Vote recorded.' };
   }
+
+  // Serialize support changes with progress edits, including setting a target.
+  const result = targetType === 'suggestion' ? await sequelize.transaction(recordVote) : await recordVote();
+  const data = await buildVoteSummary(targetType, targetId, result.myVote);
+  if (result.created) badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
+  return res.json({ success: true, data: { ...data, ...result.update }, message: result.message });
 }
 
 module.exports = suggestionController;

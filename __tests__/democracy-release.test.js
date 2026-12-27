@@ -24,6 +24,28 @@ describe('Democracy first release', () => {
   });
   afterAll(() => sequelize.close());
 
+  it('opens consultation once when support reaches the published target', async () => {
+    await expect(updateProgress(proposal.id, author, draft({ stage: 'support', supportTarget: -1 }))).rejects.toMatchObject({ status: 400 });
+    await updateProgress(proposal.id, author, draft({ stage: 'support', supportTarget: '1' }));
+    const app = express();
+    app.use(express.json());
+    app.post('/:id', (req, res) => suggestionController.voteSuggestion(Object.assign(req, { user: other }), res));
+    const vote = () => request(app).post('/' + proposal.id).send({ value: 1 });
+    const result = await vote();
+    expect(result.body.data.progress).toMatchObject({ stage: 'discussion', revision: 2 });
+    await vote();
+    await proposal.reload();
+    expect(proposal.progress.history.map(event => event.stage)).toEqual(['support', 'discussion']);
+    expect(proposal.progress.history[1].publisherRole).toBe('automatic');
+  });
+
+  it('allows pending responses with a named body and date only', async () => {
+    const input = draft({ stage: 'response', responsibleBody: 'Council' });
+    await expect(updateProgress(proposal.id, author, input)).rejects.toMatchObject({ status: 400 });
+    const result = await updateProgress(proposal.id, author, { ...input, responseDeadline: '2026-03-01' });
+    expect(result.progress.response).toBe('');
+  });
+
   it('does not grant administrators local poll voting eligibility', async () => {
     expect(await votePoll(poll.id, option.id, admin.id, 'admin', '127.0.0.1', 'test')).toMatchObject({ success: false, status: 403 });
     expect(await votePoll(poll.id, option.id, author.id, 'viewer', '127.0.0.1', 'test')).toMatchObject({ success: true });
