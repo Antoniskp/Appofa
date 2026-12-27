@@ -74,6 +74,32 @@ describe('Homepage Payload API', () => {
     });
   });
 
+  it('ranks three locations by distinct open public topics', async () => {
+    const author = await User.create({ username: 'places', email: 'places@example.test', password: 'password123' });
+    const places = await Location.bulkCreate(['Greece', 'Ithaca', 'Rhodes', 'Other'].map(name => ({
+      name, slug: name.toLowerCase(), type: name === 'Greece' ? 'country' : 'municipality',
+    })));
+    const [a, b, c, d] = places.map(place => place.id);
+    try {
+      const poll = await Poll.create({ title: 'Town poll', creatorId: author.id, locationId: b });
+      await LocationLink.create({ entity_type: 'poll', entity_id: poll.id, location_id: b });
+      await Poll.create({ title: 'Expired poll', creatorId: author.id, locationId: d, deadline: new Date(0) });
+      await Suggestion.bulkCreate([a, a, a, b, c, d, d].map(locationId => ({
+        locationId, title: 'Proposal', body: 'Local issue', authorId: author.id,
+        visibility: locationId === d ? 'locals_only' : 'public',
+      })));
+      const res = await request(app).get('/api/homepage?sections=activeLocations');
+      expect(res.body.data.activeLocations).toMatchObject([
+        { slug: 'greece', topicCount: 3 }, { slug: 'ithaca', topicCount: 2 }, { slug: 'rhodes', topicCount: 1 },
+      ]);
+    } finally {
+      await Suggestion.destroy({ where: { authorId: author.id } });
+      await Poll.destroy({ where: { creatorId: author.id } });
+      await Location.destroy({ where: { id: [a, b, c, d] } });
+      await author.destroy();
+    }
+  });
+
   it('selects distinct popular questions plus one recent poll and skips ended polls', async () => {
     const author = await User.create({ username: 'popular-author', email: 'popular@example.test', password: 'password123' });
     const popular = await Poll.create({ title: 'Θέλετε να απαγορεύεται η βιντεοσκόπηση στις αίθουσες των δικαστηρίων;', category: 'Πολιτική & Κοινωνία', creatorId: author.id, createdAt: new Date('2025-01-03') });

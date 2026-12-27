@@ -254,9 +254,9 @@ export function StatsCard({
   className = ''
 }) {
   return (
-    <Card variant={variant} className={className}>
-      <div className="flex items-center justify-between">
-        <div>
+    <Card variant={variant} padding="sm" className={`[container-type:inline-size] ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-gray-600 mb-1">{title}</p>
           <p className="text-3xl font-bold text-gray-900">{value}</p>
           {trend && (
@@ -266,7 +266,7 @@ export function StatsCard({
           )}
         </div>
         {Icon && (
-          <div className="p-3 bg-blue-50 rounded-lg">
+          <div aria-hidden="true" className="hidden shrink-0 rounded-lg bg-blue-50 p-3 [@container(min-width:15rem)]:block">
             <Icon className="h-8 w-8 text-blue-600" />
           </div>
         )}

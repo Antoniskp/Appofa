@@ -84,6 +84,13 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test('links the ranked places to their location pages in order', async () => {
+    const activeLocations = ['greece', 'ithaca', 'rhodes'].map((slug, id) => ({ id, slug, name: slug, topicCount: 3 - id }));
+    mockGet.mockResolvedValue({ success: true, data: { ...payload, activeLocations } });
+    await render();
+    const cards = container.querySelectorAll('[aria-labelledby="active-places"] a');
+    expect([...cards].map(card => card.getAttribute('href'))).toEqual(['/locations/greece', '/locations/ithaca', '/locations/rhodes']);
+  });
   test('shows a single breaking link and labels the featured category headline', async () => {
     const priorityUntil = new Date(Date.now() + 3600000).toISOString();
     const breaking = { id: 42, type: 'news', title: 'Emergency update', newsPlacement: 'breaking', priorityUntil };

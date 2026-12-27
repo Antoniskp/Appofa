@@ -6,13 +6,20 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
 });
 
+async function openCompactNav(nav) {
+  const toggle = nav.getByRole('button', { name: /Location page navigation/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 const calendarResponse = data => ({
   success: true,
   data,
   pagination: { page: 1, totalPages: data.length ? 1 : 0, total: data.length },
 });
 
-test('location dashboard provides useful routes and a scoped agenda', async ({ page }, testInfo) => {
+test('location dashboard provides useful routes and a scoped agenda', async ({ page, isMobile }, testInfo) => {
   const event = {
     id: 'event-1',
     title: 'Neighbourhood gathering',
@@ -51,6 +58,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Location page navigation' });
+  if (isMobile) await openCompactNav(nav);
   await expect(nav.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute('href', '#location-map');
   await page.getByRole('link', { name: 'Contact the municipality' }).click();
   await expect(page).toHaveURL(/#location-services$/);
@@ -72,6 +80,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(page).toHaveURL(/#location-issues$/);
   await expect(page.getByRole('region', { name: 'Explore the area', exact: true })).toHaveCount(0);
+  if (isMobile) await openCompactNav(nav);
   await nav.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL(/#location-calendar$/);
   const calendar = page.locator('#location-calendar');
@@ -92,7 +101,7 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
   await expect(calendar).toBeInViewport();
 });
 
-test('location dashboard navigation follows sections, opens tabs and restores shared links', async ({ page }) => {
+test('location dashboard navigation follows sections, opens tabs and restores shared links', async ({ page, isMobile }) => {
   await page.route('**/api/locations/3/entities', async route => {
     const response = await route.fetch();
     const entities = await response.json();
@@ -105,42 +114,51 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await page.goto('/locations/test-municipality?map=list');
   const nav = page.getByRole('navigation', { name: 'Location page navigation' });
   const link = name => nav.getByRole('link', { name });
+  const expectCurrent = name => isMobile
+    ? expect(nav.getByRole('button')).toHaveAccessibleName('Location page navigation ' + name)
+    : expect(link(name)).toHaveAttribute('aria-current', 'location');
+  async function navigate(name) {
+    if (isMobile) await openCompactNav(nav);
+    await link(name).click();
+  }
+  if (isMobile) await openCompactNav(nav);
   await expect(link('Updates 2')).toBeVisible();
   await expect(link('Map')).toBeVisible();
-  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+  await expectCurrent('Participation');
   await expect(link('Overview')).toHaveCount(0);
   await expect(page.locator('#municipal-overview')).toHaveCount(0);
   const targets = await nav.getByRole('link').evaluateAll(links => links.map(anchor => anchor.hash.slice(1)));
-  expect(targets).toEqual([
+  const primary = [
     'location-content', 'location-updates', 'location-projects',
     'location-contacts', 'location-local-info', 'location-map', 'location-calendar',
-  ]);
-  const pageOrder = await page.locator(targets.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
-  expect(pageOrder).toEqual(targets);
+  ];
+  expect(targets).toEqual(isMobile ? [...primary, 'location-people', 'location-content', 'location-wall'] : primary);
+  const pageOrder = await page.locator(primary.map(id => '#' + id).join(',')).evaluateAll(nodes => nodes.map(node => node.id));
+  expect(pageOrder).toEqual(primary);
   await link('Participation').click();
-  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+  await expectCurrent('Participation');
   await page.locator('#tab-polls').click();
   await expect(page.locator('#tab-polls')).toHaveAttribute('aria-selected', 'true');
-  await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
-  await link('Projects').click();
+  await expectCurrent('Participation');
+  await navigate('Projects');
   await expect(page).toHaveURL(/#location-projects$/);
   await expect(page.locator('#location-projects')).toBeInViewport();
-  await expect(link('Projects')).toHaveAttribute('aria-current', 'location');
-  await link('Municipality').click();
+  await expectCurrent('Projects');
+  await navigate('Municipality');
   await expect(page).toHaveURL(/#location-contacts$/);
-  await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+  await expectCurrent('Municipality');
   const municipality = page.getByRole('region', { name: 'Municipality', exact: true });
   await expect(municipality.locator('#location-questions')).toHaveCount(0);
   await expect(municipality.locator('#location-roles')).toBeVisible();
-  await link('Information').click();
+  await navigate('Information');
   await expect(page).toHaveURL(/#location-local-info$/);
-  await expect(link('Information')).toHaveAttribute('aria-current', 'location');
+  await expectCurrent('Information');
   await expect.poll(() => nav.evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(0);
   for (const id of ['location-questions', 'location-roles']) {
     await page.goto(new URL('#' + id, page.url()).href);
     await page.reload();
     await expect(page.locator('#' + id)).toBeInViewport();
-    await expect(link(id === 'location-questions' ? 'Participation' : 'Municipality')).toHaveAttribute('aria-current', 'location');
+    await expectCurrent(id === 'location-questions' ? 'Participation' : 'Municipality');
     if (id === 'location-roles') {
       // Browser scroll restoration can overlap with a late poll card render.
       const roles = page.locator('#location-roles');
@@ -150,20 +168,20 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
         node.style.paddingBottom = '240px';
       });
       await expect.poll(top).toBeLessThan(180);
-      await expect(link('Municipality')).toHaveAttribute('aria-current', 'location');
+      await expectCurrent('Municipality');
       // The anchor must not pull the visitor back after manual navigation.
       await page.keyboard.press('Home');
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-      await expect(link('Participation')).toHaveAttribute('aria-current', 'location');
+      await expectCurrent('Participation');
     }
   }
-  await link('Map').click();
+  await navigate('Map');
   await expect(page.locator('#location-map')).toBeVisible();
   await expect(page).toHaveURL(/map=issues&tab=council#location-map$/);
-  await link('Calendar').click();
+  await navigate('Calendar');
   await expect(page.locator('#location-calendar')).toBeInViewport();
-  await expect(link('Calendar')).toHaveAttribute('aria-current', 'location');
-  await link('Updates 2').click();
+  await expectCurrent('Calendar');
+  await navigate('Updates 2');
   await expect(page).toHaveURL(/#location-updates$/);
   const updates = page.locator('#location-updates');
   await expect(page.locator('#location-content #tab-news, #location-content #tab-articles')).toHaveCount(0);
@@ -172,11 +190,11 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(updates.locator('article h3')).toHaveText(['Recent analysis']);
   await page.reload();
   await expect(updates.getByRole('button', { name: 'Articles (1)' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(link('Updates 2')).toHaveAttribute('aria-current', 'location');
+  await expectCurrent('Updates');
   await page.goto('/locations/test-municipality?tab=news#location-content');
   await expect(page).toHaveURL(/updates=news#location-updates$/);
   await expect(updates.locator('article h3')).toHaveText(['Local news item']);
-  const more = nav.getByRole('button', { name: 'More' });
+  const more = nav.getByRole('button', { name: isMobile ? /Location page navigation/ : 'More' });
   await more.click();
   await expect(link('Discussion')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -222,6 +240,7 @@ test('location navigation and actions share the municipal layout across area typ
     for (const slug of ['test-municipality', 'greece', 'attica', 'gr-electoral-athens-a', 'test-international']) {
       await page.goto('/locations/' + slug);
       const nav = page.locator('#location-overview + nav');
+      if (width === 390) await openCompactNav(nav);
       await expect(nav.locator('a[href="#location-content"]')).toBeVisible();
       const elements = page.locator('#location-overview, #location-overview a[href*="type=problem"], #location-overview + nav, #location-content [role="tablist"]');
       await expect(elements).toHaveCount(4);

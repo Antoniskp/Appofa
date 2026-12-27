@@ -265,6 +265,34 @@ async function getFeaturedPoll(featuredConfig, user, req) {
   return result.success ? result.data : null;
 }
 
+function getActiveLocations() {
+  // A poll can reference the same place directly and through LocationLinks.
+  return sequelize.query(`
+    WITH poll_places AS (
+      SELECT id, "locationId" FROM "Polls" WHERE "locationId" IS NOT NULL
+      UNION
+      SELECT entity_id, location_id FROM "LocationLinks" WHERE entity_type = 'poll'
+    ), topics AS (
+      SELECT pp."locationId", p."createdAt" FROM poll_places pp
+      JOIN "Polls" p ON p.id = pp.id
+      WHERE p.visibility = 'public' AND p.status = 'active'
+        AND (p.deadline IS NULL OR p.deadline > :now)
+      UNION ALL
+      SELECT "locationId", "createdAt" FROM "Suggestions"
+      WHERE visibility = 'public' AND status = 'open'
+      UNION ALL
+      SELECT "locationId", "createdAt" FROM "CivicQuestions"
+      WHERE visibility = 'public' AND status = 'open'
+        AND (deadline IS NULL OR deadline > :now)
+    )
+    SELECT l.id, l.slug, l.name, l.name_local, l."imageUrl", CAST(COUNT(*) AS INTEGER) AS "topicCount"
+    FROM topics t JOIN "Locations" l ON l.id = t."locationId"
+    GROUP BY l.id
+    ORDER BY COUNT(*) DESC, MAX(t."createdAt") DESC, l.id
+    LIMIT 3
+  `, { replacements: { now: new Date() }, type: QueryTypes.SELECT });
+}
+
 // Sections are independently recoverable. Keep this allowlist shared with the controller.
 const HOMEPAGE_SECTIONS = require('../../config/homepageSections.json');
 
@@ -337,6 +365,7 @@ async function buildHomepagePayload(req, sections = HOMEPAGE_SECTIONS) {
     polls: () => getHomepagePolls(req, user, locationId),
     suggestions: () => getTopSuggestions(user, locationId),
     prefectures: getPrefectures,
+    activeLocations: getActiveLocations,
     tags: async () => {
       const [article, suggestion, poll] = await Promise.all(['article', 'suggestion', 'poll'].map(getTopTags));
       return { article, suggestion, poll };

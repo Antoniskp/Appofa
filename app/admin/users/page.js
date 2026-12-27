@@ -184,7 +184,7 @@ function AdminUsersContent() {
 
           {/* Stats Cards */}
           {!loading && !error && stats?.byRole && (
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4 mb-6">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4 mb-6">
               <StatsCard title={t(placeholderFilter === 'false' ? 'registered' : 'profiles')} value={stats.total || 0} icon={UserGroupIcon} />
               <StatsCard title={t('admins')} value={stats.byRole.admin || 0} icon={ShieldCheckIcon} />
               <StatsCard title={tRegional('regionalAdmins')} value={stats.byRole.regional_admin || 0} icon={ShieldCheckIcon} />

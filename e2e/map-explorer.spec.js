@@ -162,30 +162,35 @@ test('map explorer gates reporting and searches an address only on explicit subm
   await expect(explorer.getByRole('button', { name: 'Report an issue', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('map explorer combines parent areas and descendant issues in a single map', async ({ page }) => {
+test('map explorer shows municipal issues only after entering the child area', async ({ page }) => {
   await page.goto('/locations/attica');
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
   await expect(explorer).toHaveCount(1);
   await expect(page.locator('#location-children-explorer')).toHaveCount(0);
-  await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
+  await expect(explorer.getByRole('heading', { name: 'No issues match these filters' })).toBeVisible();
+  await expect(explorer.locator('[data-map-result]')).toHaveCount(0);
+  // Cameras remain visible on the parent map even when issues are scoped to the child.
+  await expect(explorer.getByRole('tab', { name: 'Cameras 2', exact: true })).toBeVisible();
+  await expect.poll(() => countMapPoints(explorer.getByRole('region', { name: 'Map of Attica' }))).toBe(3);
   await explorer.getByRole('tab', { name: 'Areas 1', exact: true }).click();
   await explorer.getByRole('tabpanel', { name: 'Areas' }).getByRole('button', { name: 'Test Municipality', exact: true }).click();
   await explorer.getByRole('link', { name: 'Explore area', exact: false }).click();
   await expect(page).toHaveURL(/\/locations\/test-municipality$/);
+  await expect(explorer.getByRole('heading', { name: 'Broken light on Oak Street' })).toBeVisible();
 });
 
 test('map explorer shows local cameras alongside issues and links camera pins to cards', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/locations/attica');
+  await page.goto('/locations/test-municipality');
   const explorer = page.getByRole('region', { name: 'Explore the area', exact: true });
-  const map = explorer.getByRole('region', { name: 'Map of Attica' });
+  const map = explorer.getByRole('region', { name: 'Map of Test Municipality' });
   await expect(map.locator('.leaflet-marker-icon[title="Harbour camera"] .map-camera-marker')).toBeVisible();
   for (const name of ['Broken light on Oak Street', 'Rubbish beside the square', 'Pothole repaired on Pine Street']) {
     await expect(explorer.getByRole('heading', { name, exact: true })).toBeVisible();
   }
   const issues = await explorer.locator('[data-map-result]').count();
-  // The Attica fixture has one child municipality and two cameras.
+  // The municipality has a town centre and two cameras.
   await expect.poll(() => countMapPoints(map)).toBe(issues + 1 + 2);
   await explorer.getByRole('tab', { name: 'Cameras 2', exact: true }).click();
   const panel = explorer.getByRole('tabpanel', { name: 'Cameras' });
@@ -212,7 +217,7 @@ test('map explorer shows local cameras alongside issues and links camera pins to
   await expect(map.locator('.map-camera-marker')).toHaveCount(1);
   await map.getByRole('button', { name: '2 locations', exact: true }).click();
   const popup = map.locator('.leaflet-popup');
-  await expect(popup.getByRole('button', { name: 'Test Municipality' })).toBeVisible();
+  await expect(popup.getByRole('link', { name: 'Test Municipality' })).toBeVisible();
   await popup.getByRole('button', { name: 'Town square camera' }).click();
   await expect(panel.getByRole('button', { name: /Town square camera/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await pane.getAttribute('style')).toBe(viewport);

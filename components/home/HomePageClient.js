@@ -20,6 +20,7 @@ import HomepageSection from '@/components/HomepageSection';
 import OnboardingCard from '@/components/OnboardingCard';
 import CountryEntryPopup from '@/components/geo/CountryEntryPopup';
 import LocalActivity from '@/components/home/LocalActivity';
+import ActiveLocations from '@/components/home/ActiveLocations';
 
 const VideoThumbnailCard = dynamic(() => import('@/components/articles/VideoThumbnailCard'));
 const PoliticalMapWidget = dynamic(() => import('@/components/political/PoliticalMapWidget'), { ssr: false });
@@ -81,6 +82,7 @@ export default function HomePageClient({ initialPayload = null }) {
           skeletonCount={3}
           bgColor="bg-white"
           renderItem={() => null}
+          footerSlot={<ActiveLocations locations={data.activeLocations} />}
           mapSlot={
             <div className="-mt-2 md:-mt-3">
               <PoliticalMapWidget
