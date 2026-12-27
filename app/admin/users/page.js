@@ -114,8 +114,8 @@ function AdminUsersContent() {
     try {
       const response = await authAPI.verifyUser(targetUser.id, isVerified);
       if (response.success) {
-        await refetch();
         addToast(isVerified ? t('verifiedSaved') : t('verificationRemoved'), { type: 'success' });
+        await refetch();
       }
     } catch (error) {
       addToast(t('verificationFailed', { error: error.message }), { type: 'error' });
@@ -296,12 +296,12 @@ function AdminUsersContent() {
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('user')}</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('status')}</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Email</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('role')}</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('moderatorAssignments')}</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('location')}</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('joined')}</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('status')}</th>
                       <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">{t('actions')}</th>
                     </tr>
                   </thead>
@@ -336,6 +336,45 @@ function AdminUsersContent() {
                                 {u.parliamentaryPublisherName && <button type="button" disabled={updatingPublisherId !== null} onClick={() => updatePublisher(u.id, null)} className="ml-2 py-1.5 text-red-700 underline disabled:opacity-50">{tConsultations('revokeAccess')}</button>}
                               </form>
                             </details>
+                          )}
+                        </td>
+
+                        {/* Verified status */}
+                        <td className="px-4 py-3">
+                          {canVerifyUser() ? (
+                            !u.isVerified && u.verificationBlockers?.length ? (
+                              <div className="min-w-36 text-xs text-amber-800">
+                                <ul className="list-disc space-y-1 pl-4">
+                                  {u.verificationBlockers.map(code => <li key={code}>{t(`requirements.${code}`)}</li>)}
+                                </ul>
+                                {user.role === 'admin' && u.claimStatus === null && (
+                                  <div className="mt-1 flex flex-col gap-1 text-blue-700 underline">
+                                    {u.verificationBlockers.includes('PREREQ_LOCATION_MISSING') && (
+                                      <Link href={`/admin/newsletter/campaigns/new?template=profile_location_el&recipientUserId=${u.id}`}>{t('locationReminder')}</Link>
+                                    )}
+                                    <Link href={`/admin/newsletter/campaigns/new?recipientUserId=${u.id}`}>{t('emailUser')}</Link>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => handleVerifyUser(u, !u.isVerified)}
+                                disabled={verifyingUserId !== null}
+                                className={`px-2 py-1 text-xs rounded border transition ${
+                                  u.isVerified
+                                    ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                                    : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
+                                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                              >
+                                {verifyingUserId === u.id
+                                  ? '...'
+                                  : u.isVerified ? t('verifiedMark') : t('verifyAction')}
+                              </button>
+                            )
+                          ) : (
+                            <span className={`text-xs ${u.isVerified ? 'text-blue-600' : 'text-gray-400'}`}>
+                              {u.isVerified ? t('verifiedMark') : '—'}
+                            </span>
                           )}
                         </td>
 
@@ -397,34 +436,10 @@ function AdminUsersContent() {
                           {format.dateTime(new Date(u.createdAt), { dateStyle: 'medium' })}
                         </td>
 
-                        {/* Verified status */}
-                        <td className="px-4 py-3">
-                          {canVerifyUser(u) ? (
-                            <button
-                              onClick={() => handleVerifyUser(u, !u.isVerified)}
-                              disabled={verifyingUserId === u.id}
-                              className={`px-2 py-1 text-xs rounded border transition ${
-                                u.isVerified
-                                  ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
-                                  : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
-                              } disabled:opacity-50 disabled:cursor-not-allowed`}
-                            >
-                              {verifyingUserId === u.id
-                                ? '...'
-                                : u.isVerified ? t('verifiedMark') : t('verifyAction')}
-                            </button>
-                          ) : (
-                            <span className={`text-xs ${u.isVerified ? 'text-blue-600' : 'text-gray-400'}`}>
-                              {u.isVerified ? t('verifiedMark') : '—'}
-                            </span>
-                          )}
-                        </td>
-
                         {/* Actions */}
                         <td className="px-4 py-3 text-right">
                           {user?.role === 'admin' && u.claimStatus === null && <div className="mb-2 flex flex-col items-end gap-1 text-xs font-medium text-blue-700">
-                            <Link href={`/admin/newsletter/campaigns/new?recipientUserId=${u.id}`}>{t('emailUser')}</Link>
-                            {!(u.homeLocationId || u.homeLocation?.id) && <Link href={`/admin/newsletter/campaigns/new?template=profile_location_el&recipientUserId=${u.id}`}>{t('locationReminder')}</Link>}
+                            {(u.isVerified || !u.verificationBlockers?.length) && <Link href={`/admin/newsletter/campaigns/new?recipientUserId=${u.id}`}>{t('emailUser')}</Link>}
                             {u.pollVotingBlocked && <span className="text-red-700">{tVoting('votingSuspended')}</span>}
                             <button type="button" className="underline disabled:opacity-50" disabled={updatingVotingId !== null} onClick={() => setVotingTarget(u)}>
                               {tVoting(u.pollVotingBlocked ? 'restoreVoting' : 'suspendVoting')}

@@ -763,7 +763,7 @@ async function getAdminUsers(actorId, actorRole, { userId, search, role, verifie
   const query = {
     distinct: true,
     where: whereClause,
-    attributes: ['id', 'username', 'email', 'role', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'homeLocationId', 'createdAt', 'isVerified', 'claimStatus', 'parliamentaryPublisherName', 'pollVotingBlocked'],
+    attributes: ['id', 'username', 'email', 'role', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'homeLocationId', 'createdAt', 'isVerified', 'claimStatus', 'parliamentaryPublisherName', 'pollVotingBlocked', 'emailVerified', 'nationality'],
     include: [
       {
         model: Location,
@@ -797,7 +797,13 @@ async function getAdminUsers(actorId, actorRole, { userId, search, role, verifie
   const stats = await buildUserStats(whereClause);
 
   return {
-    users,
+    users: users.map(user => {
+      const row = user.toJSON();
+      row.verificationBlockers = missingVerificationRequirements(user).map(({ code }) => code);
+      delete row.nationality;
+      delete row.emailVerified;
+      return row;
+    }),
     stats,
     pagination: {
       currentPage,
@@ -940,6 +946,16 @@ async function updateUserRole(actorId, actorRole, targetId, role, locationId) {
   return { user: updatedUser, stats: await buildUserStats(), roleAlreadySet };
 }
 
+const verificationRequirements = [
+  { field: 'emailVerified', code: 'PREREQ_EMAIL_NOT_VERIFIED', message: 'User has not verified their email address.' },
+  { field: 'nationality', code: 'PREREQ_NATIONALITY_MISSING', message: 'User has not set their nationality.' },
+  { field: 'homeLocationId', code: 'PREREQ_LOCATION_MISSING', message: 'User has not set their home location.' },
+];
+
+function missingVerificationRequirements(user) {
+  return verificationRequirements.filter(({ field }) => !user[field]);
+}
+
 async function verifyUser(actorId, actorRole, actorHomeLocationId, targetId, isVerified) {
   if (!targetId) throw new ServiceError(400, 'Invalid user id.');
   if (typeof isVerified !== 'boolean') throw new ServiceError(400, 'isVerified must be a boolean.');
@@ -961,27 +977,12 @@ async function verifyUser(actorId, actorRole, actorHomeLocationId, targetId, isV
   }
 
   if (isVerified) {
-    const ensurePrerequisite = (condition, message, code) => {
-      if (condition) return;
-      const err = new ServiceError(400, message);
-      err.code = code;
+    const [missing] = missingVerificationRequirements(target);
+    if (missing) {
+      const err = new ServiceError(400, missing.message);
+      err.code = missing.code;
       throw err;
-    };
-    ensurePrerequisite(
-      target.emailVerified,
-      'User has not verified their email address.',
-      'PREREQ_EMAIL_NOT_VERIFIED'
-    );
-    ensurePrerequisite(
-      target.nationality,
-      'User has not set their nationality.',
-      'PREREQ_NATIONALITY_MISSING'
-    );
-    ensurePrerequisite(
-      target.homeLocationId,
-      'User has not set their home location.',
-      'PREREQ_LOCATION_MISSING'
-    );
+    }
 
     target.isVerified = true;
     target.verifiedAt = new Date();

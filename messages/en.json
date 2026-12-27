@@ -4877,6 +4877,11 @@
     "verification": "Verification",
     "verified": "Verified",
     "unverified": "Unverified",
+    "requirements": {
+      "PREREQ_EMAIL_NOT_VERIFIED": "Email unconfirmed",
+      "PREREQ_NATIONALITY_MISSING": "Nationality missing",
+      "PREREQ_LOCATION_MISSING": "Home location missing"
+    },
     "verifiedMark": "Verified",
     "verifyAction": "Verify",
     "verifiedSaved": "User verified.",

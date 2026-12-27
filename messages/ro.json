@@ -5003,6 +5003,11 @@
     "verification": "Verificare",
     "verified": "Verificați",
     "unverified": "Neverificați",
+    "requirements": {
+      "PREREQ_EMAIL_NOT_VERIFIED": "Email neconfirmat",
+      "PREREQ_NATIONALITY_MISSING": "Lipsește cetățenia",
+      "PREREQ_LOCATION_MISSING": "Lipsește domiciliul"
+    },
     "verifiedMark": "Verificat",
     "verifyAction": "Verifică",
     "verifiedSaved": "Utilizatorul a fost verificat.",

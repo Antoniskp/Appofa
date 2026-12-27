@@ -32,6 +32,28 @@ describe('Admin registered-user list and counts', () => {
     }
   });
   afterAll(() => sequelize.close());
+  test('lists every verification blocker and applies the same checks on save', async () => {
+    const target = await User.create({ username: 'verify-test', emailVerified: false });
+    const list = async () => (await service.getAdminUsers(admin.id, 'admin', { userId: target.id })).users[0];
+    const verify = () => service.verifyUser(admin.id, 'admin', place.id, target.id, true);
+    try {
+      const row = await list();
+      expect(row.verificationBlockers).toEqual([
+        'PREREQ_EMAIL_NOT_VERIFIED', 'PREREQ_NATIONALITY_MISSING', 'PREREQ_LOCATION_MISSING',
+      ]);
+      expect(row).not.toHaveProperty('nationality');
+      expect(row).not.toHaveProperty('emailVerified');
+      await expect(verify()).rejects.toMatchObject({ code: 'PREREQ_EMAIL_NOT_VERIFIED' });
+      await target.update({ emailVerified: true, nationality: 'GR' });
+      expect((await list()).verificationBlockers).toEqual(['PREREQ_LOCATION_MISSING']);
+      await expect(verify()).rejects.toMatchObject({ code: 'PREREQ_LOCATION_MISSING' });
+      await target.update({ homeLocationId: place.id });
+      expect((await list()).verificationBlockers).toEqual([]);
+      await expect(verify()).resolves.toMatchObject({ isVerified: true });
+    } finally {
+      await target.destroy();
+    }
+  });
   test('defaults to registered accounts and counts each user once across role assignments', async () => {
     const result = await service.getAdminUsers(admin.id, 'admin', { limit: 2 });
     expect(result.pagination.totalItems).toBe(4);

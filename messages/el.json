@@ -4877,6 +4877,11 @@
     "verification": "Επαλήθευση",
     "verified": "Επαληθευμένοι",
     "unverified": "Μη επαληθευμένοι",
+    "requirements": {
+      "PREREQ_EMAIL_NOT_VERIFIED": "Ανεπιβεβαίωτο email",
+      "PREREQ_NATIONALITY_MISSING": "Λείπει η εθνικότητα",
+      "PREREQ_LOCATION_MISSING": "Λείπει ο τόπος κατοικίας"
+    },
     "verifiedMark": "Επαληθευμένος",
     "verifyAction": "Επαλήθευση",
     "verifiedSaved": "Ο χρήστης επαληθεύτηκε.",
