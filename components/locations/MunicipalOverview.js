@@ -35,7 +35,7 @@ function SummaryList({ icon: Icon, title, rows, empty }) {
 export function useMunicipalOverview(locationId, refreshKey) {
   return useAsyncData(async () => {
     if (!locationId) return null;
-    const result = await suggestionAPI.getMunicipalActivity(locationId, { view: 'overview' });
+    const result = await suggestionAPI.getMunicipalActivity(locationId, { view: 'overview', includeDescendants: false });
     if (!result?.success) throw new Error('Overview unavailable');
     return result.data;
   }, [locationId, refreshKey]);

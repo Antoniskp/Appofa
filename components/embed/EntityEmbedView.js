@@ -1,6 +1,9 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { getEmbedOpenPath } from '@/lib/utils/embed';
-import { getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
+import { applyPollVoteCounts, getPollVoteGroups, hasGuestPollResults } from '@/lib/poll-results';
 import PollVoteBreakdown from '@/components/polls/PollVoteBreakdown';
 
 const MAX_EMBED_DESCRIPTION_LENGTH = 260;
@@ -42,7 +45,7 @@ function formatDate(value) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('el-GR');
+  return date.toLocaleDateString('el-GR', { timeZone: 'Europe/Athens' });
 }
 
 function truncate(value, max = MAX_EMBED_DESCRIPTION_LENGTH) {
@@ -76,13 +79,47 @@ function ResultBar({ label, value, percentage, toneClass }) {
 }
 
 function PollEmbedBody({ entity }) {
-  const options = Array.isArray(entity.options) ? entity.options : [];
+  const [selected, setSelected] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [error, setError] = useState('');
+  const original = entity.options || [];
+  const options = receipt ? applyPollVoteCounts(original, receipt) : original;
   const totalVotes = options.reduce((sum, option) => sum + (option.voteCount || 0), 0);
   const canShowResults = entity.resultsVisibility === 'always'
-    || (entity.resultsVisibility === 'after_deadline'
-      && (entity.status === 'closed'
-        || (entity.deadline && new Date(entity.deadline) <= new Date())));
+    || (entity.resultsVisibility === 'after_vote' && !!receipt)
+    || (entity.resultsVisibility === 'after_deadline' && entity.status === 'closed');
   const splitGuestResults = hasGuestPollResults(entity);
+  const canVote = entity.status === 'active' && splitGuestResults && options.length >= 2
+    && options.every(option => option.text || option.displayText);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!selected || pending || receipt || !canVote) return;
+    setPending(true);
+    setError('');
+    try {
+      // Always submit as a guest, even in browsers that allow third-party cookies.
+      const response = await fetch(`/api/polls/${entity.id}/vote`, {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ optionId: selected, identityVisibility: 'anonymous' }),
+      });
+      if (!response.ok) {
+        setError(response.status === 429 ? 'Πολλές προσπάθειες. Δοκιμάστε αργότερα.'
+          : 'Η ψήφος δεν καταχωρίστηκε. Ανοίξτε τη δημοσκόπηση στο Appofasi.');
+        return;
+      }
+      const result = await response.json();
+      if (!result.success || !result.data?.voteCounts) throw new Error('Missing vote receipt');
+      setReceipt(result.data);
+    } catch {
+      setError('Δεν ήταν δυνατή η επιβεβαίωση της ψήφου. Δοκιμάστε ξανά.');
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -90,11 +127,27 @@ function PollEmbedBody({ entity }) {
         <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">{truncate(entity.description)}</p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatPill label="Κατάσταση" value={entity.status === 'active' ? 'Ενεργή' : 'Κλειστή'} />
-        <StatPill label="Ορατότητα" value={entity.visibility === 'public' ? 'Δημόσια' : entity.visibility} />
-        <StatPill label="Σύνολο ψήφων" value={totalVotes} />
-      </div>
+      {canVote && !receipt && (
+        <form onSubmit={submit}>
+          <fieldset disabled={pending} className="space-y-2">
+            <legend className="sr-only">{entity.title}</legend>
+            {options.map(option => (
+              <label key={option.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-sm text-gray-900 has-checked:border-blue-600 has-checked:bg-blue-50">
+                <input type="radio" name="answer" value={option.id} checked={selected === option.id}
+                  onChange={() => setSelected(option.id)} className="size-4 shrink-0 accent-blue-700" />
+                <span className="[overflow-wrap:anywhere]">{option.text || option.displayText}</span>
+              </label>
+            ))}
+            <button type="submit" disabled={!selected || pending} className="w-full rounded-xl bg-blue-700 py-3 font-semibold text-white disabled:opacity-50">
+              {pending ? 'Καταχώριση…' : 'Ψήφισε ως επισκέπτης'}
+            </button>
+          </fieldset>
+          {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        </form>
+      )}
+      {receipt && <p role="status" className="rounded-xl bg-green-50 p-3 font-medium text-green-800">Η ψήφος σου καταχωρίστηκε!</p>}
+      {!canVote && <p className="text-sm text-gray-600">{entity.status === 'active'
+        ? 'Για να ψηφίσετε, ανοίξτε τη δημοσκόπηση στο Appofasi.' : 'Η ψηφοφορία έχει κλείσει.'}</p>}
 
       {canShowResults && splitGuestResults && <PollVoteBreakdown poll={entity} groups={getPollVoteGroups(options)} />}
       {canShowResults && !splitGuestResults && (
@@ -106,7 +159,7 @@ function PollEmbedBody({ entity }) {
             return (
               <ResultBar
                 key={option.id}
-                label={option.text}
+                label={option.text || option.displayText}
                 value={voteCount}
                 percentage={percentage}
                 toneClass="bg-blue-600"
@@ -119,7 +172,7 @@ function PollEmbedBody({ entity }) {
       )}
       {!canShowResults && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-          Τα αποτελέσματα εμφανίζονται μόνο όταν το επιτρέπει η δημοσκόπηση. Ανοίξτε την πλήρη σελίδα για ψήφο ή επιπλέον στοιχεία.
+          {entity.resultsVisibility === 'after_vote' ? 'Τα αποτελέσματα εμφανίζονται μετά την ψήφο.' : 'Τα αποτελέσματα θα εμφανιστούν μετά τη λήξη.'}
         </div>
       )}
     </div>
@@ -196,7 +249,7 @@ function CivicQuestionEmbedBody({ entity }) {
   );
 }
 
-export default function EntityEmbedView({ entityType, entity }) {
+export default function EntityEmbedView({ entityType, entity, daily = false }) {
   const meta = TYPE_META[entityType];
   const openPath = getEmbedOpenPath(entityType, entity);
 
@@ -207,7 +260,7 @@ export default function EntityEmbedView({ entityType, entity }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${meta.accentClass}`}>
-                {meta.badge}
+                {daily ? 'Δημοσκόπηση της ημέρας' : meta.badge}
               </span>
               <span className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Appofasi embed</span>
             </div>
@@ -232,7 +285,7 @@ export default function EntityEmbedView({ entityType, entity }) {
             </div>
           </div>
 
-          {entityType === 'polls' && <PollEmbedBody entity={entity} />}
+          {entityType === 'polls' && <PollEmbedBody key={entity.id} entity={entity} />}
           {entityType === 'suggestions' && <SuggestionEmbedBody entity={entity} />}
           {entityType === 'civic-questions' && <CivicQuestionEmbedBody entity={entity} />}
         </div>

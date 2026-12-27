@@ -110,7 +110,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
     setError(false);
     const timer = setTimeout(async () => {
       try {
-        const response = await suggestionAPI.getMapIssues({ locationId: location.id, search: filters.search || undefined,
+        const response = await suggestionAPI.getMapIssues({ locationId: location.id, includeDescendants: false, search: filters.search || undefined,
           issueType: filters.issueType || undefined, status: filters.status || undefined, days: filters.days || undefined,
           ...(filters.bounds || {}), page });
         if (!response?.success) throw new Error('Map unavailable');

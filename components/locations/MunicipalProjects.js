@@ -121,7 +121,7 @@ function ProjectList({ projects, path }) {
   </>;
 }
 
-function Tracker({ endpoint }) {
+function Tracker({ endpoint, projectId }) {
   const participation = useTranslations('projectParticipation');
   const t = useTranslations('municipality.tracker');
   const [data, setData] = useState(null);
@@ -130,11 +130,12 @@ function Tracker({ endpoint }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    apiRequest(endpoint, { cache: 'no-store' }).then(result => {
+    const url = projectId ? endpoint : endpoint + '?includeDescendants=false';
+    apiRequest(url, { cache: 'no-store' }).then(result => {
       if (active) setData(result);
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [endpoint, attempt]);
+  }, [endpoint, projectId, attempt]);
 
   if (error) return <p role="alert">{t('error')} <button className="text-blue-700" onClick={() => {
     setError(false);
@@ -192,6 +193,6 @@ export default function MunicipalProjects({ locationId, projectId }) {
   const { user, loading } = useAuth();
   const endpoint = '/api/locations/' + encodeURIComponent(locationId) + '/projects' + (projectId ? '/' + encodeURIComponent(projectId) : '');
   return <section id="location-projects" className={panel}>
-    {!loading && <Tracker key={endpoint + ':' + user?.id + ':' + user?.role} endpoint={endpoint} />}
+    {!loading && <Tracker key={endpoint + ':' + user?.id + ':' + user?.role} endpoint={endpoint} projectId={projectId} />}
   </section>;
 }

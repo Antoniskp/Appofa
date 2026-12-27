@@ -580,7 +580,7 @@ Appofa/
 | `/polls`, `/polls/[id]`, `/polls/create`, `/polls/[id]/edit` | Polls (detail category/tag pills link to filtered `/polls`; list reads initial `tag` and `category` query params) |
 | `/civic-questions`, `/civic-questions/[id]`, `/civic-questions/create`, `/civic-questions/[id]/edit` | Civic Questions (Phase 2: list filters/sorting, official-style detail sections, enhanced results UI; detail page now includes metadata via server wrapper + client detail component split) |
 | `/suggestions`, `/suggestions/[id]`, `/suggestions/new`, `/suggestions/[id]/edit` | Suggestions |
-| `/embed/[entityType]/[id]` | Public iframe-friendly embed route for `polls`, `suggestions`, and `civic-questions`; renders responsive read-only cards with a strong CTA back to the full Appofasi page, hides global chrome via `AppShell`, and returns safe unavailable states for non-public / missing content |
+| `/embed/[entityType]/[id]` | Standalone iframe cards for polls, suggestions and civic questions. Public guest polls support anonymous voting. The poll Share dialog also offers `/embed/polls/daily`. On each load, `src/services/pollEmbedService.js` uses the Athens calendar date to rotate among the 30 newest eligible simple or binary polls from previous days, falling back to the first eligible poll created today. Restricted voting opens on Appofasi. |
 
 ### Features
 | Route | Description |

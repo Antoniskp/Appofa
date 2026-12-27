@@ -84,15 +84,37 @@ describe('Location UI localized names', () => {
 
   test('groups services, council and representatives under one municipal shortcut', async () => {
     const originalObserver = globalThis.ResizeObserver;
-    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    let resize;
+    globalThis.ResizeObserver = class {
+      constructor(callback) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    };
     const section = document.createElement('section');
     section.id = 'location-contacts';
     section.getBoundingClientRect = () => ({ top: -100, height: 900 });
     document.body.appendChild(section);
     try {
       const { container, root } = await renderComponent(MunicipalNav, {
-        counts: {}, labels: { polls: 'Ψηφοφορίες', news: 'Ειδήσεις', events: 'Εκδηλώσεις' },
+        counts: { updates: 6 }, hasMap: true, labels: { polls: 'Ψηφοφορίες', news: 'Ειδήσεις', events: 'Εκδηλώσεις' },
       });
+      const nav = container.querySelector('nav');
+      const toggle = nav.querySelector('button');
+      const menu = nav.querySelector('#municipal-more');
+      const setWidth = width => act(async () => resize([{ target: nav, contentRect: { width } }]));
+      await setWidth(300);
+      expect(toggle.textContent).toContain('Ο Δήμος');
+      expect(menu.hidden).toBe(true);
+      await act(async () => toggle.click());
+      expect(menu.hidden).toBe(false);
+      expect(menu.querySelectorAll('a')).toHaveLength(10);
+      expect(nav.querySelectorAll('a')).toHaveLength(10);
+      expect(menu.querySelector('a[href="#location-updates"]').textContent).toContain('6');
+      await act(async () => toggle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      expect(menu.hidden).toBe(true);
+      expect(document.activeElement).toBe(toggle);
+      await setWidth(1100);
+      expect(menu.querySelectorAll('a')).toHaveLength(3);
       const links = container.querySelectorAll('a[href="#location-contacts"], a[href="#location-roles"], a[href="#location-questions"]');
       expect(links).toHaveLength(1);
       expect(links[0].textContent).toBe('Ο Δήμος');

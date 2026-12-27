@@ -10,7 +10,7 @@ import {
 const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 const ENTITY_API_PATHS = {
-  polls: (id) => `/api/polls/${id}`,
+  polls: (id) => `/api/polls/embed/${id}`,
   suggestions: (id) => `/api/suggestions/${id}`,
   'civic-questions': (id) => `/api/civic-questions/${id}`,
 };
@@ -24,7 +24,7 @@ export const metadata = {
 };
 
 async function fetchEmbeddedEntity(entityType, rawId) {
-  const entityId = parseEmbedEntityId(rawId);
+  const entityId = entityType === 'polls' && rawId === 'daily' ? rawId : parseEmbedEntityId(rawId);
   if (!entityId) return { status: 404 };
 
   const response = await fetch(`${API_URL}${ENTITY_API_PATHS[entityType](entityId)}`, {
@@ -76,7 +76,19 @@ export default async function EmbeddedEntityPage({ params }) {
     notFound();
   }
 
-  const result = await fetchEmbeddedEntity(entityType, id);
+  const daily = entityType === 'polls' && id === 'daily';
+  const result = await fetchEmbeddedEntity(entityType, id).catch(() => ({ status: 503 }));
+
+  if (!result.data && (daily || result.status >= 500)) {
+    return (
+      <EmbeddedState
+        title={daily ? 'Δημοσκόπηση της ημέρας' : 'Προσωρινά μη διαθέσιμο'}
+        description="Δεν υπάρχει διαθέσιμο περιεχόμενο αυτή τη στιγμή."
+        href={daily ? '/polls' : '/'}
+        openLabel={tCommon('open_in_app')}
+      />
+    );
+  }
 
   if (result.status === 404) {
     return (
@@ -88,7 +100,7 @@ export default async function EmbeddedEntityPage({ params }) {
     );
   }
 
-  if (result.status === 401 || result.status === 403) {
+  if (!result.data) {
     return (
       <EmbeddedState
         title="Η ενσωμάτωση δεν είναι διαθέσιμη"
@@ -102,6 +114,7 @@ export default async function EmbeddedEntityPage({ params }) {
 
   return (
     <EntityEmbedView
+      daily={daily}
       entityType={entityType}
       entity={entity}
     />

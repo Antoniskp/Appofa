@@ -2,6 +2,7 @@ const verifiedEmail = require('../middleware/verifiedEmail');
 const express = require('express');
 const router = express.Router();
 const pollController = require('../controllers/pollController');
+const { getPollEmbed } = require('../services/pollEmbedService');
 const pollAttachmentController = require('../controllers/pollAttachmentController');
 const pollAttachmentUpload = require('../middleware/pollAttachmentUpload');
 const commentController = require('../controllers/commentController');
@@ -73,6 +74,14 @@ router.post('/voting-intention', createLimiter, authMiddleware, csrfProtection, 
 });
 router.get('/', optionalAuthMiddleware, apiLimiter, pollController.getAllPolls);
 router.get('/category-counts', apiLimiter, pollController.getCategoryCounts);
+router.get('/embed/:key', apiLimiter, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const data = await getPollEmbed(req.params.key);
+    if (!data) return res.status(404).json({ success: false });
+    return res.json({ success: true, data });
+  } catch (error) { next(error); }
+});
 router.get('/my-voted', apiLimiter, authMiddleware, pollController.getMyVotedPolls);
 router.get('/:id', optionalAuthMiddleware, apiLimiter, pollController.getPollById);
 router.get('/:id/results', optionalAuthMiddleware, apiLimiter, pollController.getResults);

@@ -39,6 +39,7 @@ async function render(response, projectId) {
 
 test('public cards link to details and distinguish pending confirmation from a delay', async () => {
   await render({ projects: [project] });
+  expect(apiRequest.mock.calls[0][0]).toBe('/api/locations/2/projects?includeDescendants=false');
   expect(container.querySelector('a').getAttribute('href')).toBe('/locations/town/projects/3');
   expect(container.textContent).toContain('Εκκρεμεί επιβεβαίωση προόδου');
   expect(container.querySelector('button')).toBeNull();

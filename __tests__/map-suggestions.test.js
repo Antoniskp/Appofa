@@ -45,6 +45,9 @@ test('includes descendants, excludes private and unpinned items, and does not di
   expect(response.body.data.map(item => item.locationId).sort()).toEqual([town.id, child.id].sort());
   expect(response.body.data[0]).not.toHaveProperty('authorId');
   expect(response.body.data[0]).not.toHaveProperty('author');
+  const direct = await request(app).get('/map').query({ locationId: town.id, includeDescendants: false }).expect(200);
+  expect(direct.body.pagination.total).toBe(1);
+  expect(direct.body.data).toMatchObject([{ locationId: town.id }]);
 });
 
 test('applies category, status, date, street search and viewport together', async () => {

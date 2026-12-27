@@ -118,11 +118,12 @@ async function readProjects(req, res, location, allowed) {
   if (!allowed) where.isPublished = true;
   const result = { success: true, location, canManage: allowed };
   if (!req.params.id) {
-    if (location.type !== 'municipality') {
+    const aggregate = location.type !== 'municipality' && req.query.includeDescendants !== 'false';
+    if (aggregate) {
       where.locationId = await getDescendantLocationIds(location.id);
     }
     const projects = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
-    if (location.type !== 'municipality' && projects.length) {
+    if (aggregate && projects.length) {
       const owners = await Location.findAll({
         where: { id: [...new Set(projects.map(project => project.locationId))] },
         attributes: ['id', 'slug', 'name', 'name_local'],

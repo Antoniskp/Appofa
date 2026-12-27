@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   AcademicCapIcon, BuildingLibraryIcon, BuildingOffice2Icon, BriefcaseIcon, FlagIcon,
-  HomeModernIcon, MapPinIcon, PencilSquareIcon, TrophyIcon, UserPlusIcon, ChevronDownIcon, EllipsisHorizontalIcon,
+  HomeModernIcon, GlobeAltIcon, MapPinIcon, PencilSquareIcon, TrophyIcon, UserPlusIcon, ChevronDownIcon, EllipsisHorizontalIcon,
 } from '@heroicons/react/24/outline';
 import { CheckBadgeIcon } from '@heroicons/react/24/solid';
+import { webUrl } from './ProfileText';
 import OrgAvatar from './OrgAvatar';
 
 const typeIcons = {
@@ -21,9 +22,9 @@ const typeIcons = {
 };
 
 const primaryLabels = {
+  tab_info: 'tab_info',
   tab_roles: 'profile_people',
   tab_positions: 'profile_positions',
-  tab_info: 'tab_info',
   tab_members: 'tab_members',
 };
 
@@ -88,12 +89,13 @@ export default function OrganizationProfileHeader({
   const t = useTranslations('organizations');
   const Icon = typeIcons[organization.type] || BuildingOffice2Icon;
   const party = organization.type === 'party';
+  const website = webUrl(organization.website);
   const metrics = [
-    ['tab_positions', 'profile_positions', 'summary_positions', counts.positions],
-    ['tab_members', 'tab_members', 'summary_active_members', counts.members],
-    ['tab_roles', 'summary_roles', 'summary_roles', counts.roles],
-    ['tab_info', 'summary_branches', 'summary_branches', counts.branches],
-  ];
+    ['tab_positions', 'summary_positions', counts.positions],
+    ['tab_members', 'summary_active_members', counts.members],
+    ['tab_roles', 'summary_roles', counts.roles],
+    ['tab_info', 'summary_branches', counts.branches],
+  ].filter(([, , value]) => value > 0);
 
   return (
     <>
@@ -118,11 +120,19 @@ export default function OrganizationProfileHeader({
                 </span>
               )}
             </h1>
-            {organization.location && (
-              <Link href={`/locations/${organization.location.slug}`} className="inline-flex items-center gap-1 text-sm text-stone-600 hover:text-copper hover:underline">
-                <MapPinIcon className="h-4 w-4 shrink-0" />{organization.location.name}
-              </Link>
-            )}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere] empty:hidden">
+              {organization.location && (
+                <Link href={`/locations/${organization.location.slug}`} className="inline-flex items-center gap-1 text-stone-600 hover:text-copper hover:underline">
+                  <MapPinIcon className="h-4 w-4 shrink-0" />{organization.location.name}
+                </Link>
+              )}
+              {website && (
+                <a href={website.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 text-blue-600 hover:underline">
+                  <GlobeAltIcon className="h-4 w-4 shrink-0" />
+                  <span><span className="sr-only">{t('website')} </span>{website.hostname} ↗</span>
+                </a>
+              )}
+            </div>
           </div>
           {(showMembership || canEdit || canClaim || tabs.includes('tab_dashboard')) && (
             <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:max-w-[40%]">
@@ -168,18 +178,18 @@ export default function OrganizationProfileHeader({
             <span className="flex-1">{t('tab_cabinet')}</span><span aria-hidden="true">→</span>
           </button>
         )}
-        <div className="grid grid-cols-[repeat(3,1fr)_minmax(5rem,1fr)] divide-x divide-brand-border rounded-xl bg-ivory py-2">
-          {metrics.map(([tab, label, fullLabel, value]) => (
-            <button type="button" key={tab} onClick={() => openSection(tab)}
-              aria-label={`${t(fullLabel)} ${value ?? '—'}`}
-              className="group flex min-h-12 min-w-0 flex-col items-center justify-start px-0.5 sm:py-1">
-              <strong className="text-lg tabular-nums text-charcoal group-hover:text-copper sm:text-2xl">{value ?? '—'}</strong>
-              <span className="max-w-full text-[11px] text-stone-600 group-hover:underline [overflow-wrap:anywhere] sm:text-sm">
-                <span className="sm:hidden">{t(label)}</span><span className="hidden sm:inline">{t(fullLabel)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        {metrics.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {metrics.map(([tab, label, value]) => (
+              <button type="button" key={tab} onClick={() => openSection(tab)}
+                aria-label={`${t(label)} ${value}`}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-ivory px-3 text-sm text-stone-700 hover:text-copper hover:underline">
+                <strong className="tabular-nums text-charcoal">{value}</strong>
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       <div id="organization-sections" />
       <ProfileNavigation tabs={tabs} activeTab={activeTab} onSelect={openSection} />

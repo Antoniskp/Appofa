@@ -939,6 +939,24 @@ describe('Location API Tests', () => {
       expect(response.body.articles.length).toBeGreaterThan(0);
     });
 
+    it('keeps news, articles and videos on their directly linked location', async () => {
+      const parent = await Location.create({ name: 'Editorial parent', slug: 'editorial-parent', type: 'country' });
+      const child = await Location.create({ name: 'Editorial child', slug: 'editorial-child', type: 'municipality', parent_id: parent.id });
+      for (const [location, type] of [[parent, 'news'], [child, 'articles'], [child, 'video']]) {
+        const article = await Article.create({
+          title: 'Local ' + type, content: 'Location coverage', authorId: userId, status: 'published',
+          type, newsApprovedAt: type === 'news' ? new Date() : null,
+        });
+        await LocationLink.create({ location_id: location.id, entity_type: 'article', entity_id: article.id });
+      }
+      const types = async location => {
+        const { body } = await request(app).get('/api/locations/' + location.id + '/entities').expect(200);
+        return body.articles.map(article => article.type).sort();
+      };
+      expect(await types(parent)).toEqual(['news']);
+      expect(await types(child)).toEqual(['articles', 'video']);
+    });
+
     it('should unlink location', async () => {
       const response = await request(app)
         .post('/api/locations/unlink')

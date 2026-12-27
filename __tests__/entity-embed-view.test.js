@@ -1,10 +1,15 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
 
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+jest.mock('next-intl', () => ({
+  useTranslations: () => key => key,
+  useFormatter: () => ({ number: String }),
+}));
 
 jest.mock('next/link', () => {
   const React = require('react');
@@ -17,8 +22,39 @@ jest.mock('next/link', () => {
 const EntityEmbedView = require('../components/embed/EntityEmbedView').default;
 
 describe('EntityEmbedView', () => {
+  const originalFetch = global.fetch;
   afterEach(() => {
+    global.fetch = originalFetch;
     document.body.innerHTML = '';
+  });
+
+  test('daily ballot retries errors, submits to the displayed poll as guest and reveals results', async () => {
+    const entity = {
+      id: 8, title: 'Question', status: 'active', visibility: 'public',
+      voteRestriction: 'anyone', resultsVisibility: 'after_vote',
+      options: [{ id: 1, text: 'Yes' }, { id: 2, text: 'No' }],
+    };
+    global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 429 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({
+        success: true, data: { voteCounts: { 1: 2 }, authenticatedVoteCounts: { 1: 1 } },
+      }) });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(React.createElement(EntityEmbedView, { entityType: 'polls', entity, daily: true })));
+    expect(container.textContent).toContain('Δημοσκόπηση της ημέρας');
+    expect(container.querySelector('button').disabled).toBe(true);
+    await act(async () => container.querySelector('input').click());
+    await act(async () => container.querySelector('button').click());
+    expect(container.querySelector('[role=alert]')).toBeTruthy();
+    await act(async () => container.querySelector('button').click());
+    expect(global.fetch).toHaveBeenCalledWith('/api/polls/8/vote', expect.objectContaining({
+      credentials: 'omit', body: JSON.stringify({ optionId: 1, identityVisibility: 'anonymous' }),
+    }));
+    expect(container.querySelector('[role=status]')).toBeTruthy();
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.textContent).toContain('vote_breakdown.guest');
+    await act(async () => root.unmount());
   });
 
   test('renders poll embed content and open link', async () => {

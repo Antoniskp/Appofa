@@ -35,15 +35,18 @@ export default function ShareModal({
   const overlayRef = useRef(null);
   const firstFocusRef = useRef(null);
   const [copiedTarget, setCopiedTarget] = useState('');
+  const [daily, setDaily] = useState(false);
+  const isPoll = embedPath?.startsWith('/embed/polls/');
+  const widgetPath = isPoll && daily ? '/embed/polls/daily' : embedPath;
 
   const shareUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   const pageOrigin = typeof window !== 'undefined' ? window.location.origin : undefined;
-  const embedUrl = embedPath ? getAbsoluteEmbedUrl(embedPath, pageOrigin) : '';
+  const embedUrl = widgetPath ? getAbsoluteEmbedUrl(widgetPath, pageOrigin) : '';
   const embedCode = embedUrl
     ? buildIframeEmbedCode({
       src: embedUrl,
       height: embedHeight || EMBED_ENTITY_CONFIG.polls.defaultHeight,
-      title,
+      title: isPoll && daily ? t('embed.daily') : title,
     })
     : '';
   const encodedText = shareText
@@ -190,6 +193,14 @@ export default function ShareModal({
         {embedUrl && (
           <div className="border-t border-gray-100 pt-5 mb-6">
             <p className="text-xs text-gray-400 uppercase tracking-wide font-semibold mb-3">{t('embed.title')}</p>
+            {isPoll && (
+              <select aria-label={t('embed.title')} value={daily ? 'daily' : 'fixed'}
+                onChange={event => { setDaily(event.target.value === 'daily'); setCopiedTarget(''); }}
+                className="mb-3 w-full rounded-xl border border-gray-200 bg-white p-2 text-sm text-gray-900">
+                <option value="fixed">{t('embed.fixed')}</option>
+                <option value="daily">{t('embed.daily')}</option>
+              </select>
+            )}
 
             <div className="flex gap-2 mb-3">
               <input

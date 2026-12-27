@@ -8,7 +8,7 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
   'location-content', 'location-updates', 'location-projects',
-  'location-contacts', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
+  'location-contacts', 'location-people', 'location-local-info', 'location-map', 'location-calendar', 'location-wall',
 ];
 
 export default function MunicipalNav({ contactsLabel, activeTab, labels, counts, hasMap, mapOpen, onOpenMap }) {
@@ -19,7 +19,7 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
   const [section, setSection] = useState(sections[0]);
   const [expanded, setExpanded] = useState(false);
   const bar = useRef(null);
-  const strip = useRef(null);
+  const [compact, setCompact] = useState(true);
   const toggle = useRef(null);
 
   useEffect(() => {
@@ -39,7 +39,13 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === bar.current) setCompact(entry.contentRect.width < 960);
+      }
+      schedule();
+    });
+    observer.observe(bar.current);
     observer.observe(bar.current.parentElement);
     window.addEventListener('scroll', schedule, { passive: true });
     update();
@@ -49,16 +55,6 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
       cancelAnimationFrame(frame);
     };
   }, []);
-
-  useEffect(() => {
-    const link = strip.current.querySelector('[aria-current]');
-    if (!link) return;
-    const bounds = strip.current.getBoundingClientRect();
-    const rect = link.getBoundingClientRect();
-    if (rect.left < bounds.left || rect.right > bounds.right) {
-      strip.current.scrollLeft += rect.left - bounds.left - (bounds.width - rect.width) / 2;
-    }
-  }, [section, activeTab]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -93,12 +89,15 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
     tabLink('elections', labels.elections || tCalendar('categories.elections')),
     { id: 'location-wall', label: t('discussion') },
   ];
-  const selected = item => section === item.id && (!item.tab || item.tab === activeTab);
+  const links = [...primary, ...more];
+  const current = links.find(item => item.id === section && item.tab && item.tab === activeTab)
+    || links.find(item => item.id === section) || primary[0];
+  const menu = compact ? links : more;
   function renderLink(item) {
     const href = item.href || '#' + item.id;
     return (
-      <a key={href} href={href} aria-current={selected(item) ? 'location' : undefined}
-        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-offset-[-2px] aria-[current=location]:bg-blue-700 aria-[current=location]:text-white"
+      <a key={href} href={href} aria-current={item === current ? 'location' : undefined}
+        className="flex min-h-11 min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-offset-[-2px] aria-[current=location]:bg-blue-700 aria-[current=location]:text-white"
         onClick={event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
           setExpanded(false);
@@ -127,17 +126,28 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
           toggle.current.focus();
         }
       }}>
-      <div ref={strip} className="flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain whitespace-nowrap [scrollbar-width:thin]">
-        {primary.map(renderLink)}
-      </div>
+      {!compact && (
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+          {primary.map(renderLink)}
+        </div>
+      )}
       <button ref={toggle} type="button" aria-expanded={expanded} aria-controls="municipal-more"
         onClick={() => setExpanded(!expanded)}
-        className={`flex min-h-11 shrink-0 items-center gap-1 border-l px-2 text-sm font-semibold ${more.some(selected) ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-50'}`}>
-        {t('shortcuts.more')} <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+        className={`flex min-h-11 items-center gap-2 text-sm font-semibold ${
+          compact ? 'w-full justify-between rounded-lg px-3 text-slate-900 hover:bg-slate-50'
+            : 'shrink-0 border-l px-2 ' + (more.includes(current) ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-50')
+        }`}>
+        {compact ? (
+          <>
+            <span className="sr-only">{t('navigation')} </span>
+            <span className="truncate">{current.label}</span>
+          </>
+        ) : t('shortcuts.more')}
+        <ChevronDownIcon className={`h-4 w-4 shrink-0 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       <div id="municipal-more" hidden={!expanded}
-        className="absolute right-0 top-full mt-1 max-h-[60dvh] w-64 max-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-        {more.map(renderLink)}
+        className={`absolute right-0 top-full mt-1 max-h-[60dvh] ${compact ? 'w-full' : 'w-64'} max-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg`}>
+        {menu.map(renderLink)}
       </div>
     </nav>
   );

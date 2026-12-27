@@ -80,6 +80,8 @@ test('drafts stay private, publication appends sourced revisions and stale edits
   const aggregate = (await request(app).get(parentPath).expect(200)).body;
   expect(aggregate.canManage).toBe(false);
   expect(aggregate.projects).toMatchObject([{ id: project.id, owner: { slug: town.slug } }]);
+  expect((await request(app).get(parentPath + '?includeDescendants=false').expect(200)).body.projects).toEqual([]);
+  expect((await request(app).get(base() + '?includeDescendants=false').expect(200)).body.projects).toMatchObject([{ id: project.id }]);
   await request(app).get(parentPath + '/' + project.id).expect(404);
   await update({ revision: 1 }).expect(409);
   await update({ revision: 2, status: 'funded', approved: 100, target: '2028', evidence: 'official' }).expect(200);

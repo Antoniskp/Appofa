@@ -53,15 +53,12 @@ exports.list = async (req, res) => {
   try {
     const location = await Location.findByPk(locationId, { attributes: ['id', 'type'] });
     if (!location) return res.status(404).json({ success: false, message: 'Location not found.' });
-    if (view === 'overview') {
-      const ids = await getDescendantLocationIds(locationId, true);
-      return res.json({ success: true, data: await publicOverview(ids) });
-    }
-    const canRespond = location.type === 'municipality' && await canRespondForMunicipality(req.user, locationId);
+    const canRespond = view !== 'overview' && location.type === 'municipality' && await canRespondForMunicipality(req.user, locationId);
     const needsResponse = view === 'needs-response';
     if (needsResponse && !canRespond) return res.status(403).json({ success: false, message: 'Access denied.' });
 
-    const ids = await getDescendantLocationIds(locationId, true);
+    const ids = req.query.includeDescendants === 'false' ? [locationId] : await getDescendantLocationIds(locationId, true);
+    if (view === 'overview') return res.json({ success: true, data: await publicOverview(ids) });
     const areaId = area ? Number(area) : null;
     if (areaId && !ids.includes(areaId)) return res.status(400).json({ success: false, message: 'Area is outside this location.' });
     const filters = { locationId: areaId || { [Op.in]: ids }, visibility: 'public' };

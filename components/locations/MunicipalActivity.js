@@ -100,7 +100,7 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
   const [view, setView] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const { data, loading, error, refetch } = useAsyncData(async () => {
-    const result = await suggestionAPI.getMunicipalActivity(locationId, { ...filters, view });
+    const result = await suggestionAPI.getMunicipalActivity(locationId, { ...filters, view, includeDescendants: false });
     if (!result?.success) throw new Error(result?.message || 'Activity unavailable');
     return result;
   }, [locationId, view, filters, refreshKey], {

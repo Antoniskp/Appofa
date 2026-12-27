@@ -17,8 +17,8 @@ export function getGdprConsent() {
     return {
       necessary: true,
       analytics: typeof parsed.analytics === 'boolean' ? parsed.analytics : false,
-      // Prior choices expressly mentioned Google Analytics only. Ask existing
-      // opt-ins again before adding optional first-party browser measurement.
+      // Older opt-ins cover Google Analytics only. First-party measurement
+      // stays off until the visitor opts in through the current settings.
       productAnalytics: parsed.version === 2 && parsed.analytics === true,
       version: parsed.version === 2 ? 2 : 1,
       functional: typeof parsed.functional === 'boolean' ? parsed.functional : false,
@@ -50,31 +50,29 @@ export default function CookieBanner() {
   const [functional, setFunctional] = useState(false);
 
   useEffect(() => {
-    const existing = getGdprConsent();
-    if (!existing) {
-      setAnalytics(false);
-      setFunctional(false);
-      setVisible(true);
-    } else {
-      setAnalytics(existing.productAnalytics);
-      setFunctional(existing.functional);
-      if (existing.analytics && existing.version !== 2) setVisible(true);
-    }
-
-    const handleOpen = () => {
+    const syncBanner = (openSettings = false) => {
       const current = getGdprConsent();
-      if (current) {
-        setAnalytics(current.productAnalytics);
-        setFunctional(current.functional);
-      } else {
-        setAnalytics(false);
-        setFunctional(false);
-      }
-      setVisible(true);
-      setShowPanel(true);
+      setAnalytics(current?.productAnalytics ?? false);
+      setFunctional(current?.functional ?? false);
+      setVisible(openSettings || !current);
+      setShowPanel(openSettings);
     };
+    const handleOpen = () => syncBanner(true);
+    const handleStorage = (event) => {
+      if (event.key === 'gdpr_consent' || event.key === null) syncBanner();
+    };
+    const handlePageShow = (event) => {
+      if (event.persisted) syncBanner();
+    };
+    syncBanner();
     window.addEventListener('open-cookie-settings', handleOpen);
-    return () => window.removeEventListener('open-cookie-settings', handleOpen);
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('open-cookie-settings', handleOpen);
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
 
   if (!visible) return null;

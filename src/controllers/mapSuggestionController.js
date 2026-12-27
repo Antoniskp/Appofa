@@ -24,7 +24,7 @@ exports.list = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid map bounds.' });
   }
   try {
-    const ids = await getDescendantLocationIds(locationId, true);
+    const ids = req.query.includeDescendants === 'false' ? [locationId] : await getDescendantLocationIds(locationId, true);
     const where = { visibility: 'public', locationId: { [Op.in]: ids }, mapLat: { [Op.ne]: null }, mapLng: { [Op.ne]: null } };
     if (status) where.status = status;
     if (issueType) where.mapIssueType = issueType;

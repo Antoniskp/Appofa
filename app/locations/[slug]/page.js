@@ -225,7 +225,7 @@ export default function LocationDetailPage() {
         // Use the resolved numeric ID for subsequent queries
         const locId = loc.id;
         // Fetch all secondary data in parallel
-        const [entitiesRes, childrenRes, sectionsRes, suggestionsRes, siblingsRes, candidatesRes, descendantSuggestions] =
+        const [entitiesRes, childrenRes, sectionsRes, suggestionsRes, siblingsRes, candidatesRes] =
           await Promise.allSettled([
             // 0: linked entities/content
             locationAPI.getLocationEntities(locId),
@@ -237,11 +237,8 @@ export default function LocationDetailPage() {
             suggestionAPI.getAll({ locationId: locId, limit: 50 }),
             // 4: sibling locations (same parent)
             loc.parent?.id ? locationAPI.getAll({ parent_id: loc.parent.id }) : Promise.resolve({ success: true, locations: [] }),
-            // 5: candidate registrations scoped to this location tree
-            candidateRegistrationAPI.getAll({ locationId: locId, limit: 50 }),
-            loc.children?.length
-              ? suggestionAPI.getAll({ locationId: locId, locationScope: 'descendants', limit: 50 })
-              : Promise.resolve({ success: true, data: [] }),
+            // 5: registrations for this location's elections
+            candidateRegistrationAPI.getAll({ locationId: locId, includeDescendants: false, limit: 50 }),
           ]);
 
         if (requestId !== locationRequest.current) return;
@@ -271,10 +268,8 @@ export default function LocationDetailPage() {
           console.error('Failed to load sections:', sectionsRes.reason);
         }
 
-        const proposalRows = [suggestionsRes, descendantSuggestions].flatMap(result =>
-          result.status === 'fulfilled' && result.value?.success ? result.value.data || [] : []
-        );
-        setSuggestions(proposalRows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+        setSuggestions(suggestionsRes.status === 'fulfilled' && suggestionsRes.value?.success
+          ? suggestionsRes.value.data || [] : []);
 
         if (siblingsRes.status === 'fulfilled' && siblingsRes.value.success) {
           setSiblings((siblingsRes.value.locations || []).filter((item) => item.id !== locId));

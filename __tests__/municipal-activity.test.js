@@ -52,6 +52,17 @@ beforeAll(async () => {
 
 afterAll(() => sequelize.close());
 
+test('location pages count and show only direct activity, even between a parent and a child', async () => {
+  const path = '/municipal/' + town.id + '?includeDescendants=false';
+  const { body } = await request(app).get(path).expect(200);
+  expect(body.pagination.total).toBe(1);
+  expect(body.data).toMatchObject([{ title: 'An idea for the town' }]);
+  expect(body.areas).toMatchObject([{ id: town.id }]);
+  await request(app).get(path + '&area=' + neighborhood.id).expect(400);
+  const child = await request(app).get('/municipal/' + neighborhood.id + '?includeDescendants=false').expect(200);
+  expect(child.body.data.map(row => row.location.id)).toEqual([neighborhood.id, neighborhood.id, neighborhood.id]);
+});
+
 test('parent pages show public activity without inheriting response rights', async () => {
   const path = '/municipal/' + town.parent_id;
   const { body } = await as('get', path, 'staff').expect(200);
@@ -84,6 +95,8 @@ test('overview ranks public issues by positive votes and scopes solutions, proje
   expect(data.projects).toEqual([expect.objectContaining({ id: project.id, stage: 'completed' })]);
   expect(data.organizations).toEqual([{ name: 'club', slug: 'club' }]);
   expect(data.organizationCount).toBe(1);
+  const direct = await request(app).get(pathFor('overview')).query({ includeDescendants: false }).expect(200);
+  expect(direct.body.data).toMatchObject({ issues: [], solutions: [], projects: [], organizationCount: 0 });
   expect(JSON.stringify(data)).not.toMatch(/authorId|history|userId/);
 });
 

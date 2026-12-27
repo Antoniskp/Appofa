@@ -5,11 +5,13 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import OrganizationProfileHeader from '@/components/organization/OrganizationProfileHeader';
+import ProfileText from '@/components/organization/ProfileText';
+import { idSlug } from '@/lib/utils/slugify';
 import RolePersonPhoto from '@/components/organization/RolePersonPhoto';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
-  BuildingOffice2Icon, GlobeAltIcon, EnvelopeIcon, MapPinIcon, ChevronDownIcon,
+  BuildingOffice2Icon, EnvelopeIcon, MapPinIcon, ChevronDownIcon,
   PencilSquareIcon, UserCircleIcon, PlusIcon, ChevronUpIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 import { organizationAPI, personAPI } from '@/lib/api';
@@ -34,7 +36,35 @@ import OrganizationFinances from '@/components/organization/OrganizationFinances
 import ProfileRelatedVideos from '@/components/articles/ProfileRelatedVideos';
 import ProfileRelatedNews from '@/components/articles/ProfileRelatedNews';
 
-const BASE_TABS = ['tab_roles', 'tab_positions', 'tab_info', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
+function RoleDetails({ role, compact = false }) {
+  const t = useTranslations('organizations');
+  const assignee = role.user || role.personProfile || null;
+  const nativeName = assignee ? `${assignee.firstNameNative || ''} ${assignee.lastNameNative || ''}`.trim() : '';
+  const enName = assignee ? `${assignee.firstNameEn || ''} ${assignee.lastNameEn || ''}`.trim() : '';
+  const displayName = nativeName || enName || assignee?.fullName || assignee?.username || '';
+  const profileHref = role.user ? `/users/${role.user.username}` : role.personProfile ? `/persons/${role.personProfile.slug}` : null;
+
+  return (
+    <>
+      <RolePersonPhoto person={assignee} name={displayName} expandable compact={compact} />
+      <div className="my-auto min-w-0 flex-1">
+        {assignee ? (
+          <Link href={profileHref} className="font-semibold hover:text-copper hover:underline sm:text-lg">{displayName}</Link>
+        ) : (
+          <p className="italic text-stone-500">{t('roles_vacant')}</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-600">
+          <span>{role.title}</span>
+          {role.category && <span className="rounded bg-ivory px-2 py-0.5 text-xs">{role.category}</span>}
+          {role.isCurrent === false && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t('role_historical_badge')}</span>}
+        </div>
+        {role.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-700"><ProfileText text={role.description} /></p>}
+      </div>
+    </>
+  );
+}
+
+const BASE_TABS = ['tab_info', 'tab_roles', 'tab_positions', 'tab_members', 'tab_polls', 'tab_suggestions', 'tab_analytics'];
 const OFFICIAL_POST_TABS = ['tab_official_posts'];
 const OFFICIAL_POST_ORG_TYPES = ['party', 'institution'];
 const MANAGEABLE_ROLES = ['admin', 'moderator', 'member'];
@@ -99,7 +129,7 @@ export default function OrganizationProfilePage({ params }) {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedTab, setActiveTab] = useState(() => searchParams.get('tab') || 'tab_roles');
+  const [selectedTab, setActiveTab] = useState(() => searchParams.get('tab') || 'tab_info');
   const [actionLoading, setActionLoading] = useState(false);
   const [memberActionError, setMemberActionError] = useState('');
   const [memberActionSuccess, setMemberActionSuccess] = useState('');
@@ -283,7 +313,7 @@ export default function OrganizationProfilePage({ params }) {
     },
     [canSeeAnalytics, canManageMembers, supportsOfficialPosts, party, organization?.isPublic, representative]
   );
-  const activeTab = tabs.includes(selectedTab) ? selectedTab : 'tab_roles';
+  const activeTab = tabs.includes(selectedTab) ? selectedTab : 'tab_info';
   const canCreateOfficialPosts = canManageMembers;
 
   const {
@@ -368,7 +398,8 @@ export default function OrganizationProfilePage({ params }) {
     if (orgId) positionAPI.summary(orgId).then(({ data }) => { if (current) setStats(data); }).catch(() => {});
     return () => { current = false; };
   }, [orgId, summaryVersion, user?.id]);
-  const currentRoleCount = orgRoles.filter((role) => role.isCurrent !== false).length;
+  const currentRoles = orgRoles.filter(role => role.isCurrent !== false);
+  const people = currentRoles.filter(role => role.user || role.personProfile);
   const roleTemplates = ROLE_TEMPLATES[organization?.type] || ROLE_TEMPLATES.organization;
 
   const applyRoleTemplate = (titleKey, categoryKey) => {
@@ -685,7 +716,7 @@ export default function OrganizationProfilePage({ params }) {
           counts={{
             positions: stats?.positions,
             members: membersLoading || membersError ? null : activeMemberCount,
-            roles: rolesLoading || rolesError ? null : currentRoleCount,
+            roles: rolesLoading || rolesError ? null : currentRoles.length,
             branches: childrenLoading || childrenError ? null : children.length,
           }}
           tabs={tabs}
@@ -723,13 +754,8 @@ export default function OrganizationProfilePage({ params }) {
             {activeTab === 'tab_info' && (
               <div className="space-y-4 text-sm text-stone-700">
                 <h2 className="text-xl font-semibold text-charcoal">{t('tab_info')}</h2>
-                {organization.description && <p className="whitespace-pre-line leading-relaxed sm:text-base">{organization.description}</p>}
+                {organization.description && <p className="whitespace-pre-line leading-relaxed sm:text-base"><ProfileText text={organization.description} /></p>}
                 <div className="grid gap-3 empty:hidden sm:grid-cols-2">
-                  {organization.website && (
-                    <a href={organization.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-blue-600 hover:underline">
-                      <GlobeAltIcon className="h-5 w-5 shrink-0" />{organization.website}
-                    </a>
-                  )}
                   {organization.contactEmail && (
                     <a href={`mailto:${organization.contactEmail}`} className="flex items-center gap-2 text-blue-600 hover:underline">
                       <EnvelopeIcon className="h-5 w-5 shrink-0" />{organization.contactEmail}
@@ -758,7 +784,6 @@ export default function OrganizationProfilePage({ params }) {
                     />
                   </div>
                 )}
-                {organization.createdBy && <p><span className="font-semibold">{t('created_by')}:</span> <Link className="text-blue-600 hover:underline" href={`/users/${organization.createdBy.username}`}>@{organization.createdBy.username}</Link></p>}
                 {organization.parent && (
                   <p>
                     <span className="font-semibold">{t('part_of')}:</span>{' '}
@@ -767,13 +792,10 @@ export default function OrganizationProfilePage({ params }) {
                     </Link>
                   </p>
                 )}
-                <div>
+                {(childrenLoading || childrenError || children.length > 0) && <div>
                   <p className="font-semibold">{t('sub_organizations')}:</p>
                   {childrenLoading && <SkeletonLoader count={2} type="list" />}
                   {!childrenLoading && childrenError && <AlertMessage message={childrenError} />}
-                  {!childrenLoading && !childrenError && children.length === 0 && (
-                    <p className="text-sm text-gray-500">{t('no_sub_organizations')}</p>
-                  )}
                   {!childrenLoading && !childrenError && children.length > 0 && (
                     <ul className="mt-1 list-disc pl-5 space-y-1">
                       {children.map((child) => (
@@ -785,7 +807,47 @@ export default function OrganizationProfilePage({ params }) {
                       ))}
                     </ul>
                   )}
-                </div>
+                </div>}
+                {!rolesLoading && !rolesError && people.length > 0 && (
+                  <section className="border-t border-brand-border pt-4 text-charcoal">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-semibold">{t('profile_people')}</h3>
+                      <button type="button" className="min-h-10 font-semibold text-blue-600 hover:underline" onClick={() => openSection('tab_roles')}>
+                        {t('profile_view_all')} →
+                      </button>
+                    </div>
+                    <ul className="space-y-4">
+                      {people.slice(0, 3).map(role => (
+                        <li key={role.id} className="flex items-start gap-3"><RoleDetails role={role} compact /></li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {[
+                  ['tab_polls', pollsLoading || pollsError ? [] : polls, item => `/polls/${idSlug(item.id, item.title)}`],
+                  ['tab_suggestions', suggestionsLoading || suggestionsError ? [] : suggestions, item => `/suggestions/${item.id}`],
+                ].map(([tab, items, href]) => items.length > 0 && (
+                  <section key={tab} className="border-t border-brand-border pt-4">
+                    <h3 className="text-lg font-semibold text-charcoal">
+                      <button type="button" className="min-h-10 hover:text-copper hover:underline" onClick={() => openSection(tab)}>{t(tab)} →</button>
+                    </h3>
+                    <ul className="space-y-2">
+                      {items.slice(0, 3).map(item => (
+                        <li key={item.id}><Link href={href(item)} className="text-blue-600 hover:underline">{item.title}</Link></li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+                {!pollsLoading && !suggestionsLoading && !polls.length && !suggestions.length && (
+                  <div className="flex flex-wrap gap-3">
+                    {['tab_polls', 'tab_suggestions'].map(tab => (
+                      <button key={tab} type="button" className="btn-secondary text-sm" onClick={() => openSection(tab)}>
+                        {t(tab)} →
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {organization.createdBy && <p className="border-t border-brand-border pt-3 text-xs text-stone-500"><span className="font-semibold">{t('created_by')}:</span> <Link className="text-blue-600 hover:underline" href={`/users/${organization.createdBy.username}`}>@{organization.createdBy.username}</Link></p>}
               </div>
             )}
 
@@ -961,28 +1023,9 @@ export default function OrganizationProfilePage({ params }) {
                 {!rolesLoading && !rolesError && orgRoles.length > 0 && (
                   <div className="divide-y divide-brand-border">
                     {orgRoles.map((role) => {
-                      const assignee = role.user || role.personProfile || null;
-                      const nativeName = assignee ? `${assignee.firstNameNative || ''} ${assignee.lastNameNative || ''}`.trim() : '';
-                      const enName = assignee ? `${assignee.firstNameEn || ''} ${assignee.lastNameEn || ''}`.trim() : '';
-                      const displayName = nativeName || enName || assignee?.fullName || assignee?.username || '';
-                      const profileHref = role.user ? `/users/${role.user.username}` : role.personProfile ? `/persons/${role.personProfile.slug}` : null;
-
                       return (
                         <article key={role.id} className="flex items-start gap-3 py-4 first:pt-1 sm:gap-4">
-                          <RolePersonPhoto person={assignee} name={displayName} expandable />
-                          <div className="my-auto min-w-0 flex-1">
-                            {assignee ? (
-                              <Link href={profileHref} className="font-semibold hover:text-copper hover:underline sm:text-lg">{displayName}</Link>
-                            ) : (
-                              <p className="italic text-stone-500">{t('roles_vacant')}</p>
-                            )}
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-600">
-                              <span>{role.title}</span>
-                              {role.category && <span className="rounded bg-ivory px-2 py-0.5 text-xs">{role.category}</span>}
-                              {!role.isCurrent && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t('role_historical_badge')}</span>}
-                            </div>
-                            {role.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-700">{role.description}</p>}
-                          </div>
+                          <RoleDetails role={role} />
                           {canManageMembers && (
                             <div className="flex flex-col sm:flex-row">
                               <button type="button" onClick={() => openRoleEdit(role)} disabled={roleActionLoading}
