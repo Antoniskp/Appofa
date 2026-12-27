@@ -1703,9 +1703,6 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
       return { success: false, status: 400, message: 'Invalid option for this poll.' };
     }
 
-    if (!userId && (poll.visibility !== 'public' || isVotingIntention(poll))) {
-      return { success: false, status: 403, message: 'Authentication required for this poll.' };
-    }
     if (poll.voteRestriction === 'authenticated') {
       if (!userId) {
         return {
@@ -1763,10 +1760,14 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
       }
     }
 
+    const votingIntention = isVotingIntention(poll);
+    if (!userId && (poll.visibility !== 'public' || votingIntention)) {
+      return { success: false, status: 403, message: 'Authentication required for this poll.' };
+    }
+
     transaction = await sequelize.transaction();
     let vote;
     const isAuthenticated = !!userId;
-    const votingIntention = isVotingIntention(poll);
     const voteIdentityVisibility = isAuthenticated && !votingIntention ? identityVisibilityResult.value : 'anonymous';
 
     let voterKey = null;

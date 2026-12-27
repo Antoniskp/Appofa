@@ -46,6 +46,16 @@ test('daily skips ineligible polls and rotates at midnight in Athens', async () 
   expect((await getPollEmbed('daily', new Date('2026-07-12T22:00:00Z'))).id).toBe(firstToday);
 });
 
+test.each([
+  { visibility: 'private' },
+  { purpose: 'voting_intention' },
+])('rejects direct guest votes on restricted polls %j', async fields => {
+  const pollId = await createPoll(fields);
+  const option = await PollOption.findOne({ where: { pollId } });
+  await request(app).post(`/api/polls/${pollId}/vote`).send({ optionId: option.id }).expect(403);
+  expect(await PollVote.count({ where: { pollId } })).toBe(0);
+});
+
 test('guest votes update one record and public embed totals without exposing voters', async () => {
   const id = await createPoll();
   const { options } = await getPollEmbed(id);
