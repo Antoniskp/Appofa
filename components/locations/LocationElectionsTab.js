@@ -1,5 +1,6 @@
 'use client';
 
+import UserAvatar from '@/components/user/UserAvatar';
 import Link from 'next/link';
 import { useState } from 'react';
 import { locationElectionAPI } from '@/lib/api';
@@ -13,6 +14,97 @@ function displayName(user) {
   return fullName || user?.username || 'Χρήστης';
 }
 
+function voteCount(n) {
+  return n === 1 ? '1 ψήφος' : `${n} ψήφοι`;
+}
+
+function Person({ user, label }) {
+  const name = displayName(user);
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <UserAvatar user={user} size="h-9 w-9" />
+      <div className="min-w-0 break-words">
+        {label && <p className="text-xs font-medium">{label}</p>}
+        <strong className="text-charcoal">{name}</strong>{' '}
+        {user.username && name !== user.username && <span className="text-gray-600">@{user.username}</span>}
+      </div>
+    </div>
+  );
+}
+
+function CandidatePicker({ election, busy, onVote }) {
+  const [query, setQuery] = useState('');
+  const term = query.trim().replace(/^@/, '').toLowerCase();
+  const matches = term && election.results.filter(user =>
+    [displayName(user), user.username].some(value => value?.toLowerCase().includes(term))
+  );
+
+  return (
+    <div>
+      <input
+        autoFocus
+        type="search"
+        aria-label={`Αναζήτηση υποψηφίου για τη θέση «${election.roleTitle}»`}
+        placeholder="Όνομα ή @username"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        className="w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-base focus:ring-2 focus:ring-copper"
+      />
+      {matches && (
+        <div className="max-h-60 divide-y divide-gray-100 overflow-y-auto">
+          {!matches.length && <p role="status" className="py-2">Δεν βρέθηκαν αποτελέσματα.</p>}
+          {matches.map(user => {
+            const selected = election.myVote?.candidateUserId === user.userId;
+            return (
+              <div key={user.userId} className="flex items-center justify-between gap-2 py-2">
+                <Person user={user} label={voteCount(user.votes)} />
+                <button
+                  type="button"
+                  disabled={busy || selected}
+                  onClick={() => onVote(election.roleKey, user.userId)}
+                  className="shrink-0 rounded-lg bg-charcoal px-3 py-2 font-semibold text-white disabled:opacity-60"
+                >
+                  {selected ? '✓ Η ψήφος σας' : 'Ψηφίστε'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Results({ election }) {
+  if (!election.totalVotes) return <p className="text-gray-500">0 ψήφοι</p>;
+
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-gray-600 hover:text-charcoal">
+        <span className="font-medium">
+          <span className="group-open:hidden">Προβολή αποτελεσμάτων</span>
+          <span className="hidden group-open:inline">Απόκρυψη αποτελεσμάτων</span>
+          <span aria-hidden="true" className="ml-1 inline-block group-open:rotate-180">⌄</span>
+        </span>
+        <span className="shrink-0">{voteCount(election.totalVotes)}</span>
+      </summary>
+      <ol className="mt-3 max-h-72 space-y-4 overflow-y-auto">
+        {election.results.filter(user => user.votes > 0).map(user => (
+          <li key={user.userId}>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <Person user={user} />
+              <span className="tabular-nums">{voteCount(user.votes)} · <strong>{user.percentage.toLocaleString('el-GR')}%</strong></span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full bg-copper" style={{ width: `${user.percentage}%` }} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 export default function LocationElectionsTab({
   locationId,
   locationType,
@@ -20,7 +112,7 @@ export default function LocationElectionsTab({
 }) {
   const { success: toastSuccess, error: toastError } = useToast();
   const [votingFor, setVotingFor] = useState(null);
-  const [searchQueries, setSearchQueries] = useState({});
+  const [openRole, setOpenRole] = useState(null);
 
   const {
     data,
@@ -35,7 +127,7 @@ export default function LocationElectionsTab({
       }
       return response;
     },
-    [locationId],
+    [locationId, isAuthenticated],
     { initialData: { elections: [], locationType, canVote: false } }
   );
   const canVote = data?.canVote ?? false;
@@ -48,6 +140,7 @@ export default function LocationElectionsTab({
         throw new Error(response?.message || 'Αποτυχία καταχώρησης ψήφου.');
       }
       toastSuccess(response.message || 'Η ψήφος σας καταχωρήθηκε.');
+      setOpenRole(null);
       await refetch();
     } catch (err) {
       toastError(err.message || 'Αποτυχία καταχώρησης ψήφου.');
@@ -64,6 +157,7 @@ export default function LocationElectionsTab({
         throw new Error(response?.message || 'Αποτυχία αφαίρεσης ψήφου.');
       }
       toastSuccess(response.message || 'Η ψήφος σας αφαιρέθηκε.');
+      setOpenRole(null);
       await refetch();
     } catch (err) {
       toastError(err.message || 'Αποτυχία αφαίρεσης ψήφου.');
@@ -72,7 +166,7 @@ export default function LocationElectionsTab({
     }
   };
 
-  if (loading) {
+  if (loading && !votingFor) {
     return <SkeletonLoader type="list" count={2} />;
   }
 
@@ -82,125 +176,101 @@ export default function LocationElectionsTab({
 
   const isCountry = (data?.locationType || locationType) === 'country';
 
+  const elections = data?.elections || [];
+  const completed = elections.filter(role => role.myVote).length;
+  const remaining = elections.length - completed;
+
   return (
     <div className="space-y-4">
-      {(data?.elections || []).map((election) => (
-        <div key={election.roleKey} className="border border-gray-200 rounded-lg p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <h3 className="text-base font-semibold text-gray-900">{election.roleTitle}</h3>
-            {election.currentHolder ? (
-              <span className="inline-flex items-center rounded-full bg-green-100 text-green-700 px-3 py-1 text-xs font-medium">
-                Τρέχων: {election.currentHolder.username ? `@${election.currentHolder.username}` : displayName(election.currentHolder)}
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-700 px-3 py-1 text-xs font-medium">
-                Κενή θέση
-              </span>
-            )}
-          </div>
-
-          {canVote && election.myVote && (() => {
-            const myCandidate = election.results.find((result) => result.userId === election.myVote.candidateUserId);
-            return myCandidate ? (
-              <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-md px-3 py-2 gap-2">
-                <span className="text-sm text-blue-800">
-                  ✓ Ψηφίσατε: <strong>{displayName(myCandidate)}</strong> (@{myCandidate.username})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveVote(election.roleKey)}
-                  disabled={votingFor === election.roleKey}
-                  className="ml-3 text-xs text-red-600 hover:text-red-800 disabled:opacity-60"
-                >
-                  ✕ Αφαίρεση ψήφου
-                </button>
-              </div>
-            ) : null;
-          })()}
-
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-charcoal">Εκλογές</h2>
           {canVote && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {election.myVote ? 'Αλλαγή ψήφου — αναζητήστε υποψήφιο:' : 'Ψηφίστε — αναζητήστε υποψήφιο:'}
-              </label>
-              <input
-                type="text"
-                placeholder="Αναζήτηση ονόματος ή username..."
-                value={searchQueries[election.roleKey] || ''}
-                onChange={(event) => setSearchQueries((prev) => ({ ...prev, [election.roleKey]: event.target.value }))}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {(searchQueries[election.roleKey] || '').trim().length > 0 && (() => {
-                const query = searchQueries[election.roleKey].trim().toLowerCase();
-                const filteredCandidates = election.results.filter((candidate) => (
-                  (candidate.username || '').toLowerCase().includes(query)
-                  || (candidate.firstNameNative || '').toLowerCase().includes(query)
-                  || (candidate.lastNameNative || '').toLowerCase().includes(query)
-                ));
-
-                return (
-                  <div className="mt-1 border border-gray-200 rounded-md divide-y divide-gray-100 max-h-48 overflow-y-auto">
-                    {filteredCandidates.length === 0 ? (
-                      <p className="px-3 py-2 text-sm text-gray-500">Δεν βρέθηκαν αποτελέσματα.</p>
-                    ) : filteredCandidates.map((candidate) => {
-                      const isMyVote = election.myVote?.candidateUserId === candidate.userId;
-                      return (
-                        <div key={candidate.userId} className="flex items-center justify-between px-3 py-2 hover:bg-gray-50">
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">{displayName(candidate)}</p>
-                            <p className="text-xs text-gray-500">@{candidate.username} · {candidate.votes} ψήφοι</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleCastVote(election.roleKey, candidate.userId);
-                              setSearchQueries((prev) => ({ ...prev, [election.roleKey]: '' }));
-                            }}
-                            disabled={votingFor === election.roleKey || isMyVote}
-                            className={`ml-3 px-3 py-1 text-xs font-medium rounded-md disabled:opacity-60 ${
-                              isMyVote
-                                ? 'bg-green-100 text-green-700 cursor-default'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
-                            }`}
-                          >
-                            {isMyVote ? '✓ Ψήφος σας' : 'Ψήφισε'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
-          <p className="text-xs text-gray-500">{election.totalVotes} συνολικές ψήφοι</p>
-
-          {!isAuthenticated && (
-            <p className="text-xs text-gray-500">Συνδεθείτε για να ψηφίσετε.</p>
-          )}
-          {isAuthenticated && !canVote && (
-            <p className="text-xs text-amber-700">Δεν είστε μέλος αυτής της τοποθεσίας ή κάποιας υποκείμενης τοποθεσίας.</p>
-          )}
-
-          {isCountry && election.roleKey === 'moderator' && (
-            <div className="mt-4 border border-blue-200 bg-blue-50 rounded-lg p-4">
-              <p className="text-sm font-semibold text-gray-900">🏛️ Εθνικές Θέσεις — Dream Team</p>
-              <p className="mt-1 text-sm text-gray-700">
-                Ψηφίστε για Πρόεδρο, Πρωθυπουργό και Πρόεδρο Βουλής στο Dream Team της χώρας.
-              </p>
-              <div className="mt-3">
-                <Link
-                  href="/dream-team"
-                  className="inline-flex items-center px-3 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
-                >
-                  Πήγαινε στο Dream Team →
-                </Link>
-              </div>
-            </div>
+            <span className="text-sm font-semibold text-emerald-800" role="status">
+              Ψηφίσατε για {completed} από {elections.length} {elections.length === 1 ? 'θέση' : 'θέσεις'}
+            </span>
           )}
         </div>
-      ))}
+        {canVote ? (
+          <>
+            <div className="flex gap-1" aria-hidden="true">
+              {elections.map((role, index) => (
+                <div key={role.roleKey} className={`h-1.5 flex-1 rounded-full ${index < completed ? 'bg-emerald-600' : 'bg-gray-200'}`} />
+              ))}
+            </div>
+            <p className="text-sm text-gray-600">
+              {!remaining ? 'Έχετε ψηφίσει για όλες τις θέσεις.' : remaining === 1 ? 'Απομένει 1 θέση.' : `Απομένουν ${remaining} θέσεις.`}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-gray-600">
+            {isAuthenticated ? 'Δεν είστε μέλος αυτής της τοποθεσίας ή κάποιας υποκείμενης τοποθεσίας.' : 'Συνδεθείτε για να ψηφίσετε.'}
+          </p>
+        )}
+      </header>
+
+      {elections.map(election => {
+        const { roleKey, roleTitle, currentHolder, myVote } = election;
+        const chosen = canVote && myVote && election.results.find(user => user.userId === myVote.candidateUserId);
+        const expanded = openRole === roleKey;
+        return (
+          <article key={roleKey} className="space-y-3 rounded-2xl border border-brand-border bg-white p-4 text-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-semibold text-charcoal">{roleTitle}</h3>
+              {!currentHolder && <span className="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-900">Κενή θέση</span>}
+            </div>
+            {currentHolder && <Person user={currentHolder} label="Στη θέση σήμερα" />}
+            {canVote && (
+              <>
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${myVote ? 'bg-emerald-50 text-emerald-800' : 'bg-orange-50 text-orange-900'}`}>
+                  {chosen ? <Person user={chosen} label="✓ Η ψήφος σας" /> : (
+                    <span>{myVote ? 'Ο υποψήφιος δεν είναι πλέον διαθέσιμος.' : 'Δεν έχετε ψηφίσει ακόμη.'}</span>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      disabled={!!votingFor}
+                      onClick={() => setOpenRole(expanded ? null : roleKey)}
+                      className={`rounded-lg px-3 py-2 font-semibold disabled:opacity-60 ${myVote || expanded ? 'bg-white shadow-sm hover:underline' : 'bg-orange-700 text-white hover:bg-orange-800'}`}
+                    >
+                      {expanded ? 'Ακύρωση' : myVote ? 'Αλλαγή ψήφου' : '+ Επιλογή υποψηφίου'}
+                    </button>
+                    {myVote && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVote(roleKey)}
+                        disabled={!!votingFor}
+                        className="py-2 text-gray-600 hover:text-red-700 hover:underline disabled:opacity-60"
+                      >
+                        Αφαίρεση ψήφου
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {expanded && <CandidatePicker election={election} busy={!!votingFor} onVote={handleCastVote} />}
+              </>
+            )}
+            <Results election={election} />
+            {isCountry && election.roleKey === 'moderator' && (
+              <div className="mt-4 border border-blue-200 bg-blue-50 rounded-lg p-4">
+                <p className="text-sm font-semibold text-gray-900">🏛️ Εθνικές Θέσεις — Dream Team</p>
+                <p className="mt-1 text-sm text-gray-700">
+                  Ψηφίστε για Πρόεδρο, Πρωθυπουργό και Πρόεδρο Βουλής στο Dream Team της χώρας.
+                </p>
+                <div className="mt-3">
+                  <Link
+                    href="/dream-team"
+                    className="inline-flex items-center px-3 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                  >
+                    Πήγαινε στο Dream Team →
+                  </Link>
+                </div>
+              </div>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 }

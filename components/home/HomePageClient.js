@@ -39,7 +39,6 @@ export default function HomePageClient({ initialPayload = null }) {
     manifestData = [], homepageSettings = null, featuredPoll = null } = data;
   const breaking = latestNews.find(item => item.newsPlacement === 'breaking');
   useNewsExpiry([...latestNews, ...latestGreekNews, ...latestWorldNews], () => retry(editorialSections));
-  const suggestionTags = data.tags?.suggestion || [];
   const pollsLoading = loading('polls');
   const suggestionsLoading = loading('suggestions');
   const videosLoading = loading('videos');
@@ -152,7 +151,6 @@ export default function HomePageClient({ initialPayload = null }) {
         skeletonCount={3}
         bgColor="bg-ivory"
         renderItem={(suggestion) => <SuggestionCard key={suggestion.id} suggestion={suggestion} />}
-        topTags={suggestionTags}
       />
 
       <HomepageSection

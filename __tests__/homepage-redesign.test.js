@@ -84,6 +84,14 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test('keeps unrelated global tags out of the community suggestions header', async () => {
+    mockGet.mockResolvedValueOnce({ success: true, data: { ...payload, tags: { suggestion: ['ai stem splitter'] } } });
+    await render();
+    const section = container.querySelector(`section[aria-label="${require('../messages/el.json').home.top_suggestions_title}"]`);
+    expect(section.textContent).toContain('Public sample proposal');
+    expect(section.textContent).not.toContain('ai stem splitter');
+    expect(section.querySelector('a[href="/suggestions"]')).toBeTruthy();
+  });
   test('links the ranked places to their location pages in order', async () => {
     const activeLocations = ['greece', 'ithaca', 'rhodes'].map((slug, id) => ({ id, slug, name: slug, topicCount: 3 - id }));
     mockGet.mockResolvedValue({ success: true, data: { ...payload, activeLocations } });

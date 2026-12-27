@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import EmptyState from '@/components/ui/EmptyState';
-import TopTagPills from '@/components/ui/TopTagPills';
 
 export default function HomepageSection({
   title,
@@ -24,8 +23,6 @@ export default function HomepageSection({
   bgColor = 'bg-white',
   renderItem,
   renderItems,
-  topTags = [],
-  tagLinkPrefix,
   mapSlot,
   footerSlot,
   editorialHeader = false,
@@ -42,9 +39,6 @@ export default function HomepageSection({
             {subtitle && <p className="mt-2 max-w-3xl text-base leading-relaxed text-[#62666A]">{subtitle}</p>}
           </div>
           <div className={`flex flex-wrap items-center gap-2 ${editorialHeader ? 'md:justify-end' : 'shrink-0'}`}>
-            {topTags.length > 0 && (
-              <TopTagPills tags={topTags} linkPrefix={tagLinkPrefix || linkHref} />
-            )}
             {[{ href: linkHref, label: linkLabel || r('viewAll') }, ...additionalLinks].map(({ href, label }) => (
               <Link
                 key={href}
