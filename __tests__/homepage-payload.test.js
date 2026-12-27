@@ -1,8 +1,9 @@
 const request = require('supertest');
 const express = require('express');
-const { sequelize, User, Location, Suggestion, Poll, PollOption, PollVote, LocationLink, Tag, TaggableItem, Article } = require('../src/models');
+const { sequelize, User, Location, Suggestion, SuggestionVote, Solution, Poll, PollOption, PollVote, LocationLink, Tag, TaggableItem, Article } = require('../src/models');
 const articleService = require('../src/services/articleService');
 const homepageRoutes = require('../src/routes/homepageRoutes');
+const { buildHomepagePayload } = require('../src/services/homepageService');
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-jwt-secret-homepage-payload';
@@ -120,6 +121,55 @@ describe('Homepage Payload API', () => {
     } finally {
       await Poll.destroy({ where: { id: [popular, duplicate, distinct, closed, expired, newer].map(poll => poll.id) } });
       await author.destroy();
+    }
+  });
+
+  it('balances recent activity, topic variety and local relevance while preserving vote totals', async () => {
+    const area = await Location.create({ name: 'Region', slug: 'rank-region', type: 'prefecture' });
+    const town = await Location.create({ name: 'Town', slug: 'rank-town', type: 'municipality', parent_id: area.id });
+    const user = await User.create({ username: 'ranker', email: 'rank@example.test', password: 'password123', homeLocationId: town.id });
+    const daysAgo = days => new Date(Date.now() - days * 86400000);
+    const create = (category, days, locationId, visibility = 'public') => Suggestion.create({
+      title: 'Town proposal', body: 'Details', authorId: user.id, category, createdAt: daysAgo(days), locationId, visibility,
+    });
+    const read = async viewer => {
+      const { data, errors } = await buildHomepagePayload({ query: {}, user: viewer }, ['suggestions']);
+      expect(errors).toEqual({});
+      return data.suggestions;
+    };
+    try {
+      const old = await create('Health', 60, town.id);
+      const regional = await create('Parks', 12, area.id);
+      const local = await create('Transit', 20, town.id, 'locals_only');
+      const voted = await create('Housing', 7);
+      const answered = await create('Schools', 5);
+      await SuggestionVote.bulkCreate([old, voted].map(item => ({
+        userId: user.id, targetType: 'suggestion', targetId: item.id, value: 1,
+      })));
+      await Solution.create({ authorId: user.id, suggestionId: answered.id, body: 'A response' });
+      expect((await read()).map(item => item.id)).toEqual([answered.id, voted.id, regional.id]);
+      const repeat = await create(' housing ', 1);
+      expect((await read()).map(item => item.id)).toEqual([answered.id, voted.id, regional.id]);
+      expect((await read(user)).map(item => item.id)).toEqual([local.id, regional.id, answered.id]);
+      await Suggestion.destroy({ where: { id: [answered.id, regional.id] } });
+      const fallback = await read();
+      expect(fallback.map(item => item.id)).toEqual([voted.id, repeat.id, old.id]);
+      expect(fallback[2].upvotes).toBe(1);
+      const stale = await create('Roads', 50);
+      await SuggestionVote.create({
+        userId: user.id, targetType: 'suggestion', targetId: stale.id, value: 1,
+        createdAt: daysAgo(40), updatedAt: daysAgo(40),
+      }, { silent: true });
+      await Suggestion.destroy({ where: { id: repeat.id } });
+      const older = await read();
+      expect(older.map(item => item.id)).toEqual([voted.id, old.id, stale.id]);
+      expect(older[2].upvotes).toBe(1);
+    } finally {
+      await SuggestionVote.destroy({ where: { userId: user.id } });
+      await Suggestion.destroy({ where: { authorId: user.id } });
+      await user.destroy();
+      await town.destroy();
+      await area.destroy();
     }
   });
 

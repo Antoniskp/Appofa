@@ -25,7 +25,7 @@ const DEFAULT_FEATURED_POLL = { enabled: false, audience: 'all', pollId: null };
 const HOMEPAGE_SUPPORTERS_LIMIT = 8;
 const HOMEPAGE_TAG_LIMIT = 5;
 const HOMEPAGE_POLL_CANDIDATES = 10;
-const RECENT_POLL_WINDOW = 30 * 24 * 60 * 60 * 1000;
+const RECENT_WINDOW = 30 * 24 * 60 * 60 * 1000;
 
 const getClientIp = (req) =>
   req.ip || (req.ips && req.ips[0]) || req.socket?.remoteAddress;
@@ -60,7 +60,7 @@ async function getTopTags(entityType) {
   return rows.map(tag => tag.name);
 }
 
-async function buildSuggestionWhere(user) {
+function buildSuggestionWhere(user, ancestorIds) {
   if (!user) {
     return { visibility: 'public' };
   }
@@ -69,13 +69,10 @@ async function buildSuggestionWhere(user) {
     return {};
   }
 
-  const userRecord = await User.findByPk(user.id, { attributes: ['homeLocationId'] });
-  const homeLocationId = userRecord?.homeLocationId;
-  if (!homeLocationId) {
+  if (!ancestorIds.length) {
     return { visibility: { [Op.in]: ['public', 'private'] } };
   }
 
-  const ancestorIds = await getAncestorLocationIds(homeLocationId, true);
   return {
     [Op.or]: [
       { visibility: { [Op.in]: ['public', 'private'] } },
@@ -84,8 +81,41 @@ async function buildSuggestionWhere(user) {
   };
 }
 
+function homepageSuggestionOrder(homeId, ancestorIds) {
+  const cutoff = sequelize.escape(new Date(Date.now() - RECENT_WINDOW));
+  const recent = `"Suggestion"."createdAt" >= ${cutoff}`;
+  // Match the home municipality, its prefecture and other towns in that prefecture.
+  // Country-wide posts shouldn't get a local boost just because they're ancestors.
+  const areas = ancestorIds.map(id => sequelize.escape(id)).join(',');
+  const local = areas ? `CASE
+    WHEN "Suggestion"."locationId" = ${sequelize.escape(homeId)} THEN 2
+    WHEN "location"."type" = 'prefecture' AND "location"."id" IN (${areas}) THEN 1
+    WHEN "location"."type" = 'municipality' AND "location"."parent_id" IN (
+      SELECT id FROM "Locations" WHERE "type" = 'prefecture' AND id IN (${areas})
+    ) THEN 1
+    ELSE 0 END DESC,` : '';
+  const engagement = `(
+    (SELECT COALESCE(SUM(v."value"), 0) FROM "SuggestionVotes" v
+      WHERE v."targetType" = 'suggestion' AND v."targetId" = "Suggestion"."id" AND v."updatedAt" >= ${cutoff})
+    + (SELECT COUNT(DISTINCT s."authorId") FROM "Solutions" s
+      WHERE s."suggestionId" = "Suggestion"."id" AND s."createdAt" >= ${cutoff})
+  )`;
+  const rank = `${local} ${engagement} DESC, "Suggestion"."createdAt" DESC, "Suggestion"."id" DESC`;
+  // Give each topic one turn before repeats, without displacing fresh posts with old ones.
+  return sequelize.literal(`(${recent}) DESC,
+    CASE WHEN ROW_NUMBER() OVER (
+      PARTITION BY (${recent}), LOWER(TRIM(COALESCE("Suggestion"."category", '')))
+      ORDER BY ${rank}
+    ) = 1 THEN 0 ELSE 1 END, ${rank}`);
+}
+
 async function getTopSuggestions(user, locationId) {
-  const where = await buildSuggestionWhere(user);
+  const profile = user && (!locationId || user.role !== 'admin')
+    ? await User.findByPk(user.id, { attributes: ['homeLocationId'] })
+    : null;
+  const homeId = profile?.homeLocationId;
+  const ancestorIds = homeId ? await getAncestorLocationIds(homeId, true) : [];
+  const where = buildSuggestionWhere(user, ancestorIds);
   if (locationId) where.locationId = { [Op.in]: await getDescendantLocationIds(locationId, true) };
   const voteScore = sequelize.literal(`(
     SELECT COALESCE(SUM("value"), 0)
@@ -127,7 +157,7 @@ async function getTopSuggestions(user, locationId) {
         [downvotes, 'downvotes'],
       ],
     },
-    order: locationId ? [['createdAt', 'DESC']] : [[voteScore, 'DESC'], ['createdAt', 'DESC']],
+    order: locationId ? [['createdAt', 'DESC']] : homepageSuggestionOrder(homeId, ancestorIds),
     limit: 3,
   });
 
@@ -332,7 +362,7 @@ async function getHomepagePolls(req, user, locationId) {
     if (selected.length === 2) break;
   }
 
-  const recentCutoff = Date.now() - RECENT_POLL_WINDOW;
+  const recentCutoff = Date.now() - RECENT_WINDOW;
   const recent = newest.find(poll => new Date(poll.createdAt).getTime() >= recentCutoff && isDistinct(poll));
   if (recent) {
     selected.push({ ...recent, homepagePlacement: 'recent' });
