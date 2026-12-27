@@ -5361,6 +5361,27 @@
     }
   },
   "municipality": {
+    "geography": {
+      "title": "Navigare între locații",
+      "up": "Urcă la {name}",
+      "map": "Hartă",
+      "search": "Caută o locație",
+      "empty": "Nu s-au găsit locații.",
+      "siblings": {
+        "country": "Alte țări",
+        "prefecture": "Alte regiuni",
+        "electoral_district": "Alte circumscripții electorale",
+        "municipality": "Alte municipalități",
+        "other": "Alte locații"
+      },
+      "inside": {
+        "country": "Țări",
+        "prefecture": "Regiuni",
+        "electoral_district": "Circumscripții electorale",
+        "municipality": "Municipalități",
+        "other": "Subzone"
+      }
+    },
     "participationIntro": {
       "town": "Află ce discută consiliul local, urmărește proiectele locale și propune soluții pentru comunitatea ta.",
       "area": "Urmărește proiectele și deciziile, propune soluții și participă la sondaje.",

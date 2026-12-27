@@ -130,7 +130,6 @@ export default function LocationChildrenExplorer({
   siblings = [],
   children = [],
   loading = false,
-  compactNavigation = false,
   hideChildrenList = false,
 }) {
   const router = useRouter();
@@ -261,38 +260,6 @@ export default function LocationChildrenExplorer({
   const hasRelatedLocations = Boolean(parent || visibleSiblings.length > 0);
 
   if (hideChildrenList && !showMap) return null;
-
-  if (compactNavigation) {
-    if (!loading && children.length === 0 && !parent) return null;
-
-    return (
-      <nav aria-label="Πλοήγηση περιοχών" className="mb-6 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          {parent && (
-            <Link
-              href={`/locations/${parent.slug || parent.id}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              aria-label={`Μετάβαση ένα επίπεδο πάνω: ${parent.name_local || parent.name}`}
-            >
-              <span aria-hidden="true">↑</span>
-              {parent.name_local || parent.name}
-            </Link>
-          )}
-          {loading ? (
-            <span className="text-sm text-gray-500">Φόρτωση περιοχών…</span>
-          ) : children.map((child) => (
-            <Link
-              key={child.id}
-              href={`/locations/${child.slug || child.id}`}
-              className="inline-flex min-h-9 items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-800 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {child.name_local || child.name}
-            </Link>
-          ))}
-        </div>
-      </nav>
-    );
-  }
 
   // Don't render anything when there is no hierarchy context to show.
   if (!loading && children.length === 0 && !hasRelatedLocations) return null;

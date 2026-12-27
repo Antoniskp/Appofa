@@ -13,7 +13,7 @@ jest.mock('next/link', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children),
+    default: ({ href, children, prefetch: _prefetch, ...props }) => React.createElement('a', { href, ...props }, children),
   };
 });
 
@@ -40,6 +40,7 @@ const MunicipalPeople = require('../components/locations/LocationPeople').defaul
 const { MunicipalResources } = require('../components/locations/MunicipalOverview');
 const LocationContributionPrompt = require('../components/locations/LocationContributionPrompt').default;
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
+const LocationNavigation = require('../components/locations/LocationNavigation').default;
 
 const renderComponent = async (Component, props) => {
   const container = document.createElement('div');
@@ -254,6 +255,49 @@ describe('Location UI localized names', () => {
       delete navigator.share;
       window.history.replaceState({}, '', '/');
     }
+  });
+
+  test('switches between searchable location groups and restores focus on Escape', async () => {
+    const onOpenMap = jest.fn();
+    const { container, root } = await renderComponent(LocationNavigation, {
+      parent: { id: 1, name: 'Greece', name_local: 'Ελλάδα' },
+      siblings: [{ id: 4, name: 'Thessaly', type: 'prefecture' }],
+      areas: [
+        { id: 5, slug: 'athens', name: 'Athens', name_local: 'Αθήνα', type: 'municipality' },
+        { id: 6, name: 'Piraeus', type: 'municipality' },
+      ],
+      hasMap: true, onOpenMap,
+    });
+    expect(container.querySelector('a[href="/locations/1"]').textContent).toBe('Ελλάδα');
+    const [siblings, areas, map] = container.querySelectorAll('button');
+    expect(areas.textContent).toContain('Δήμοι (2)');
+    await act(async () => areas.click());
+    const input = container.querySelector('input');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, 'αθηνα');
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    expect(container.querySelector('a[href="/locations/athens"]').textContent).toBe('Αθήνα');
+    expect(container.textContent).not.toContain('Piraeus');
+    await act(async () => siblings.click());
+    expect(container.querySelector('input').value).toBe('');
+    expect(container.textContent).toContain('Thessaly');
+    await act(async () => container.querySelector('input').dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(document.activeElement).toBe(siblings);
+    expect(container.querySelector('input')).toBeNull();
+    await act(async () => map.click());
+    expect(onOpenMap).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+  });
+
+  test('keeps peer navigation on leaf pages without a map', async () => {
+    const { container, root } = await renderComponent(LocationNavigation, {
+      siblings: [{ id: 4, name: 'Athens', type: 'municipality' }], areas: [],
+    });
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+    expect(container.textContent).toContain('Άλλοι δήμοι');
+    await act(async () => root.unmount());
   });
 
   test('shows breadcrumb fallback name when local name is missing', async () => {

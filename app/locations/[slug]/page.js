@@ -13,6 +13,7 @@ import LocationSections from '@/components/LocationSections';
 import { splitMunicipalContacts } from '@/lib/utils/municipalContacts';
 import LocationRoles, { isGreekMepSection, RepresentativeDirectories } from '@/components/LocationRoles';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
+import LocationNavigation from '@/components/locations/LocationNavigation';
 import LocationHeader from '@/components/locations/LocationHeader';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import MunicipalPeople, { PEOPLE_TABS } from '@/components/locations/LocationPeople';
@@ -232,13 +233,13 @@ export default function LocationDetailPage() {
             // 0: linked entities/content
             locationAPI.getLocationEntities(locId),
             // 1: direct children (sort=mostUsers ensures userCount is included in the response)
-            locationAPI.getAll({ parent_id: locId, sort: 'mostUsers' }),
+            locationAPI.getAllPages({ parent_id: locId, sort: 'mostUsers' }),
             // 2: published location sections
             locationSectionAPI.getSections(locId),
             // 3: suggestions feed
             suggestionAPI.getAll({ locationId: locId, limit: 50 }),
             // 4: sibling locations (same parent)
-            loc.parent?.id ? locationAPI.getAll({ parent_id: loc.parent.id }) : Promise.resolve({ success: true, locations: [] }),
+            locationAPI.getAllPages({ parent_id: loc.parent?.id ?? loc.parent_id ?? 'null', view: 'picker' }),
             // 5: registrations for this location's elections
             candidateRegistrationAPI.getAll({ locationId: locId, includeDescendants: false, limit: 50 }),
           ]);
@@ -801,17 +802,6 @@ export default function LocationDetailPage() {
       <a href="#location-services" className={actionClass}>{tMunicipality(isMunicipality ? 'contact' : 'contactDetails')}</a>
     </div>
   );
-  const hierarchyNavigation = (
-    <LocationChildrenExplorer
-      location={location}
-      parent={location.parent}
-      siblings={siblings}
-      children={children}
-      loading={secondaryLoading}
-      compactNavigation
-    />
-  );
-
   const participation = (
     <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
       <h2 className="text-lg font-semibold text-gray-900">{tMunicipality('participation')}</h2>
@@ -893,6 +883,9 @@ export default function LocationDetailPage() {
               actions={headerActions}
             />
           )}
+          {!isEditing && <LocationNavigation key={location.id} parent={location.parent}
+            siblings={siblings} areas={children} hasMap={showMainLocationMap}
+            onOpenMap={() => setMunicipalMap(mapPanel && municipalMapOpen ? mapPanel : 'issues')} />}
           {!isEditing && <LocationOverview isMunicipality={isMunicipality} labels={labels} counts={counts} />}
         </div>
 
@@ -927,7 +920,6 @@ export default function LocationDetailPage() {
             <MunicipalResources key={location.id} overview={overview} isMunicipality={isMunicipality} contacts={contacts} documents={documents}
               cameras={cameras} loading={secondaryLoading}
               cameraMapHref={showMainLocationMap ? `/locations/${location.slug || location.id}?map=cameras#location-map` : null}>
-              {children.length > 0 && hierarchyNavigation}
               {wikipediaLink}
               {areaFacts}
               <LocationSections sections={otherSections} />
