@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -13,7 +13,7 @@ import LocationSections from '@/components/LocationSections';
 import { splitMunicipalContacts } from '@/lib/utils/municipalContacts';
 import LocationRoles, { isGreekMepSection, RepresentativeDirectories } from '@/components/LocationRoles';
 import LocationBreadcrumb from '@/components/locations/LocationBreadcrumb';
-import LocationNavigation from '@/components/locations/LocationNavigation';
+import LocationNavigation, { splitLocationChildren } from '@/components/locations/LocationNavigation';
 import LocationHeader from '@/components/locations/LocationHeader';
 import MunicipalActivity from '@/components/locations/MunicipalActivity';
 import MunicipalPeople, { PEOPLE_TABS } from '@/components/locations/LocationPeople';
@@ -107,6 +107,7 @@ export default function LocationDetailPage() {
   const [suggestions, setSuggestions] = useState([]);
   const [candidates, setCandidates] = useState([]);
   const [children, setChildren] = useState([]);
+  const { areas, districts, mapChildren } = useMemo(() => splitLocationChildren(children), [children]);
   const [siblings, setSiblings] = useState([]);
   const [breadcrumb, setBreadcrumb] = useState([]);
   const [homeBreadcrumb, setHomeBreadcrumb] = useState([]);
@@ -238,8 +239,8 @@ export default function LocationDetailPage() {
             locationSectionAPI.getSections(locId),
             // 3: suggestions feed
             suggestionAPI.getAll({ locationId: locId, limit: 50 }),
-            // 4: sibling locations (same parent)
-            locationAPI.getAllPages({ parent_id: loc.parent?.id ?? loc.parent_id ?? 'null', view: 'picker' }),
+            // 4: peer locations share both the parent and the location type.
+            locationAPI.getAllPages({ parent_id: loc.parent?.id ?? loc.parent_id ?? 'null', type: loc.type, view: 'picker' }),
             // 5: registrations for this location's elections
             candidateRegistrationAPI.getAll({ locationId: locId, includeDescendants: false, limit: 50 }),
           ]);
@@ -695,7 +696,7 @@ export default function LocationDetailPage() {
     candidates: candidates.length,
   };
   const hasContent = entities.articles.length > 0 || entities.polls.length > 0 || suggestions.length > 0 || candidates.length > 0;
-  const showMainLocationMap = shouldShowMainLocationMap({ location, children, secondaryLoading });
+  const showMainLocationMap = shouldShowMainLocationMap({ location, children: mapChildren, secondaryLoading });
   const isMunicipality = location.type === 'municipality';
   const contactsLabel = tMunicipality(isMunicipality ? 'shortcuts.municipality' : 'representatives');
   const questionKey = {
@@ -884,7 +885,7 @@ export default function LocationDetailPage() {
             />
           )}
           {!isEditing && <LocationNavigation key={location.id} parent={location.parent}
-            siblings={siblings} areas={children} hasMap={showMainLocationMap}
+            siblings={siblings} areas={areas} districts={districts} hasMap={showMainLocationMap}
             onOpenMap={() => setMunicipalMap(mapPanel && municipalMapOpen ? mapPanel : 'issues')} />}
           {!isEditing && <LocationOverview isMunicipality={isMunicipality} labels={labels} counts={counts} />}
         </div>
@@ -938,7 +939,7 @@ export default function LocationDetailPage() {
                     panel={mapPanel || 'issues'}
                     onPanelChange={handleMapPanelChange}
                     location={location}
-                    childLocations={children}
+                    childLocations={mapChildren}
                     breadcrumb={breadcrumb}
                     summaryCounts={mapSummaryCounts}
                     pendingIssuePin={mapIssuePin}
@@ -1092,7 +1093,7 @@ export default function LocationDetailPage() {
               location={location}
               parent={location.parent}
               siblings={siblings}
-              children={children}
+              children={mapChildren}
               loading={secondaryLoading}
               hideChildrenList
             />}

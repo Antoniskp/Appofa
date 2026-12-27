@@ -40,7 +40,7 @@ const MunicipalPeople = require('../components/locations/LocationPeople').defaul
 const { MunicipalResources } = require('../components/locations/MunicipalOverview');
 const LocationContributionPrompt = require('../components/locations/LocationContributionPrompt').default;
 const LocationBreadcrumb = require('../components/locations/LocationBreadcrumb').default;
-const LocationNavigation = require('../components/locations/LocationNavigation').default;
+const { default: LocationNavigation, splitLocationChildren } = require('../components/locations/LocationNavigation');
 
 const renderComponent = async (Component, props) => {
   const container = document.createElement('div');
@@ -288,6 +288,23 @@ describe('Location UI localized names', () => {
     expect(container.querySelector('input')).toBeNull();
     await act(async () => map.click());
     expect(onOpenMap).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+  });
+
+  test('separates electoral districts from municipal lists, counts and map areas', async () => {
+    const district = { id: 2, name: 'Α΄ Αθηνών', type: 'electoral_district' };
+    const city = { id: 3, name: 'Αθήνα', type: 'municipality' };
+    const { areas, districts, mapChildren } = splitLocationChildren([district, city]);
+    expect(mapChildren).toEqual([city]);
+    expect(splitLocationChildren([district]).mapChildren).toEqual([district]);
+    const { container, root } = await renderComponent(LocationNavigation, { siblings: [], areas, districts });
+    const [cities, elections] = container.querySelectorAll('button');
+    expect(cities.textContent).toContain('Δήμοι (1)');
+    expect(elections.textContent).toContain('Εκλογικές περιφέρειες (1)');
+    await act(async () => cities.click());
+    expect(container.querySelector('ul').textContent).toBe(city.name);
+    await act(async () => elections.click());
+    expect(container.querySelector('ul').textContent).toBe(district.name);
     await act(async () => root.unmount());
   });
 

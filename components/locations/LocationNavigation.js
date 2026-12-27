@@ -10,25 +10,34 @@ const href = place => `/locations/${place.slug || place.id}`;
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ς', 'σ');
 const control = 'inline-flex min-h-11 min-w-0 max-w-full flex-auto items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex-initial';
 
+export function splitLocationChildren(children) {
+  const areas = children.filter(place => place.type !== 'electoral_district');
+  const districts = children.filter(place => place.type === 'electoral_district');
+  // Electoral boundaries overlap administrative areas. Only map them when they are the sole layer.
+  return { areas, districts, mapChildren: areas.length ? areas : districts };
+}
+
 function groupLabel(places, group, t) {
+  if (group === 'districts') return t('inside.electoral_district');
   const type = places[0].type;
   const specific = ['country', 'prefecture', 'electoral_district', 'municipality'].includes(type)
     && places.every(place => place.type === type);
   return t(`${group}.${specific ? type : 'other'}`);
 }
 
-export default function LocationNavigation({ parent, siblings, areas, hasMap, onOpenMap }) {
+export default function LocationNavigation({ parent, siblings, areas, districts = [], hasMap, onOpenMap }) {
   const t = useTranslations('municipality.geography');
   const panelId = useId();
   const trigger = useRef(null);
   const [open, setOpen] = useState(null);
   const [query, setQuery] = useState('');
-  if (!parent && !siblings.length && !areas.length && !hasMap) return null;
 
   const groups = [
     { key: 'siblings', places: siblings, Icon: ArrowsRightLeftIcon },
     { key: 'inside', places: areas, Icon: ArrowDownIcon },
+    { key: 'districts', places: districts, Icon: ArrowDownIcon },
   ].filter(group => group.places.length);
+  if (!parent && !groups.length && !hasMap) return null;
   const active = groups.find(group => group.key === open);
   const term = normalize(query.trim());
   const matches = active?.places.filter(place => normalize([place.name_local, place.name].join(' ')).includes(term));
