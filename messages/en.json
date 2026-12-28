@@ -5056,7 +5056,7 @@
   "linkReviews": {
     "details": "Submission details",
     "title": "External links awaiting review",
-    "note": "Approval publishes this submission and allows future links from this author in suggestions and solutions.",
+    "note": "Independent approval publishes this submission and allows future links from its author. Email-verified global administrators can publish their own links and approve their pending submissions while they retain that role.",
     "suggestion": "Suggestion",
     "edit": "Edit",
     "solution": "Solution",

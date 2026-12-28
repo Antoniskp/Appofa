@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { XMarkIcon } from '@heroicons/react/24/outline';
 import Form from 'next/form';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -105,38 +106,45 @@ async function fetchResults({ query, type, locationId, page, countryCode }) {
   });
 }
 
-function SearchForm({ filters }) {
+function SearchForm({ filters, onEdit, onSubmit }) {
   const t = useTranslations('siteSearch');
-  const [locationId, setLocationId] = useState(filters.locationId);
+  const [pageLocation, setPageLocation] = useState(filters.locationId);
+  const locationId = onEdit ? filters.locationId : pageLocation;
+  const setLocationId = onEdit ? value => onEdit({ locationId: value }) : setPageLocation;
+  const FormElement = onEdit ? 'form' : Form;
+  const prefix = onEdit ? 'quick-search' : 'site-search';
   const fieldClass = 'h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-gray-900 focus:border-blue-600 focus:ring-blue-600';
 
   return (
-    <Form action="/search" role="search" aria-label={t('title')} className="rounded-xl border border-brand-border bg-white p-4 sm:p-6">
-      <label htmlFor="site-search-query" className="block text-sm font-semibold text-charcoal">{t('queryLabel')}</label>
+    <FormElement action="/search" onSubmit={onSubmit} role="search" aria-label={t('title')} className="rounded-xl border border-brand-border bg-white p-4 sm:p-6">
+      <label htmlFor={`${prefix}-query`} className="block text-sm font-semibold text-charcoal">{t('queryLabel')}</label>
       <input
-        id="site-search-query"
+        id={`${prefix}-query`}
         type="search"
         name="q"
         className={`mt-2 ${fieldClass}`}
         placeholder={t('placeholder')}
         defaultValue={filters.query}
+        onChange={onEdit && (event => onEdit({ query: event.target.value }))}
         maxLength={MAX_QUERY_LENGTH}
         required
       />
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="site-search-type" className="mb-2 block text-sm font-semibold text-charcoal">{t('contentType')}</label>
-          <select id="site-search-type" name="type" defaultValue={filters.type} className={fieldClass}>
+          <label htmlFor={`${prefix}-type`} className="mb-2 block text-sm font-semibold text-charcoal">{t('contentType')}</label>
+          <select id={`${prefix}-type`} name="type" {...(onEdit
+            ? { value: filters.type, onChange: event => onEdit({ type: event.target.value }) }
+            : { defaultValue: filters.type })} className={fieldClass}>
             <option value="">{t('allTypes')}</option>
             {Object.keys(sources).map((type) => <option key={type} value={type}>{t(`types.${type}`)}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor="site-search-location" className="mb-2 block text-sm font-semibold text-charcoal">{t('location')}</label>
+          <label htmlFor={`${prefix}-location`} className="mb-2 block text-sm font-semibold text-charcoal">{t('location')}</label>
           <input type="hidden" name="locationId" value={locationId || ''} />
           <div className="flex items-center gap-2">
             <LocationSelector
-              id="site-search-location"
+              id={`${prefix}-location`}
               value={locationId}
               onChange={setLocationId}
               placeholder={t('allLocations')}
@@ -168,33 +176,35 @@ function SearchForm({ filters }) {
       <button type="submit" className="mt-5 min-h-11 rounded-md bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800">
         {t('submit')}
       </button>
-    </Form>
+    </FormElement>
   );
 }
 
-function ResultSection({ group, filters }) {
+function ResultSection({ group, filters, onBrowse }) {
   const t = useTranslations('siteSearch');
   const source = sources[group.kind];
   const page = filters.page;
   const typeName = t(`types.${group.kind}`);
-  const categoryFilters = { ...filters, type: group.kind };
+  const headingId = (onBrowse ? 'quick-search-' : 'search-') + group.kind;
+  function browse(label, targetPage = 1, className = 'font-semibold text-blue-700 hover:underline') {
+    if (onBrowse) {
+      return <button type="button" className={className} onClick={() => onBrowse(group.kind, targetPage)}>{label}</button>;
+    }
+    return <Link className={className} href={resultsUrl({ ...filters, type: group.kind }, targetPage)}>{label}</Link>;
+  }
 
   return (
-    <section aria-labelledby={`search-${group.kind}`} className="rounded-xl border border-brand-border bg-white">
+    <section aria-labelledby={headingId} className="rounded-xl border border-brand-border bg-white">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-100 px-4 py-3 sm:px-6">
-        <h2 id={`search-${group.kind}`} className="text-lg font-bold text-charcoal">{typeName}</h2>
+        <h2 id={headingId} className="text-lg font-bold text-charcoal">{typeName}</h2>
         {!filters.type && group.totalPages > 1 && (
-          <Link href={resultsUrl(categoryFilters)} className="rounded text-sm font-semibold text-blue-700 hover:underline">
-            {t('viewAll', { type: typeName })}
-          </Link>
+          browse(t('viewAll', { type: typeName }), 1, 'rounded text-sm font-semibold text-blue-700 hover:underline')
         )}
       </div>
       {group.items.length === 0 ? (
         <div className="px-4 py-4 text-sm text-gray-600 sm:px-6">
           <p>{t('emptyPage')}</p>
-          <Link href={resultsUrl(categoryFilters)} className="mt-2 inline-block font-semibold text-blue-700 hover:underline">
-            {t('firstPage')}
-          </Link>
+          {browse(t('firstPage'), 1, 'mt-2 inline-block font-semibold text-blue-700 hover:underline')}
         </div>
       ) : (
         <ul className="divide-y divide-gray-100">
@@ -215,16 +225,16 @@ function ResultSection({ group, filters }) {
       )}
       {filters.type && group.items.length > 0 && group.totalPages > 1 && (
         <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-4 border-t border-gray-100 px-4 py-3 text-sm sm:px-6">
-          {page > 1 && <Link href={resultsUrl(categoryFilters, page - 1)} className="font-semibold text-blue-700 hover:underline">{t('previous')}</Link>}
+          {page > 1 && browse(t('previous'), page - 1)}
           <span>{t('pageNumber', { page, total: group.totalPages })}</span>
-          {page < group.totalPages && <Link href={resultsUrl(categoryFilters, page + 1)} className="font-semibold text-blue-700 hover:underline">{t('next')}</Link>}
+          {page < group.totalPages && browse(t('next'), page + 1)}
         </nav>
       )}
     </section>
   );
 }
 
-function SearchResults({ filters }) {
+function SearchResults({ filters, onBrowse }) {
   const t = useTranslations('siteSearch');
   const { data, loading, refetch } = useAsyncData(() => fetchResults(filters));
 
@@ -244,8 +254,76 @@ function SearchResults({ filters }) {
       {groups.length === 0 && data && failedTypes.length < data.length && (
         <p role="status" className="rounded-lg border border-brand-border bg-white p-4 text-gray-700">{t('noResults', { query: filters.query })}</p>
       )}
-      {groups.map((group) => <ResultSection key={group.kind} group={group} filters={filters} />)}
+      {groups.map((group) => <ResultSection key={group.kind} group={group} filters={filters} onBrowse={onBrowse} />)}
     </div>
+  );
+}
+
+export function SearchDialog({ onClose }) {
+  const t = useTranslations('siteSearch');
+  const auth = useTranslations('auth');
+  const dialog = useRef(null);
+  const countryCode = useDirectoryCountry();
+  const [draft, setDraft] = useState({ query: '', type: '', locationId: null, page: 1 });
+  const [submitted, setSubmitted] = useState('');
+  const query = draft.query.trim();
+  const filters = { ...draft, query, countryCode };
+
+  useEffect(() => {
+    const panel = dialog.current;
+    panel.showModal();
+    panel.querySelector('input[type="search"]').focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (query === submitted) return;
+    const timer = setTimeout(() => setSubmitted(query), 400);
+    return () => clearTimeout(timer);
+  }, [query, submitted]);
+
+  function browse(type, page) {
+    setDraft({ ...draft, type, page });
+    dialog.current.scrollTop = 0;
+    dialog.current.querySelector('select').focus();
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="quick-search-title"
+      onClose={onClose}
+      onClick={event => {
+        if (event.target === event.currentTarget || event.target.closest('a')) dialog.current.close();
+      }}
+      className="fixed inset-x-0 top-[5dvh] bottom-auto mx-auto my-0 max-h-[90dvh] w-[96vw] max-w-3xl overflow-y-auto overscroll-contain rounded-2xl bg-gray-50 p-0 shadow-2xl backdrop:bg-slate-950/40"
+    >
+      <div className="px-3 pb-4 sm:px-5">
+        <div className="sticky top-0 z-20 flex items-center justify-between bg-gray-50 py-2">
+          <h2 id="quick-search-title" className="text-xl font-bold text-charcoal">{t('title')}</h2>
+          <button type="button" aria-label={auth('close')} className="rounded-full p-3 hover:bg-gray-200" onClick={() => dialog.current.close()}>
+            <XMarkIcon className="h-5 w-5" />
+          </button>
+        </div>
+        <SearchForm
+          filters={draft}
+          onEdit={changes => setDraft({ ...draft, ...changes, page: 1 })}
+          onSubmit={event => {
+            event.preventDefault();
+            setSubmitted(query);
+          }}
+        />
+        <div aria-live="polite">
+          {query && query === submitted && (
+            <SearchResults key={countryCode + resultsUrl(filters, draft.page)} filters={filters} onBrowse={browse} />
+          )}
+        </div>
+      </div>
+    </dialog>
   );
 }
 

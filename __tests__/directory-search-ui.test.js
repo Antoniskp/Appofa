@@ -1,5 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
-/* global document */
+/* global document, HTMLDialogElement, HTMLInputElement */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -15,7 +15,51 @@ jest.mock('@/lib/api', () => ({
 }));
 const { authAPI, organizationAPI } = require('@/lib/api');
 const SearchPage = require('../app/search/SearchPageClient').default;
+const { SearchDialog } = require('../app/search/SearchPageClient');
 const { selectDirectoryCountry } = require('@/hooks/useDirectoryCountry');
+
+test('dialog searches after typing, submits immediately and pages without navigating', async () => {
+  jest.useFakeTimers();
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  authAPI.getDirectory.mockClear().mockResolvedValue({
+    data: { profiles: [{ id: 1, name: 'Example', href: '/persons/example' }], totalPages: 2 },
+  });
+  const changeQuery = value => {
+    const input = container.querySelector('input[type="search"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  try {
+    await act(async () => root.render(React.createElement(SearchDialog)));
+    expect(document.activeElement.type).toBe('search');
+    const type = container.querySelector('select');
+    await act(async () => {
+      type.value = 'people';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+      changeQuery('sample');
+    });
+    expect(authAPI.getDirectory).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(authAPI.getDirectory).toHaveBeenCalledWith(expect.objectContaining({ search: 'sample', page: 1 }));
+    await act(async () => container.querySelector('nav button').click());
+    expect(authAPI.getDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    await act(async () => changeQuery('updated'));
+    expect(container.querySelector('li')).toBeNull();
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    await act(async () => container.querySelector('form').dispatchEvent(submit));
+    expect(submit.defaultPrevented).toBe(true);
+    expect(authAPI.getDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'updated', page: 1 }));
+    expect(container.querySelector('li a').getAttribute('href')).toBe('/persons/example');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    HTMLDialogElement.prototype.showModal = showModal;
+    jest.useRealTimers();
+  }
+});
 
 test('changing countries refetches search results and preserves public profile URLs', async () => {
   const container = document.createElement('div');

@@ -1,6 +1,7 @@
 'use client';
 
 import { useContext, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import CountrySwitcher from '@/components/geo/CountrySwitcher';
@@ -38,6 +39,8 @@ import LoginLink from '@/components/ui/LoginLink';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { AnalysisArticleNavigationContext } from '@/components/layout/AnalysisArticleNavigation';
 
+const SearchDialog = dynamic(() => import('@/app/search/SearchPageClient').then(mod => mod.SearchDialog));
+
 export default function TopNav() {
   const tNav = useTranslations('nav');
   const tSearch = useTranslations('siteSearch');
@@ -50,6 +53,7 @@ export default function TopNav() {
   const adminHref = user?.role === 'regional_admin' ? '/admin/regional' : '/admin';
   const pathname = usePathname();
   const { analysisArticlePath } = useContext(AnalysisArticleNavigationContext);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDesktopUserMenuOpen, setIsDesktopUserMenuOpen] = useState(false);
 
@@ -60,6 +64,7 @@ export default function TopNav() {
 
   useEffect(() => {
     // Close all menus when pathname changes (navigation occurs)
+    setSearchOpen(false);
     setIsMenuOpen(false);
     setIsDesktopUserMenuOpen(false);
   }, [pathname]);
@@ -367,14 +372,19 @@ export default function TopNav() {
             </div>
           </div>
           <CountrySwitcher />
-          <Link
-            href="/search"
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setIsMenuOpen(false);
+              setSearchOpen(true);
+            }}
             aria-label={tSearch('title')}
-            aria-current={isPathActive('/search') ? 'page' : undefined}
             className={`mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-blue-900 hover:bg-seafoam/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:mr-4 ${isPathActive('/search') ? 'bg-blue-50' : ''}`}
           >
             <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
-          </Link>
+          </button>
+          {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
           <div className="hidden xl:flex items-center gap-4">
             {loading ? (
               <div className="flex items-center gap-4">

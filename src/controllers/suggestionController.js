@@ -1,4 +1,4 @@
-const { queueLink } = require('../services/linkReview');
+const { queueLink, auditAdminLinkPublication } = require('../services/linkReview');
 const { Op } = require('sequelize');
 const { Suggestion, Solution, SuggestionVote, User, Location, Organization, Tag, TaggableItem, sequelize } = require('../models');
 const { normalizeRequiredText, normalizeEnum, normalizeBoolean } = require('../utils/validators');
@@ -450,13 +450,15 @@ const suggestionController = {
         mapIssueType: mapPinResult.mapIssueType,
         ...(category ? { category } : {})
       };
-      if (await queueLink(req.user.id, { kind: 'suggestion', values, tags }, res)) return;
+      const submission = { kind: 'suggestion', values, tags };
+      if (await queueLink(req.user, submission, res)) return;
       const suggestion = await Suggestion.create(values);
 
       // Sync tags via unified tag system
       if (Array.isArray(tags) && tags.length > 0) {
         await syncTags('suggestion', suggestion.id, tags);
       }
+      auditAdminLinkPublication(req.user, submission, suggestion.id);
 
       const created = await Suggestion.findByPk(suggestion.id, {
         include: [
@@ -608,16 +610,18 @@ const suggestionController = {
         updates.mapIssueType = mapPinResult.mapIssueType;
       }
 
-      if (isOwner && await queueLink(req.user.id, {
+      const submission = {
         kind: 'edit', values: updates, tags: req.body.tags,
         targetId: id, version: suggestion.updatedAt.toISOString(),
-      }, res)) return;
+      };
+      if (isOwner && await queueLink(req.user, submission, res)) return;
       await suggestion.update(updates);
 
       // Sync tags if provided
       if (req.body.tags !== undefined) {
         await syncTags('suggestion', suggestion.id, Array.isArray(req.body.tags) ? req.body.tags : []);
       }
+      if (isOwner) auditAdminLinkPublication(req.user, submission, suggestion.id);
 
       const updated = await Suggestion.findByPk(suggestion.id, {
         include: [
@@ -692,8 +696,10 @@ const suggestionController = {
         body: bodyResult.value,
         authorId: req.user.id
       };
-      if (await queueLink(req.user.id, { kind: 'solution', values }, res)) return;
+      const submission = { kind: 'solution', values };
+      if (await queueLink(req.user, submission, res)) return;
       const solution = await Solution.create(values);
+      auditAdminLinkPublication(req.user, submission, solution.id);
 
       const created = await Solution.findByPk(solution.id, {
         include: [

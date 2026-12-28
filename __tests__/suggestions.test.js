@@ -1208,10 +1208,71 @@ describe('Suggestions & Solutions API Tests', () => {
       await review(solution.id, 'reject').expect(200);
     });
 
+    it('publishes and audits a verified global admin’s own new links without granting lasting trust', async () => {
+      const { token, id: adminAuthorId } = await registerAndLogin(app, 'link_admin_direct', 'admin');
+      const send = (path, body, method = 'post') => request(app)[method]('/api/suggestions' + path)
+        .set('Authorization', 'Bearer ' + token).set(csrfHeadersFor('csrf-link-admin-direct', adminAuthorId)).send(body);
+      const audit = jest.spyOn(console, 'info').mockImplementation(() => {});
+      try {
+        const created = await send('', post).expect(201);
+        const id = created.body.data.id;
+        await send('/' + id, { body: 'New external source https://example.org/edit' }, 'patch').expect(200);
+        const solution = await send('/' + id + '/solutions', { body: 'External source https://example.org/solution' }).expect(201);
+        expect(audit).toHaveBeenCalledTimes(3);
+        for (const [kind, publishedId] of [['suggestion', id], ['edit', id], ['solution', solution.body.data.id]]) {
+          expect(audit).toHaveBeenCalledWith('[audit] admin_link_publication', expect.objectContaining({
+            actorId: adminAuthorId, kind, publishedId, reviewId: null,
+          }));
+        }
+        const { LinkReview } = require('../src/models');
+        expect(await LinkReview.count({ where: { authorId: adminAuthorId } })).toBe(0);
+        await User.update({ emailVerified: false }, { where: { id: adminAuthorId } });
+        await send('', post).expect(403);
+        await User.update({ role: 'regional_admin', emailVerified: true }, { where: { id: adminAuthorId } });
+        await send('', { ...post, role: 'admin' }).expect(202);
+        expect(audit).toHaveBeenCalledTimes(3);
+      } finally {
+        audit.mockRestore();
+      }
+    });
+
+    it('allows only a verified global admin to approve their pending submission and keeps the exception role-scoped', async () => {
+      const { token, id: authorId } = await registerAndLogin(app, 'link_staff_self_review', 'moderator');
+      const send = (path, body) => request(app).post('/api/suggestions' + path)
+        .set('Authorization', 'Bearer ' + token).set(csrfHeadersFor('csrf-link-staff-self', authorId)).send(body);
+      const { LinkReview } = require('../src/models');
+      await send('', { ...post, tags: ['admin-self-review'] }).expect(202);
+      const row = await LinkReview.findOne({ where: { authorId, approved: false } });
+      await send('/link-reviews/' + row.id, { decision: 'approve', role: 'admin' }).expect(403);
+      await send('/link-reviews/' + row.id, { decision: 'reject' }).expect(403);
+      expect(await Suggestion.count({ where: { authorId } })).toBe(0);
+      await User.update({ role: 'admin', emailVerified: false }, { where: { id: authorId } });
+      await send('/link-reviews/' + row.id, { decision: 'approve' }).expect(403);
+      await User.update({ emailVerified: true }, { where: { id: authorId } });
+      const audit = jest.spyOn(console, 'info').mockImplementation(() => {});
+      try {
+        await send('/link-reviews/' + row.id, { decision: 'reject' }).expect(403);
+        await send('/link-reviews/' + row.id, { decision: 'approve' }).expect(200);
+        await send('/link-reviews/' + row.id, { decision: 'approve' }).expect(404);
+        const published = await Suggestion.findOne({ where: { authorId } });
+        expect(published.body).toBe(post.body);
+        expect(await Suggestion.count({ where: { authorId } })).toBe(1);
+        expect(audit).toHaveBeenCalledWith('[audit] admin_link_publication', expect.objectContaining({
+          actorId: authorId, kind: 'suggestion', publishedId: published.id, reviewId: row.id,
+        }));
+        expect(await LinkReview.count({ where: { authorId } })).toBe(0);
+        await User.update({ role: 'moderator' }, { where: { id: authorId } });
+        await send('', post).expect(202);
+        expect(audit).toHaveBeenCalledTimes(1);
+      } finally {
+        audit.mockRestore();
+      }
+    });
+
     it('publishes once after staff approval and allows future links', async () => {
       const result = await submit('', { ...post, tags: ['reviewed'] }).expect(202);
       expect(result.body.pendingReview).toBe(true);
-      expect(await Suggestion.count({ where: { body: post.body } })).toBe(0);
+      expect(await Suggestion.count({ where: { body: post.body, authorId: user2Id } })).toBe(0);
       await request(app).get('/api/suggestions/link-reviews').set('Authorization', 'Bearer ' + user2Token).expect(403);
       const row = (await list()).body.data.find(item => item.authorId === user2Id);
       await submit('/link-reviews/' + row.id, { decision: 'approve' }).expect(403);

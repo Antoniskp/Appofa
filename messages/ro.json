@@ -5182,7 +5182,7 @@
   "linkReviews": {
     "details": "Detaliile contribuției",
     "title": "Linkuri externe în așteptare",
-    "note": "Aprobarea publică această contribuție și permite autorului să includă linkuri în propunerile și soluțiile viitoare.",
+    "note": "Aprobarea independentă publică această contribuție și permite autorului să includă linkuri în viitor. Administratorii globali cu email verificat pot publica propriile linkuri și aproba propriile contribuții în așteptare cât timp dețin acest rol.",
     "suggestion": "Propunere",
     "edit": "Modificare",
     "solution": "Soluție",
