@@ -12,25 +12,40 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
-test('finds public content from the main navigation and narrows it by location and content type', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: en.siteSearch.title, exact: true }).click();
-  await page.getByRole('searchbox', { name: en.siteSearch.queryLabel }).fill('park');
-  await page.getByRole('button', { name: en.siteSearch.submit, exact: true }).click();
+async function searchAndFilter(scope) {
+  await scope.getByRole('searchbox', { name: en.siteSearch.queryLabel }).fill('park');
+  await scope.getByRole('button', { name: en.siteSearch.submit, exact: true }).click();
 
-  const poll = page.getByRole('link', { name: 'Improve our local park' });
-  const proposal = page.getByRole('link', { name: 'Broken light on Oak Street' });
+  const poll = scope.getByRole('link', { name: 'Improve our local park' });
+  const proposal = scope.getByRole('link', { name: 'Broken light on Oak Street' });
   await expect(poll).toHaveAttribute('href', '/polls/1-improve-our-local-park');
   await expect(proposal).toBeVisible();
 
-  await page.getByLabel(en.siteSearch.contentType).selectOption('suggestions');
-  await page.getByRole('button', { name: en.siteSearch.location, exact: true }).click();
-  await page.getByRole('textbox', { name: en.siteSearch.searchLocations }).fill('Attica');
-  await page.getByRole('button', { name: /Attica/ }).click();
-  await page.getByRole('button', { name: en.siteSearch.submit, exact: true }).click();
-  await expect(page).toHaveURL(/type=suggestions&locationId=2/);
+  await scope.getByLabel(en.siteSearch.contentType).selectOption('suggestions');
+  await scope.getByRole('button', { name: en.siteSearch.location, exact: true }).click();
+  await scope.getByRole('textbox', { name: en.siteSearch.searchLocations }).fill('Attica');
+  await scope.getByRole('button', { name: /Attica/ }).click();
+  await scope.getByRole('button', { name: en.siteSearch.submit, exact: true }).click();
   await expect(proposal).toBeVisible();
   await expect(poll).toHaveCount(0);
+  return proposal;
+}
+
+test('finds and filters public content in the main navigation dialog', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: en.siteSearch.title, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: en.siteSearch.title });
+  await searchAndFilter(dialog);
+  await expect(dialog.locator('#quick-search-location')).toContainText('Attica');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL('/');
+});
+
+test('preserves search page filters and results after reload', async ({ page }) => {
+  await page.goto('/search');
+  const proposal = await searchAndFilter(page);
+  await expect(page).toHaveURL(/type=suggestions&locationId=2/);
 
   await page.reload();
   await expect(page.getByLabel(en.siteSearch.contentType)).toHaveValue('suggestions');
