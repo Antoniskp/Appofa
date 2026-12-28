@@ -50,14 +50,17 @@ const payload = {
 };
 const create = (user, fields = {}) => request(app).post(base()).set(headers(user)).send({ ...payload, ...fields });
 
-test('requires CSRF and a local staff assignment, rejects non-municipalities', async () => {
+test('requires CSRF and a local staff assignment, rejects unsupported location types', async () => {
   await request(app).post(base()).send(payload).expect(401);
   const auth = headers(admin);
   delete auth['x-csrf-token'];
   await request(app).post(base()).set(auth).send(payload).expect(403);
   await create(author).expect(403);
   await create(outsider).expect(403);
-  await request(app).post('/api/locations/parent/projects').set(headers(admin)).send(payload).expect(404);
+  for (const type of ['international', 'prefecture', 'electoral_district']) {
+    const location = await Location.create({ name: type, slug: type, type, parent_id: parent.id });
+    await request(app).post('/api/locations/' + location.id + '/projects').set(headers(admin)).send(payload).expect(404);
+  }
 });
 
 test('rejects invalid sources, amounts, stages and dates', async () => {
@@ -154,4 +157,69 @@ test('project files follow comment visibility and reports link to the project an
   await request(app).delete(url).set(headers(author)).expect(200);
   await request(app).get(url + '/files/1').expect(404);
   expect(await require('../src/models').CommentFile.count({ where: { commentId: id } })).toBe(0);
+});
+
+test('country projects are admin-owned, public when published, and included in public parent rollups', async () => {
+  const europe = await Location.create({ name: 'Europe', slug: 'europe-test', type: 'international' });
+  const country = await Location.create({ name: 'Greece', slug: 'greece-test', type: 'country', parent_id: europe.id });
+  const municipality = await Location.create({ name: 'City', slug: 'city-test', type: 'municipality', parent_id: country.id });
+  await UserLocationRole.create({ userId: moderator.id, locationId: country.id, roleKey: 'moderator' });
+  const national = '/api/locations/' + country.slug + '/projects';
+  const direct = national + '?includeDescendants=false';
+  const local = '/api/locations/' + municipality.slug + '/projects';
+  const rollup = '/api/locations/' + europe.slug + '/projects';
+  const post = (path, user, fields = {}) => request(app).post(path).set(headers(user)).send({ ...payload, ...fields });
+
+  expect((await request(app).get(direct).set(headers(admin)).expect(200)).body.canManage).toBe(true);
+  expect((await request(app).get(direct).set(headers(moderator)).expect(200)).body.canManage).toBe(false);
+  await post(national, moderator).expect(403);
+  await post(national, outsider).expect(403);
+  await post(national, author).expect(403);
+  const noCsrf = headers(admin);
+  delete noCsrf['x-csrf-token'];
+  await request(app).post(national).set(noCsrf).send(payload).expect(403);
+
+  const draft = (await post(national, admin, { title: 'Private national project', isPublished: false }).expect(201)).body.project;
+  const path = national + '/' + draft.id;
+  const localDraft = (await post(local, moderator, { isPublished: false }).expect(201)).body.project;
+  const localPublic = (await post(local, moderator).expect(201)).body.project;
+  await request(app).get(path).expect(404);
+  await request(app).get(path).set(headers(moderator)).expect(404);
+  expect((await request(app).get(path).set(headers(admin)).expect(200)).body.canManage).toBe(true);
+  expect((await request(app).get(direct).set(headers(admin)).expect(200)).body.projects.map(p => p.id)).toEqual([draft.id]);
+  expect((await request(app).get(direct).expect(200)).body.projects).toEqual([]);
+  for (const url of [national, rollup]) {
+    const response = (await request(app).get(url).set(headers(admin)).expect(200)).body;
+    expect(response.canManage).toBe(false);
+    expect(response.projects.map(p => p.id)).toEqual([localPublic.id]);
+    expect(response.projects.map(p => p.id)).not.toContain(localDraft.id);
+  }
+
+  await request(app).put(path).set(headers(moderator)).send({ ...payload, revision: 1 }).expect(403);
+  const published = (await request(app).put(path).set(headers(admin)).send({
+    ...payload, authority: 'Ministry', title: 'National water project', revision: 1,
+  }).expect(200)).body.project;
+  expect(published.revision).toBe(2);
+  await request(app).put(path).set(headers(admin)).send({ ...payload, revision: 1 }).expect(409);
+  expect((await request(app).get(direct).expect(200)).body.projects.map(p => p.id)).toEqual([draft.id]);
+  const detail = (await request(app).get(path).expect(200)).body;
+  expect(detail.project.current.title).toBe('National water project');
+  expect(detail.history.map(h => h.revision)).toEqual([2]);
+
+  for (const url of [national, rollup]) {
+    const response = (await request(app).get(url).expect(200)).body;
+    expect(response.projects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: draft.id, owner: expect.objectContaining({ slug: country.slug }) }),
+      expect.objectContaining({ id: localPublic.id, owner: expect.objectContaining({ slug: municipality.slug }) }),
+    ]));
+    expect(response.projects).toHaveLength(2);
+  }
+  await request(app).get(local + '/' + draft.id).expect(404);
+  await request(app).get(national + '/' + localPublic.id).expect(404);
+  await request(app).put(local + '/' + draft.id).set(headers(admin)).send({ ...payload, revision: 2 }).expect(404);
+  const voted = await request(app).put(path + '/vote').set(headers(author)).send({ question: 'support', answer: 'positive' }).expect(200);
+  expect(voted.body.opinions.support).toMatchObject({ positive: 1, mine: 'positive' });
+  await request(app).put(path).set(headers(admin)).send({ ...payload, revision: 2, isPublished: false }).expect(200);
+  await request(app).get(path).expect(404);
+  await request(app).put(path + '/vote').set(headers(author)).send({ question: 'support', answer: 'positive' }).expect(404);
 });

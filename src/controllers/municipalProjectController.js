@@ -68,12 +68,15 @@ const handle = (fn, { allowParentList = false } = {}) => async (req, res) => {
       where, attributes: ['id', 'slug', 'name', 'name_local', 'type'],
     });
     if (!location) fail(404, 'Location not found');
-    // Parent pages list public projects. Details and writes stay with the owning municipality.
-    if (location.type !== 'municipality') {
-      if (!allowParentList || req.params.id) fail(404, 'Municipality not found');
+    // Country and municipality locations can own projects. Other parent pages
+    // are public aggregations only. National project writes are admin-only.
+    if (!['municipality', 'country'].includes(location.type)) {
+      if (!allowParentList || req.params.id) fail(404, 'Project location not found');
       return await fn(req, res, location, false);
     }
-    const allowed = await canManage(req.user, location.id);
+    const allowed = location.type === 'country'
+      ? req.user?.role === 'admin'
+      : await canManage(req.user, location.id);
     await fn(req, res, location, allowed);
   } catch (error) {
     if (!error.status) console.error('Municipal projects:', error.message);
@@ -115,12 +118,15 @@ exports.vote = handle(async (req, res, location) => {
 
 async function readProjects(req, res, location, allowed) {
   const where = { locationId: location.id };
-  if (!allowed) where.isPublished = true;
-  const result = { success: true, location, canManage: allowed };
+  // Aggregations are always public, even for an admin. Private drafts are
+  // visible only on the owning location's direct list or detail view.
+  const aggregate = !req.params.id && location.type !== 'municipality'
+    && req.query.includeDescendants !== 'false';
+  if (!allowed || aggregate) where.isPublished = true;
+  const result = { success: true, location, canManage: allowed && !aggregate };
   if (!req.params.id) {
-    const aggregate = location.type !== 'municipality' && req.query.includeDescendants !== 'false';
     if (aggregate) {
-      where.locationId = await getDescendantLocationIds(location.id);
+      where.locationId = await getDescendantLocationIds(location.id, true);
     }
     const projects = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
     if (aggregate && projects.length) {
@@ -147,7 +153,7 @@ async function readProjects(req, res, location, allowed) {
 exports.read = handle(readProjects, { allowParentList: true });
 
 exports.save = handle(async (req, res, location, allowed) => {
-  if (!allowed) fail(403, 'Municipality access required');
+  if (!allowed) fail(403, 'Project location access required');
   const current = validate(req.body || {});
   const { isPublished, revision } = req.body;
   const locationId = location.id;

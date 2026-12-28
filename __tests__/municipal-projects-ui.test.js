@@ -101,3 +101,23 @@ test('draft details have no participation controls', async () => {
   await render({ project: { ...project, isPublished: false }, history: [], canManage: true }, 3);
   expect(container.querySelector('#participation')).toBeNull();
 });
+
+test('country admin uses the existing project form and links to the national detail page', async () => {
+  mockUser = { id: 8, role: 'admin' };
+  const country = { id: 1, slug: 'greece', name: 'Greece', type: 'country' };
+  const national = { ...project, id: 9, current: { ...current, title: 'National infrastructure', authority: 'Ministry' } };
+  const onCount = jest.fn();
+  apiRequest.mockResolvedValueOnce({ location: country, projects: [], canManage: true });
+  await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 1, onCount })));
+  expect(apiRequest.mock.calls[0][0]).toBe('/api/locations/1/projects?includeDescendants=false');
+  await act(async () => container.querySelector('button').click());
+  const form = container.querySelector('form');
+  for (const [name, value] of Object.entries(national.current)) form.elements.namedItem(name).value = value ?? '';
+  form.elements.namedItem('isPublished').checked = true;
+  apiRequest.mockResolvedValueOnce({ project: national });
+  await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  expect(apiRequest.mock.calls[1][0]).toBe('/api/locations/1/projects');
+  expect(JSON.parse(apiRequest.mock.calls[1][1].body)).toMatchObject({ title: 'National infrastructure', isPublished: true });
+  expect(container.querySelector('a').getAttribute('href')).toBe('/locations/greece/projects/9');
+  expect(onCount).toHaveBeenLastCalledWith(1);
+});
