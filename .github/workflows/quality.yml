@@ -20,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -41,9 +41,9 @@ jobs:
     name: Build frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
 
       - name: Cache Next.js build
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'hooks/**', 'lib/**', 'messages/**', 'next.config.js', 'tailwind.config.js') }}
@@ -87,7 +87,7 @@ jobs:
           tar --exclude=.next/cache -czf "$RUNNER_TEMP/appofa-release.tar.gz" \
             -C "$release_dir" . -C "$GITHUB_WORKSPACE" .next
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: browser-build
           path: ${{ runner.temp }}/appofa-release.tar.gz
@@ -106,14 +106,14 @@ jobs:
         shard: [1, 2, 3]
     steps:
       # Each shard starts its own API and in-memory database from the same build.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: browser-build
           path: ${{ runner.temp }}
 
       - run: tar -xzf "$RUNNER_TEMP/appofa-release.tar.gz"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -122,7 +122,7 @@ jobs:
 
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Browser failure artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: browser-test-results-${{ matrix.shard }}
           path: |
@@ -160,7 +160,7 @@ jobs:
           test "${{ needs.build.result }}" = success
           test "${{ needs.browser.result }}" = success
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: inputs.package_release
         with:
           name: browser-build
@@ -168,7 +168,7 @@ jobs:
 
       - name: Upload tested release
         if: inputs.package_release
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: appofa-release
           path: ${{ runner.temp }}/appofa-release.tar.gz
