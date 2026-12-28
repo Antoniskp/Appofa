@@ -9,7 +9,7 @@ test('record private spending and publish a party funding entry separately', asy
   const profile = '/organizations/civic-policy-lab?tab=tab_finances';
   await page.goto(profile);
   const dismiss = page.getByRole('button', { name: 'Reject Non-Essential', exact: true });
-  if (await dismiss.isVisible()) await dismiss.click();
+  await dismiss.click();
   const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: t.title }) }).last();
   const add = panel.getByRole('button', { name: t.add });
   async function record(kind, amount, description, publish = false) {

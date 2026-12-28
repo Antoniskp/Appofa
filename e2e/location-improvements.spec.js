@@ -27,15 +27,15 @@ test('guest draft survives sign-in, is reviewed, and appears on the location pag
   await expect(page.getByText(t.statuses.pending, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: t.review, exact: true })).toHaveCount(0);
 
-  const adminContext = await browser.newContext({ viewport: testInfo.project.use.viewport });
+  const adminContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: testInfo.project.use.viewport });
   try {
     await adminContext.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: '127.0.0.1', path: '/' }]);
     await adminContext.addInitScript(() => localStorage.setItem('appofa_country_entry_decision_v1', 'stay'));
     const adminPage = await adminContext.newPage();
-    await adminPage.goto('http://127.0.0.1:3101/login');
+    await adminPage.goto('/login');
     await submitPasswordLogin(adminPage, 'author@example.test');
     await expect(adminPage).not.toHaveURL(/\/login/);
-    await adminPage.goto('http://127.0.0.1:3101/locations/test-municipality/improve');
+    await adminPage.goto('/locations/test-municipality/improve');
     await adminPage.getByRole('button', { name: t.review, exact: true }).click();
     let card = adminPage.locator('article').filter({ hasText: description });
     await card.getByLabel(t.reviewNote, { exact: true }).fill('Please confirm the library details.');

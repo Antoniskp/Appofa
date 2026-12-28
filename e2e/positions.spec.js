@@ -46,7 +46,7 @@ test('create, review, compare, vote and revise an organization position', async 
   await expect(card.getByText('Published · v1', { exact: true })).toBeVisible();
 
   const voterContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:3101',
+    baseURL: testInfo.project.use.baseURL,
     viewport: testInfo.project.use.viewport,
   });
   try {

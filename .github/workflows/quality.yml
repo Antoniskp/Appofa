@@ -11,12 +11,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  quality:
-    name: Lint, test, and build
+  checks:
+    name: Lint and Jest
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
 
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +36,19 @@ jobs:
 
       - name: Test
         run: npm run test:ci
+
+  build:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - run: npm ci
 
       - name: Cache Next.js build
         uses: actions/cache@v4
@@ -64,8 +78,7 @@ jobs:
           NODE
           fi
 
-      - name: Package tested release
-        if: inputs.package_release
+      - name: Package source and build for browser tests
         shell: bash
         run: |
           release_dir=$(mktemp -d)
@@ -73,6 +86,39 @@ jobs:
           git archive HEAD | tar -x -C "$release_dir"
           tar --exclude=.next/cache -czf "$RUNNER_TEMP/appofa-release.tar.gz" \
             -C "$release_dir" . -C "$GITHUB_WORKSPACE" .next
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-build
+          path: ${{ runner.temp }}/appofa-release.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  browser:
+    name: Browser journeys (${{ matrix.shard }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Each shard starts its own API and in-memory database from the same build.
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-build
+          path: ${{ runner.temp }}
+
+      - run: tar -xzf "$RUNNER_TEMP/appofa-release.tar.gz"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - run: npm ci
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -90,7 +136,35 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Browser journeys (desktop and mobile)
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: Browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  quality:
+    name: Lint, test, and build
+    needs: [checks, build, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every check to pass
+        run: |
+          test "${{ needs.checks.result }}" = success
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.browser.result }}" = success
+
+      - uses: actions/download-artifact@v4
+        if: inputs.package_release
+        with:
+          name: browser-build
+          path: ${{ runner.temp }}
 
       - name: Upload tested release
         if: inputs.package_release
@@ -100,14 +174,4 @@ jobs:
           path: ${{ runner.temp }}/appofa-release.tar.gz
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
-
-      - name: Browser failure artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-test-results
-          path: |
-            playwright-report/
-            test-results/
           retention-days: 7
