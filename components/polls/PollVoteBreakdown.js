@@ -28,8 +28,8 @@ export function PollVoteGroupTotals({ groups, className = '' }) {
   return (
     <dl className={`grid grid-cols-2 gap-3 ${className}`}>
       {groups.map(({ key, totalVotes }) => (
-        <div key={key}>
-          <dt className="font-medium">{t(`vote_breakdown.${key}`)}</dt>
+        <div key={key} className={key === 'local' ? 'col-span-full' : undefined}>
+          <dt className="font-medium">{t(`vote_breakdown.${key === 'local' ? 'local_subset' : key}`)}</dt>
           <dd className="mt-0.5 font-semibold tabular-nums">{t('vote_breakdown.count', { count: totalVotes })}</dd>
         </div>
       ))}
@@ -44,7 +44,7 @@ export default function PollVoteBreakdown({ poll, groups, showPublicVoters = fal
   if (!groups) return <p className="text-sm text-gray-600">{t('vote_breakdown.unavailable')}</p>;
 
   const rankByVotes = rankOptions && poll.type !== 'binary';
-  const showSideBySide = !rankByVotes || groups.every(group => group.totalVotes > 0);
+  const showSideBySide = !rankByVotes || groups.filter(group => group.key !== 'local').every(group => group.totalVotes > 0);
 
   return (
     <div className={`grid items-start gap-4 ${showSideBySide ? 'sm:grid-cols-2' : ''}`}>
@@ -53,11 +53,17 @@ export default function PollVoteBreakdown({ poll, groups, showPublicVoters = fal
         if (rankByVotes) rows.sort((a, b) => b.option.voteCount - a.option.voteCount);
 
         return (
-          <section key={key} aria-label={t(`vote_breakdown.${key}`)} className="min-w-0 overflow-hidden rounded-xl border border-brand-border">
+          <section key={key} aria-label={t(`vote_breakdown.${key}`)} className={`min-w-0 overflow-hidden rounded-xl border border-brand-border ${key === 'local' ? 'col-span-full' : ''}`}>
             <div className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3 ${key === 'account' ? 'bg-blue-50 text-blue-950' : 'bg-gray-50 text-gray-900'}`}>
               <h3 className="text-base font-semibold">{t(`vote_breakdown.${key}`)}</h3>
               <span className="text-sm tabular-nums">{t('vote_breakdown.count', { count: totalVotes })}</span>
             </div>
+            {key === 'local' && (
+              <p className="border-t border-gray-200 px-4 py-2 text-sm text-gray-600">
+                {poll.location?.name && <strong>{poll.location.name} · </strong>}
+                {t('vote_breakdown.local_note')}
+              </p>
+            )}
             {totalVotes === 0 ? (
               <p className="border-t border-gray-200 px-4 py-4 text-sm text-gray-600">{t(`vote_breakdown.${key}_empty`)}</p>
             ) : (

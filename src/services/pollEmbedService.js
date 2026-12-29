@@ -1,7 +1,8 @@
 'use strict';
 
 const { Op } = require('sequelize');
-const { Poll, PollOption, PollVote, Location, sequelize } = require('../models');
+const { Poll, PollOption, Location, sequelize } = require('../models');
+const { getPollVoteCounts } = require('./pollService');
 
 const athensDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Athens' });
 const dailyCriteria = now => ({
@@ -39,7 +40,7 @@ async function getPollEmbed(key, now = new Date()) {
   if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return null;
   const row = await Poll.findOne({
     where: { id, ...(daily ? dailyCriteria(now) : { visibility: 'public' }) },
-    attributes: ['id', 'title', 'description', 'createdAt', 'deadline', 'status', 'type',
+    attributes: ['id', 'title', 'description', 'createdAt', 'deadline', 'status', 'type', 'locationId',
       'visibility', 'voteRestriction', 'resultsVisibility', 'organizationId', 'purpose', 'useCustomColors'],
     include: [
       { model: Location, as: 'location', attributes: ['name'] },
@@ -53,22 +54,11 @@ async function getPollEmbed(key, now = new Date()) {
   if (expired && poll.status === 'active') poll.status = 'closed';
   if (poll.resultsVisibility === 'always' ||
       (poll.resultsVisibility === 'after_deadline' && (expired || poll.status === 'closed'))) {
-    const counts = await PollVote.findAll({
-      where: { pollId: id },
-      attributes: ['optionId', 'isAuthenticated', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
-      group: ['optionId', 'isAuthenticated'],
-      raw: true,
-    });
-    const options = new Map(poll.options.map(option => [option.id, option]));
-    for (const option of options.values()) {
-      option.voteCount = 0;
-      option.authenticatedVotes = 0;
-    }
-    for (const vote of counts) {
-      const option = options.get(vote.optionId);
-      if (!option) continue;
-      option.voteCount += Number(vote.count);
-      if (vote.isAuthenticated) option.authenticatedVotes += Number(vote.count);
+    const counts = await getPollVoteCounts(poll, true);
+    for (const option of poll.options) {
+      option.voteCount = counts.voteCounts[option.id] ?? 0;
+      option.authenticatedVotes = counts.authenticatedVoteCounts[option.id] ?? 0;
+      if (counts.localVoteCounts) option.localVotes = counts.localVoteCounts[option.id] ?? 0;
     }
   }
   return poll;

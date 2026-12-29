@@ -98,12 +98,89 @@ const isOrgScopedPrivatePoll = (poll) => Boolean(poll?.organizationId) && poll.v
 const requiresLocation = (visibility, voteRestriction) =>
   visibility === 'locals_only' || voteRestriction === 'locals_only';
 
+const supportsGuestBreakdown = poll =>
+  poll.visibility === 'public' && poll.voteRestriction === 'anyone' && !poll.organizationId && !isVotingIntention(poll);
+
 const canShowGuestVoteBreakdown = (poll, user, hasVoted) =>
-  poll.visibility === 'public' && poll.voteRestriction === 'anyone' && !poll.organizationId && !isVotingIntention(poll)
+  supportsGuestBreakdown(poll)
   && (poll.resultsVisibility === 'always'
     || (poll.resultsVisibility === 'after_vote' && hasVoted)
     || (poll.resultsVisibility === 'after_deadline' && (poll.status === 'closed' || (poll.deadline && new Date(poll.deadline) <= new Date())))
     || (user && (poll.creatorId === user.id || user.role === 'admin')));
+
+// Match locals_only against current declared homes, including descendants.
+// Batch the parent walk across the page, never return individual locations.
+async function localVoteCountsFor(polls) {
+  const parents = new Map();
+  let pending = new Set();
+  for (const poll of polls) {
+    for (const option of poll.options) {
+      for (const vote of option.votes || []) {
+        const home = vote.user?.homeLocationId;
+        if (vote.isAuthenticated && home && home !== poll.locationId) pending.add(home);
+      }
+    }
+  }
+  while (pending.size) {
+    const rows = await Location.findAll({
+      attributes: ['id', 'parent_id'], where: { id: [...pending] }, raw: true
+    });
+    for (const id of pending) parents.set(id, null);
+    for (const row of rows) parents.set(row.id, row.parent_id);
+    pending = new Set(rows.map(row => row.parent_id).filter(id => id && !parents.has(id)));
+  }
+  const counts = {};
+  for (const poll of polls) {
+    for (const option of poll.options) {
+      counts[option.id] = 0;
+      for (const vote of option.votes || []) {
+        if (!vote.isAuthenticated) continue;
+        const seen = new Set();
+        let id = vote.user?.homeLocationId;
+        while (id && !seen.has(id)) {
+          if (id === poll.locationId) {
+            counts[option.id] += Number(vote.count ?? 1);
+            break;
+          }
+          seen.add(id);
+          id = parents.get(id);
+        }
+      }
+    }
+  }
+  return counts;
+}
+
+// Embeds and vote receipts use the same snapshot for all three counts.
+async function getPollVoteCounts(poll, includeBreakdown) {
+  const local = includeBreakdown && supportsGuestBreakdown(poll) && poll.locationId;
+  const fields = includeBreakdown ? ['optionId', 'isAuthenticated'] : ['optionId'];
+  const rows = await PollVote.findAll({
+    where: { pollId: poll.id },
+    attributes: [...fields, [sequelize.fn('COUNT', sequelize.col('PollVote.id')), 'count']],
+    include: local ? [{ model: User, as: 'user', attributes: ['homeLocationId'], required: false }] : [],
+    group: local ? [...fields, sequelize.col('user.homeLocationId')] : fields,
+    raw: true, nest: true
+  });
+  const voteCounts = {};
+  const authenticatedVoteCounts = {};
+  const byOption = new Map();
+  for (const row of rows) {
+    const { optionId, isAuthenticated, count } = row;
+    voteCounts[optionId] = (voteCounts[optionId] || 0) + Number(count);
+    if (!isAuthenticated) continue;
+    authenticatedVoteCounts[optionId] = (authenticatedVoteCounts[optionId] || 0) + Number(count);
+    if (local) {
+      if (!byOption.has(optionId)) byOption.set(optionId, { id: optionId, votes: [] });
+      byOption.get(optionId).votes.push(row);
+    }
+  }
+  return {
+    voteCounts,
+    ...(includeBreakdown && { authenticatedVoteCounts }),
+    ...(local && { localVoteCounts: await localVoteCountsFor([{ locationId: poll.locationId, options: [...byOption.values()] }]) })
+  };
+}
 
 const validateHexColor = (value, fieldLabel) => {
   if (value === undefined || value === null || value === '') {
@@ -819,7 +896,8 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
             {
               model: PollVote,
               as: 'votes',
-              attributes: ['id', 'isAuthenticated']
+              attributes: ['id', 'isAuthenticated'],
+              include: [{ model: User, as: 'user', attributes: ['homeLocationId'], required: false }]
             }
           ]
         },
@@ -884,12 +962,15 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
       }
     }
 
+    const localCounts = await localVoteCountsFor(pollData.filter(poll =>
+      poll.locationId && canShowGuestVoteBreakdown(poll, user, Boolean(poll.userVote))));
     for (const poll of pollData) {
       const includeBreakdown = canShowGuestVoteBreakdown(poll, user, Boolean(poll.userVote));
       poll.options = poll.options.map(({ votes = [], ...option }) => ({
         ...option,
         voteCount: votes.length,
-        ...(includeBreakdown && { authenticatedVotes: votes.filter(vote => vote.isAuthenticated).length })
+        ...(includeBreakdown && { authenticatedVotes: votes.filter(vote => vote.isAuthenticated).length }),
+        ...(includeBreakdown && poll.locationId && { localVotes: localCounts[option.id] })
       }));
       poll.totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
       if (isVotingIntention(poll)) poll.description = votingIntentionDescription(poll.description);
@@ -1002,7 +1083,7 @@ const getPollById = async (pollId, user, clientIp, userAgent) => {
                 {
                   model: User,
                   as: 'user',
-                  attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor'],
+                  attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor', 'homeLocationId'],
                   required: false
                 }
               ]
@@ -1023,6 +1104,7 @@ const getPollById = async (pollId, user, clientIp, userAgent) => {
     // Add vote statistics
     const pollData = poll.toJSON();
     pollData.attachments = await pollAttachments.listAttachments(pollId);
+    const originalOptions = pollData.options;
     pollData.options = pollData.options.map(option => {
       const publicVoters = (option.votes || [])
         .filter(v => v.identityVisibility === 'public' && v.user)
@@ -1075,6 +1157,10 @@ const getPollById = async (pollId, user, clientIp, userAgent) => {
       }
     }
 
+    if (poll.locationId && canShowGuestVoteBreakdown(poll, user, Boolean(responsePoll.userVote))) {
+      const counts = await localVoteCountsFor([{ locationId: poll.locationId, options: originalOptions }]);
+      for (const option of responsePoll.options) option.localVotes = counts[option.id];
+    }
     const responsePollWithTags = await attachTags('poll', responsePoll);
     return { success: true, data: responsePollWithTags };
   } catch (error) {
@@ -1886,21 +1972,7 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
 
     // Fetch updated vote counts
     const includeBreakdown = canShowGuestVoteBreakdown(poll, userId ? { id: userId, role: userRole } : null, true);
-    const voteGroupFields = includeBreakdown ? ['optionId', 'isAuthenticated'] : ['optionId'];
-    const votes = await PollVote.findAll({
-      where: { pollId },
-      attributes: [...voteGroupFields, [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
-      group: voteGroupFields
-    });
-
-    const voteCounts = {};
-    const authenticatedVoteCounts = {};
-    for (const voteCount of votes) {
-      const { optionId, isAuthenticated, count } = voteCount.dataValues;
-      const numericCount = Number(count);
-      voteCounts[optionId] = (voteCounts[optionId] || 0) + numericCount;
-      if (isAuthenticated) authenticatedVoteCounts[optionId] = numericCount;
-    }
+    const counts = await getPollVoteCounts(poll, includeBreakdown);
 
     return {
       success: true,
@@ -1908,8 +1980,8 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
         voteId: vote.id,
         optionId: vote.optionId,
         identityVisibility: vote.identityVisibility,
-        voteCounts: !userId && poll.resultsVisibility === 'after_deadline' ? {} : voteCounts,
-        ...(includeBreakdown && { authenticatedVoteCounts })
+        ...counts,
+        voteCounts: !userId && poll.resultsVisibility === 'after_deadline' ? {} : counts.voteCounts
       }
     };
   } catch (error) {
@@ -2056,7 +2128,7 @@ const getResults = async (pollId, user, clientIp, userAgent) => {
                 {
                   model: User,
                   as: 'user',
-                  attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor'],
+                  attributes: ['id', 'username', 'firstNameNative', 'lastNameNative', 'avatar', 'avatarColor', 'homeLocationId'],
                   required: false
                 }
               ]
@@ -2152,6 +2224,8 @@ const getResults = async (pollId, user, clientIp, userAgent) => {
 
     // Calculate statistics
     const pollData = poll.toJSON();
+    const localCounts = poll.locationId && supportsGuestBreakdown(poll)
+      ? await localVoteCountsFor([pollData]) : null;
     const totalVotes = pollData.options.reduce(
       (sum, opt) => sum + (opt.votes ? opt.votes.length : 0),
       0
@@ -2181,6 +2255,7 @@ const getResults = async (pollId, user, clientIp, userAgent) => {
         voteCount,
         authenticatedVotes,
         unauthenticatedVotes,
+        ...(localCounts && { localVotes: localCounts[option.id] }),
         publicVoterCount: publicVoters.length,
         publicVoters,
         percentage: parseFloat(percentage)
@@ -2215,7 +2290,8 @@ const getResults = async (pollId, user, clientIp, userAgent) => {
           options: pollData.options,
           totalVotes,
           totalAuthenticatedVotes,
-          totalUnauthenticatedVotes
+          totalUnauthenticatedVotes,
+          ...(localCounts && { totalLocalVotes: Object.values(localCounts).reduce((sum, n) => sum + n, 0) })
         }
       }
     };
@@ -2474,6 +2550,7 @@ const getCategoryCounts = async (queryParams = {}) => {
 };
 
 module.exports = {
+  getPollVoteCounts,
   // Constants (exported for use in controller or tests if needed)
   POLL_TYPES,
   POLL_VISIBILITIES,

@@ -70,6 +70,25 @@ describe('Poll presentation', () => {
       expect(account.querySelector('li strong').textContent).toBe('75%');
       expect(guest.querySelector('li strong').textContent).toBe('20%');
 
+      const { applyPollVoteCounts } = require('../lib/poll-results');
+      const localPoll = {
+        ...openPoll,
+        location: { name: 'Ρόδος' },
+        options: applyPollVoteCounts(openPoll.options, {
+          voteCounts: { 1: 4, 2: 5 }, authenticatedVoteCounts: { 1: 3, 2: 1 }, localVoteCounts: { 2: 1 },
+        }),
+      };
+      localPoll.options[1].publicVoters = [{ id: 33, username: 'test-voter' }];
+      await act(async () => root.render(<Results poll={localPoll} />));
+      const local = container.querySelectorAll('section')[2];
+      expect(local.getAttribute('aria-label')).toBe(messages.local);
+      expect(local.textContent).toContain('Ρόδος');
+      expect(local.textContent).toContain(messages.local_note);
+      expect(local.textContent).not.toContain('test-voter');
+      expect([...local.querySelectorAll('li strong')].map(el => el.textContent)).toEqual(['0%', '100%']);
+      expect(account.querySelector('li strong').textContent).toBe('75%');
+      expect(guest.querySelector('li strong').textContent).toBe('20%');
+
       const guestOnlyPoll = { ...openPoll, options: openPoll.options.map(option => ({ ...option, authenticatedVotes: 0 })) };
       await act(async () => root.render(<Results poll={guestOnlyPoll} />));
       expect(account.textContent).toContain(messages.account_empty);

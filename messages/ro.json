@@ -2304,6 +2304,10 @@
     "option_info": "Mai multe informații",
     "vote_breakdown": {
       "account": "Voturi cu cont",
+      "local": "Voturi locale cu cont",
+      "local_subset": "Din voturile cu cont, cele cu domiciliul declarat în zonă",
+      "local_empty": "Încă nu există voturi locale.",
+      "local_note": "Incluse în voturile cu cont, pe baza domiciliului declarat în prezent în această zonă sau într-o subdiviziune a ei. Domiciliul nu este verificat independent.",
       "guest": "Voturi fără cont",
       "count": "{count, plural, one {# vot} few {# voturi} other {# de voturi}}",
       "account_empty": "Încă nu există voturi cu cont.",

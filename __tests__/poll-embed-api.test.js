@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const { sequelize, User, Poll, PollOption, PollVote } = require('../src/models');
+const { sequelize, User, Poll, PollOption, PollVote, Location } = require('../src/models');
 const { getPollEmbed } = require('../src/services/pollEmbedService');
 const app = express();
 app.use(express.json());
@@ -67,6 +67,35 @@ test('guest votes update one record and public embed totals without exposing vot
   expect(poll.options.map(o => o.voteCount)).toEqual([0, 1]);
   expect(poll.options[1]).not.toHaveProperty('votes');
   expect(poll).not.toHaveProperty('userVote');
+});
+
+test('open polls count only declared local accounts, including descendants, across result views', async () => {
+  const region = await Location.create({ name: 'Rhodes', type: 'municipality', slug: 'rhodes' });
+  const child = await Location.create({ name: 'Village', type: 'municipality', slug: 'village', parent_id: region.id });
+  const outside = await Location.create({ name: 'Other', type: 'municipality', slug: 'other' });
+  const id = await createPoll({ locationId: region.id, resultsVisibility: 'always' });
+  const [yes, no] = (await getPollEmbed(id)).options;
+  for (const [index, homeLocationId] of [region.id, child.id, outside.id, null].entries()) {
+    const account = await User.create({
+      username: 'resident' + index, email: 'resident' + index + '@example.org', password: 'testing123',
+      firstNameNative: 'Test', lastNameNative: 'Voter', homeLocationId
+    });
+    await PollVote.create({ pollId: id, optionId: yes.id, userId: account.id, isAuthenticated: true });
+  }
+  const receipt = await request(app).post('/api/polls/' + id + '/vote').send({ optionId: no.id }).expect(200);
+  expect(receipt.body.data.localVoteCounts).toEqual({ [yes.id]: 2 });
+  const detail = await request(app).get('/api/polls/' + id).expect(200);
+  const list = await request(app).get('/api/polls').expect(200);
+  const results = await request(app).get('/api/polls/' + id + '/results').expect(200);
+  expect(results.body.data.results.totalLocalVotes).toBe(2);
+  for (const view of [await getPollEmbed(id), detail.body.data, list.body.data.find(p => p.id === id), results.body.data.results]) {
+    expect(view.options.find(o => o.id === yes.id)).toMatchObject({ voteCount: 4, authenticatedVotes: 4, localVotes: 2 });
+    expect(view.options.find(o => o.id === no.id)).toMatchObject({ voteCount: 1, authenticatedVotes: 0, localVotes: 0 });
+    expect(JSON.stringify(view.options)).not.toContain('homeLocationId');
+  }
+  await Poll.update({ resultsVisibility: 'after_deadline' }, { where: { id } });
+  expect((await getPollEmbed(id)).options[0]).not.toHaveProperty('localVotes');
+  expect((await request(app).get('/api/polls/' + id)).body.data.options[0]).not.toHaveProperty('localVotes');
 });
 
 test.each(['after_vote', 'after_deadline'])('embed withholds %s results', async resultsVisibility => {

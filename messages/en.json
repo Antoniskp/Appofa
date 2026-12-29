@@ -2304,6 +2304,10 @@
     "option_info": "More information",
     "vote_breakdown": {
       "account": "Account votes",
+      "local": "Local account votes",
+      "local_subset": "Of the account votes, those with a declared local address",
+      "local_empty": "No local votes yet.",
+      "local_note": "Included in account votes. Based on the current home location declared in this area or one of its subdivisions. Residence is not independently verified.",
       "guest": "Guest votes",
       "count": "{count, plural, one {# vote} other {# votes}}",
       "account_empty": "No account votes yet.",
