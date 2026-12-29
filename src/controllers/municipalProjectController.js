@@ -129,7 +129,21 @@ async function readProjects(req, res, location, allowed) {
     if (aggregate) {
       where.locationId = await getDescendantLocationIds(location.id, true);
     }
-    const projects = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
+    const records = await MunicipalProject.findAll({ where, order: [['updatedAt', 'DESC'], ['id', 'DESC']] });
+    const projects = records.map(record => record.toJSON());
+    const published = projects.filter(project => project.isPublished);
+    if (published.length) {
+      const counts = await ProjectVote.count({
+        where: { projectId: published.map(project => project.id), question: 'support' },
+        group: ['projectId', 'answer'],
+      });
+      const scores = new Map();
+      for (const { projectId, answer, count } of counts) {
+        const weight = answer === 'positive' ? 1 : answer === 'negative' ? -1 : 0;
+        scores.set(projectId, (scores.get(projectId) || 0) + weight * Number(count));
+      }
+      for (const project of published) project.supportScore = scores.get(project.id) || 0;
+    }
     if (aggregate && projects.length) {
       const owners = await Location.findAll({
         where: { id: [...new Set(projects.map(project => project.locationId))] },
@@ -137,7 +151,7 @@ async function readProjects(req, res, location, allowed) {
       });
       const byId = new Map(owners.map(owner => [owner.id, owner]));
       return res.json({ ...result, projects: projects.map(project => ({
-        ...project.toJSON(), owner: byId.get(project.locationId),
+        ...project, owner: byId.get(project.locationId),
       })) });
     }
     return res.json({ ...result, projects });

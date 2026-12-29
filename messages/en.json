@@ -5462,6 +5462,13 @@
       "conflict": "A newer version exists. Reload the page.",
       "review": "Progress confirmation pending",
       "totals": "Published totals for known amounts",
+      "sortProjects": "Sort projects",
+      "newestDate": "Newest date first",
+      "oldestDate": "Oldest date first",
+      "supportScore": "Support score",
+      "recentUpdates": "Recently updated",
+      "highFirst": "High to low",
+      "lowFirst": "Low to high",
       "hint": "Every public update stays in the history. Leave unknown amounts blank."
     },
     "shortcuts": {

@@ -73,9 +73,20 @@ function ProjectList({ projects, path }) {
   const t = useTranslations('municipality.tracker');
   const money = useMoney();
   const [filters, setFilters] = useState({});
+  const [sort, setSort] = useState('recent');
   const [expanded, setExpanded] = useState(false);
   const visible = projects.filter(p => Object.entries(filters).every(([key, value]) => !value || p.current[key] === value));
-  const published = projects.filter(p => p.isPublished);
+  if (sort !== 'recent') {
+    const [field, direction] = sort.split('-');
+    const value = project => field === 'supportScore' ? project.supportScore : project.current[field];
+    visible.sort((a, b) => {
+      const left = value(a), right = value(b);
+      if (left == null || right == null) return Number(left == null) - Number(right == null);
+      const comparison = field === 'date' ? left.localeCompare(right) : left - right;
+      return direction === 'asc' ? comparison : -comparison;
+    });
+  }
+  const published = visible.filter(p => p.isPublished);
   function total(key) {
     const values = published.map(p => p.current[key]).filter(value => value != null);
     return values.length ? money(values.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100) : '—';
@@ -98,18 +109,31 @@ function ProjectList({ projects, path }) {
         {options[key].filter(value => projects.some(p => p.current[key] === value))
           .map(value => <option key={value} value={value}>{t(value)}</option>)}
       </select>)}
+      <select aria-label={t('sortProjects')} value={sort}
+        className="max-w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
+        onChange={event => { setSort(event.target.value); setExpanded(false); }}>
+        <option value="recent">{t('recentUpdates')}</option>
+        <option value="date-desc">{t('newestDate')}</option>
+        <option value="date-asc">{t('oldestDate')}</option>
+        {['supportScore', 'budget', 'approved'].map(key => <optgroup key={key} label={t(key)}>
+          <option value={key + '-desc'}>{t(key)} · {t('highFirst')}</option>
+          <option value={key + '-asc'}>{t(key)} · {t('lowFirst')}</option>
+        </optgroup>)}
+      </select>
     </div>
     {!visible.length && <p>{t('empty')}</p>}
     <div className="grid gap-3 lg:grid-cols-2">
-      {(expanded ? visible : visible.slice(0, 4)).map(({ id, current, isPublished, owner }) => (
+      {(expanded ? visible : visible.slice(0, 4)).map(({ id, current, isPublished, owner, supportScore }) => (
         <Link key={id} href={(owner ? '/locations/' + encodeURIComponent(owner.slug || owner.id) : path) + '/projects/' + id} prefetch={false}
           className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-4 hover:border-blue-500">
           {owner && <span className="text-sm text-slate-600">{owner.name_local || owner.name}</span>}
           <Stage data={current} draft={!isPublished} />
+          {supportScore != null && <span className="text-sm text-slate-700">{t('supportScore')} <strong>{supportScore}</strong></span>}
           <h3 className="text-lg font-semibold text-blue-800">{current.title} →</h3>
           <Milestone data={current} />
           <div className="mt-auto flex flex-wrap justify-between gap-2 text-sm text-slate-600">
             <span>{t('budget')} <strong>{money(current.budget)}</strong></span>
+            <span>{t('approved')} <strong>{money(current.approved)}</strong></span>
             <time>{current.date}</time>
           </div>
         </Link>

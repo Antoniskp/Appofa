@@ -45,6 +45,33 @@ test('overview counts published projects only from the existing list request', a
   expect(apiRequest).toHaveBeenCalledTimes(1);
 });
 
+test('sorts all projects before truncation, keeps unknown amounts last and totals filtered results', async () => {
+  const projects = [null, 0, 100, 25, 500].map((budget, id) => ({
+    ...project, id: id + 1, supportScore: 2 - id,
+    current: { ...current, title: 'Project ' + id, budget, approved: budget == null ? null : 500 - budget,
+      date: '2025-01-0' + (id + 1), category: id === 4 ? 'water' : 'education' },
+  }));
+  await render({ projects });
+  const choose = async value => {
+    const select = container.querySelector('option[value="' + value + '"]').closest('select');
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+  };
+  const order = () => Array.from(container.querySelectorAll('a h3'), heading => heading.textContent.match(/\d/)[0]).join('');
+  for (const [value, expected] of Object.entries({
+    'budget-desc': '4231', 'budget-asc': '1324', 'approved-desc': '1324', 'approved-asc': '4231',
+    'supportScore-asc': '4321', 'supportScore-desc': '0123', 'date-desc': '4321', 'date-asc': '0123',
+  })) {
+    await choose(value);
+    expect(order()).toBe(expected);
+  }
+  expect(container.querySelector('dd').textContent).toContain('625');
+  await choose('education');
+  expect(container.querySelector('dd').textContent).toContain('125');
+});
+
 test('public cards link to details and distinguish pending confirmation from a delay', async () => {
   await render({ projects: [project] });
   expect(apiRequest.mock.calls[0][0]).toBe('/api/locations/2/projects?includeDescendants=false');

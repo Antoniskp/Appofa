@@ -5462,6 +5462,13 @@
       "conflict": "Există o versiune mai nouă. Reîncarcă pagina.",
       "review": "Progres de confirmat",
       "totals": "Totaluri publicate pentru sumele cunoscute",
+      "sortProjects": "Sortează proiectele",
+      "newestDate": "Cele mai noi întâi",
+      "oldestDate": "Cele mai vechi întâi",
+      "supportScore": "Scor de susținere",
+      "recentUpdates": "Actualizate recent",
+      "highFirst": "Descrescător",
+      "lowFirst": "Crescător",
       "hint": "Fiecare actualizare publică rămâne în istoric. Lasă sumele necunoscute necompletate."
     },
     "shortcuts": {

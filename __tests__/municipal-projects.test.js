@@ -114,7 +114,10 @@ test('each voter can independently change or withdraw support and satisfaction',
   await vote('support', 'positive').expect(200);
   await vote('execution', 'negative').expect(200);
   await vote('support', 'neutral', outsider).expect(200);
+  const list = () => request(app).get(base() + '?includeDescendants=false').expect(200);
+  expect((await list()).body.projects.find(item => item.id === project.id).supportScore).toBe(1);
   const updated = await vote('support', 'negative').expect(200);
+  expect((await list()).body.projects.find(item => item.id === project.id).supportScore).toBe(-1);
   expect(updated.body.opinions).toEqual({
     support: { positive: 0, neutral: 1, negative: 1, mine: 'negative' },
     execution: { positive: 0, neutral: 0, negative: 1, mine: 'negative' },
