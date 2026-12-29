@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import LocationSelector from '@/components/ui/LocationSelector';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
-import { authAPI, organizationAPI, articleAPI, civicQuestionAPI, pollAPI, suggestionAPI } from '@/lib/api';
+import { authAPI, organizationAPI, locationAPI, articleAPI, civicQuestionAPI, pollAPI, suggestionAPI } from '@/lib/api';
 import { metaDescription, toPlainText, truncateText } from '@/lib/utils/editorialPreview';
 import { buildQueryEndpoint } from '@/lib/utils/queryString';
 import { idSlug } from '@/lib/utils/slugify';
@@ -43,6 +43,20 @@ const sources = {
     },
     href: party => '/organizations/' + encodeURIComponent(party.slug),
     preview: party => party.description,
+  },
+  locations: {
+    async fetch({ search, locationId, page, limit }) {
+      const { locations, pagination } = await locationAPI.getAll({
+        view: 'picker',
+        search,
+        parent_id: locationId ?? undefined,
+        limit,
+        offset: (page - 1) * limit,
+      });
+      return { data: locations, pagination: { totalPages: Math.ceil(pagination.total / limit) } };
+    },
+    href: place => '/locations/' + encodeURIComponent(place.slug || place.id),
+    preview: place => [place.name_local !== place.name && place.name_local, place.parent?.name].filter(Boolean).join(' · '),
   },
   news: articleSource('news', '/news'),
   articles: articleSource('articles', '/articles'),

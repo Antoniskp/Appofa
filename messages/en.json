@@ -722,6 +722,7 @@
     "types": {
       "people": "People",
       "parties": "Parties",
+      "locations": "Locations",
       "news": "News",
       "articles": "Articles",
       "analyses": "Analyses",

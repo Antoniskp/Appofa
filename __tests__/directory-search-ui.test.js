@@ -12,8 +12,13 @@ jest.mock('@/components/ui/LocationSelector', () => () => null);
 jest.mock('@/lib/api', () => ({
   authAPI: { getDirectory: jest.fn() },
   organizationAPI: { getAll: jest.fn() },
+  locationAPI: { getAll: jest.fn() },
+  articleAPI: { getAll: async () => ({ data: { articles: [] } }) },
+  pollAPI: { getAll: async () => ({ data: [] }) },
+  suggestionAPI: { getAll: async () => ({ data: [] }) },
+  civicQuestionAPI: { getAll: async () => ({ data: [] }) },
 }));
-const { authAPI, organizationAPI } = require('@/lib/api');
+const { authAPI, organizationAPI, locationAPI } = require('@/lib/api');
 const SearchPage = require('../app/search/SearchPageClient').default;
 const { SearchDialog } = require('../app/search/SearchPageClient');
 const { selectDirectoryCountry } = require('@/hooks/useDirectoryCountry');
@@ -58,6 +63,32 @@ test('dialog searches after typing, submits immediately and pages without naviga
     container.remove();
     HTMLDialogElement.prototype.showModal = showModal;
     jest.useRealTimers();
+  }
+});
+
+test('location matches link to public pages and paginate within the selected parent', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  authAPI.getDirectory.mockResolvedValue({ data: { profiles: [] } });
+  organizationAPI.getAll.mockResolvedValue({ organizations: [] });
+  locationAPI.getAll.mockResolvedValue({
+    locations: [{ id: 8, slug: 'athens', name: 'Athens', name_local: 'Αθήνα', parent: { name: 'Attica' } }],
+    pagination: { total: 14 },
+  });
+  const render = params => act(async () => root.render(React.createElement(SearchPage, { params })));
+  try {
+    await render({ q: 'Athens' });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('li a').getAttribute('href')).toBe('/locations/athens');
+    expect(container.querySelector('li').textContent).toContain('Αθήνα · Attica');
+    expect(container.querySelector('section a').getAttribute('href')).toContain('type=locations');
+    await render({ q: 'Αθήνα', type: 'locations', locationId: '4', page: '2' });
+    expect(locationAPI.getAll).toHaveBeenLastCalledWith({
+      view: 'picker', search: 'Αθήνα', parent_id: 4, limit: 12, offset: 12,
+    });
+    expect(container.querySelector('nav a').getAttribute('href')).toContain('locationId=4');
+  } finally {
+    await act(async () => root.unmount());
   }
 });
 
