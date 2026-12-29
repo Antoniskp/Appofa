@@ -93,6 +93,54 @@ describe('Organization positions workflow', () => {
     expect(unanswered.positions.map(position => position.id)).not.toContain(partyPosition.revisionId);
   });
 
+  test('quiz API uses the entire country-scoped, verified pool and rotates parties before repeating', async () => {
+    const make = async (slug, countryCode = 'CY', isPublic = true, type = 'party') => Organization.create({ name: slug, slug, countryCode, isPublic, type, createdByUserId: owner.id });
+    const large = await make('quiz-large');
+    const small = await make('quiz-small');
+    const third = await make('quiz-third');
+    const greek = await make('quiz-greek', 'GR');
+    const hidden = await make('quiz-hidden', 'CY', false);
+    const nonparty = await make('quiz-institution', 'CY', true, 'institution');
+    const create = async (party, overrides = {}, shouldPublish = true) => {
+      const result = await service.create(party.id, input(overrides), owner);
+      if (shouldPublish) await publish(result.revisionId);
+      return result.revisionId;
+    };
+    const largeIds = [];
+    for (let i = 0; i < 16; i++) largeIds.push(await create(large, { title: 'Large party proposal ' + i }));
+    const smallIds = [await create(small), await create(small)];
+    const thirdId = await create(third);
+    const greekId = await create(greek);
+    const hiddenId = await create(hidden);
+    const nonpartyId = await create(nonparty);
+    const community = await create(small, { attribution: 'community', sources: [] });
+    const draft = await create(small, {}, false);
+    const unverified = await create(small);
+    await PositionSource.update({ reviewStatus: 'pending' }, { where: { revisionId: unverified } });
+    await service.vote(largeIds[0], 1, viewer);
+    const query = { pool: 'quiz', sort: 'shuffle', seed: 16317, countryCode: 'CY', voteView: 'unanswered' };
+    const first = await service.list(query, viewer);
+    const second = await service.list({ ...query, page: 2 }, viewer);
+    const same = await service.list(query, viewer);
+    expect(first.positions.map(row => row.id)).toEqual(same.positions.map(row => row.id));
+    expect(new Set(first.positions.slice(0, 3).map(row => row.position.organization.id))).toEqual(new Set([large.id, small.id, third.id]));
+    const ids = [...first.positions, ...second.positions].map(row => row.id);
+    expect(new Set(ids)).toEqual(new Set([...largeIds.slice(1), ...smallIds, thirdId]));
+    expect(ids).toHaveLength(18);
+    for (const excluded of [greekId, hiddenId, nonpartyId, community, draft, unverified, largeIds[0]]) expect(ids).not.toContain(excluded);
+    const excludedPositionId = first.positions[0].positionId;
+    const excludedRevisionId = first.positions[0].id;
+    const continued = await service.list({ ...query, excludePositionIds: String(excludedPositionId) }, viewer);
+    expect(continued.positions.map(row => row.id)).not.toContain(excludedRevisionId);
+    expect(continued.pagination.total).toBe(first.pagination.total - 1);
+    await expect(service.list({ ...query, excludePositionIds: '1,invalid' }, viewer)).rejects.toMatchObject({ status: 400 });
+    await expect(service.list({ ...query, excludePositionIds: Array(121).fill(1).join(',') }, viewer)).rejects.toMatchObject({ status: 400 });
+    const greekResult = await service.list({ ...query, countryCode: 'GR' }, viewer);
+    expect(greekResult.positions.map(row => row.id)).toEqual([greekId]);
+    expect((await request(app).get('/api/positions').query({ pool: 'quiz', sort: 'shuffle', seed: 16317, countryCode: 'CY' })).status).toBe(200);
+    await expect(service.list({ ...query, countryCode: 'invalid' }, viewer)).rejects.toMatchObject({ status: 400 });
+  });
+
   test('profile totals and detail exclude drafts and votes from superseded revisions', async () => {
     const first = await service.create(org.id, input(), owner);
     await service.create(org.id, input(), owner);

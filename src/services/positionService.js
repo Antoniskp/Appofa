@@ -7,6 +7,8 @@ const {
   PositionRevision, PositionSource, PositionTopic, PositionVote, Topic,
 } = require('../models');
 const { isRepresentative, isActiveMember } = require('../utils/organizationUtils');
+const { countryCondition } = require('../utils/directoryCountry');
+const { rankQuizCandidates } = require('../utils/quizSampling');
 
 function fail(status, message) {
   const error = new Error(message);
@@ -150,19 +152,33 @@ async function list(query, user) {
   const organizationId = query.organizationId ? id(query.organizationId) : null;
   const publisherSlug = query.organization ? requiredText(query.organization, 255) : null;
   const manage = query.manage === 'true';
+  const quizPool = query.pool === 'quiz' && !manage;
+  if (quizPool && query.countryCode !== undefined && !['GR', 'CY', 'ALL'].includes(query.countryCode)) fail(400, 'Invalid quiz country.');
+  const quizCountry = quizPool ? await countryCondition(query.countryCode, true) : null;
   if (manage && !organizationId) fail(400, 'Select an organization to manage.');
   const permissions = organizationId && await access(organizationId, user, manage);
   const positionWhere = manage ? {} : { status: 'active' };
   if (query.positionId) positionWhere.id = id(query.positionId);
   if (organizationId) positionWhere.organizationId = organizationId;
   if (query.categoryId) positionWhere.categoryId = id(query.categoryId);
+  if (quizPool && query.excludePositionIds !== undefined) {
+    const raw = query.excludePositionIds;
+    if (typeof raw !== 'string' || raw.length > 2000 || !/^\d+(,\d+)*$/.test(raw)) fail(400, 'Invalid quiz exclusions.');
+    const values = raw.split(',');
+    if (values.length > 120) fail(400, 'Too many quiz exclusions.');
+    positionWhere[Op.and] = [{ id: { [Op.notIn]: [...new Set(values.map(id))] } }];
+  }
   const revisionWhere = { status: manage ? { [Op.in]: ['draft', 'in_review', 'rejected', 'published'] } : 'published' };
   if (manage && permissions.officialOnly) revisionWhere.attribution = 'official';
+  if (quizPool) {
+    revisionWhere.attribution = { [Op.in]: ['official', 'sourced'] };
+    revisionWhere[Op.and] = [literal('EXISTS (SELECT 1 FROM "PositionSources" ps WHERE ps."revisionId" = "PositionRevision"."id" AND ps."reviewStatus" = \'verified\')')];
+  }
   if (!manage && user && query.voteView && query.voteView !== 'all') {
     if (!['unanswered', 'agree', 'disagree', 'unsure'].includes(query.voteView)) fail(400, 'Invalid vote view.');
     const valueClause = query.voteView === 'unanswered' ? '' : query.voteView === 'agree' ? ' AND pv.value = 1' : query.voteView === 'unsure' ? ' AND pv.value = 2' : ' AND pv.value = -1';
     const exists = query.voteView === 'unanswered' ? 'NOT EXISTS' : 'EXISTS';
-    revisionWhere[Op.and] = literal(`${exists} (SELECT 1 FROM "PositionVotes" pv WHERE pv."revisionId" = "PositionRevision"."id" AND pv."userId" = ${sequelize.escape(user.id)}${valueClause})`);
+    revisionWhere[Op.and] = [...(revisionWhere[Op.and] || []), literal(`${exists} (SELECT 1 FROM "PositionVotes" pv WHERE pv."revisionId" = "PositionRevision"."id" AND pv."userId" = ${sequelize.escape(user.id)}${valueClause})`)];
   }
   if (query.search) {
     const search = requiredText(query.search, 200);
@@ -187,6 +203,7 @@ async function list(query, user) {
       { model: Organization, as: 'organization', required: true, attributes: ['id', 'name', 'slug', 'type', 'logo'],
         where: {
           ...(organizationId ? {} : { isPublic: true, ...publisherPool }),
+          ...(quizPool ? { isPublic: true, type: 'party', ...(quizCountry || {}) } : {}),
           ...(publisherSlug ? { slug: publisherSlug } : {}),
         } },
       { model: PolicyCategory, as: 'category' },
@@ -207,12 +224,23 @@ async function list(query, user) {
   // A required many-to-many topic join needs subQuery:false. Fetch distinct IDs first
   // to avoid pagination counting duplicate topic rows.
   const count = await PositionRevision.count({ where: revisionWhere, include, distinct: true, col: 'id' });
-  const ids = await PositionRevision.findAll({
-    attributes: ['id'], where: revisionWhere,
-    include: include.map(item => ({ ...item, attributes: [], include: item.include.map(child => ({ ...child, attributes: [], ...(child.through ? { through: { attributes: [] } } : {}) })) })),
-    group: ['PositionRevision.id'], order, limit, offset: (page - 1) * limit, subQuery: false,
-  });
-  const revisionIds = ids.map(row => row.id);
+  const idIncludes = include.map(item => ({ ...item, attributes: [], include: item.include.map(child => ({ ...child, attributes: [], ...(child.through ? { through: { attributes: [] } } : {}) })) }));
+  let revisionIds;
+  if (quizPool && sort === 'shuffle') {
+    // Fetch only eligible ID and category/party keys, not thousands of bodies or vote counts.
+    const candidates = await PositionRevision.findAll({
+      attributes: ['id', [sequelize.col('position.organizationId'), 'partyId'], [sequelize.col('position.categoryId'), 'categoryId']],
+      where: revisionWhere, include: idIncludes,
+      group: ['PositionRevision.id', 'position.organizationId', 'position.categoryId'], raw: true, subQuery: false,
+    });
+    revisionIds = rankQuizCandidates(candidates, Number(query.seed)).slice((page - 1) * limit, page * limit);
+  } else {
+    const ids = await PositionRevision.findAll({
+      attributes: ['id'], where: revisionWhere, include: idIncludes,
+      group: ['PositionRevision.id'], order, limit, offset: (page - 1) * limit, subQuery: false,
+    });
+    revisionIds = ids.map(row => row.id);
+  }
   const rows = revisionIds.length ? await PositionRevision.findAll({
     where: { id: revisionIds },
     attributes: ['id', 'positionId', 'version', 'title', 'body', 'explanation', 'attribution', 'status', 'publishedAt', 'createdAt', ...(manage ? ['reviewNote'] : []),

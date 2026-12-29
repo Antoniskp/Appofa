@@ -31,6 +31,8 @@ const mockVote = jest.fn();
 jest.mock('@/lib/api/positions', () => ({ positionAPI: { list: (...args) => mockPositions(...args), vote: (...args) => mockVote(...args) } }));
 const Home = require('../components/home/HomePageClient').default;
 const PolicyQuiz = require('../components/home/PolicyQuiz').default;
+const PartyAgreementResults = require('../components/positions/PartyAgreementResults').default;
+const { selectDirectoryCountry } = require('../hooks/useDirectoryCountry');
 const payload = { suggestions: [{ id: 1, title: 'Public sample proposal' }], polls: [], latestNews: [{ id: 2, title: 'Local news', type: 'news' }], latestArticles: [{ id: 3, title: 'Community article', type: 'articles' }], videos: [{ id: 4, title: 'Community video' }], prefectures: [{ id: 12, name: 'Attica' }], manifestData: [{ slug: 'public-commitment', title: 'Public commitment', randomSupporters: [] }] };
 const quizText = require('../messages/el.json').policyQuiz;
 const policy = (id, title, partyId = 1, categoryId = 1) => ({
@@ -48,7 +50,7 @@ describe('Political map homepage', () => {
   });
 
   test('lets guests answer, see the source and review results before signing up', async () => {
-    mockPositions.mockResolvedValue({ data: { positions: [policy(9, 'Safer crossings'), policy(10, 'Public housing'), policy(11, 'Accessible buses', 2, 2)] } });
+    mockPositions.mockResolvedValue({ data: { positions: [policy(9, 'Safer crossings'), policy(11, 'Accessible buses', 2, 2), policy(10, 'Public housing')] } });
     await render();
     const card = container.querySelector('#policy-vote');
     expect(card.textContent).toContain('Safer crossings');
@@ -74,6 +76,7 @@ describe('Political map homepage', () => {
   let container, root;
   beforeEach(() => {
     sessionStorage.clear();
+    document.cookie = 'appofa_directory_country=; Max-Age=0; Path=/';
     mockPositions.mockReset().mockResolvedValue({ data: { positions: [] } });
     mockVote.mockReset().mockResolvedValue({ data: {} });
     mockUser = null;
@@ -143,7 +146,8 @@ describe('Political map homepage', () => {
       await clickQuizButton(quizText[answer]);
       await clickQuizButton(index === round.length - 1 ? quizText.see_results : quizText.next);
     }
-    expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['50%']);
+    expect([...container.querySelectorAll('li strong')]).toHaveLength(0);
+    expect(container.textContent).toContain(quizText.limited_evidence);
     expect(container.textContent).toContain(quizText.no_decided_answers);
     expect(container.querySelector('a[download]').getAttribute('href')).toBe('/quiz/card/el');
     await clickQuizButton(quizText.share);
@@ -299,22 +303,82 @@ describe('Political map homepage', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  test('caps a round at ten questions and samples more than the first page', async () => {
+  test('caps a round at ten questions and preserves balanced server order with one request', async () => {
     mockPositions.mockResolvedValueOnce({ data: {
-      positions: Array.from({ length: 12 }, (_, index) => policy(index + 1, `Proposal ${index + 1}`)),
+      positions: [policy(1, 'First'), policy(13, 'Different topic', 2, 2), ...Array.from({ length: 10 }, (_, index) => policy(index + 2, 'Proposal ' + (index + 2), index + 3, 3))],
       pagination: { pages: 8 },
-    } }).mockResolvedValueOnce({ data: { positions: [policy(13, 'Different topic', 2, 2)] } })
-      .mockResolvedValueOnce({ data: { positions: [policy(14, 'Another topic', 3, 3)] } });
+    } });
     await render();
     const card = container.querySelector('#policy-vote');
     expect(card.querySelector('progress').max).toBe(10);
-    expect(mockPositions).toHaveBeenCalledTimes(3);
-    expect(mockPositions.mock.calls.map(([filter]) => filter.seed)).toEqual(Array(3).fill(mockPositions.mock.calls[0][0].seed));
+    expect(mockPositions).toHaveBeenCalledTimes(1);
+    expect(mockPositions).toHaveBeenCalledWith(expect.objectContaining({ countryCode: 'GR', pool: 'quiz', sort: 'shuffle' }));
     await clickQuizButton(quizText.skip);
     expect(card.textContent).toContain('Different topic');
     for (let index = 1; index < 10; index += 1) await clickQuizButton(quizText.skip);
     expect(card.textContent).toContain(quizText.results);
     expect(card.querySelector('a[href^="/register?"]')).toBeNull();
+  });
+  test('keeps guest rounds separate when changing the directory country', async () => {
+    mockPositions.mockResolvedValueOnce({ data: { positions: [policy(51, 'Greek proposal')] } }).mockResolvedValueOnce({ data: { positions: [policy(52, 'Cypriot proposal', 2)] } });
+    await act(async () => root.render(React.createElement(PolicyQuiz, { standalone: true })));
+    await clickQuizButton(quizText.agree);
+    await clickQuizButton(quizText.see_results);
+    await act(async () => selectDirectoryCountry('CY'));
+    expect(container.textContent).toContain('Cypriot proposal');
+    expect(mockPositions).toHaveBeenLastCalledWith(expect.objectContaining({ countryCode: 'CY' }));
+    await act(async () => selectDirectoryCountry('GR'));
+    expect(container.textContent).toContain(quizText.results);
+    expect(container.textContent).toContain('Greek proposal');
+    expect(mockPositions).toHaveBeenCalledTimes(2);
+    expect(mockVote).not.toHaveBeenCalled();
+  });
+  test('guests can accumulate results across rounds without repeating or posting answers', async () => {
+    mockPositions.mockResolvedValueOnce({ data: { positions: [policy(61, 'First'), policy(62, 'Second', 1, 2)] } });
+    mockPositions.mockResolvedValueOnce({ data: { positions: [policy(61, 'First'), policy(63, 'Third', 1, 3)] } });
+    mockPositions.mockResolvedValueOnce({ data: { positions: [] } });
+    await act(async () => root.render(React.createElement(PolicyQuiz, { standalone: true })));
+    await clickQuizButton(quizText.agree);
+    await clickQuizButton(quizText.next);
+    await clickQuizButton(quizText.disagree);
+    await clickQuizButton(quizText.see_results);
+    expect(container.querySelectorAll('li strong')).toHaveLength(0);
+    await clickQuizButton(quizText.continue_round);
+    expect(mockPositions).toHaveBeenLastCalledWith(expect.objectContaining({ excludePositionIds: '161,162' }));
+    expect(container.textContent).toContain('Third');
+    await clickQuizButton(quizText.agree);
+    await clickQuizButton(quizText.see_results);
+    expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['67%']);
+    expect(mockVote).not.toHaveBeenCalled();
+    await clickQuizButton(quizText.continue_round);
+    expect(container.textContent).toContain(quizText.no_more_round_questions);
+    expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['67%']);
+    await act(async () => {
+      const link = container.querySelector('#policy-vote a[href^="/login"]');
+      link.addEventListener('click', event => event.preventDefault(), { once: true });
+      link.click();
+    });
+    mockUser = { id: 17 };
+    await act(async () => root.render(React.createElement(PolicyQuiz, { standalone: true })));
+    await clickQuizButton(quizText.save);
+    expect(mockVote.mock.calls.map(([id, value]) => [id, value])).toEqual([[61, 1], [62, -1], [63, 1]]);
+  });
+  test('agreement requires three distinct decided positions across two categories', async () => {
+    const first = policy(51, 'One policy', 1, 1);
+    const replies = [
+      { policy: first, value: 1 }, { policy: first, value: 1 },
+      { policy: policy(52, 'Second policy', 1, 2), value: -1 },
+      { policy: policy(53, 'Third policy', 1, 1), value: 1 },
+      { policy: policy(54, 'Undecided policy', 1, 3), value: 2 },
+      { policy: policy(55, 'Only policy', 2, 1), value: 1 },
+      ...[56, 57, 58].map(id => ({ policy: policy(id, 'Same category ' + id, 3, 1), value: 1 })),
+      { policy: { ...policy(59, 'Community suggestion', 2, 2), attribution: 'community' }, value: 1 },
+    ];
+    await act(async () => root.render(React.createElement(PartyAgreementResults, { answers: replies })));
+    expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['67%']);
+    expect(container.textContent.match(new RegExp(quizText.limited_evidence.replace(/[.*+?^{}()|\[\]\\]/g, '\\$&'), 'g'))).toHaveLength(2);
+    expect(container.textContent).not.toContain('Community suggestion');
+    expect(container.querySelectorAll('a[href="/positions/151"]')).toHaveLength(1);
   });
   test('preserves featured-poll audience settings', async () => {
     mockGet.mockResolvedValue({ success: true, data: { ...payload, featuredPoll: { title: 'Members poll' }, homepageSettings: { featuredPoll: { enabled: true, audience: 'registered' } } } });

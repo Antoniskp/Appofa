@@ -6,48 +6,32 @@ import { useTranslations } from 'next-intl';
 import { positionAPI } from '@/lib/api/positions';
 import { useAuth } from '@/lib/auth-context';
 import { buildAuthPath } from '@/lib/auth-redirect';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 import { blindQuizPolicy } from '@/lib/utils/quizPublisher';
 import PartyAgreementResults, { answerLabels } from '@/components/positions/PartyAgreementResults';
 import PolicyExplanation from '@/components/positions/PolicyExplanation';
 import QuizShare from './QuizShare';
 
 const roundSize = 10;
+const maxSessionQuestions = 120;
 const draftKey = 'appofasi:policy-quiz:v1';
 const answers = [1, -1, 2];
 const button = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-3 text-center text-sm font-semibold hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50';
 const primary = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50';
 const textLink = 'inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline';
 
-function selectQuestions(positions) {
-  const remaining = [...new Map(positions.map(policy => [policy.id, policy])).values()];
-  const questions = [];
-  const categories = new Map();
-  const parties = new Map();
-  while (questions.length < roundSize && remaining.length) {
-    // Prefer topics and parties that appear less often, preserving shuffled order on ties.
-    const weight = ({ position }) => (categories.get(position.category?.id) || 0) + (parties.get(position.organization.id) || 0);
-    const index = remaining.reduce((best, policy, index) => weight(policy) < weight(remaining[best]) ? index : best, 0);
-    const [policy] = remaining.splice(index, 1);
-    questions.push(policy);
-    const category = policy.position.category?.id;
-    const party = policy.position.organization.id;
-    categories.set(category, (categories.get(category) || 0) + 1);
-    parties.set(party, (parties.get(party) || 0) + 1);
-  }
-  return questions;
-}
-
-async function loadQuestions(userId) {
-  const filters = { pool: 'quiz', voteView: userId ? 'unanswered' : 'all', sort: 'shuffle', seed: 1 + Math.floor(Math.random() * 2147483646) };
+async function loadQuestions(userId, countryCode, previous = []) {
+  const seen = new Set(previous.map(policy => policy.positionId ?? policy.id));
+  const filters = { pool: 'quiz', countryCode, voteView: userId ? 'unanswered' : 'all', sort: 'shuffle', seed: 1 + Math.floor(Math.random() * 2147483646), ...(seen.size ? { excludePositionIds: [...seen].join(',') } : {}) };
   const { data } = await positionAPI.list(filters);
-  const extraPages = Math.min(3, data.pagination?.pages || 1) - 1;
-  const extra = await Promise.all(Array.from({ length: extraPages }, (_, index) => positionAPI.list({ ...filters, page: index + 2 })));
-  return selectQuestions([data, ...extra.map(response => response.data)].flatMap(page => page.positions).filter(Boolean));
+  // The backend already guarantees party-first ordering over the whole eligible pool.
+  return [...new Map(data.positions.filter(policy => policy && !seen.has(policy.positionId ?? policy.id)).map(policy => [policy.positionId ?? policy.id, policy])).values()].slice(0, Math.min(roundSize, maxSessionQuestions - previous.length));
 }
 
-function readDraft(userId) {
+function readDraft(userId, countryCode) {
   try {
-    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+    const raw = sessionStorage.getItem(draftKey + ':' + countryCode) || (countryCode === 'GR' ? sessionStorage.getItem(draftKey) : null);
+    const draft = JSON.parse(raw);
     if (!draft || !Array.isArray(draft.questions) || !Array.isArray(draft.entries)) return null;
     if (userId) return draft.saveRequested && (!draft.ownerId || draft.ownerId === userId) ? draft : null;
     return draft.ownerId ? null : draft;
@@ -56,17 +40,19 @@ function readDraft(userId) {
   }
 }
 
-function writeDraft(draft) {
+function writeDraft(draft, countryCode) {
   try {
-    if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
-    else sessionStorage.removeItem(draftKey);
+    const key = draftKey + ':' + countryCode;
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+    if (countryCode === 'GR') sessionStorage.removeItem(draftKey);
     return true;
   } catch {
     return false;
   }
 }
 
-function QuizRound({ userId, standalone }) {
+function QuizRound({ userId, standalone, countryCode }) {
   const t = useTranslations('policyQuiz');
   const returnPath = standalone ? '/quiz#policy-vote' : '/#policy-vote';
   const journey = useTranslations('signupJourney');
@@ -84,13 +70,13 @@ function QuizRound({ userId, standalone }) {
     let active = true;
     async function load() {
       try {
-        const draft = await Promise.resolve(readDraft(userId));
+        const draft = await Promise.resolve(readDraft(userId, countryCode));
         if (!active) return;
         if (draft && attempt === 0) {
           moveFocus.current = Boolean(userId && window.location.hash === '#policy-vote');
           setRound(draft);
         } else {
-          const questions = await loadQuestions(userId);
+          const questions = await loadQuestions(userId, countryCode);
           if (active) setRound({ questions, entries: [], step: 0 });
         }
       } catch {
@@ -99,7 +85,7 @@ function QuizRound({ userId, standalone }) {
     }
     load();
     return () => { active = false; };
-  }, [attempt, userId]);
+  }, [attempt, userId, countryCode]);
 
   useEffect(() => () => savingRequest.current?.abort(), []);
 
@@ -118,12 +104,35 @@ function QuizRound({ userId, standalone }) {
   const source = revealed ? (policy.sources?.find(item => item.originalSourceUrl) ?? policy.sources?.[0]) : null;
 
   function updateRound(next) {
-    if (!userId || next.saveRequested) writeDraft(next);
+    if (!userId || next.saveRequested) writeDraft(next, countryCode);
     setRound(next);
   }
 
+  async function continueRound() {
+    if (round.questions.length >= maxSessionQuestions || round.exhausted) return;
+    const request = new AbortController();
+    savingRequest.current = request;
+    setSaving(true);
+    setError('');
+    try {
+      const questions = await loadQuestions(userId, countryCode, round.questions);
+      if (request.signal.aborted) return;
+      if (!questions.length) updateRound({ ...round, exhausted: true });
+      else {
+        // Previous results and guest answers remain available for saving.
+        moveFocus.current = true;
+        setSaved(false);
+        updateRound({ ...round, saveRequested: false, questions: [...round.questions, ...questions] });
+      }
+    } catch {
+      if (!request.signal.aborted) setError('load_error');
+    } finally {
+      if (!request.signal.aborted) setSaving(false);
+    }
+  }
+
   function restart() {
-    if (round && (!userId || round.saveRequested)) writeDraft(null);
+    if (round && (!userId || round.saveRequested)) writeDraft(null, countryCode);
     setLoadError(false);
     setError('');
     setSaved(false);
@@ -157,7 +166,7 @@ function QuizRound({ userId, standalone }) {
 
   function prepareSave(event) {
     setError('');
-    if (writeDraft({ ...round, saveRequested: true })) return;
+    if (writeDraft({ ...round, saveRequested: true }, countryCode)) return;
     event.preventDefault();
     setError('storage_error');
   }
@@ -185,7 +194,7 @@ function QuizRound({ userId, standalone }) {
         draft = { ...draft, entries };
         updateRound(draft);
       }
-      writeDraft(null);
+      writeDraft(null, countryCode);
       setSaved(true);
     } catch {
       if (!request.signal.aborted) setError('save_error');
@@ -222,6 +231,9 @@ function QuizRound({ userId, standalone }) {
               })}</p>}
               {userId && round.saveRequested && !saved && <p className="text-sm text-gray-700">{t('save_help')}</p>}
               <div className="flex flex-wrap gap-3">
+                {!round.exhausted && round.questions.length < maxSessionQuestions && (!userId || !round.saveRequested || saved) && (
+                  <button type="button" disabled={saving} className={primary} onClick={continueRound}>{t('continue_round')}</button>
+                )}
                 {!userId && responses.length > 0 && <>
                   <Link href={buildAuthPath('/register', returnPath)} onClick={prepareSave} className={primary}>{t('register_to_save')}</Link>
                   <Link href={buildAuthPath('/login', returnPath)} onClick={prepareSave} className={textLink}>{t('login_to_save')}</Link>
@@ -231,6 +243,7 @@ function QuizRound({ userId, standalone }) {
                 )}
                 <button type="button" disabled={saving} className={button} onClick={restart}>{t('restart')}</button>
               </div>
+              {round.exhausted && <p role="status" className="text-sm text-gray-700">{t('no_more_round_questions')}</p>}
             </div>
           ) : policy && (
             <div className={standalone ? 'space-y-4' : 'mt-4 space-y-3'} key={policy.id}>
@@ -273,5 +286,6 @@ function QuizRound({ userId, standalone }) {
 
 export default function PolicyQuiz({ standalone = false }) {
   const { user, loading } = useAuth();
-  return loading ? <div id="policy-vote" aria-busy="true" /> : <QuizRound key={user?.id ?? 'guest'} userId={user?.id} standalone={standalone} />;
+  const countryCode = useDirectoryCountry();
+  return loading ? <div id="policy-vote" aria-busy="true" /> : <QuizRound key={String(user?.id ?? 'guest') + ':' + countryCode} userId={user?.id} standalone={standalone} countryCode={countryCode} />;
 }

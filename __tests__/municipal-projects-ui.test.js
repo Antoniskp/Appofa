@@ -68,7 +68,15 @@ test('sorts all projects before truncation, keeps unknown amounts last and total
     expect(order()).toBe(expected);
   }
   expect(container.querySelector('dd').textContent).toContain('625');
+  const toggle = container.querySelector('button[aria-expanded="false"]');
+  await act(async () => toggle.click());
+  expect(order()).toBe('01234');
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  await act(async () => toggle.click());
+  expect(order()).toBe('0123');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
   await choose('education');
+  expect(container.querySelector('button[aria-expanded]')).toBeNull();
   expect(container.querySelector('dd').textContent).toContain('125');
 });
 

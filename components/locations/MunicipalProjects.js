@@ -139,8 +139,12 @@ function ProjectList({ projects, path }) {
         </Link>
       ))}
     </div>
-    {!expanded && visible.length > 4 && <button className="font-semibold text-blue-700" onClick={() => setExpanded(true)}>
-      {t('more')} ({visible.length})
+    {visible.length > 4 && <button type="button" className="font-semibold text-blue-700" aria-expanded={expanded}
+      onClick={event => {
+        if (expanded) event.currentTarget.closest('section')?.scrollIntoView?.({ block: 'start' });
+        setExpanded(!expanded);
+      }}>
+      {expanded ? t('less') : `${t('more')} (${visible.length})`}
     </button>}
   </>;
 }
