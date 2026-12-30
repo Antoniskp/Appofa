@@ -2,7 +2,8 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { INITIATIVE, initiativeOption, InitiativeNotice } from '@/components/suggestions/Initiative';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { PlusCircleIcon } from '@heroicons/react/24/outline';
 import { useTranslations } from 'next-intl';
 import { suggestionAPI, tagAPI } from '@/lib/api';
@@ -31,6 +32,7 @@ function SuggestionsContent() {
   const tRecipients = useTranslations('suggestionRecipients');
   const { user } = useAuth();
   const searchParams = useSearchParams();
+  const initiatives = usePathname() === '/legislative-initiatives';
   const mine = searchParams.get('mine') === 'true';
   const initialTag = searchParams.get('tag') || '';
   const recipientKey = searchParams.get('recipientKey') || '';
@@ -39,18 +41,26 @@ function SuggestionsContent() {
     filters,
     handleFilterChange,
     updateFilter,
-  } = useFilters({ type: '', status: '', sort: 'newest', category: '', tag: initialTag, search: '', locationId: /^\d+$/.test(searchParams.get('locationId') || '') ? searchParams.get('locationId') : null });
+  } = useFilters({ type: initiatives ? INITIATIVE : '', status: '', sort: 'newest', category: '', tag: initialTag, search: '', locationId: /^\d+$/.test(searchParams.get('locationId') || '') ? searchParams.get('locationId') : null });
 
+  const createHref = filters.type === INITIATIVE ? '/suggestions/new?type=legislative_initiative'
+    : filters.locationId ? `/suggestions/new?locationId=${filters.locationId}` : '/suggestions/new';
+  const createLabel = filters.type === INITIATIVE ? 'Νέα πρωτοβουλία' : 'Νέα Πρόταση';
   const [categoryCounts, setCategoryCounts] = useState({});
   const [countsLoaded, setCountsLoaded] = useState(false);
   const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [topTags, setTopTags] = useState([]);
 
   useEffect(() => {
-    suggestionAPI.getCategoryCounts()
-      .then((res) => { if (res?.success) setCategoryCounts(res.data.counts); })
+    let current = true;
+    suggestionAPI.getCategoryCounts({ type: filters.type })
+      .then((res) => { if (current && res?.success) setCategoryCounts(res.data.counts); })
       .catch((err) => console.error('Failed to fetch suggestion category counts:', err))
-      .finally(() => setCountsLoaded(true));
+      .finally(() => { if (current) setCountsLoaded(true); });
+    return () => { current = false; };
+  }, [filters.type]);
+
+  useEffect(() => {
     tagAPI.getSuggestions({ entityType: 'suggestion' })
       .then((res) => {
         const tags = Array.isArray(res?.tags) ? res.tags : [];
@@ -81,9 +91,19 @@ function SuggestionsContent() {
   return (
     <div className="bg-gray-50 min-h-screen py-8">
       <div className="app-container">
-        <div className="mb-5 rounded-xl border border-blue-100 bg-white p-4">
+        {initiatives ? (
+          <section className="mb-5 space-y-3 rounded-xl border border-blue-100 bg-white p-5">
+            <Link href="/suggestions" className="text-sm text-blue-700 underline">← Όλες οι προτάσεις</Link>
+            <h1 className="text-2xl font-bold text-slate-900">Νομοθετικές Πρωτοβουλίες Πολιτών</h1>
+            <p>Διαβάστε προτάσεις νόμων ανά άρθρο, εξετάστε την αιτιολογική έκθεση και εκφράστε την υποστήριξή σας.</p>
+            <InitiativeNotice />
+          </section>
+        ) : <div className="mb-5 rounded-xl border border-blue-100 bg-white p-4">
           <h1 className="text-xl font-semibold text-gray-900">{tRecipients('heading')}</h1>
           <p className="mt-1 text-sm text-gray-600">{tRecipients('intro')}</p>
+          <Link href="/legislative-initiatives" className="mt-3 inline-block rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">
+            Νομοθετικές Πρωτοβουλίες Πολιτών →
+          </Link>
           <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={addressedOnly} onChange={event => setAddressedOnly(event.target.checked)} />
             {tRecipients('only_addressed')}
@@ -92,7 +112,7 @@ function SuggestionsContent() {
             {suggestions[0]?.recipient ? <RecipientLabel recipient={suggestions[0].recipient} /> : <span>{tRecipients('office_feed')}</span>}
             <Link href="/suggestions" className="underline">{tRecipients('all_suggestions')}</Link>
           </div>}
-        </div>
+        </div>}
         {/* Location Breadcrumb */}
         <LocationFilterBreadcrumb
           value={filters.locationId}
@@ -117,18 +137,19 @@ function SuggestionsContent() {
               isOpen={filterBarOpen}
               onToggle={() => setFilterBarOpen((prev) => !prev)}
               filterConfig={[
-                {
+                ...(initiatives ? [] : [{
                   name: 'type',
                   label: 'Τύπος',
                   type: 'select',
                   options: [
                     { value: '', label: 'Όλοι οι τύποι' },
+                    initiativeOption,
                     { value: 'idea', label: 'Ιδέα' },
                     { value: 'problem', label: 'Πρόβλημα' },
                     { value: 'problem_request', label: 'Ερώτημα Κοινότητας' },
                     { value: 'location_suggestion', label: 'Τοποθεσία' },
                   ],
-                },
+                }]),
                 {
                   name: 'status',
                   label: 'Κατάσταση',
@@ -156,11 +177,11 @@ function SuggestionsContent() {
           actionsSlot={
             user && (
               <Link
-                href={filters.locationId ? `/suggestions/new?locationId=${filters.locationId}` : '/suggestions/new'}
+                href={createHref}
                 className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium md:justify-start md:whitespace-nowrap"
               >
                 <PlusCircleIcon className="h-5 w-5 shrink-0" />
-                Νέα Πρόταση
+                {createLabel}
               </Link>
             )
           }
@@ -192,9 +213,9 @@ function SuggestionsContent() {
           />
         ) : suggestions.length === 0 ? (
           <EmptyState
-            title="Δεν βρέθηκαν προτάσεις"
-            description="Γίνετε ο πρώτος που θα μοιραστεί μια ιδέα!"
-            action={user ? { label: 'Νέα Πρόταση', href: '/suggestions/new' } : undefined}
+            title={filters.type === INITIATIVE ? 'Δεν βρέθηκαν πρωτοβουλίες' : 'Δεν βρέθηκαν προτάσεις'}
+            description={filters.type === INITIATIVE ? 'Δοκιμάστε άλλα φίλτρα ή ξεκινήστε μια πρωτοβουλία.' : 'Γίνετε ο πρώτος που θα μοιραστεί μια ιδέα!'}
+            action={user ? { label: createLabel, href: createHref } : undefined}
           />
         ) : (
           <>

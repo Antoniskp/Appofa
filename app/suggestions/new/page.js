@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { INITIATIVE, InitiativeFields, draftPayload, initiativeOption, newDraft, parseLawLink } from '@/components/suggestions/Initiative';
 import Link from 'next/link';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { suggestionAPI, tagAPI } from '@/lib/api';
@@ -18,6 +19,7 @@ import SuggestionPinEditor from '@/components/suggestions/SuggestionPinEditor';
 import SuggestionPhotos from '@/components/suggestions/SuggestionPhotos';
 
 const SUGGESTION_TYPES = [
+  initiativeOption,
   { value: 'idea', label: 'Ιδέα – Πρόταση βελτίωσης' },
   { value: 'problem', label: 'Αναφορά προβλήματος' },
   { value: 'problem_request', label: 'Ερώτημα Κοινότητας – Ζητώ από χρήστες να αναφέρουν προβλήματα' },
@@ -43,6 +45,7 @@ export default function NewSuggestionPage() {
     title: '',
     body: '',
     type: 'idea',
+    draft: newDraft(),
     locationId: null,
     recipientKey: null,
     voteRestriction: 'authenticated',
@@ -59,6 +62,10 @@ export default function NewSuggestionPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('locationId');
+    if (params.get('type') === INITIATIVE) {
+      hasAutoFilledLocation.current = true;
+      setForm(prev => ({ ...prev, type: INITIATIVE }));
+    }
     if (params.get('type') === 'problem') setForm(prev => ({ ...prev, type: 'problem' }));
     if (requested && /^[1-9]\d*$/.test(requested) && Number.isSafeInteger(Number(requested))) {
       hasAutoFilledLocation.current = true;
@@ -118,7 +125,7 @@ export default function NewSuggestionPage() {
     if (!form.body.trim() || form.body.trim().length < 10) {
       errs.body = 'Η περιγραφή πρέπει να έχει τουλάχιστον 10 χαρακτήρες.';
     }
-    if (form.voteRestriction === 'locals_only' && !form.locationId) {
+    if (form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId) {
       errs.locationId = 'Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία.';
     }
     return errs;
@@ -163,8 +170,9 @@ export default function NewSuggestionPage() {
         title: form.title,
         body: form.body,
         type: form.type,
+        ...(form.type === INITIATIVE ? { legislation: draftPayload(form.draft) } : {}),
         ...(form.locationId ? { locationId: form.locationId } : { locationId: null }),
-        voteRestriction: form.voteRestriction,
+        voteRestriction: form.type === INITIATIVE ? 'authenticated' : form.voteRestriction,
         hideCreator: form.hideCreator,
         ...(form.category ? { category: form.category } : {}),
         tags: form.tags,
@@ -202,7 +210,7 @@ export default function NewSuggestionPage() {
         </Link>
 
         <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <h1 className="text-xl font-bold text-gray-900 mb-6">Νέα Πρόταση</h1>
+          <h1 className="text-xl font-bold text-gray-900 mb-6">{form.type === INITIATIVE ? 'Νέα νομοθετική πρωτοβουλία' : 'Νέα Πρόταση'}</h1>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Type */}
@@ -224,7 +232,7 @@ export default function NewSuggestionPage() {
               </select>
             </div>
 
-            {form.type !== 'problem' && (
+            {form.type !== 'problem' && form.type !== INITIATIVE && (
               <section className="rounded-xl border border-slate-200 p-3">
                 <h2 className="text-sm font-semibold">{t('progressTitle')}</h2>
                 <ProposalJourney />
@@ -253,14 +261,14 @@ export default function NewSuggestionPage() {
             {/* Title */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Τίτλος <span className="text-red-500">*</span>
+                {form.type === INITIATIVE ? 'Τίτλος πρότασης νόμου' : 'Τίτλος'} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 name="title"
                 value={form.title}
                 onChange={handleChange}
-                placeholder="π.χ. Χρειαζόμαστε πεζοδρόμιο στην οδό Ελευθερίας"
+                placeholder={form.type === INITIATIVE ? 'π.χ. Δικαίωμα αποσύνδεσης εκτός ωραρίου' : 'π.χ. Χρειαζόμαστε πεζοδρόμιο στην οδό Ελευθερίας'}
                 maxLength={200}
                 className={`w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.title ? 'border-red-400 focus:ring-red-400' : 'border-gray-300 focus:border-blue-500'
@@ -274,7 +282,7 @@ export default function NewSuggestionPage() {
             {/* Body */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Περιγραφή <span className="text-red-500">*</span>
+                {form.type === INITIATIVE ? 'Ποιο πρόβλημα επιλύει;' : 'Περιγραφή'} <span className="text-red-500">*</span>
               </label>
               <textarea
                 name="body"
@@ -294,6 +302,12 @@ export default function NewSuggestionPage() {
                 {form.body.length}/10000
               </p>
             </div>
+
+            {form.type === INITIATIVE && (
+              <InitiativeFields draft={form.draft} editing={form.originalType === INITIATIVE}
+                converting={Boolean(form.originalType && form.originalType !== INITIATIVE)}
+                onChange={draft => setForm(prev => ({ ...prev, draft }))} />
+            )}
 
             {/* Location (optional) */}
             <div>
@@ -320,14 +334,15 @@ export default function NewSuggestionPage() {
               </label>
               <select
                 name="voteRestriction"
-                value={form.voteRestriction}
+                disabled={form.type === INITIATIVE}
+                value={form.type === INITIATIVE ? 'authenticated' : form.voteRestriction}
                 onChange={handleChange}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="authenticated">Μόνο συνδεδεμένοι χρήστες</option>
                 <option value="locals_only">Μόνο τοπικοί χρήστες</option>
               </select>
-              {form.voteRestriction === 'locals_only' && !form.locationId && (
+              {form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId && (
                 <p className="text-amber-600 text-xs mt-1">⚠️ Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία</p>
               )}
               {errors.locationId && (
@@ -370,10 +385,10 @@ export default function NewSuggestionPage() {
               </Link>
               <button
                 type="submit"
-                disabled={submitting || uploadingPhoto}
+                disabled={submitting || uploadingPhoto || (form.type === INITIATIVE && form.draft.laws.some(ref => !parseLawLink(ref.href)))}
                 className="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
               >
-                {submitting ? 'Υποβολή...' : 'Δημοσίευση Πρότασης'}
+                {submitting ? 'Υποβολή...' : form.type === INITIATIVE ? 'Δημοσίευση πρωτοβουλίας' : 'Δημοσίευση Πρότασης'}
               </button>
             </div>
           </form>

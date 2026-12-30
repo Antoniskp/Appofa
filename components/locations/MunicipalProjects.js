@@ -56,6 +56,17 @@ function Facts({ data, historical = false }) {
       ))}
     </dl>
     <Milestone data={data} historical={historical} />
+    {data.studies?.length > 0 && <section>
+      <h2 className="mb-2 text-xl font-semibold">{t('studies')}</h2>
+      <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 px-4">
+        {data.studies.map((item, index) => <li key={index} className="space-y-1 py-3">
+          <p className="text-sm text-slate-600">{t(item.type)}{item.source && ' · ' + item.source}</p>
+          <a href={item.url} target="_blank" rel="noopener noreferrer"
+            className="font-semibold text-blue-700 underline underline-offset-2">{item.title} ↗</a>
+          {item.description && <p className="whitespace-pre-line text-sm">{item.description}</p>}
+        </li>)}
+      </ul>
+    </section>}
   </div>;
 }
 

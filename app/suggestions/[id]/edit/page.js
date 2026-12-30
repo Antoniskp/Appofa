@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import RecipientSelector from '@/components/suggestions/RecipientSelector';
 import SuggestionPinEditor from '@/components/suggestions/SuggestionPinEditor';
 import SuggestionPhotos from '@/components/suggestions/SuggestionPhotos';
+import { INITIATIVE, InitiativeFields, draftPayload, initiativeOption, newDraft, parseLawLink, canConvert, lawPath } from '@/components/suggestions/Initiative';
 import Link from 'next/link';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { suggestionAPI, tagAPI } from '@/lib/api';
@@ -20,6 +21,7 @@ import TagInput from '@/components/ui/TagInput';
 import articleCategories from '@/config/articleCategories.json';
 
 const SUGGESTION_TYPES = [
+  initiativeOption,
   { value: 'idea', label: 'Ιδέα – Πρόταση βελτίωσης' },
   { value: 'problem', label: 'Αναφορά προβλήματος' },
   { value: 'problem_request', label: 'Ερώτημα Κοινότητας – Ζητώ από χρήστες να αναφέρουν προβλήματα' },
@@ -54,7 +56,7 @@ export default function EditSuggestionPage() {
     throw new Error(res.message || 'Σφάλμα φόρτωσης');
   }, [suggestionId]);
 
-  const { loading, error } = useAsyncData(fetchSuggestion, [suggestionId], {
+  const { loading, error } = useAsyncData(fetchSuggestion, [suggestionId, user?.id], {
     onSuccess: (data) => {
       setForm({
         photos: data.photos || [],
@@ -62,7 +64,14 @@ export default function EditSuggestionPage() {
         progress: data.progress,
         title: data.title,
         body: data.body,
-        type: data.type,
+        originalType: data.type,
+        convertible: canConvert(data) && data.authorId === user?.id,
+        type: canConvert(data) && data.authorId === user?.id && new URLSearchParams(window.location.search).get('convert') === 'true'
+          ? INITIATIVE : data.type,
+        draft: data.legislation ? {
+          ...data.legislation,
+          laws: data.legislation.laws.map(ref => ({ label: ref.label, href: lawPath(ref) })),
+        } : newDraft(),
         status: data.status,
         locationId: data.locationId || null,
         recipientKey: data.recipientKey || null,
@@ -142,7 +151,7 @@ export default function EditSuggestionPage() {
     if (!form.body.trim() || form.body.trim().length < 10) {
       errs.body = 'Η περιγραφή πρέπει να έχει τουλάχιστον 10 χαρακτήρες.';
     }
-    if (form.voteRestriction === 'locals_only' && !form.locationId) {
+    if (form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId) {
       errs.locationId = 'Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία.';
     }
     return errs;
@@ -187,8 +196,9 @@ export default function EditSuggestionPage() {
         title: form.title,
         body: form.body,
         type: form.type,
+        ...(form.type === INITIATIVE ? { legislation: draftPayload(form.draft) } : {}),
         locationId: form.locationId,
-        voteRestriction: form.voteRestriction,
+        voteRestriction: form.type === INITIATIVE ? 'authenticated' : form.voteRestriction,
         hideCreator: form.hideCreator,
         category: form.category || null,
         tags: form.tags,
@@ -229,7 +239,10 @@ export default function EditSuggestionPage() {
         </Link>
 
         <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <h1 className="text-xl font-bold text-gray-900 mb-6">Επεξεργασία Πρότασης</h1>
+          <h1 className="text-xl font-bold text-gray-900 mb-6">
+            {form.type !== INITIATIVE ? 'Επεξεργασία Πρότασης' : form.originalType === INITIATIVE
+              ? 'Επεξεργασία νομοθετικής πρωτοβουλίας' : 'Μετατροπή σε νομοθετική πρωτοβουλία'}
+          </h1>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Type */}
@@ -238,12 +251,13 @@ export default function EditSuggestionPage() {
                 Τύπος Πρότασης
               </label>
               <select
+                disabled={form.originalType === INITIATIVE}
                 name="type"
                 value={form.type}
                 onChange={handleChange}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
-                {SUGGESTION_TYPES.map((t) => (
+                {SUGGESTION_TYPES.filter(t => t.value !== INITIATIVE || form.convertible || form.originalType === INITIATIVE).map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
                   </option>
@@ -272,7 +286,7 @@ export default function EditSuggestionPage() {
             {/* Title */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Τίτλος <span className="text-red-500">*</span>
+                {form.type === INITIATIVE ? 'Τίτλος πρότασης νόμου' : 'Τίτλος'} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -292,7 +306,7 @@ export default function EditSuggestionPage() {
             {/* Body */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Περιγραφή <span className="text-red-500">*</span>
+                {form.type === INITIATIVE ? 'Ποιο πρόβλημα επιλύει;' : 'Περιγραφή'} <span className="text-red-500">*</span>
               </label>
               <textarea
                 name="body"
@@ -311,6 +325,12 @@ export default function EditSuggestionPage() {
                 {form.body.length}/10000
               </p>
             </div>
+
+            {form.type === INITIATIVE && (
+              <InitiativeFields draft={form.draft} editing={form.originalType === INITIATIVE}
+                converting={Boolean(form.originalType && form.originalType !== INITIATIVE)}
+                onChange={draft => setForm(prev => ({ ...prev, draft }))} />
+            )}
 
             {/* Location (optional) */}
             <div>
@@ -337,14 +357,15 @@ export default function EditSuggestionPage() {
               </label>
               <select
                 name="voteRestriction"
-                value={form.voteRestriction}
+                disabled={form.type === INITIATIVE}
+                value={form.type === INITIATIVE ? 'authenticated' : form.voteRestriction}
                 onChange={handleChange}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="authenticated">Μόνο συνδεδεμένοι χρήστες</option>
                 <option value="locals_only">Μόνο τοπικοί χρήστες</option>
               </select>
-              {form.voteRestriction === 'locals_only' && !form.locationId && (
+              {form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId && (
                 <p className="text-amber-600 text-xs mt-1">⚠️ Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία</p>
               )}
               {errors.locationId && (
@@ -409,10 +430,10 @@ export default function EditSuggestionPage() {
               </Link>
               <button
                 type="submit"
-                disabled={submitting || uploadingPhoto}
+                disabled={submitting || uploadingPhoto || (form.type === INITIATIVE && form.draft.laws.some(ref => !parseLawLink(ref.href)))}
                 className="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
               >
-                {submitting ? 'Αποθήκευση...' : 'Αποθήκευση Αλλαγών'}
+                {submitting ? 'Αποθήκευση...' : form.type === INITIATIVE && form.originalType !== INITIATIVE ? 'Μετατροπή σε νομοθετική πρωτοβουλία' : 'Αποθήκευση Αλλαγών'}
               </button>
             </div>
           </form>

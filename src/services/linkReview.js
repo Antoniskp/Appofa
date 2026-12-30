@@ -22,6 +22,9 @@ function hasExternalLink(value) {
 function hasSubmissionLink(submission) {
   const { values, tags } = submission;
   const text = [values.title, values.body, values.category,
+    values.legislation?.impact, values.legislation?.rationale,
+    ...(values.legislation?.articles || []).flatMap(article => [article.title, article.text]),
+    ...(values.legislation?.laws || []).map(law => law.label),
     ...(values.photos || []).map(photo => photo.caption),
     ...(Array.isArray(tags) ? tags : [])];
   return text.some(hasExternalLink);

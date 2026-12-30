@@ -692,6 +692,7 @@ module.exports = {
   LinkReview: require('./LinkReview'),
   ...require('./Curriculum'),
   Solution,
+  InitiativeSupport: require('./InitiativeSupport'),
   SuggestionVote,
   LinkPreviewCache,
   PersonRemovalRequest,

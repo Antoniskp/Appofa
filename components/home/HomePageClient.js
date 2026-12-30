@@ -15,12 +15,31 @@ import HomeHero from '@/components/HomeHero';
 import HomeActionLanes from '@/components/HomeActionLanes';
 import HomeEditorial from '@/components/home/HomeEditorial';
 import PollCard from '@/components/polls/PollCard';
+import { suggestionAPI } from '@/lib/api';
+import { useAsyncData } from '@/hooks/useAsyncData';
 import SuggestionCard from '@/components/SuggestionCard';
 import HomepageSection from '@/components/HomepageSection';
 import OnboardingCard from '@/components/OnboardingCard';
 import CountryEntryPopup from '@/components/geo/CountryEntryPopup';
 import LocalActivity from '@/components/home/LocalActivity';
 import ActiveLocations from '@/components/home/ActiveLocations';
+
+function FeaturedInitiatives() {
+  const { data } = useAsyncData(() => suggestionAPI.getAll({
+    type: 'legislative_initiative', status: 'open', sort: 'top', limit: 3,
+  }), []);
+  if (!data?.data?.length) return null;
+  return (
+    <HomepageSection
+      title="Νομοθετικές Πρωτοβουλίες Πολιτών"
+      subtitle="Η υποστήριξη στην Απόφαση δεν αποτελεί επίσημη υπογραφή."
+      linkHref="/legislative-initiatives"
+      linkLabel="Όλες οι πρωτοβουλίες"
+      items={data.data}
+      renderItem={post => <SuggestionCard key={post.id} suggestion={post} />}
+    />
+  );
+}
 
 const VideoThumbnailCard = dynamic(() => import('@/components/articles/VideoThumbnailCard'));
 const PoliticalMapWidget = dynamic(() => import('@/components/political/PoliticalMapWidget'), { ssr: false });
@@ -152,6 +171,8 @@ export default function HomePageClient({ initialPayload = null }) {
         bgColor="bg-ivory"
         renderItem={(suggestion) => <SuggestionCard key={suggestion.id} suggestion={suggestion} />}
       />
+
+      <FeaturedInitiatives />
 
       <HomepageSection
         title={tHome('latest_videos_title')}

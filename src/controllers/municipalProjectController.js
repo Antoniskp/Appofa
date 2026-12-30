@@ -14,10 +14,18 @@ function id(value) {
 
 function validate(body) {
   const invalid = field => fail(400, 'Invalid project field: ' + field);
-  function text(field, limit, required = false) {
-    const value = body[field] ?? '';
+  function text(field, limit, required = false, input = body) {
+    const value = input[field] ?? '';
     if (typeof value !== 'string' || value.length > limit || (required && !value.trim())) invalid(field);
     return value.trim();
+  }
+  function link(input) {
+    const value = text('url', 2048, true, input);
+    if (!/^https:\/\/[^/\\\s]/.test(value) || /[\s\\]/.test(value)) invalid('url');
+    let url;
+    try { url = new URL(value); } catch { invalid('url'); }
+    if (url.protocol !== 'https:' || url.username || url.password) invalid('url');
+    return value;
   }
   const data = {
     title: text('title', 200, true),
@@ -29,8 +37,18 @@ function validate(body) {
     target: text('target', 10),
     date: text('date', 10, true),
     source: text('source', 200, true),
-    url: text('url', 2048, true),
+    url: link(body),
   };
+  if (body.studies !== undefined) {
+    if (!Array.isArray(body.studies) || body.studies.length > options.maxStudies) invalid('studies');
+    data.studies = body.studies.map(item => {
+      if (!options.studyTypes.includes(item?.type)) invalid('studies');
+      return {
+        type: item.type, title: text('title', 200, true, item), url: link(item),
+        source: text('source', 200, false, item), description: text('description', 600, false, item),
+      };
+    });
+  }
   if (typeof body.isPublished !== 'boolean') invalid('isPublished');
   for (const field of ['kind', 'category', 'status', 'evidence']) {
     if (!options[field].includes(body[field])) invalid(field);
@@ -52,10 +70,6 @@ function validate(body) {
     const day = value + (value.length === 4 ? '-01-01' : value.length === 7 ? '-01' : '');
     if (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) invalid(field);
   }
-  try {
-    const url = new URL(data.url);
-    if (url.protocol !== 'https:' || url.username || url.password) invalid('url');
-  } catch { invalid('url'); }
   return data;
 }
 
@@ -179,6 +193,8 @@ exports.save = handle(async (req, res, location, allowed) => {
       record = await MunicipalProject.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
       if (!record) fail(404, 'Project not found');
       if (record.revision !== revision) fail(409, 'Project has changed. Reload before editing.');
+      // Older editors omit this field. Only an explicit empty list clears it.
+      if (!current.studies && record.current.studies) current.studies = record.current.studies;
       await record.update({ current, isPublished, revision: revision + 1 }, { transaction });
     } else {
       record = await MunicipalProject.create({ locationId, current, isPublished }, { transaction });

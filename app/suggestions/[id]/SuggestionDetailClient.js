@@ -33,6 +33,7 @@ import ShareModal from '@/components/ui/ShareModal';
 import LoginLink from '@/components/ui/LoginLink';
 import UserAvatar from '@/components/user/UserAvatar';
 import IssueFollowButton from '@/components/IssueFollowButton';
+import { INITIATIVE, InitiativeReader, canConvert, initiativeOption } from '@/components/suggestions/Initiative';
 import ProposalProgress from '@/components/ProposalProgress';
 import VoteIdentitySelector from '@/components/VoteIdentitySelector';
 import { getEmbedPath } from '@/lib/utils/embed';
@@ -41,6 +42,7 @@ import { formatDate } from '@/lib/utils/formatDate';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const TYPE_LABELS = {
+  [INITIATIVE]: initiativeOption.label,
   idea: 'Ιδέα',
   problem: 'Πρόβλημα',
   problem_request: 'Ερώτημα Κοινότητας',
@@ -243,7 +245,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
     throw new Error(res.message || 'Σφάλμα φόρτωσης');
   }, [suggestionId]);
 
-  const { loading, error } = useAsyncData(fetchSuggestion, [suggestionId], {
+  const { loading, error } = useAsyncData(fetchSuggestion, [suggestionId, user?.id], {
     initialLoading: !initialSuggestion,
     onSuccess: (data) => {
       setSuggestion(data);
@@ -390,7 +392,20 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
     );
   }
 
-  const isOwner = user?.id === suggestion.authorId;
+  const isOwner = user && user.id === suggestion.authorId;
+  const isInitiative = suggestion.type === INITIATIVE;
+  const handleSupport = async () => {
+    setVotingId('suggestion');
+    try {
+      const result = await suggestionAPI.setSupport(suggestionId, suggestion.supportRevision, !suggestion.supported);
+      if (!result.success) throw new Error(result.message);
+      setSuggestion(prev => ({ ...prev, ...result.data }));
+    } catch (err) {
+      addToast(err.message || 'Η υποστήριξη δεν αποθηκεύτηκε.', { type: 'error' });
+    } finally {
+      setVotingId(null);
+    }
+  };
   const isPrivileged = user && ['admin', 'moderator'].includes(user.role);
   const canAddSolution =
     user &&
@@ -405,11 +420,11 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
       <div className="app-container max-w-3xl">
         {/* Back */}
         <Link
-          href="/suggestions"
+          href={isInitiative ? '/legislative-initiatives' : '/suggestions'}
           className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 mb-6"
         >
           <ArrowLeftIcon className="h-4 w-4" />
-          Πίσω στις Προτάσεις
+          {isInitiative ? 'Πίσω στις Νομοθετικές Πρωτοβουλίες' : 'Πίσω στις Προτάσεις'}
         </Link>
 
         {/* Suggestion Card */}
@@ -436,7 +451,14 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               <RecipientLabel recipient={suggestion.recipient} />
             </Link>
           )}
+          {isInitiative && <h2 className="mb-2 font-semibold">Ποιο πρόβλημα επιλύει;</h2>}
           <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">{suggestion.body}</p>
+          {isInitiative && <InitiativeReader post={suggestion} user={user} busy={votingId === 'suggestion'} onSupport={handleSupport} />}
+          {isOwner && canConvert(suggestion) && (
+            <Link href={`/suggestions/${suggestion.id}/edit?convert=true`} className="mt-4 inline-block text-sm font-semibold text-blue-700 underline">
+              Μετατροπή σε νομοθετική πρωτοβουλία
+            </Link>
+          )}
           <SuggestionLocation suggestion={suggestion} />
           <SuggestionPhotos photos={suggestion.photos || []} />
 
@@ -483,7 +505,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               />
             </div>
 
-            {user && (
+            {!isInitiative && user && (
               <VoteIdentitySelector
                 value={suggestionVoteIdentityVisibility}
                 onChange={setSuggestionVoteIdentityVisibility}
@@ -492,7 +514,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               />
             )}
 
-            <VoteButtons
+            {!isInitiative && <VoteButtons
               upvotes={suggestion.upvotes ?? 0}
               downvotes={suggestion.downvotes ?? 0}
               myVote={suggestion.myVote}
@@ -500,10 +522,10 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               onVote={handleSuggestionVote}
               disabled={!user || votingId === 'suggestion'}
               type={suggestion.type}
-            />
+            />}
           </div>
 
-          {!user && (
+          {!isInitiative && !user && (
             <p className="text-xs text-gray-400 mt-3 text-right">
               <LoginLink className="text-blue-500 hover:underline">
                 Συνδεθείτε
@@ -515,6 +537,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
           <PublicVoterList publicVoters={suggestion.publicVoters} />
 
           {(() => {
+            if (isInitiative) return null;
             const effectivePopulation = suggestion.location?.population_override ?? suggestion.location?.population;
             if (!effectivePopulation || effectivePopulation <= 0) return null;
             const upvotes = suggestion.upvotes ?? 0;
@@ -536,7 +559,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
         </div>
 
         {suggestion.visibility === 'public' && !suggestion.organizationId && (<div className="mb-5"><IssueFollowButton entityType="suggestion" entityId={suggestion.id} /></div>)}
-        <ProposalProgress proposal={suggestion} user={user} onUpdated={(data) => setSuggestion((previous) => ({ ...previous, ...data }))} />
+        {!isInitiative && <ProposalProgress proposal={suggestion} user={user} onUpdated={(data) => setSuggestion((previous) => ({ ...previous, ...data }))} />}
         {/* Response Section */}
         <div id="proposal-discussion" className="scroll-mt-24">
           <h2 className="text-lg font-bold text-gray-900 mb-4">

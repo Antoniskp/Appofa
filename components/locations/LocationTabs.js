@@ -452,7 +452,7 @@ export default function LocationTabs({
                   excerpt={suggestion.body}
                   badges={[
                     {
-                      label: ({ idea: 'Ιδέα', problem: 'Πρόβλημα', problem_request: 'Ερώτημα κοινότητας', location_suggestion: 'Αίτημα τοποθεσίας' })[suggestion.type] || 'Πρόταση',
+                      label: ({ legislative_initiative: 'Νομοθετική πρωτοβουλία', idea: 'Ιδέα', problem: 'Πρόβλημα', problem_request: 'Ερώτημα κοινότητας', location_suggestion: 'Αίτημα τοποθεσίας' })[suggestion.type] || 'Πρόταση',
                       className: SUGGESTION_TYPE_BADGES[suggestion.type] || 'bg-indigo-50 text-indigo-700 border-indigo-200'
                     },
                   ]}

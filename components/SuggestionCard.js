@@ -15,6 +15,7 @@ import RecipientLabel from '@/components/suggestions/RecipientLabel';
 import ExpandablePhoto from '@/components/ui/ExpandablePhoto';
 
 const TYPE_LABELS = {
+  legislative_initiative: 'Νομοθετική Πρωτοβουλία Πολιτών',
   idea: 'Ιδέα',
   problem: 'Πρόβλημα',
   problem_request: 'Ερώτημα',
@@ -49,7 +50,7 @@ export default function SuggestionCard({ suggestion }) {
           <Badge variant="default">
             {TYPE_LABELS[suggestion.type] || suggestion.type}
           </Badge>
-          {suggestion.type !== 'problem' && <StageBadge proposal={{ ...suggestion, ...voteUpdate }} />}
+          {suggestion.type !== 'legislative_initiative' && suggestion.type !== 'problem' && <StageBadge proposal={{ ...suggestion, ...voteUpdate }} />}
           {suggestion.category && (
             <Badge variant="default">{suggestion.category}</Badge>
           )}
@@ -104,14 +105,18 @@ export default function SuggestionCard({ suggestion }) {
             </span>
           )}
         </div>
-        <InlineSuggestionVote
+        {suggestion.type === 'legislative_initiative' ? (
+          <Link className="text-sm font-semibold text-blue-700" href={`/suggestions/${suggestion.id}`}>
+            Υποστήριξη στην Απόφαση{suggestion.supportCount != null && ` · ${suggestion.supportCount.toLocaleString('el-GR')}`}
+          </Link>
+        ) : <InlineSuggestionVote
           onVoted={setVoteUpdate}
           suggestionId={suggestion.id}
           type={suggestion.type}
           initialUpvotes={suggestion.upvotes ?? 0}
           initialDownvotes={suggestion.downvotes ?? 0}
           initialMyVote={suggestion.myVote ?? null}
-        />
+        />}
       </div>
     </div>
   );

@@ -5406,6 +5406,15 @@
       "independent": "Appofasi este o platformă independentă de participare civică."
     },
     "tracker": {
+      "studies": "Studii și planuri",
+      "studiesHint": "Folosiți linkuri HTTPS. Pentru o anumită pagină PDF, adăugați #page=24 la finalul adresei.",
+      "studyLink": "Link",
+      "documentType": "Tip de document",
+      "addStudy": "Adaugă link",
+      "removeStudy": "Elimină linkul",
+      "drawing": "Plan",
+      "map": "Hartă",
+      "decision": "Decizie",
       "projects": "Proiecte și angajamente",
       "heading": "Proiecte",
       "kind": "Tip",

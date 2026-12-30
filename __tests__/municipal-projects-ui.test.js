@@ -112,6 +112,35 @@ test('project detail retains old milestones and requires a fresh update note', a
   expect(container.querySelector('[name="note"]').value).toBe('');
 });
 
+test('studies show page links and editors can add and remove them independently of the timeline', async () => {
+  const map = { title: 'Site map', url: 'https://example.org/a.pdf#page=24', type: 'map', source: 'Town', description: 'Route' };
+  const draft = { ...project, isPublished: false, current: { ...current, studies: [map] } };
+  await render({ project: draft, history: [], canManage: true }, 3);
+  expect(container.textContent).toContain('Μελέτες & Σχέδια');
+  expect(container.querySelector('a[href$="#page=24"]').target).toBe('_blank');
+  await act(async () => container.querySelector('button').click());
+  const form = container.querySelector('form');
+  const press = async text => act(async () => [...form.querySelectorAll('button')].find(b => b.textContent.includes(text)).click());
+  await press('Προσθήκη συνδέσμου');
+  const rows = form.querySelectorAll('fieldset fieldset');
+  expect(rows).toHaveLength(2);
+  expect(rows[0].querySelector('input[type=url]').value).toBe(map.url);
+  const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  for (const [i, value] of ['Plan', 'https://example.org/a.pdf#page=88'].entries()) {
+    const input = rows[1].querySelectorAll('input')[i];
+    await act(async () => {
+      set.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+  }
+  await press('Αφαίρεση συνδέσμου');
+  apiRequest.mockResolvedValueOnce({ project: draft });
+  await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  expect(JSON.parse(apiRequest.mock.calls[1][1].body).studies).toEqual([
+    { type: 'study', title: 'Plan', url: 'https://example.org/a.pdf#page=88' },
+  ]);
+});
+
 test('published projects display two independent choices and a file-enabled discussion', async () => {
   mockUser = { id: 8 };
   const blank = { positive: 0, negative: 0, neutral: 0, mine: null };

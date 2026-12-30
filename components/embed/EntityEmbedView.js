@@ -180,6 +180,13 @@ function PollEmbedBody({ entity }) {
 }
 
 function SuggestionEmbedBody({ entity }) {
+  if (entity.type === 'legislative_initiative') {
+    return <div className="space-y-3">
+      <p>{truncate(entity.body)}</p>
+      <StatPill label="Υποστήριξη στην Απόφαση" value={entity.supportCount ?? 0} />
+      <p className="text-sm">Η υποστήριξη δεν αποτελεί επίσημη υπογραφή.</p>
+    </div>;
+  }
   const upvotes = entity.upvotes ?? 0;
   const downvotes = entity.downvotes ?? 0;
   const totalVotes = upvotes + downvotes;

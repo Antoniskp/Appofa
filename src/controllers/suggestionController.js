@@ -11,7 +11,8 @@ const { resolvePhotos } = require('../services/suggestionPhotoService');
 const { advanceIfSupported } = require('../services/proposalProgressService');
 const { progressPublisher } = require('../services/municipalResponsePermissions');
 
-const SUGGESTION_TYPES = ['idea', 'problem', 'problem_request', 'location_suggestion'];
+const initiative = require('../services/legislativeInitiative');
+const SUGGESTION_TYPES = ['idea', 'problem', 'problem_request', 'location_suggestion', 'legislative_initiative'];
 const SUGGESTION_STATUSES = ['open', 'under_review', 'implemented', 'rejected'];
 const SUGGESTION_VISIBILITIES = ['public', 'private', 'locals_only'];
 const SUGGESTION_VOTE_RESTRICTIONS = ['authenticated', 'locals_only'];
@@ -136,6 +137,9 @@ async function buildVoteSummary(targetType, targetId, myVote = null) {
  * Attach upvotes, downvotes, score, and myVote to a plain suggestion/solution object.
  */
 async function attachVoteInfo(obj, targetType, userId) {
+  if (targetType === 'suggestion' && obj.type === initiative.TYPE) {
+    return { ...obj, ...await initiative.supportSummary(obj, userId) };
+  }
   const myVote = await getMyVote(userId, targetType, obj.id);
   const summary = await buildVoteSummary(targetType, obj.id, myVote);
   return { ...obj, ...summary };
@@ -257,7 +261,10 @@ const suggestionController = {
       const offset = (parsedPage - 1) * parsedLimit;
 
       let order;
-      if (sort === 'newest') {
+      if (type === initiative.TYPE && sort === 'top') {
+        order = [[sequelize.literal(`(SELECT COUNT(*) FROM "InitiativeSupports" s
+          WHERE s."suggestionId" = "Suggestion"."id" AND s."revision" = "Suggestion"."supportRevision")`), 'DESC'], ['id', 'DESC']];
+      } else if (sort === 'newest') {
         order = [['createdAt', 'DESC']];
       } else {
         // For 'top', we sort in memory after score aggregation below
@@ -450,6 +457,7 @@ const suggestionController = {
         mapIssueType: mapPinResult.mapIssueType,
         ...(category ? { category } : {})
       };
+      initiative.prepareInitiative(values, req.body.legislation);
       const submission = { kind: 'suggestion', values, tags };
       if (await queueLink(req.user, submission, res)) return;
       const suggestion = await Suggestion.create(values);
@@ -469,6 +477,7 @@ const suggestionController = {
 
       const createdData = await attachTags('suggestion', {
         ...sanitizeSuggestionAuthor(created, req.user || null),
+        ...(created.type === initiative.TYPE ? { supportCount: 0, supported: false } : {}),
         upvotes: 0,
         downvotes: 0,
         score: 0,
@@ -610,12 +619,23 @@ const suggestionController = {
         updates.mapIssueType = mapPinResult.mapIssueType;
       }
 
+      if (updates.type === initiative.TYPE && suggestion.type !== initiative.TYPE && !isOwner) {
+        return res.status(403).json({ success: false, message: 'Μόνο ο δημιουργός μπορεί να μετατρέψει την πρόταση.' });
+      }
+      initiative.prepareInitiative(updates, req.body.legislation, suggestion);
       const submission = {
         kind: 'edit', values: updates, tags: req.body.tags,
         targetId: id, version: suggestion.updatedAt.toISOString(),
       };
       if (isOwner && await queueLink(req.user, submission, res)) return;
-      await suggestion.update(updates);
+      // Serialize even ordinary edits against a simultaneous conversion.
+      const saved = await sequelize.transaction(async transaction => {
+        const current = await Suggestion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!current || current.updatedAt.toISOString() !== submission.version || current.type !== suggestion.type) return false;
+        await current.update(updates, { transaction });
+        return true;
+      });
+      if (!saved) return res.status(409).json({ success: false, message: 'Η πρόταση άλλαξε. Ανανεώστε τη σελίδα.' });
 
       // Sync tags if provided
       if (req.body.tags !== undefined) {
@@ -631,6 +651,7 @@ const suggestionController = {
       });
 
       const updatedData = await attachTags('suggestion', sanitizeSuggestionAuthor(updated, req.user || null));
+      if (updated.type === initiative.TYPE) Object.assign(updatedData, await initiative.supportSummary(updated, req.user.id));
       return res.json({ success: true, data: updatedData, message: 'Suggestion updated.' });
     } catch (error) {
       console.error('Update suggestion error:', error);
@@ -733,6 +754,9 @@ const suggestionController = {
       const suggestion = await Suggestion.findByPk(targetId);
       if (!suggestion) return res.status(404).json({ success: false, message: 'Suggestion not found.' });
 
+      if (suggestion.type === initiative.TYPE) {
+        return res.status(409).json({ success: false, message: 'Χρησιμοποιήστε την υποστήριξη πρωτοβουλίας.' });
+      }
       if (suggestion.isOfficialPost) {
         return res.status(403).json({ success: false, message: 'Official organization suggestions are not open for voting.' });
       }
@@ -826,6 +850,7 @@ const suggestionController = {
       const where = { category: { [Op.ne]: null } };
       const { status } = req.query;
       if (status) where.status = status;
+      if (SUGGESTION_TYPES.includes(req.query.type)) where.type = req.query.type;
 
       const rows = await Suggestion.findAll({
         attributes: [

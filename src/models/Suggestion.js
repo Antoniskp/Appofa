@@ -2,6 +2,8 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const Suggestion = sequelize.define('Suggestion', {
+  legislation: DataTypes.JSON,
+  supportRevision: DataTypes.UUID,
   photos: { type: DataTypes.JSON, allowNull: true },
   recipientKey: {
     type: DataTypes.STRING(80),
@@ -32,7 +34,7 @@ const Suggestion = sequelize.define('Suggestion', {
     allowNull: false
   },
   type: {
-    type: DataTypes.ENUM('idea', 'problem', 'problem_request', 'location_suggestion'),
+    type: DataTypes.ENUM('idea', 'problem', 'problem_request', 'location_suggestion', 'legislative_initiative'),
     defaultValue: 'idea',
     allowNull: false
   },

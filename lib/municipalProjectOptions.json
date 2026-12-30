@@ -3,5 +3,7 @@
   "status": ["announced", "study", "approval", "application", "preapproved", "funded", "tender", "underway", "completed", "paused", "cancelled"],
   "category": ["infrastructure", "water", "energy", "sports", "education", "services", "culture", "other"],
   "evidence": ["reported", "official"],
+  "studyTypes": ["study", "drawing", "map", "decision", "other"],
+  "maxStudies": 30,
   "amounts": ["budget", "approved", "contracted", "spent"]
 }

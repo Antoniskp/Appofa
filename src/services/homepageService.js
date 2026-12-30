@@ -116,6 +116,7 @@ async function getTopSuggestions(user, locationId) {
   const homeId = profile?.homeLocationId;
   const ancestorIds = homeId ? await getAncestorLocationIds(homeId, true) : [];
   const where = buildSuggestionWhere(user, ancestorIds);
+  where.type = { [Op.ne]: 'legislative_initiative' };
   if (locationId) where.locationId = { [Op.in]: await getDescendantLocationIds(locationId, true) };
   const voteScore = sequelize.literal(`(
     SELECT COALESCE(SUM("value"), 0)

@@ -33,6 +33,7 @@ router.delete('/:id', apiLimiter, authMiddleware, csrfProtection, suggestionCont
 router.post('/:id/solutions', createLimiter, authMiddleware, csrfProtection, verifiedEmail, suggestionController.createSolution);
 // apiLimiter runs first (satisfies rate-limit check); authMiddleware sets req.user;
 // authVoteLimiter applies the per-authenticated-user 50/hr cap.
+router.post('/:id/support', apiLimiter, authMiddleware, authVoteLimiter, csrfProtection, verifiedEmail, require('../services/legislativeInitiative').setSupport);
 router.post('/:id/vote', apiLimiter, authMiddleware, authVoteLimiter, csrfProtection, verifiedEmail, suggestionController.voteSuggestion);
 
 module.exports = router;

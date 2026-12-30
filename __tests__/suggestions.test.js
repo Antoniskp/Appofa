@@ -1285,4 +1285,61 @@ describe('Suggestions & Solutions API Tests', () => {
       await submit('', { ...post, title: 'Another link submission' }).expect(201);
     });
   });
+
+  describe('Legislative initiatives', () => {
+    const draft = {
+      type: 'legislative_initiative',
+      title: 'Citizen proposal for a new law',
+      body: 'The current process is unclear.',
+      legislation: {
+        impact: 'Clear rules for everyone.',
+        rationale: 'Citizens need a predictable process.',
+        articles: [{ title: 'Scope', text: 'All requests are covered.' }],
+        laws: [{ label: 'Article 1', law: 'law123', unit: '1' }],
+      },
+    };
+    const send = (method, path, body, other = false) => request(app)[method]('/api/suggestions' + path)
+      .set('Authorization', 'Bearer ' + (other ? user2Token : user1Token))
+      .set(other ? csrfHeadersFor(csrf2, user2Id) : csrfHeadersFor(csrf1, user1Id))
+      .send(body);
+
+    it('validates the draft and filters initiatives by type and category', async () => {
+      await send('post', '', { ...draft, visibility: 'private' }).expect(400);
+      await send('post', '', { ...draft, legislation: { ...draft.legislation, articles: [] } }).expect(400);
+      const created = await send('post', '', { ...draft, category: 'Health' }).expect(201);
+      const result = await request(app).get('/api/suggestions?type=legislative_initiative&category=Health&sort=top').expect(200);
+      expect(result.body.data).toEqual([expect.objectContaining({
+        id: created.body.data.id, legislation: draft.legislation, supportCount: 0,
+      })]);
+    });
+
+    it('preserves the original post, isolates votes and requires fresh support after edits', async () => {
+      const post = await send('post', '', { title: draft.title, body: draft.body }).expect(201);
+      const path = '/' + post.body.data.id;
+      await send('post', path + '/vote', { value: 1 }, true).expect(200);
+      await send('post', path + '/solutions', { body: 'Keep this conversation after conversion.' }, true).expect(201);
+      await send('patch', path, draft, true).expect(403);
+      await send('patch', path, draft).expect(200);
+      const detail = async () => (await request(app).get('/api/suggestions' + path).expect(200)).body.data;
+      const { supportRevision: revision, supportCount } = await detail();
+      expect(supportCount).toBe(0);
+      expect((await detail()).solutions[0].body).toBe('Keep this conversation after conversion.');
+      await request(app).post('/api/suggestions' + path + '/support').send({ revision, supported: true }).expect(401);
+      await send('patch', path, { type: 'idea' }).expect(400);
+      await send('post', path + '/vote', { value: 1 }).expect(409);
+      const support = supported => send('post', path + '/support', { revision, supported }, true);
+      for (const enabled of [true, true, false, true]) {
+        const result = await support(enabled).expect(200);
+        expect(result.body.data.supportCount).toBe(Number(enabled));
+      }
+      await send('patch', path, { category: 'Education', legislation: draft.legislation }).expect(200);
+      expect((await detail()).supportCount).toBe(1);
+      await send('patch', path, { body: 'A completely different problem.' }).expect(200);
+      expect((await detail()).supportCount).toBe(0);
+      await support(true).expect(409);
+      const next = await detail();
+      await send('post', path + '/support', { revision: next.supportRevision, supported: true }, true).expect(200);
+      expect((await detail()).supportCount).toBe(1);
+    });
+  });
 });

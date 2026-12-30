@@ -5406,6 +5406,15 @@
       "independent": "Appofasi is an independent platform for civic participation."
     },
     "tracker": {
+      "studies": "Studies & Plans",
+      "studiesHint": "Use HTTPS links. To open a specific PDF page, append #page=24 to the address.",
+      "studyLink": "Link",
+      "documentType": "Document type",
+      "addStudy": "Add link",
+      "removeStudy": "Remove link",
+      "drawing": "Plan",
+      "map": "Map",
+      "decision": "Decision",
       "projects": "Projects & commitments",
       "heading": "Projects",
       "kind": "Type",

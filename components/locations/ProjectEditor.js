@@ -12,10 +12,12 @@ export default function ProjectEditor({ location, project, onCancel, onSaved }) 
   const current = project?.current || { authority: location.name_local || location.name };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [studies, setStudies] = useState(() => current.studies || []);
 
   async function save(event) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    data.studies = studies;
     data.isPublished = Boolean(data.isPublished);
     data.revision = project?.revision;
     for (const field of options.amounts) data[field] = data[field] === '' ? null : Number(data[field]);
@@ -58,6 +60,36 @@ export default function ProjectEditor({ location, project, onCancel, onSaved }) 
     {options.amounts.map(name => field(name, { type: 'number', min: 0, max: 999999999999.99, step: '0.01' }))}
     {field('milestone', { maxLength: 300 })}
     {field('target', { placeholder: '2027 / 2027-02 / 2027-02-28', pattern: '[0-9]{4}(-[0-9]{2}){0,2}' })}
+    <fieldset disabled={saving} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:col-span-2">
+      <legend className="px-1 text-base font-semibold">{t('studies')}</legend>
+      <p className="font-normal text-slate-600">{t('studiesHint')}</p>
+      {studies.map((item, index) => {
+        const bind = key => ({
+          value: item[key] ?? '',
+          onChange: event => setStudies(studies.map((row, i) =>
+            i === index ? { ...row, [key]: event.target.value } : row)),
+        });
+        return <fieldset key={index} className="grid min-w-0 gap-3 border-t border-slate-200 pt-2 sm:grid-cols-2">
+          <legend className="pr-2 text-slate-600">{t('studyLink')} {index + 1}</legend>
+          <label>{t('title')} *<input className={input} required maxLength={200} {...bind('title')} /></label>
+          <label>{t('documentType')}
+            <select className={input} {...bind('type')}>
+              {options.studyTypes.map(type => <option key={type} value={type}>{t(type)}</option>)}
+            </select>
+          </label>
+          <label className="sm:col-span-2">URL *
+            <input className={input} type="url" required pattern="https://.+" maxLength={2048} placeholder="https://" {...bind('url')} />
+          </label>
+          <label>{t('source')}<input className={input} maxLength={200} {...bind('source')} /></label>
+          <label>{t('description')}<textarea className={input} maxLength={600} {...bind('description')} /></label>
+          <button type="button" className="justify-self-start text-red-700 underline"
+            onClick={() => setStudies(studies.filter((_, i) => i !== index))}>{t('removeStudy')}</button>
+        </fieldset>;
+      })}
+      <button type="button" disabled={studies.length >= options.maxStudies}
+        className="rounded-lg border border-blue-200 px-3 py-2 text-blue-700 disabled:opacity-50"
+        onClick={() => setStudies([...studies, { type: 'study' }])}>+ {t('addStudy')}</button>
+    </fieldset>
     {field('note', { required: true, multiline: true, maxLength: 1500 })}
     {field('date', { required: true, type: 'date' })}{select('evidence')}
     {field('source', { required: true, maxLength: 200 })}

@@ -50,6 +50,16 @@ const payload = {
 };
 const create = (user, fields = {}) => request(app).post(base()).set(headers(user)).send({ ...payload, ...fields });
 
+test('study links require titled HTTPS documents and valid types', async () => {
+  const study = { title: 'Map', type: 'map', url: 'https://example.org/plan.pdf#page=24' };
+  for (const studies of [null, {}, [null], Array(31).fill(study), [{ ...study, title: ' ' }],
+    [{ ...study, type: 'file' }], [{ ...study, description: 'a'.repeat(601) }],
+    ...['http://example.org', 'https://user:pass@example.org', 'javascript:alert(1)', 'data:text/plain,abc', '/file.pdf']
+      .map(url => [{ ...study, url }])]) {
+    await create(moderator, { studies }).expect(400);
+  }
+});
+
 test('requires CSRF and a local staff assignment, rejects unsupported location types', async () => {
   await request(app).post(base()).send(payload).expect(401);
   const auth = headers(admin);
@@ -79,7 +89,10 @@ test('drafts stay private, publication appends sourced revisions and stale edits
   const parentPath = '/api/locations/parent/projects';
   expect((await request(app).get(parentPath).set(headers(admin)).expect(200)).body.projects).toEqual([]);
   const update = fields => request(app).put(path).set(headers(moderator)).send({ ...payload, ...fields });
-  await update({ revision: 1 }).expect(200);
+  const studies = [24, 88].map(page => ({
+    title: 'Page ' + page, type: 'map', url: 'https://example.org/study.pdf#page=' + page, source: 'City', description: '',
+  }));
+  await update({ revision: 1, studies }).expect(200);
   const aggregate = (await request(app).get(parentPath).expect(200)).body;
   expect(aggregate.canManage).toBe(false);
   expect(aggregate.projects).toMatchObject([{ id: project.id, owner: { slug: town.slug } }]);
@@ -91,13 +104,16 @@ test('drafts stay private, publication appends sourced revisions and stale edits
   const { body } = await request(app).get('/api/locations/town/projects/' + project.id).expect(200);
   expect(body.history.map(h => h.snapshot.target)).toEqual(['2028', '2027-02']);
   expect(body.history[1].snapshot.approved).toBeNull();
+  expect(body.project.current.studies).toEqual(studies);
+  expect(body.history[1].snapshot.studies).toEqual(studies);
   expect(body.history[0].authorId).toBeUndefined();
   expect(body.project.current.approved).toBe(100);
   await other.update({ type: 'municipality' });
   const wrong = '/api/locations/other/projects/' + project.id;
   await request(app).get(wrong).expect(404);
   await request(app).put(wrong).set(headers(admin)).send({ ...payload, revision: 3 }).expect(404);
-  await update({ revision: 3, isPublished: false }).expect(200);
+  const cleared = await update({ revision: 3, isPublished: false, studies: [] }).expect(200);
+  expect(cleared.body.project.current.studies).toEqual([]);
   await request(app).get(path).expect(404);
   expect(await ProjectUpdate.count()).toBe(2);
   expect(await MunicipalProject.count()).toBe(1);

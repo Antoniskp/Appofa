@@ -6,7 +6,7 @@ exports.list = async (req, res) => {
   try {
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
     const { rows, count } = await Suggestion.findAndCountAll({
-      where: { visibility: 'public', organizationId: null, progress: { [Op.ne]: null } },
+      where: { visibility: 'public', type: { [Op.ne]: 'legislative_initiative' }, organizationId: null, progress: { [Op.ne]: null } },
       attributes: ['id', 'title', 'status', 'progress', 'updatedAt'],
       include: [{ model: Location, as: 'location', attributes: ['name', 'slug'] }],
       order: [['updatedAt', 'DESC'], ['id', 'DESC']], limit: 12, offset: (page - 1) * 12,

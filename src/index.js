@@ -32,6 +32,9 @@ const shouldSyncSchema = () => !isProductionEnv() && process.env.AUTO_SYNC_SCHEM
 // Middleware
 app.use(helmet(helmetConfig));
 app.use(cors(corsOptions));
+// Article-by-article drafts can exceed the default JSON limit, especially in Greek.
+app.post('/api/suggestions', express.json({ limit: '2mb' }));
+app.patch('/api/suggestions/:id', express.json({ limit: '2mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

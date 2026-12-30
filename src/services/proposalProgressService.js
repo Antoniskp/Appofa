@@ -15,6 +15,7 @@ async function updateProgress(id, user, input) {
     const previous = proposal.progress || { revision: 0, history: [] };
     if (input.revision !== previous.revision) throw fail(409, 'Progress changed. Reload before saving.');
     if (!STAGES.includes(input.stage)) throw fail(400, 'Invalid progress stage.');
+    if (proposal.type === 'legislative_initiative') throw fail(400, 'Initiatives use a separate support count.');
     if (proposal.type === 'problem' && ['proposal', 'support', 'insufficient', 'voting'].includes(input.stage)) throw fail(400, 'Invalid report stage.');
     const next = { stage: input.stage };
     if (input.stage === 'support' && input.supportTarget != null && input.supportTarget !== '') {
