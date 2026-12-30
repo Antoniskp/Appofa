@@ -20,7 +20,8 @@ const READER_ASSETS = new Map([
   ['/logos/european-union.svg', 'image/svg+xml'],
 ]);
 const READER_ENDPOINTS = new Set(['/guides', '/gazettes', '/documents', '/document', '/connections']);
-const READER_CSP = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+// Codex Annotate replaces the cursor using this inline stylesheet. Keep other inline styles blocked.
+const READER_CSP = "default-src 'self'; style-src-elem 'self' 'sha256-ZzewhgBFITQeUHvM5w6+OEK1cxiNvPd1ERZK8Kga1C8='; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const APPOFASI_HOME_LINK = '<a class="appofasi-home" href="/" aria-label="Appofasi αρχική">' +
   '<img src="/images/branding/appofasi-high-resolution-logo-transparent.png" alt="" width="112" height="26"></a>';
 const LOCAL_AI_LINK = '<a class="nav-item local-ai-link" id="local-ai-link" href="http://127.0.0.1:3010/" target="_blank" rel="noopener noreferrer">' +

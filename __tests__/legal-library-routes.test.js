@@ -79,7 +79,12 @@ test('opens the online reader and limits verified accounts to read-only content'
       annotation: { notes: 'Private note' }, revisions: [{ notes: 'Private revision' }],
     });
   });
-  await signedIn('/view').expect(200).expect('Cache-Control', 'private, no-store').expect('<title>Appofasistis</title>');
+  const reader = await signedIn('/view').expect(200).expect('Cache-Control', 'private, no-store').expect('<title>Appofasistis</title>');
+  const policy = reader.headers['content-security-policy'];
+  expect(policy.split('; ').filter(rule => /^(default|style|script)-src/.test(rule))).toEqual([
+    "default-src 'self'",
+    "style-src-elem 'self' 'sha256-ZzewhgBFITQeUHvM5w6+OEK1cxiNvPd1ERZK8Kga1C8='",
+  ]);
   await signedIn('/view/app.js').expect(200).expect("const tabs = [['overview', 'Overview']];");
   await signedIn('/view/topicGuides.js').expect(200).expect('const guides = {};');
   const status = await signedIn('/status').expect(200);
