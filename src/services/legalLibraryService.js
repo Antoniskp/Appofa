@@ -52,6 +52,11 @@ async function probeLibrary(origin) {
     if (status.sourceSearch !== true && process.env.LAW_LIBRARY_LEGACY_SHARED_COLLECTION !== 'true') return null;
 
     const stats = Object.fromEntries(STAT_FIELDS.map(field => [field, Number(status.stats[field]) || 0]));
+    // Older workers lack this breakdown. Keep unknown values absent instead of reporting zero.
+    for (const field of ['lawsWithText', 'lawsWithLimits', 'lawsMetadataOnly', 'lawsWithScan']) {
+      const count = status.stats[field];
+      if (Number.isSafeInteger(count) && count >= 0) stats[field] = count;
+    }
     stats.lastUpdated = typeof status.stats.lastUpdated === 'string' ? status.stats.lastUpdated : null;
     return { stats, worker: { enabled: false }, importing: false };
   } catch {

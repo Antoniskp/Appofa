@@ -89,6 +89,7 @@ test('opens the online reader and limits verified accounts to read-only content'
   await signedIn('/view/topicGuides.js').expect(200).expect('const guides = {};');
   const status = await signedIn('/status').expect(200);
   expect(status.body).not.toHaveProperty('databasePath');
+  expect(status.body.stats).not.toHaveProperty('lawsWithText');
   const document = await signedIn('/document?id=law%3A1%3A2020').expect(200);
   expect(document.body).toMatchObject({
     sourceText: 'Law text', annotation: { notes: '' }, revisions: [], participation: true,
@@ -150,4 +151,29 @@ test('keeps search offline when the worker cannot exclude private annotations', 
   await request(app).get('/api/laws/availability').expect(200, { online: false });
   await signedIn('/documents?q=notes').expect(503);
   expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('passes law coverage counts through without private fields or invented legacy zeros', async () => {
+  const coverage = { lawsWithText: 24, lawsWithLimits: 3, lawsMetadataOnly: 12, lawsWithScan: 0 };
+  global.fetch.mockImplementation(async () => Response.json({
+    storageEngine: 'Neo4j', sourceSearch: true,
+    stats: { documents: 36, laws: 36, ...coverage, notes: 'private' },
+  }));
+  const { body } = await signedIn('/status').expect(200);
+  expect(body.stats).toMatchObject(coverage);
+  expect(body.stats).not.toHaveProperty('notes');
+});
+
+test('serves the progress snapshot with issue membership, limited text and first text dates', async () => {
+  const snapshot = {
+    years: [{ year: 1833, series: 'Α', total: 1 }],
+    issues: [{ year: 1833, series: 'Α', issue: 8, inCatalogue: true, documents: [{ id: 'a', hasText: true }] }],
+    collection: [{ id: 'a', title: 'Act', kind: 'source_excerpt', firstTextDay: '2026-03-30' }],
+  };
+  global.fetch.mockImplementation(async url => {
+    if (url.pathname === '/api/laws/gazettes') return Response.json(snapshot);
+    return statusResponse();
+  });
+  await request(app).get('/api/laws/gazettes').expect(401);
+  await signedIn('/gazettes').expect(200).expect('Cache-Control', 'private, no-store').expect(snapshot);
 });
