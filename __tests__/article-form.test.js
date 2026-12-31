@@ -186,16 +186,16 @@ describe('ArticleForm Component', () => {
       onSubmit,
     });
 
-    const video = type === 'video';
-    const input = container.querySelector(video ? 'input[role="combobox"]' : 'input[name="linked-news-people"]');
+    expect(container.querySelector('input[name^="linked-news-"]')).toBeNull();
+    const input = container.querySelector('input[role="combobox"]');
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, video ? '@Maria Riga' : 'Maria Riga');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '@Maria Riga');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(flushPromises);
-    expect(mockPersonSearch).toHaveBeenCalledWith({ countryCode: 'GR', search: 'Maria Riga', limit: video ? 8 : 12 });
+    expect(mockPersonSearch).toHaveBeenCalledWith({ countryCode: 'GR', search: 'Maria Riga', limit: 8 });
 
-    const buttons = [...container.querySelectorAll(video ? '[role="option"], [role="group"] button' : 'fieldset button')];
+    const buttons = [...container.querySelectorAll('[role="option"], [role="group"] button')];
     await act(async () => {
       buttons.find((button) => button.textContent.includes('Maria Riga')).click();
       buttons.find((button) => button.textContent.includes('Island Ferries')).click();

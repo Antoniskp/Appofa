@@ -18,7 +18,6 @@ import ArticleBannerImageField from '@/components/articles/ArticleBannerImageFie
 import { NewsPriorityFields } from './NewsPriority';
 import ArticleMapPin from './ArticleMapPin';
 import VideoTagInput from './VideoTagInput';
-import ProfileLinkFields from './ProfileLinkFields';
 import { locationAPI, tagAPI } from '@/lib/api';
 import articleCategories from '@/config/articleCategories.json';
 import { isCategoryRequired } from '@/lib/utils/articleTypes';
@@ -582,7 +581,7 @@ export default function ArticleForm({
         />
       )}
 
-      {formData.type === 'video' ? (
+      {(isNewsType || formData.type === 'video') ? (
         <VideoTagInput
           profiles={formData}
           onProfilesChange={(changes) => setFormData((previous) => ({ ...previous, ...changes }))}
@@ -810,14 +809,6 @@ export default function ArticleForm({
             helpText={articleCategories.articleTypes[formData.type]?.description}
           />
         </div>
-
-        {isNewsType && (
-          <ProfileLinkFields
-            value={formData}
-            onChange={(changes) => setFormData((previous) => ({ ...previous, ...changes }))}
-            disabled={isSubmitting}
-          />
-        )}
 
         {formData.type === 'video' && (
           <FormSelect
