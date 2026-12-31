@@ -5507,6 +5507,15 @@
     "areaFacts": "Detalii despre zonă",
     "shownOfTotal": "{shown} din {total}",
     "updates": "Noutăți",
+    "trendingUpdates": "În tendințe săptămâna aceasta",
+    "newestUpdates": "Cele mai noi",
+    "viewUpdates": {
+      "all": "Toate actualizările",
+      "news": "Toate știrile",
+      "articles": "Toate articolele"
+    },
+    "previousUpdates": "Anterior",
+    "nextUpdates": "Următor",
     "emptyUpdates": "Nu există știri sau articole pentru această selecție.",
     "localPeople": "Persoane din zonă",
     "communityMembers": "Membrii comunității",
@@ -5772,6 +5781,7 @@
     "showOnMap": "Arată pe hartă",
     "loadMore": "Mai multe",
     "areas": "Explorează zone",
+    "newsPinHint": "Fiecare știre se numără o singură dată în totalul zonei. O știre poate apărea în mai multe puncte.",
     "scopeHint": "Activitate publică în zona selectată. Mărește harta pentru puncte individuale. Știrile folosesc poziții aproximative ale zonelor; transmisiunile provin de la comunitate.",
     "events": "Evenimente",
     "eventScopeHint": "Evenimente viitoare și în desfășurare cu un marcaj pe hartă. Mărește harta pentru a vedea fiecare eveniment.",

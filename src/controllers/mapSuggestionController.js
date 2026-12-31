@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { issueType: issueTypes, issueStatus: statuses, days: dateOptions } = require('../../config/mapFilters.json');
 const { Suggestion, Location } = require('../models');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
 
@@ -10,10 +11,8 @@ exports.list = async (req, res) => {
     return res.status(400).json({ success: false, message: 'A valid location is required.' });
   }
   const { status, issueType, days, search, north, south, east, west } = req.query;
-  const statuses = ['open', 'under_review', 'implemented', 'rejected'];
-  const issueTypes = ['pothole', 'neglected_building', 'broken_lighting', 'sidewalk_access', 'trash', 'unsafe_crossing', 'flooding', 'illegal_dumping', 'graffiti_vandalism', 'abandoned_vehicle', 'noise', 'other'];
   if ((status && !statuses.includes(status)) || (issueType && !issueTypes.includes(issueType))
-    || (days && !['7', '30', '90', '365'].includes(days)) || (search && (typeof search !== 'string' || search.length > 200))) {
+    || (days && !dateOptions.includes(days)) || (search && (typeof search !== 'string' || search.length > 200))) {
     return res.status(400).json({ success: false, message: 'Invalid map filter.' });
   }
   const bounds = [north, south, east, west];

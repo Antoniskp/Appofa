@@ -5507,6 +5507,15 @@
     "areaFacts": "Area details",
     "shownOfTotal": "{shown} of {total}",
     "updates": "Updates",
+    "trendingUpdates": "Trending this week",
+    "newestUpdates": "Newest",
+    "viewUpdates": {
+      "all": "View all updates",
+      "news": "View all news",
+      "articles": "View all articles"
+    },
+    "previousUpdates": "Previous",
+    "nextUpdates": "Next",
     "emptyUpdates": "No news or articles match this selection.",
     "localPeople": "Local people",
     "communityMembers": "Community members",
@@ -5772,6 +5781,7 @@
     "showOnMap": "Show on map",
     "loadMore": "Load more",
     "areas": "Explore areas",
+    "newsPinHint": "Area totals count each story once. One story can have pins in several places.",
     "scopeHint": "Public activity in the selected area. Zoom in for individual pins. News uses approximate area locations; live streams are community submitted.",
     "events": "Events",
     "eventScopeHint": "Upcoming and ongoing events with a venue pin. Zoom in to see individual events.",

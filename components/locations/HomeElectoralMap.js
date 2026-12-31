@@ -20,7 +20,7 @@ const escape = value => String(value || '').replace(/[&<>"']/g, character => ({ 
 const personName = person => [person.firstNameNative, person.lastNameNative].filter(Boolean).join(' ')
   || [person.firstNameEn, person.lastNameEn].filter(Boolean).join(' ') || person.nickname || person.username || person.slug;
 
-export default function HomeElectoralMap({ initialView, viewRef, shareHref, enabled = true, tileMode = 'light', onTileModeChange, onDistrictChange,
+export default function HomeElectoralMap({ initialView, viewRef, onViewChange, onViewportChange, shareHref, enabled = true, tileMode = 'light', onTileModeChange, onDistrictChange,
   initialDistrictId = '', activeDistrictId, sheetOpen = true, setSheetOpen }) {
   const t = useTranslations('homeMap');
   const [data, setData] = useState(null);
@@ -33,6 +33,9 @@ export default function HomeElectoralMap({ initialView, viewRef, shareHref, enab
   const [peopleMode, setPeopleMode] = useState(() => initialView?.candidates || requestedDistrict === 'unassigned' ? 'candidates' : 'representatives');
   const candidateMode = peopleMode === 'candidates' || requestedDistrict === 'unassigned';
   const [cycle, setCycle] = useState(initialView?.cycle || '');
+  useEffect(() => {
+    onViewChange?.({ candidates: candidateMode, cycle });
+  }, [onViewChange, candidateMode, cycle]);
   const [candidates, setCandidates] = useState(null);
   const [candidateError, setCandidateError] = useState(false);
   const [candidateRetry, setCandidateRetry] = useState(0);
@@ -138,7 +141,7 @@ export default function HomeElectoralMap({ initialView, viewRef, shareHref, enab
       setQuery(value); chooseDistrict('');
     }} onReset={reset} />
     <MapExplorerLayout selection={districtId} immersive={Boolean(viewRef)}
-      map={enabled ? <BaseMap viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="isolate h-full w-full" focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={reset} tileMode={tileMode} ariaLabel={t('electoral.mapLabel')} showResetControl showFullscreenControl controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
+      map={enabled ? <BaseMap onViewportChange={onViewportChange} viewRef={viewRef} scrollWheelZoom={Boolean(viewRef)} center={[38.5, 23.8]} zoom={6} zoomAnimation={false} bounds={COUNTRY_BOUNDS} polygonLayers={polygons} className="isolate h-full w-full" focusTarget={focusTarget} viewResetKey={viewResetKey} onResetView={reset} tileMode={tileMode} ariaLabel={t('electoral.mapLabel')} showResetControl showFullscreenControl controlLabels={{ reset: t('reset'), expand: t('expand'), close: t('close') }} /> : <MapExplorerLoading />}
       hint={selectedDistrict?.name || t('electoral.hint')} place={selectedDistrict?.name || t('country')} tileMode={tileMode} onTileModeChange={onTileModeChange}
       resultsLabel={t('electoral.results')} resultsRef={results} loading={peopleLoading} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
       footer={<>

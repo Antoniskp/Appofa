@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Modal from '@/components/ui/Modal';
 import filterOptions from '@/config/mapFilters.json';
-import { ACTIVITY_LAYERS, MAP_DEFAULTS_KEY, mapOptions, mapOptionParams } from '@/lib/map-layers';
+import { supportsFilter, ACTIVITY_LAYERS, MAP_DEFAULTS_KEY, mapOptions, mapOptionParams } from '@/lib/map-layers';
 
 export default function MapOptions({ layers, filters, tile, onApply, onClose }) {
   const t = useTranslations('homeMap');
@@ -58,13 +58,13 @@ export default function MapOptions({ layers, filters, tile, onApply, onClose }) 
       </label>)}
     </div>
     <div className="my-4 grid gap-3 sm:grid-cols-2">
-      {selected.includes('issues') && <>
+      {supportsFilter(selected, 'issueType') && <>
         {field('issueType', m('category'), m('allCategories'), value => m('types.' + value))}
         {field('issueStatus', m('status'), t('activeIssues'), value => m('statuses.' + value))}
       </>}
-      {selected.includes('cameras') && field('camera', t('cameraState'), t('allCameras'), value => t(value))}
-      {(selected.includes('issues') || selected.includes('news') || selected.includes('videos')) && field('days', t('published'), m('allDates'), days => m('lastDays', { days: Number(days) }))}
-      {(selected.includes('polls') || selected.includes('events')) && field('within', t('upcoming'), m('allDates'), days => t('nextDays', { days: Number(days) }))}
+      {supportsFilter(selected, 'camera') && field('camera', t('cameraState'), t('allCameras'), value => t(value))}
+      {supportsFilter(selected, 'days') && field('days', t('published'), m('allDates'), days => m('lastDays', { days: Number(days) }))}
+      {supportsFilter(selected, 'within') && field('within', t('upcoming'), m('allDates'), days => t('nextDays', { days: Number(days) }))}
     </div>
     <label className="flex items-center gap-2 border-t border-brand-border pt-4 text-sm">
       <input type="checkbox" className="h-4 w-4 shrink-0 accent-copper" checked={remember} onChange={event => setRemember(event.target.checked)} />

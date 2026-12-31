@@ -165,7 +165,7 @@ exports.getLocationEntities = async (req, res) => {
   }
 
   let usersCount = result.usersCount;
-  if (!req.user) {
+  if (!req.user && !(req.query.entity_type === 'article' && result.updateCounts)) {
     const publicStats = await locationService.getLocation(req.params.id);
     if (publicStats.success) {
       usersCount = publicStats.stats?.userCount ?? usersCount;
@@ -175,6 +175,8 @@ exports.getLocationEntities = async (req, res) => {
   return res.json({
     success: true,
     articles: result.articles,
+    updateCounts: result.updateCounts,
+    updateLimit: result.updateLimit,
     users: result.users,
     usersCount,
     unclaimed: result.unclaimed,

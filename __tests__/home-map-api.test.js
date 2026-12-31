@@ -158,6 +158,12 @@ test('paginates visible issues with stable ordering', async () => {
   expect(first.body.items).toHaveLength(100);
   expect(next.body.items).toHaveLength(2);
   const marker = next.body.items[1].id;
+  const search = await request(app).get('/map').query({ detail: true, ...bounds, search: 'PUBLIC OPEN', days: 365 });
+  expect(search.body.items.map(item => item.id)).toEqual([marker]);
+  const privateSearch = await request(app).get('/map').query({ detail: true, ...bounds, search: 'Private', layer: 'issues,polls' });
+  expect(privateSearch.body.items).toEqual([]);
+  const filtered = await request(app).get('/map').query({ detail: true, ...bounds, layer: 'cameras', search: 'αθηνα', camera: 'offline' });
+  expect(filtered.body.items.map(item => item.title)).toEqual(['Source camera']);
   const shared = await request(app).get('/map').query({ detail: true, ...bounds, marker });
   expect(shared.body.items[0].id).toBe(marker);
   expect(shared.body.pagination.total).toBe(102);

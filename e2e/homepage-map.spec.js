@@ -208,7 +208,7 @@ test('homepage local map keeps the layout fixed across layers and candidate filt
   await section.screenshot({ path: testInfo.outputPath('political-map-candidates.png') });
   for (const layer of ['cameras', 'live', 'news', 'issues', 'polls']) {
     await selectMapLayer(section, layer);
-    await expect(page).toHaveURL(new RegExp(`layer=${layer}&district=district-athens-a$`));
+    await expect(page).toHaveURL(new RegExp(`layer=${layer}&district=district-athens-a(?:&lat=|$)`));
     await expect(section.getByRole('region', { name: /^Local activity map:/ })).toBeVisible();
     await expect.poll(layout).toEqual(initialLayout);
   }
@@ -216,7 +216,7 @@ test('homepage local map keeps the layout fixed across layers and candidate filt
     await section.getByRole('button', { name: 'Collapse results' }).click();
   }
   await selectMapLayer(section, 'parliamentarians');
-  await expect(page).toHaveURL(/layer=political&district=district-athens-a$/);
+  await expect(page).toHaveURL(/layer=political&district=district-athens-a(?:&lat=|$)/);
   if (testInfo.project.name === 'mobile') {
     await expect(section.getByRole('button', { name: 'Show results' })).toHaveAttribute('aria-expanded', 'false');
     await section.getByRole('button', { name: 'Show results' }).click();
@@ -291,9 +291,9 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   await result.press('Enter');
   await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
   await expect(section.getByRole('link', { name: 'Explore this area', exact: false })).toHaveAttribute('href', '/locations/test-municipality');
-  await expect(page).toHaveURL(/layer=issues&area=\d+$/);
+  await expect(page).toHaveURL(/layer=issues&area=\d+(?:&lat=|$)/);
   await section.getByRole('group', { name: homeMap.areaLayers }).getByRole('button', { name: /^Votes \(\d+\)$/ }).click();
-  await expect(page).toHaveURL(/layer=polls&area=\d+$/);
+  await expect(page).toHaveURL(/layer=polls&area=\d+(?:&lat=|$)/);
   await page.reload();
   await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Improve our local park', exact: true })).toBeVisible();
@@ -317,7 +317,7 @@ test('homepage local map searches areas and shows public issue, vote and camera 
   await section.locator('img.leaflet-tile-loaded').first().waitFor({ timeout: 5000 }).catch(() => {});
   await section.screenshot({ path: testInfo.outputPath('homepage-local-map.png') });
   await section.getByRole('button', { name: 'All Greece', exact: true }).click();
-  await expect(page).toHaveURL(/layer=cameras$/);
+  await expect(page).toHaveURL(/layer=cameras(?:&lat=|$)/);
   await expect(section.getByRole('heading', { name: 'Greece', exact: true })).toBeVisible();
   await expect.poll(() => countMapPoints(section)).toBe(5);
   await expect(section.getByRole('heading', { name: 'Sidari Corfu' })).toBeVisible();
@@ -370,7 +370,7 @@ test('homepage local map reset restores the Greece overview and its boundaries',
   await expect(district).toHaveValue('district-athens-a');
   await expect(drawnBoundaries.and(section.locator('path[fill="#bc8868"]'))).toBeVisible();
   await reset.click();
-  await expect(page).toHaveURL(/\/map\?layer=political$/);
+  await expect(page).toHaveURL(/\/map\?layer=political(?:&lat=|$)/);
   await expect(district).toHaveValue('');
   await expect(drawnBoundaries).toHaveCount(59);
 
@@ -378,7 +378,7 @@ test('homepage local map reset restores the Greece overview and its boundaries',
   await expect(section.getByRole('heading', { name: 'Test Municipality', exact: true })).toBeVisible();
   await expect(drawnBoundaries.first()).toBeVisible();
   await reset.click();
-  await expect(page).toHaveURL(/\/map\?layer=issues$/);
+  await expect(page).toHaveURL(/\/map\?layer=issues(?:&lat=|$)/);
   await expect(section.getByRole('heading', { name: 'Greece', exact: true })).toBeVisible();
   await expect(drawnBoundaries.and(section.locator('path.leaflet-interactive'))).toBeVisible();
 });
@@ -416,11 +416,11 @@ test('homepage local map shows electoral districts and their MPs', async ({ page
   await expect(districts.getByRole('button')).toHaveCount(60);
   await expect(section.locator('path.leaflet-interactive')).toHaveCount(59);
   await districts.getByRole('button', { name: 'Α΄ Αθηνών 1 MP', exact: true }).click();
-  await expect(page).toHaveURL(/layer=political&district=district-athens-a$/);
+  await expect(page).toHaveURL(/layer=political&district=district-athens-a(?:&lat=|$)/);
   await expect(section.getByRole('link', { name: 'Άννα Δοκιμή Test Party', exact: true })).toHaveAttribute('href', '/persons/test-athens-mp');
   await expect(section.getByRole('heading', { name: 'Α΄ Αθηνών', exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'All Greece', exact: true }).click();
-  await expect(page).toHaveURL(/layer=political$/);
+  await expect(page).toHaveURL(/layer=political(?:&lat=|$)/);
   // A real Leaflet feature event must select its electoral district.
   await section.locator('path.leaflet-interactive').first().dispatchEvent('click');
   await expect(section.getByRole('heading', { name: 'Αχαΐας', exact: true })).toBeVisible();
@@ -469,6 +469,7 @@ test('homepage local map shares a selected pin and searches addresses on demand'
   await expect(section.getByText(homeMap.copied)).toBeVisible();
   const url = await page.evaluate(() => window.navigator.clipboard.readText());
   expect(new URL(url).searchParams.get('zoom')).toBe('16');
+  await expect(page).toHaveURL(url);
   await page.goto(url);
   await expect(card.locator('[aria-pressed=true]')).toBeVisible();
   await expect(section.getByRole('button', { name: homeMap.satellite, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -504,7 +505,7 @@ test('homepage local map combines filtered layers and restores only explicit def
   await expect(section.getByRole('heading', { name: 'Rubbish beside the square' })).toBeVisible();
   await expect(section.locator('[data-home-map-item]')).toHaveCount(2);
   await page.goto('/map');
-  await expect(page).toHaveURL(/layer=issues&also=cameras&issueType=trash&camera=working&tile=satellite$/);
+  await expect(page).toHaveURL(/layer=issues&also=cameras&issueType=trash&camera=working(?:&lat=[^&]+&lng=[^&]+&zoom=\d+)?&tile=satellite$/);
   await expect(section.getByRole('button', { name: homeMap.satellite, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/map?layer=polls&area=3');
   await expect(section.getByRole('heading', { name: 'Improve our local park' })).toBeVisible();
@@ -595,4 +596,20 @@ test('homepage local map opens Corfu webcams without municipality geometry', asy
   const stream = await popup;
   await expect(stream).toHaveURL('https://camera.example/sidari');
   await stream.close();
+});
+
+test('homepage local map keeps cameras at wide zoom and finds an issue before its pins load', async ({ page }) => {
+  await page.goto('/map?layer=cameras&also=issues');
+  const section = page.locator('.home-map');
+  await expect(section.getByRole('button', { name: /^Attica, Issues \(\d+\)$/ })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Ionian Islands, Issues (0)' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Harbour camera' })).toBeVisible();
+  await expect(section.locator('[data-home-map-item^="issue-"]')).toHaveCount(0);
+  await section.getByRole('searchbox').fill('Broken light');
+  await section.locator('#home-map-search-results').getByRole('button', { name: /Broken light on Oak Street/ }).click();
+  const selected = section.locator('[data-home-map-item^="issue-"] button[aria-pressed=true]');
+  await expect(selected).toContainText('Broken light on Oak Street');
+  await expect(page).toHaveURL(/zoom=15&marker=issue-\d+/);
+  await page.reload();
+  await expect(selected).toContainText('Broken light on Oak Street');
 });

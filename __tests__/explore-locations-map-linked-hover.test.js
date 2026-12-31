@@ -137,3 +137,34 @@ test('pin legend lists only the active layers in display order', async () => {
   await render({ initialLayer: 'cameras', options: { layers: ['cameras', 'polls'] } });
   expect(legend()).toBe([t.pinLegend.cameras, t.pinLegend.polls].join(' · '));
 });
+
+test('retry repeats a failed page without dropping earlier pins or skipping a page', async () => {
+  let fail = true;
+  locationAPI.getMapActivity.mockImplementation(async ({ page }) => {
+    if (page === 2 && fail) { fail = false; throw new Error('offline'); }
+    const pin = id => ({ id: 'camera-' + id + ':0', title: 'Camera ' + id, kind: 'cameras', lat: 38, lng: 23 });
+    return { success: true, location: town, totals: region.totals, areas: [],
+      items: page === 1 ? [pin(1), pin(2)] : [pin(2), pin(3)], pagination: { totalPages: 3, total: 4 } };
+  });
+  await render({ initialLayer: 'cameras' });
+  await act(async () => button(t.loadMore).click());
+  expect(button(t.loadMore).disabled).toBe(true);
+  expect(mockCanvas.items).toHaveLength(2);
+  await act(async () => button(t.retry).click());
+  expect(mockCanvas.items.map(item => item.id)).toEqual(['camera-1:0', 'camera-2:0', 'camera-3:0']);
+  expect(locationAPI.getMapActivity.mock.calls.map(([params]) => params.page)).toEqual([1, 2, 2]);
+  await act(async () => mockCanvas.onViewportChange(view));
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, ...view }));
+});
+
+test('wide mixed views request camera pins and show separate issue summaries', async () => {
+  await render({ options: { layers: ['issues', 'cameras'], filters: { camera: 'working' } } });
+  expect(mockCanvas.detail).toBe(true);
+  expect(mockCanvas.kinds).toBe('issues');
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ layer: 'cameras', camera: 'working', detail: 'true' }));
+  await act(async () => mockCanvas.onViewportChange(view));
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(mockCanvas.kinds).toBe('');
+  expect(locationAPI.getMapActivity).toHaveBeenLastCalledWith(expect.objectContaining({ layer: 'issues,cameras', ...view }));
+});

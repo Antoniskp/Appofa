@@ -151,18 +151,23 @@ function EditorialGrid({ items, location }) {
   );
 }
 
-export function MunicipalUpdates({ items, location, loading, filter, scope, onChange }) {
+export function MunicipalUpdates({ items, counts, location, loading, filter, scope, onChange, archive }) {
   const t = useTranslations('municipality');
   const nav = useTranslations('nav');
   const { areas, selectedScope, byScope } = activityScope(items, location, scope);
   const timestamp = article => Date.parse(article.publishedAt || article.createdAt) || 0;
-  const all = [...byScope(items)].sort((a, b) => timestamp(b) - timestamp(a));
+  const all = [...byScope(items)].sort((a, b) => timestamp(b) - timestamp(a) || (timestamp(a) ? b.id - a.id : 0));
   const groups = [
     { id: 'all', label: t('allActivity'), rows: all },
     { id: 'news', label: nav('news'), rows: all.filter(item => item.type === 'news') },
     { id: 'articles', label: nav('articles'), rows: all.filter(item => item.type !== 'news') },
   ];
   const current = groups.find(group => group.id === filter) || groups[0];
+  const trending = current.rows.filter(item => item.recentComments > 0)
+    .sort((a, b) => b.recentComments - a.recentComments).slice(0, 3);
+  const newest = current.rows.filter(item => !trending.includes(item)).slice(0, 3);
+  const archiveHref = `/locations/${encodeURIComponent(selectedScope || location.slug || location.id)}/updates`
+    + (current.id === 'all' ? '' : `?filter=${current.id}`);
 
   return (
     <section id="location-updates" aria-labelledby="updates-title" className="mb-8 scroll-mt-36 space-y-3">
@@ -173,7 +178,7 @@ export function MunicipalUpdates({ items, location, loading, filter, scope, onCh
             <button type="button" key={group.id} aria-pressed={current === group}
               onClick={() => onChange(group.id, selectedScope)}
               className="min-h-11 border-b-2 border-transparent px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-pressed:border-blue-600 aria-pressed:text-blue-700 sm:px-5">
-              {group.label}{!loading && ` (${group.rows.length})`}
+              {group.label}{!loading && ` (${counts?.[group.id] ?? group.rows.length})`}
             </button>
           ))}
         </div>
@@ -182,7 +187,22 @@ export function MunicipalUpdates({ items, location, loading, filter, scope, onCh
             <AreaFilter areas={areas} selectedScope={selectedScope} onScopeChange={value => onChange(current.id, value)} />
           )}
           {loading ? <p role="status">{t('loadingActivity')}</p> : current.rows.length
-            ? <EditorialGrid items={current.rows} location={location} />
+            ? archive ? <EditorialGrid items={items} location={location} /> : (
+              <div className="space-y-6">
+                {[['trendingUpdates', trending], ['newestUpdates', newest]].map(([label, rows]) => rows.length > 0 && (
+                  <div key={label}>
+                    <h3 className="mb-3 font-semibold text-slate-900">{t(label)}</h3>
+                    <EditorialGrid items={rows} location={location} />
+                  </div>
+                ))}
+                <div className="flex justify-center border-t border-gray-200 pt-4">
+                  <Link href={archiveHref} prefetch={false}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700">
+                    {t(`viewUpdates.${current.id}`)} <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
+            )
             : <p role="status" className="py-4 text-center text-sm text-slate-600">{t('emptyUpdates')}</p>}
         </div>
       </div>

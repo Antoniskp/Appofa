@@ -36,3 +36,28 @@ test('combined layers round-trip with relevant filters and ignore unavailable op
   expect(mapOptions(new URLSearchParams('layer=political&also=issues&issueType=trash')))
     .toEqual({ layers: ['parliamentarians'], filters: {} });
 });
+
+test('each layer keeps its own visibility at wide zoom, independent of order', () => {
+  const { mapDisplay, ALL_PIN_BOUNDS } = require('../lib/map-layers');
+  const bounds = { north: 42, south: 35, east: 30, west: 19 };
+  for (const layers of [['issues', 'cameras'], ['cameras', 'issues']]) {
+    expect(mapDisplay(layers, bounds, false)).toEqual({ pins: ['cameras'], areas: ['issues'], pinBounds: bounds });
+    expect(mapDisplay(layers, { ...bounds, south: 41 }, false).pins).toEqual(layers);
+    expect(mapDisplay(layers, bounds, true)).toEqual({ pins: layers, areas: [], pinBounds: ALL_PIN_BOUNDS });
+  }
+  expect(mapDisplay(['live', 'events', 'polls'], bounds, false).pins).toEqual(['live']);
+});
+
+test('URL updates keep compatible view state and clear obsolete selections', () => {
+  const { updatedMapHref, readMapView, mapOptions } = require('../lib/map-layers');
+  const params = new URLSearchParams('layer=cameras&also=news&camera=working&area=42&lat=38&lng=23&zoom=14&whole=1&marker=camera-1:0');
+  const update = patch => new URL(updatedMapHref(params, patch), 'https://example.test').searchParams;
+  const satellite = update({ tile: 'satellite' });
+  expect(readMapView(satellite)).toMatchObject({ center: { lat: 38, lng: 23, zoom: 14 }, tile: 'satellite', marker: 'camera-1:0', whole: true });
+  expect(mapOptions(satellite)).toEqual(mapOptions(params));
+  expect(readMapView(update({ layer: 'issues' }))).toMatchObject({ center: { zoom: 14 }, marker: null, whole: true });
+  expect(readMapView(update({ areaId: 7 }))).toMatchObject({ center: null, marker: null, whole: false });
+  expect(update({ layer: 'parliamentarians' }).has('whole')).toBe(false);
+  const political = new URLSearchParams('layer=political&people=candidates&cycle=2027');
+  expect(updatedMapHref(political, { districtId: 'district-arta' })).toBe('/map?layer=political&district=district-arta&people=candidates&cycle=2027');
+});

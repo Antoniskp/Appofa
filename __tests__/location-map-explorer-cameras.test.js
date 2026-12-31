@@ -109,3 +109,22 @@ test('a failed status change keeps the camera working and lets the user retry', 
   expect(marker().iconColor).toBe('#64748b');
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
+
+test('viewport search follows pans until the whole municipality is selected again', async () => {
+  const view = { north: 38.1, south: 37.9, west: 22.9, east: 23.1 };
+  await act(async () => render());
+  await act(async () => mockMapProps.onViewportChange(view));
+  await act(async () => button(messages.mapExplorer.searchArea).click());
+  await act(async () => jest.advanceTimersByTime(300));
+  expect(suggestionAPI.getMapIssues).toHaveBeenLastCalledWith(expect.objectContaining(view));
+  const next = { ...view, west: 24, east: 25 };
+  await act(async () => mockMapProps.onViewportChange(next));
+  await act(async () => jest.advanceTimersByTime(350));
+  await act(async () => jest.advanceTimersByTime(250));
+  expect(suggestionAPI.getMapIssues).toHaveBeenLastCalledWith(expect.objectContaining(next));
+  expect(mockMapProps.markers.some(marker => marker.markerType === 'camera')).toBe(false);
+  await act(async () => button(messages.mapExplorer.wholeArea + ' ×').click());
+  await act(async () => jest.advanceTimersByTime(250));
+  expect(suggestionAPI.getMapIssues.mock.calls.at(-1)[0]).not.toHaveProperty('west');
+  expect(mockMapProps.markers.some(marker => marker.markerType === 'camera')).toBe(true);
+});

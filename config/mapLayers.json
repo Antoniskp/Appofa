@@ -1,0 +1,10 @@
+{
+  "parliamentarians": { "mode": "districts", "filters": [], "icon": "political" },
+  "cameras": { "mode": "pins", "filters": ["camera"], "icon": "video", "color": "#0f766e", "offlineColor": "#64748b", "markerType": "camera", "href": "/cameras" },
+  "live": { "mode": "pins", "filters": [], "icon": "live", "color": "#e11d48", "markerType": "camera", "href": "/live" },
+  "news": { "mode": "pins", "filters": ["days"], "icon": "news", "color": "#2563eb" },
+  "videos": { "mode": "pins", "filters": ["days"], "icon": "video", "color": "#c2410c" },
+  "events": { "mode": "areas", "filters": ["within"], "icon": "event", "color": "#047857" },
+  "issues": { "mode": "areas", "filters": ["issueType", "issueStatus", "days"], "icon": "issue", "color": "#80462f" },
+  "polls": { "mode": "areas", "filters": ["within"], "icon": "poll", "color": "#7c3aed", "markerType": "poll" }
+}

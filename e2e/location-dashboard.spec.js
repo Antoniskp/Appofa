@@ -102,9 +102,10 @@ test('location dashboard provides useful routes and a scoped agenda', async ({ p
 });
 
 test('location dashboard navigation follows sections, opens tabs and restores shared links', async ({ page, isMobile }) => {
-  await page.route('**/api/locations/3/entities', async route => {
+  await page.route('**/api/locations/3/entities?updates=preview', async route => {
     const response = await route.fetch();
     const entities = await response.json();
+    entities.updateCounts = { all: 2, news: 1, articles: 1 };
     entities.articles = [
       { id: 21, type: 'news', title: 'Local news item', createdAt: '2026-01-02' },
       { id: 22, type: 'analysis', title: 'Recent analysis', createdAt: '2026-01-03' },
@@ -188,6 +189,7 @@ test('location dashboard navigation follows sections, opens tabs and restores sh
   await expect(updates.locator('article h3')).toHaveText(['Recent analysis', 'Local news item']);
   await updates.getByRole('button', { name: 'Articles (1)' }).click();
   await expect(updates.locator('article h3')).toHaveText(['Recent analysis']);
+  await expect(updates.getByRole('link', { name: 'View all articles' })).toHaveAttribute('href', '/locations/test-municipality/updates?filter=articles');
   await page.reload();
   await expect(updates.getByRole('button', { name: 'Articles (1)' })).toHaveAttribute('aria-pressed', 'true');
   await expectCurrent('Updates');

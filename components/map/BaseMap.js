@@ -576,8 +576,8 @@ export default function BaseMap({
 
       if (clusterMarkers) {
         // Keep a selected pin visible unless it would cover a coincident group.
-        const separate = markers.filter(marker => marker.variant === 'selected' && !markers.some(other =>
-          other !== marker && Number(other.lat) === Number(marker.lat) && Number(other.lng) === Number(marker.lng)));
+        const separate = markers.filter(marker => marker.isArea || (marker.variant === 'selected' && !markers.some(other =>
+          other !== marker && Number(other.lat) === Number(marker.lat) && Number(other.lng) === Number(marker.lng))));
         getMarkerClusters(markers.filter(marker => !separate.includes(marker)), map, clusterRadius, zoom).forEach(renderCluster);
         separate.forEach(renderSingleMarker);
       } else {

@@ -1,7 +1,7 @@
 const request = require('supertest');
 const app = require('../src/index');
 const { sequelize, User, Location, LocationLink, Article, UserLocationRole, LocationRole, CandidateRegistration,
-  LocationImprovement, GovernmentPosition, GovernmentCurrentHolder } = require('../src/models');
+  Comment, LocationImprovement, GovernmentPosition, GovernmentCurrentHolder } = require('../src/models');
 const { storeCsrfToken } = require('../src/utils/csrf');
 
 describe('Location API Tests', () => {
@@ -937,6 +937,28 @@ describe('Location API Tests', () => {
 
       expect(response.body.success).toBe(true);
       expect(response.body.articles.length).toBeGreaterThan(0);
+    });
+
+    it('limits previews, ranks visible discussion and pages direct location updates', async () => {
+      const location = await Location.create({ name: 'Preview', slug: 'preview', type: 'country' });
+      const ids = [];
+      for (let i = 0; i < 14; i++) {
+        const article = await Article.create({
+          title: 'Update ' + i, authorId: userId, status: 'published', type: i === 13 ? 'news' : 'articles',
+        });
+        ids.push(article.id);
+        await LocationLink.create({ location_id: location.id, entity_type: 'article', entity_id: article.id });
+      }
+      for (const status of ['visible', 'hidden']) {
+        await Comment.create({ entityType: 'article', entityId: ids[0], authorId: userId, body: 'Discussion', status });
+      }
+      const url = '/api/locations/' + location.id + '/entities';
+      const { body } = await request(app).get(url + '?updates=preview').expect(200);
+      expect(body.updateCounts).toEqual({ all: 13, articles: 13, news: 0 });
+      expect(body.articles).toHaveLength(7);
+      expect(body.articles.find(item => item.id === ids[0]).recentComments).toBe(1);
+      const archive = await request(app).get(url + '?updates=archive&entity_type=article&filter=articles&page=2').expect(200);
+      expect(archive.body.articles.map(item => item.id)).toEqual([ids[0]]);
     });
 
     it('keeps news, articles and videos on their directly linked location', async () => {

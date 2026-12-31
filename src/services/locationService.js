@@ -1168,6 +1168,50 @@ const getEntityLocations = async (entity_type, entity_id, viewer = null) => {
   }
 };
 
+// Only materialize cards for the preview or requested archive page.
+async function locationUpdateIds(locationId, { updates, filter, page }) {
+  const base = `
+    FROM "LocationLinks" l JOIN "Articles" a ON a.id = l.entity_id
+    WHERE l.location_id = :locationId AND l.entity_type = 'article'
+      AND a.status = 'published' AND (a.type <> 'news' OR a."newsApprovedAt" IS NOT NULL)`;
+  const select = (sql, params = {}) => sequelize.query(sql, {
+    type: QueryTypes.SELECT, replacements: { locationId, ...params },
+  });
+  const counts = { all: 0, news: 0, articles: 0 };
+  for (const row of await select(`SELECT a.type, COUNT(*) AS total ${base} GROUP BY a.type`)) {
+    counts[row.type === 'news' ? 'news' : 'articles'] += Number(row.total);
+    counts.all += Number(row.total);
+  }
+  const newest = 'COALESCE(a."publishedAt", a."createdAt") DESC, a.id DESC';
+  if (updates === 'archive') {
+    const condition = filter === 'news' ? "AND a.type = 'news'" : filter === 'articles' ? "AND a.type <> 'news'" : '';
+    const limit = 12;
+    const offset = (Math.max(1, Math.min(10000000, parseInt(page, 10) || 1)) - 1) * limit;
+    const rows = await select(`SELECT a.id ${base} ${condition} ORDER BY ${newest} LIMIT :limit OFFSET :offset`, { limit, offset });
+    return { rows, counts, limit };
+  }
+
+  // Keep enough candidates for each tab so switching tabs requires no further requests.
+  const rows = await select(`
+    WITH linked AS (
+      SELECT a.id, (a.type = 'news') AS news, ROW_NUMBER() OVER (
+        PARTITION BY (a.type = 'news') ORDER BY ${newest}
+      ) AS recent ${base}
+    ), activity AS (
+      SELECT c."entityId" AS id, COUNT(*) AS comments
+      FROM "Comments" c JOIN linked ON linked.id = c."entityId"
+      WHERE c."entityType" = 'article' AND c.status = 'visible' AND c."createdAt" >= :since
+      GROUP BY c."entityId"
+    ), ranked AS (
+      SELECT linked.*, COALESCE(activity.comments, 0) AS score,
+        ROW_NUMBER() OVER (PARTITION BY news ORDER BY COALESCE(activity.comments, 0) DESC, recent) AS trending
+      FROM linked LEFT JOIN activity ON linked.id = activity.id
+    )
+    SELECT id, score FROM ranked WHERE recent <= 6 OR (score > 0 AND trending <= 3)
+  `, { since: new Date(Date.now() - 7 * 86400000) });
+  return { rows, counts };
+}
+
 /**
  * Get all entities (articles/users/polls) linked to a location.
  * @param {string|number} locationId - location primary key
@@ -1180,17 +1224,20 @@ const getLocationEntities = async (locationId, queryParams, user) => {
     const isAuthenticated = !!user;
     const { entity_type } = queryParams;
 
+    const updates = ['preview', 'archive'].includes(queryParams.updates) && (!entity_type || entity_type === 'article')
+      ? await locationUpdateIds(locationId, queryParams) : null;
     const whereClause = { location_id: locationId };
-    if (entity_type && ['article', 'user', 'poll'].includes(entity_type)) {
+    if (updates) whereClause.entity_type = { [Op.ne]: 'article' };
+    else if (entity_type && ['article', 'user', 'poll'].includes(entity_type)) {
       whereClause.entity_type = entity_type;
     }
 
-    const links = await LocationLink.findAll({
+    const links = updates && entity_type === 'article' ? [] : await LocationLink.findAll({
       where: whereClause,
       attributes: ['id', 'entity_type', 'entity_id']
     });
 
-    const articleIds = links.filter(l => l.entity_type === 'article').map(l => l.entity_id);
+    const articleIds = updates ? updates.rows.map(row => row.id) : links.filter(l => l.entity_type === 'article').map(l => l.entity_id);
     const userIds = links.filter(l => l.entity_type === 'user').map(l => l.entity_id);
     const pollIds = links.filter(l => l.entity_type === 'poll').map(l => l.entity_id);
 
@@ -1237,7 +1284,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const articles = articleIds.length > 0 ? await Article.findAll({
       where: { id: articleIds },
-      attributes: ['id', 'title', 'summary', 'status', 'type', 'newsApprovedAt', 'createdAt', 'authorId', 'hideAuthor', 'bannerImageUrl', 'sourceMeta'],
+      attributes: ['id', 'title', 'summary', 'status', 'type', 'newsApprovedAt', 'publishedAt', 'createdAt', 'authorId', 'hideAuthor', 'bannerImageUrl', 'sourceMeta'],
       include: [
         {
           model: User,
@@ -1275,6 +1322,12 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const articlesWithVisibility = articles.filter(article => canViewArticle(article, user))
       .map(article => sanitizeArticle(article, user));
+    let visibleArticles = articlesWithVisibility;
+    if (updates) {
+      const byId = new Map(articlesWithVisibility.map(item => [item.id, item]));
+      visibleArticles = updates.rows.flatMap(({ id, score }) => byId.has(id)
+        ? [{ ...byId.get(id), recentComments: Number(score || 0) }] : []);
+    }
     const access = {};
     const pollsWithVisibility = [];
     for (const poll of polls) {
@@ -1306,7 +1359,9 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     return {
       success: true,
-      articles: articlesWithVisibility,
+      articles: visibleArticles,
+      updateCounts: updates?.counts,
+      updateLimit: updates?.limit,
       users: isAuthenticated ? regularUsers : [],
       usersCount: regularUsers.length,
       unclaimed: isAuthenticated ? unclaimedUsers : [],

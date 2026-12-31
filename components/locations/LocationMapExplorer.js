@@ -5,6 +5,9 @@ import Link from 'next/link';
 import CameraStatusControl from '@/components/cameras/CameraStatusControl';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import filterOptions from '@/config/mapFilters.json';
+import useMapViewport from '@/components/map/hooks/useMapViewport';
+import useMapData from '@/components/map/hooks/useMapData';
 import LocationMap from './LocationMap';
 import CurrentLocation from '@/components/ui/CurrentLocation';
 import { geoAPI, locationSectionAPI, suggestionAPI } from '@/lib/api';
@@ -17,6 +20,13 @@ const STATUS_CLASSES = {
   open: 'bg-amber-50 text-amber-800', under_review: 'bg-blue-50 text-blue-800',
   implemented: 'bg-emerald-50 text-emerald-800', rejected: 'bg-gray-100 text-gray-600',
 };
+
+async function loadIssues({ locationId, filters }, page) {
+  const response = await suggestionAPI.getMapIssues({ locationId, includeDescendants: false, search: filters.search || undefined,
+    issueType: filters.issueType || undefined, status: filters.status || undefined, days: filters.days || undefined,
+    ...(filters.bounds || {}), page });
+  return { ...response, items: (response?.data || []).filter(issue => hasMapPoint(issue, 'mapLat', 'mapLng')) };
+}
 
 function IssueIcon({ type }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-5 w-5"><path d={MAP_ISSUE_ICON_PATHS[type] || MAP_ISSUE_ICON_PATHS.other} /></svg>;
@@ -35,12 +45,9 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const t = useTranslations('mapExplorer');
   const cameraText = useTranslations('cameras');
   const locale = useLocale();
-  const [filters, setFilters] = useState({ search: '', issueType: '', status: '', days: '', bounds: null });
-  const [page, setPage] = useState(1);
-  const [retryKey, setRetryKey] = useState(0);
-  const [data, setData] = useState({ key: '', issues: EMPTY, total: 0, totalPages: 0 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [criteria, setCriteria] = useState({ search: '', issueType: '', status: '', days: '' });
+  const { viewport, setViewport, bounds, setBounds, wholeArea, setWholeArea } = useMapViewport(true);
+  const filters = { ...criteria, bounds: wholeArea ? null : bounds };
   const [selectedId, setSelectedId] = useState(null);
   const [selectedChildId, setSelectedChildId] = useState(null);
   const [selectedCameraId, setSelectedCameraId] = useState(null);
@@ -48,8 +55,6 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const [cameraRetryKey, setCameraRetryKey] = useState(0);
   const [hoveredId, setHoveredId] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
-  const [viewport, setViewport] = useState(null);
-  const [searchedViewport, setSearchedViewport] = useState(null);
   const [viewResetKey, setViewResetKey] = useState(0);
   const [tileMode, setTileMode] = useState('light');
   const [localPanel, setLocalPanel] = useState('issues');
@@ -66,8 +71,9 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const sheetDrag = useRef(null);
   const expandButton = useRef(null);
   const addressRequest = useRef(0);
-  const queryKey = JSON.stringify([location.id, filters, refreshKey]);
-  const issues = data.key === queryKey ? data.issues : EMPTY;
+  const queryKey = JSON.stringify({ locationId: location.id, filters, refreshKey });
+  const { data, loading, error, retry, hasMore, loadMore } = useMapData(queryKey, loadIssues, { delay: 250 });
+  const issues = data?.key === queryKey ? data.items : EMPTY;
   const issueLabels = useMemo(() => Object.fromEntries(MAP_ISSUE_TYPES.map(type => [type.value, t(`types.${type.value}`)])), [t]);
   const selectedIssue = issues.find(issue => String(issue.id) === String(selectedId));
   const selectedChild = childLocations.find(child => String(child.id) === String(selectedChildId));
@@ -82,9 +88,12 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   }), [cameras, filters.search, filters.bounds]);
   const selectedCamera = matchingCameras.find(camera => String(camera.id) === String(selectedCameraId));
 
-  const updateFilters = patch => {
-    setFilters(current => ({ ...current, ...patch }));
-    setPage(1);
+  const updateFilters = ({ bounds: nextBounds, ...patch }) => {
+    if (nextBounds !== undefined) {
+      setWholeArea(!nextBounds);
+      setBounds(nextBounds);
+    }
+    setCriteria(current => ({ ...current, ...patch }));
     setSelectedId(null);
     setSelectedChildId(null);
     setSelectedCameraId(null);
@@ -103,27 +112,6 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
     });
     return () => { cancelled = true; };
   }, [location.id, refreshKey, cameraRetryKey]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(false);
-    const timer = setTimeout(async () => {
-      try {
-        const response = await suggestionAPI.getMapIssues({ locationId: location.id, includeDescendants: false, search: filters.search || undefined,
-          issueType: filters.issueType || undefined, status: filters.status || undefined, days: filters.days || undefined,
-          ...(filters.bounds || {}), page });
-        if (!response?.success) throw new Error('Map unavailable');
-        if (cancelled) return;
-        setData(previous => ({ key: queryKey,
-          issues: [...new Map([...(page > 1 && previous.key === queryKey ? previous.issues : []), ...(response.data || [])]
-            .filter(issue => hasMapPoint(issue, 'mapLat', 'mapLng')).map(issue => [issue.id, issue])).values()],
-          total: response.pagination?.total || 0, totalPages: response.pagination?.totalPages || 0 }));
-      } catch { if (!cancelled) setError(true); }
-      finally { if (!cancelled) setLoading(false); }
-    }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [location.id, filters, page, queryKey, retryKey]);
 
   useEffect(() => {
     selectedMarker.current = selectedIssue ? `issue-${selectedIssue.id}` : selectedChild ? `child-${selectedChild.id}` : selectedCamera ? `camera-${selectedCamera.id}` : null;
@@ -175,7 +163,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const markersReady = useCallback(controls => { markerControls.current = controls; }, []);
   const areasReady = useCallback(controls => { areaControls.current = controls; }, []);
   const resetView = () => {
-    setFocusTarget(null); setViewResetKey(value => value + 1); setSearchedViewport(null);
+    setFocusTarget(null); setViewResetKey(value => value + 1);
     updateFilters({ bounds: null });
   };
   const searchAddress = async event => {
@@ -195,8 +183,8 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
     const zoom = Number(child.map_default_zoom) || ({ international: 4, country: 6, prefecture: 10 }[child.type] ?? 13);
     setFocusTarget(bounds ? { bounds } : hasMapPoint(child) ? { lat: Number(child.lat), lng: Number(child.lng), zoom } : null);
   };
-  const hasMoved = viewport && JSON.stringify(viewport) !== searchedViewport;
-  const total = data.key === queryKey ? data.total : 0;
+  const canSearchViewport = viewport && wholeArea;
+  const total = data?.key === queryKey ? data.pagination?.total || 0 : 0;
   const filterClass = 'min-h-10 min-w-0 rounded-lg border border-brand-border bg-white px-2.5 text-xs font-medium text-charcoal focus:ring-2 focus:ring-copper/30';
 
   return (
@@ -217,7 +205,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={resetView} className="map-control" aria-label={t('reset')} title={t('reset')}><ArrowPathIcon className="h-4 w-4" /></button>
             <button ref={expandButton} type="button" onClick={() => setExpanded(value => !value)} className="map-control" aria-pressed={expanded} aria-label={expanded ? t('collapse') : t('expand')} title={expanded ? t('collapse') : t('expand')}><ArrowsPointingOutIcon className="h-4 w-4" /></button>
-            <button type="button" onClick={() => { onReportingChange?.(!reporting); setPage(1); setSheetHeight(400); }} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700" aria-pressed={reporting}>
+            <button type="button" onClick={() => { onReportingChange?.(!reporting); setSheetHeight(400); }} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700" aria-pressed={reporting}>
               {reporting ? <XMarkIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}<span className="hidden sm:inline">{reporting ? t('cancelReport') : t('report')}</span><span className="sr-only sm:hidden">{reporting ? t('cancelReport') : t('report')}</span>
             </button>
           </div>
@@ -231,12 +219,12 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
           <div className="grid grid-cols-3 gap-2 lg:w-[360px]">
             <select aria-label={t('category')} value={filters.issueType} onChange={event => updateFilters({ issueType: event.target.value })} className={filterClass}><option value="">{t('allCategories')}</option>{MAP_ISSUE_TYPES.map(type => <option key={type.value} value={type.value}>{issueLabels[type.value]}</option>)}</select>
             <select aria-label={t('status')} value={filters.status} onChange={event => updateFilters({ status: event.target.value })} className={filterClass}><option value="">{t('allStatuses')}</option>{Object.keys(STATUS_CLASSES).map(status => <option key={status} value={status}>{t(`statuses.${status}`)}</option>)}</select>
-            <select aria-label={t('date')} value={filters.days} onChange={event => updateFilters({ days: event.target.value })} className={filterClass}><option value="">{t('allDates')}</option>{[7, 30, 90, 365].map(days => <option key={days} value={days}>{t('lastDays', { days })}</option>)}</select>
+            <select aria-label={t('date')} value={filters.days} onChange={event => updateFilters({ days: event.target.value })} className={filterClass}><option value="">{t('allDates')}</option>{filterOptions.days.map(days => <option key={days} value={days}>{t('lastDays', { days: Number(days) })}</option>)}</select>
           </div>
         </div>
         {(addressState.results !== null || addressState.error) && <div className="mt-2 rounded-lg border border-brand-border p-2" aria-live="polite">
           {addressState.error ? <p className="text-sm text-red-700">{t('addressError')}</p> : addressState.results.length ? addressState.results.map((result, index) => <button key={index} type="button" className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm hover:bg-ivory" onClick={() => {
-            updateFilters({ search: '', bounds: null }); setFocusTarget({ lat: result.lat, lng: result.lng, zoom: 16 }); setSearchedViewport(null);
+            updateFilters({ search: '', bounds: null }); setFocusTarget({ lat: result.lat, lng: result.lng, zoom: 16 });
           }}><MapPinIcon className="h-4 w-4 shrink-0 text-copper" />{result.label}</button>) : <p className="text-sm text-gray-500">{t('noAddresses')}</p>}
           <p className="px-2 pt-1 text-[10px] text-gray-400">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a></p>
         </div>}
@@ -253,8 +241,8 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
             issueLabels={issueLabels} mapLabel={t('mapLabel', { name: location.name_local || location.name })} className={`h-full w-full ${reporting ? 'map-picking' : ''}`} />
           <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex flex-col items-center gap-2">
             {reporting && <p role="status" className="rounded-xl border border-copper/20 bg-white/95 px-4 py-2 text-center text-sm font-medium text-copper shadow-sm">{pendingIssuePin ? t('movePin') : t('pickPoint')}</p>}
-            {!reporting && hasMoved && <button type="button" onClick={() => { updateFilters({ bounds: viewport }); setSearchedViewport(JSON.stringify(viewport)); }} className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-border bg-white px-4 text-xs font-semibold text-charcoal shadow-md"><MagnifyingGlassIcon className="h-4 w-4" />{t('searchArea')}</button>}
-            {filters.bounds && <button type="button" onClick={() => { updateFilters({ bounds: null }); setSearchedViewport(null); }} className="pointer-events-auto rounded-full bg-white/95 px-3 py-1 text-xs text-copper shadow-sm">{t('wholeArea')} ×</button>}
+            {!reporting && canSearchViewport && <button type="button" onClick={() => { updateFilters({ bounds: viewport }); }} className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-border bg-white px-4 text-xs font-semibold text-charcoal shadow-md"><MagnifyingGlassIcon className="h-4 w-4" />{t('searchArea')}</button>}
+            {filters.bounds && <button type="button" onClick={() => { updateFilters({ bounds: null }); }} className="pointer-events-auto rounded-full bg-white/95 px-3 py-1 text-xs text-copper shadow-sm">{t('wholeArea')} ×</button>}
           </div>
           <div className="map-layer-switch absolute bottom-6 left-3 z-[450] flex rounded-lg border border-brand-border bg-white/95 p-1 shadow-sm" aria-label={t('background')}>
             {['light', 'satellite'].map(mode => <button key={mode} type="button" aria-pressed={tileMode === mode} onClick={() => setTileMode(mode)} className={`min-h-8 rounded-md px-3 text-xs font-semibold ${tileMode === mode ? 'bg-charcoal text-white' : 'text-gray-600 hover:bg-ivory'}`}>{t(mode)}</button>)}
@@ -285,8 +273,8 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
             <div ref={resultsPanel} role="tabpanel" id={`map-panel-${activePanel}`} aria-labelledby={`map-tab-${activePanel}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={activePanel === 'cameras' ? camerasLoading : loading && activePanel === 'issues'}>
               {activePanel === 'issues' ? <>
                 <div className="flex items-center justify-between gap-2 px-4 py-3 text-[11px] text-gray-500"><span aria-live="polite">{loading ? t('loading') : t('resultCount', { count: total })}</span><span>{t('newest')}</span></div>
-                {error && <div role="alert" className="mx-4 mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{t('loadError')} <button type="button" onClick={() => setRetryKey(value => value + 1)} className="font-semibold underline">{t('retry')}</button></div>}
-                {!loading && !error && !issues.length && <div className="px-6 py-8 text-center"><MapPinIcon className="mx-auto mb-3 h-7 w-7 text-gray-300" /><h3 className="text-sm font-semibold text-charcoal">{t('empty')}</h3><p className="mt-2 text-xs text-gray-500">{t('emptyHint')}</p><button type="button" onClick={() => { setFilters({ search: '', issueType: '', status: '', days: '', bounds: null }); setPage(1); }} className="mt-3 text-xs font-semibold text-copper underline">{t('clearFilters')}</button></div>}
+                {error && <div role="alert" className="mx-4 mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{t('loadError')} <button type="button" onClick={retry} className="font-semibold underline">{t('retry')}</button></div>}
+                {!loading && !error && !issues.length && <div className="px-6 py-8 text-center"><MapPinIcon className="mx-auto mb-3 h-7 w-7 text-gray-300" /><h3 className="text-sm font-semibold text-charcoal">{t('empty')}</h3><p className="mt-2 text-xs text-gray-500">{t('emptyHint')}</p><button type="button" onClick={() => { updateFilters({ search: '', issueType: '', status: '', days: '', bounds: null }); }} className="mt-3 text-xs font-semibold text-copper underline">{t('clearFilters')}</button></div>}
                 {issues.map(issue => {
                   const selected = String(issue.id) === String(selectedId);
                   const markerId = `issue-${issue.id}`;
@@ -302,7 +290,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
                     {selected && <div className="flex items-center justify-between gap-2 border-t border-brand-border px-3.5 py-2.5"><Link href={`/suggestions/${issue.id}`} className="text-xs font-semibold text-copper hover:underline">{t('openIssue')} →</Link><button type="button" onClick={() => setFocusTarget({ lat: Number(issue.mapLat), lng: Number(issue.mapLng), zoom: 16 })} className="min-h-8 text-xs font-medium text-gray-600 hover:text-copper">{t('showOnMap')}</button></div>}
                   </article>;
                 })}
-                {data.key === queryKey && page < data.totalPages && <button type="button" disabled={loading || error} onClick={() => setPage(value => value + 1)} className="mx-4 mb-4 min-h-10 w-[calc(100%-2rem)] rounded-lg border border-brand-border text-xs font-semibold text-copper disabled:opacity-50">{t('loadMore', { count: total - issues.length })}</button>}
+                {hasMore && <button type="button" disabled={loading || error} onClick={loadMore} className="mx-4 mb-4 min-h-10 w-[calc(100%-2rem)] rounded-lg border border-brand-border text-xs font-semibold text-copper disabled:opacity-50">{t('loadMore', { count: total - issues.length })}</button>}
               </> : activePanel === 'cameras' ? <div className="p-3">
                 {camerasLoading && <p role="status" className="px-3 py-4 text-sm text-gray-500">{t('camerasLoading')}</p>}
                 {cameraData.error && !camerasLoading && <div role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{t('camerasError')} <button type="button" onClick={() => setCameraRetryKey(value => value + 1)} className="font-semibold underline">{t('retry')}</button></div>}

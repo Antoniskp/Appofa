@@ -11,9 +11,14 @@ jest.mock('next/link', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children),
+    default: ({ href, children, prefetch: _prefetch, ...props }) => React.createElement('a', { href, ...props }, children),
   };
 });
+
+jest.mock('next/navigation', () => ({ useRouter: () => ({}) }));
+jest.mock('@/lib/api', () => ({
+  locationAPI: { getById: jest.fn(), getLocationEntities: jest.fn() },
+}));
 
 jest.mock('@/components/user/UserRow', () => () => null);
 jest.mock('@/components/ui/LoginLink', () => ({ children }) => React.createElement('span', null, children));
@@ -40,6 +45,44 @@ test('municipal updates count items in the selected area and preserve author pri
   expect(container.querySelector('article a').getAttribute('href')).toMatch(/^\/news\//);
   await act(async () => container.querySelectorAll('button')[1].click());
   expect(onChange).toHaveBeenCalledWith('news', '1');
+  await act(async () => root.unmount());
+});
+
+test('updates separate trending from newest and link to the filtered archive', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const items = Array.from({ length: 8 }, (_, id) => ({
+    id, type: 'news', title: 'Story ' + id, publishedAt: '2026-01-0' + (id + 1), recentComments: id < 3 ? id + 1 : 0,
+  }));
+  const props = { items, location: { id: 1, slug: 'ithaca' }, filter: 'news', counts: { news: 72 } };
+  await act(() => root.render(React.createElement(MunicipalUpdates, props)));
+  expect([...container.querySelectorAll('article h3')].map(h => h.textContent))
+    .toEqual([2, 1, 0, 7, 6, 5].map(id => 'Story ' + id));
+  expect(container.textContent).toContain('(72)');
+  expect(container.querySelector('a[href="/locations/ithaca/updates?filter=news"]')).toBeTruthy();
+  await act(() => root.render(React.createElement(MunicipalUpdates, { ...props, archive: true })));
+  expect(container.querySelectorAll('article')).toHaveLength(8);
+  await act(() => root.unmount());
+});
+
+test('the archive requests a single location page and keeps its filter when paging', async () => {
+  const { locationAPI } = require('@/lib/api');
+  const UpdatesArchive = require('../app/locations/[slug]/updates/UpdatesArchive').default;
+  locationAPI.getById.mockResolvedValue({ location: { id: 5, name: 'Ithaca', slug: 'ithaca' } });
+  locationAPI.getLocationEntities.mockResolvedValue({
+    success: true, updateLimit: 12, updateCounts: { all: 30, news: 25, articles: 5 },
+    articles: [{ id: 17, type: 'news', title: 'Local story' }],
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(React.createElement(UpdatesArchive, { slug: 'ithaca', page: 2, filter: 'news' })));
+  expect(locationAPI.getLocationEntities).toHaveBeenCalledWith(5, {
+    entity_type: 'article', updates: 'archive', filter: 'news', page: 2,
+  });
+  expect(container.textContent).toContain('Local story');
+  expect([...container.querySelectorAll('nav a')].map(link => link.getAttribute('href'))).toEqual([
+    '/locations/ithaca/updates?filter=news&page=1', '/locations/ithaca/updates?filter=news&page=3',
+  ]);
   await act(async () => root.unmount());
 });
 

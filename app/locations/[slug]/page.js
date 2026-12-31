@@ -232,7 +232,7 @@ export default function LocationDetailPage() {
         const [entitiesRes, childrenRes, sectionsRes, suggestionsRes, siblingsRes, candidatesRes] =
           await Promise.allSettled([
             // 0: linked entities/content
-            locationAPI.getLocationEntities(locId),
+            locationAPI.getLocationEntities(locId, { updates: 'preview' }),
             // 1: direct children (sort=mostUsers ensures userCount is included in the response)
             locationAPI.getAllPages({ parent_id: locId, sort: 'mostUsers' }),
             // 2: published location sections
@@ -250,6 +250,7 @@ export default function LocationDetailPage() {
         if (entitiesRes.status === 'fulfilled' && entitiesRes.value.success) {
           setEntities({
             articles: entitiesRes.value.articles || [],
+            updateCounts: entitiesRes.value.updateCounts,
             users: entitiesRes.value.users || [],
             polls: entitiesRes.value.polls || [],
             usersCount: entitiesRes.value.usersCount || 0,
@@ -895,11 +896,11 @@ export default function LocationDetailPage() {
           <>
             <MunicipalNav key={`nav-${location.id}`} contactsLabel={contactsLabel} activeTab={resolvedActiveTab}
               labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
-              counts={{ updates: secondaryLoading ? null : entities.articles.length }}
+              counts={{ updates: secondaryLoading ? null : entities.updateCounts?.all ?? entities.articles.length }}
               hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
 
             {participation}
-            <MunicipalUpdates items={entities.articles} location={location} loading={secondaryLoading}
+            <MunicipalUpdates items={entities.articles} counts={entities.updateCounts} location={location} loading={secondaryLoading}
               filter={searchParams.get('updates') || legacyUpdate}
               scope={searchParams.get('updateScope') || (legacyUpdate ? searchParams.get('scope') : '')}
               onChange={(filter, scope) => {
