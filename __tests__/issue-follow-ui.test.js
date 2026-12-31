@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -17,7 +18,14 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
-async function render() { await act(async () => root.render(React.createElement(Button, { entityType: 'poll', entityId: 65 }))); }
+async function render(props = {}) { await act(async () => root.render(React.createElement(Button, { entityType: 'poll', entityId: 65, ...props }))); }
+test('poll header can hide the follow explanation while keeping the button', async () => {
+  await render({ showDescription: false });
+  expect(container.querySelector('button')).toBeTruthy();
+  expect(container.querySelector('p')).toBeNull();
+  await render();
+  expect(container.querySelector('a[href="/following"]')).toBeTruthy();
+});
 test('reading a page never subscribes the account', async () => {
   await render();
   expect(issueFollowAPI.status).toHaveBeenCalledWith('poll', 65);

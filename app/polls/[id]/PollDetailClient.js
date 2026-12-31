@@ -269,40 +269,7 @@ export default function PollDetailPage({ initialPoll = null }) {
             </div>
           )}
           <PollAttachments attachments={poll.attachments} />
-        </header>
-
-        {isPollActive && (
-          <details id="poll-ballot" tabIndex={-1} open={ballotOpen || !poll.userVote} onToggle={event => setBallotOpen(event.currentTarget.open)} className="group/ballot scroll-mt-24 rounded-2xl border border-brand-border bg-white px-4 sm:px-6">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-xl font-semibold text-charcoal [&::-webkit-details-marker]:hidden">
-              {poll.userVote ? 'Άλλαξε ψήφο' : 'Ψήφισε'}
-              <ChevronDownIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-copper transition-transform group-open/ballot:rotate-180" />
-            </summary>
-            <div className="pb-4 sm:pb-6"><PollVoting poll={poll} onVoteSuccess={handleVoteSuccess} /></div>
-          </details>
-        )}
-        {showResults && (
-          <section aria-labelledby="poll-results-heading" className="rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
-            <h2 id="poll-results-heading" className="text-xl font-semibold text-charcoal">Αποτελέσματα</h2>
-            <p className="mb-4 mt-2 text-sm leading-6 text-gray-600">
-              {isPollActive && isPoliticalPoll && <span>{t('diversityPollInvitation')} </span>}
-              {t('pollResultsScope')}
-            </p>
-            <PollResults poll={poll} canView={showResults} canEdit={canEdit} />
-          </section>
-        )}
-        {!showResults && !isPollActive && (
-          <div className="rounded-2xl border border-brand-border bg-white p-6 text-center">
-            <p className="text-gray-600">
-              Τα αποτελέσματα θα είναι διαθέσιμα {
-                poll.resultsVisibility === 'after_deadline' ? 'μετά την προθεσμία της δημοσκόπησης' :
-                poll.resultsVisibility === 'after_vote' ? 'αφού ψηφίσετε' :
-                'σύντομα'
-              }.
-            </p>
-          </div>
-        )}
-
-        <div className="space-y-3 rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
+          <div className="mt-4 space-y-3 border-t border-brand-border pt-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
               <div className="flex items-center gap-2">
                 <UserIcon className="h-4 w-4" />
@@ -333,7 +300,8 @@ export default function PollDetailPage({ initialPoll = null }) {
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <TooltipIconButton
                   icon={ShareIcon}
                   tooltip="Κοινοποίηση δημοσκόπησης"
@@ -366,9 +334,44 @@ export default function PollDetailPage({ initialPoll = null }) {
                     onClick={() => router.push(`/polls/${poll.id}/edit`)}
                   />
                 )}
+              </div>
+              {poll.visibility === 'public' && !poll.organizationId && (
+                <IssueFollowButton entityType="poll" entityId={poll.id} showDescription={false} />
+              )}
             </div>
-            {poll.visibility === 'public' && !poll.organizationId && <IssueFollowButton entityType="poll" entityId={poll.id} />}
-        </div>
+          </div>
+        </header>
+
+        {isPollActive && (
+          <details id="poll-ballot" tabIndex={-1} open={ballotOpen || !poll.userVote} onToggle={event => setBallotOpen(event.currentTarget.open)} className="group/ballot scroll-mt-24 rounded-2xl border border-brand-border bg-white px-4 sm:px-6">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-xl font-semibold text-charcoal [&::-webkit-details-marker]:hidden">
+              {poll.userVote ? 'Άλλαξε ψήφο' : 'Ψήφισε'}
+              <ChevronDownIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-copper transition-transform group-open/ballot:rotate-180" />
+            </summary>
+            <div className="pb-4 sm:pb-6"><PollVoting poll={poll} onVoteSuccess={handleVoteSuccess} /></div>
+          </details>
+        )}
+        {showResults && (
+          <section aria-labelledby="poll-results-heading" className="rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
+            <h2 id="poll-results-heading" className="text-xl font-semibold text-charcoal">Αποτελέσματα</h2>
+            <p className="mb-4 mt-2 text-sm leading-6 text-gray-600">
+              {isPollActive && isPoliticalPoll && <span>{t('diversityPollInvitation')} </span>}
+              {t('pollResultsScope')}
+            </p>
+            <PollResults poll={poll} canView={showResults} canEdit={canEdit} />
+          </section>
+        )}
+        {!showResults && !isPollActive && (
+          <div className="rounded-2xl border border-brand-border bg-white p-6 text-center">
+            <p className="text-gray-600">
+              Τα αποτελέσματα θα είναι διαθέσιμα {
+                poll.resultsVisibility === 'after_deadline' ? 'μετά την προθεσμία της δημοσκόπησης' :
+                poll.resultsVisibility === 'after_vote' ? 'αφού ψηφίσετε' :
+                'σύντομα'
+              }.
+            </p>
+          </div>
+        )}
 
         {/* Comments */}
         <div className="rounded-2xl border border-brand-border bg-white p-4 sm:p-6">
