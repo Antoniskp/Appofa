@@ -1,5 +1,6 @@
 'use strict';
 
+const audience = require('./pollAudience');
 const { Op } = require('sequelize');
 const { decisionStage, decisionWhere, validateDecision } = require('./civicDecision');
 const {
@@ -76,34 +77,23 @@ const canViewQuestion = async (question, user) => {
   if (user.role === 'admin') return true;
   if (question.visibility === 'private') return true;
   if (question.visibility === 'locals_only') {
+    if (question.localAudience && (question.creatorId === user.id || audience.eligible(question, await audience.areas(user.id)))) return true;
     return hasLocalAccess(user, question.locationId);
   }
   return false;
 };
 
-const buildVisibilityWhere = async (user) => {
+const buildVisibilityWhere = async (user, scope) => {
   if (!user) return { visibility: 'public' };
   if (user.role === 'admin') return {};
-
-  const userRecord = await getUserRecord(user);
-  const basePublicOrPrivate = { visibility: { [Op.in]: ['public', 'private'] } };
-
-  if (!userRecord?.homeLocationId) {
-    return basePublicOrPrivate;
-  }
-
-  const ancestorIds = await getAncestorLocationIds(userRecord.homeLocationId, true);
-  return {
-    [Op.or]: [
-      basePublicOrPrivate,
-      {
-        [Op.and]: [
-          { visibility: 'locals_only' },
-          { locationId: { [Op.in]: ancestorIds } },
-        ],
-      },
-    ],
-  };
+  const record = await getUserRecord(user);
+  const ids = await getAncestorLocationIds(record?.homeLocationId, true);
+  return { [Op.or]: [
+    { visibility: { [Op.in]: ['public', 'private'] } },
+    { locationId: { [Op.in]: ids } },
+    { creatorId: user.id, localAudience: { [Op.ne]: null } },
+    ...audience.matching(scope ?? await audience.areas(user.id)),
+  ] };
 };
 
 const parseLocation = async (locationId) => {
@@ -421,8 +411,9 @@ const validateUpdatePayload = async (payload) => {
   return { value: updates };
 };
 
-const visibleVoteData = async (question, user) => {
+const visibleVoteData = async (question, user, scope) => {
   const data = await attachVoteData(question, user?.id);
+  if (question.localAudience) data.localEligible = audience.eligible(question, scope ?? await audience.areas(user?.id));
   data.canViewResults = await canViewResults(question, user);
   if (!data.canViewResults) {
     data.voteCounts = null;
@@ -494,10 +485,13 @@ const listCivicQuestions = async (query, user) => {
       where.status = 'open';
       where.deadline = { [Op.gt]: now, [Op.lte]: new Date(now.getTime() + 72 * 60 * 60 * 1000) };
     }
+    const scope = await audience.areas(user?.id);
     if (query.myArea === 'true') {
       const record = await getUserRecord(user);
-      if (!record?.homeLocationId) return { success: false, status: 400, message: 'Set your home location to browse your area.' };
-      where.locationId = { [Op.in]: await getAncestorLocationIds(record.homeLocationId, true) };
+      const ids = await getAncestorLocationIds(record?.homeLocationId, true);
+      const matches = audience.matching(scope);
+      if (!ids.length && !matches.length) return { success: false, status: 400, message: 'Δήλωσε πρώτα την περιοχή σου.' };
+      where[Op.and] = [...(where[Op.and] || []), { [Op.or]: [{ locationId: { [Op.in]: ids } }, ...matches] }];
     }
 
     const decision = normalizeEnum(query.decision, ['pending', 'decided', 'postponed'], 'Decision');
@@ -564,7 +558,7 @@ const listCivicQuestions = async (query, user) => {
       }
     }
 
-    const visibilityWhere = await buildVisibilityWhere(user);
+    const visibilityWhere = await buildVisibilityWhere(user, scope);
     const baseWhere = Reflect.ownKeys(visibilityWhere).length > 0
       ? { [Op.and]: [where, visibilityWhere] }
       : where;
@@ -578,7 +572,7 @@ const listCivicQuestions = async (query, user) => {
         order: [['createdAt', 'DESC']],
       });
 
-      const allEnriched = await Promise.all(allRows.map((row) => visibleVoteData(row.toJSON(), user)));
+      const allEnriched = await Promise.all(allRows.map((row) => visibleVoteData(row.toJSON(), user, scope)));
       allEnriched.sort((a, b) => {
         if ((b.totalVotes || 0) !== (a.totalVotes || 0)) {
           return (b.totalVotes || 0) - (a.totalVotes || 0);
@@ -626,7 +620,7 @@ const listCivicQuestions = async (query, user) => {
       distinct: true,
     });
 
-    const enriched = await Promise.all(rows.map((row) => visibleVoteData(row.toJSON(), user)));
+    const enriched = await Promise.all(rows.map((row) => visibleVoteData(row.toJSON(), user, scope)));
 
     return {
       success: true,
@@ -740,8 +734,11 @@ const createCivicQuestion = async (userId, payload, parliamentaryConsultation, r
 
     const decision = validateDecision(payload, validated.value, {}, role);
     if (decision.error) return { success: false, status: 400, message: decision.error };
+    const rules = audience.settings(payload, validated.value.voteRestriction);
+    if (rules.error) return { success: false, status: 400, message: rules.error };
     const created = await CivicQuestion.create({
       ...validated.value,
+      ...rules,
       creatorId: userId,
       parliamentaryConsultation,
     });
@@ -803,7 +800,18 @@ const updateCivicQuestion = async (id, userId, userRole, payload) => {
       return { success: false, status: 400, message: 'Location is required for local-only civic questions.' };
     }
 
-    await question.update(validated.value);
+    const rules = audience.settings(payload, nextVoteRestriction, question);
+    if (rules.error) return { success: false, status: 400, message: rules.error };
+    const changes = { ...validated.value, ...rules };
+    const saved = await sequelize.transaction(async transaction => {
+      const current = await CivicQuestion.findByPk(questionId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!current || current.updatedAt.getTime() !== question.updatedAt.getTime()) return false;
+      if (audience.changesRules(current, changes) &&
+        await CivicQuestionVote.count({ where: { civicQuestionId: questionId }, transaction })) return false;
+      await current.update(changes, { transaction });
+      return true;
+    });
+    if (!saved) return { success: false, status: 409, message: 'Η ερώτηση άλλαξε ή η συμμετοχή κλείδωσε μετά την πρώτη ψήφο.' };
 
     const withIncludes = await CivicQuestion.findByPk(question.id, {
       include: [
@@ -876,33 +884,22 @@ const voteCivicQuestion = async (id, user, payload) => {
     const closed = votingError(question);
     if (closed) return { success: false, status: 400, message: closed };
 
-    if (question.voteRestriction === 'locals_only') {
-      const allowed = await hasLocalAccess(user, question.locationId);
-      if (!allowed) {
-        return { success: false, status: 403, message: 'This civic question is restricted to local users.' };
+    const failure = await sequelize.transaction(async transaction => {
+      const current = await CivicQuestion.findByPk(questionId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!current) return { success: false, status: 404, message: 'Civic question not found.' };
+      const error = votingError(current);
+      if (error) return { success: false, status: 400, message: error };
+      if (current.visibility !== question.visibility || audience.changesRules(question, current)) {
+        return { success: false, status: 409, message: 'Η ερώτηση άλλαξε. Ανανέωσε τη σελίδα.' };
       }
-    }
-
-    const vote = {
-      civicQuestionId: questionId,
-      userId: user.id,
-      choice: choiceResult.value,
-    };
-    const conflictFields = ['civicQuestionId', 'userId'];
-    if (question.parliamentaryConsultation) {
-      // Check the deadline under the same lock used to publish the decision.
-      const failure = await sequelize.transaction(async (transaction) => {
-        const current = await CivicQuestion.findByPk(questionId, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!current) return { success: false, status: 404, message: 'Civic question not found.' };
-        const error = votingError(current);
-        if (error) return { success: false, status: 400, message: error };
-        await CivicQuestionVote.upsert(vote, { conflictFields, transaction });
-        return null;
-      });
-      if (failure) return failure;
-    } else {
-      await CivicQuestionVote.upsert(vote, { conflictFields });
-    }
+      if (!await audience.canVote(current, user.id, transaction)) {
+        return { success: false, status: 403, message: 'Έλεγξε την ιδιότητα και την περιοχή στις δηλώσεις σου.' };
+      }
+      await CivicQuestionVote.upsert({ civicQuestionId: questionId, userId: user.id, choice: choiceResult.value },
+        { conflictFields: ['civicQuestionId', 'userId'], transaction });
+      return null;
+    });
+    if (failure) return failure;
 
     const refreshed = await CivicQuestion.findByPk(question.id, {
       include: [

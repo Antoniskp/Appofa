@@ -41,7 +41,7 @@ async function getEntitySettings(entityType, entityId) {
     return { entity, ownerId: entity.authorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };
   } else if (entityType === 'poll') {
     const entity = await Poll.findByPk(entityId, {
-      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'organizationId', 'commentsEnabled', 'commentsLocked'],
+      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'organizationId', 'localAudience', 'requireModeratorVerification', 'commentsEnabled', 'commentsLocked'],
     });
     if (!entity) return null;
     return { entity, ownerId: entity.creatorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };
@@ -53,7 +53,7 @@ async function getEntitySettings(entityType, entityId) {
     return { entity, ownerId: entity.id, enabled: entity.profileCommentsEnabled, locked: entity.profileCommentsLocked };
   } else if (entityType === 'civic_question') {
     const entity = await CivicQuestion.findByPk(entityId, {
-      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'commentsEnabled', 'commentsLocked'],
+      attributes: ['id', 'title', 'creatorId', 'visibility', 'locationId', 'localAudience', 'requireModeratorVerification', 'commentsEnabled', 'commentsLocked'],
     });
     if (!entity) return null;
     return { entity, ownerId: entity.creatorId, enabled: entity.commentsEnabled, locked: entity.commentsLocked };

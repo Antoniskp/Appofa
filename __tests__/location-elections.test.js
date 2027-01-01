@@ -72,6 +72,9 @@ describe('Location Elections API', () => {
       homeLocationId: country.id,
     });
 
+    await require('../src/models').MunicipalDeclaration.create({
+      userId: residentA.id, kind: 'voter', locationId: municipality.id, status: 'confirmed', slot: 'current', declaredAt: new Date(),
+    });
     await LocationRole.create({
       locationId: municipality.id,
       roleKey: 'moderator',
@@ -191,6 +194,6 @@ describe('Location Elections API', () => {
       .expect(403);
 
     expect(response.body.success).toBe(false);
-    expect(response.body.message).toBe('Μπορείτε να ψηφίσετε μόνο για την τοποθεσία σας.');
+    expect(response.body.message).toBe('Απαιτείται επιβεβαίωση ψηφοφόρου για αυτή την περιοχή.');
   });
 });

@@ -905,6 +905,9 @@ describe('Suggestions & Solutions API Tests', () => {
       outsiderLocationId = outsiderMunicipality.id;
 
       await User.update({ homeLocationId: childLocationId }, { where: { id: user1Id } });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user1Id, kind: 'resident', locationId: childLocationId, status: 'declared', slot: 'current', declaredAt: new Date(),
+      });
       await User.update({ homeLocationId: outsiderLocationId }, { where: { id: user2Id } });
 
       const parentCreate = await request(app)

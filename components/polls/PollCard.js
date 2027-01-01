@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from './PollAudience';
 import { useState, useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import Image from 'next/image';
@@ -86,6 +87,7 @@ export default function PollCard({ poll, onVoted, variant }) {
   // Guests can tap an option on members-only polls; a quick sign-in then records it.
   const guestMustSignInToVote = !isHomepage && !user && poll.voteRestriction !== 'anyone' && poll.purpose !== 'voting_intention' && !poll.organizationId;
   const isInlineVotable =
+    (!poll.localAudience || (user && poll.localEligible)) &&
     isPollActive &&
     (user || poll.voteRestriction === 'anyone' || guestMustSignInToVote) &&
     (!isHomepage || (!poll.organizationId && poll.purpose !== 'voting_intention' && poll.voteRestriction !== 'locals_only' && options.length >= 2)) &&
@@ -428,12 +430,13 @@ export default function PollCard({ poll, onVoted, variant }) {
       {Array.isArray(poll.tags) && poll.tags.length > 0 && (
         <Badge variant="tag">{poll.tags.map((t) => `#${t}`).join(' ')}</Badge>
       )}
-      {poll.voteRestriction === 'locals_only' && poll.location && (
+      <PollAudience poll={poll} />
+      {poll.voteRestriction === 'locals_only' && !poll.localAudience && poll.location && (
         <span className="inline-flex items-center gap-1 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
           📍 {poll.location.name}
         </span>
       )}
-      {poll.voteRestriction === 'locals_only' && !poll.location && (
+      {poll.voteRestriction === 'locals_only' && !poll.localAudience && !poll.location && (
         <span className="inline-flex items-center gap-1 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
           📍 Μόνο τοπικοί
         </span>
@@ -552,7 +555,7 @@ export default function PollCard({ poll, onVoted, variant }) {
     const confirmedVote = hasVoted && !isInlineSubmitting;
     const canSeeSummary = confirmedVote && showResults && options.length > 0 && options.length <= 3;
     const openToGuests = poll.voteRestriction === 'anyone' && !poll.organizationId && poll.purpose !== 'voting_intention';
-    const actionLabel = isPollActive
+    const actionLabel = isPollActive && (!poll.localAudience || poll.localEligible)
       ? (confirmedVote ? tHome('poll_change_vote') : tHome('poll_vote'))
       : tHome('poll_open');
     return (
@@ -567,6 +570,7 @@ export default function PollCard({ poll, onVoted, variant }) {
             <ChartBarIcon aria-hidden="true" className="h-4 w-4 text-copper" />
             {tHome('poll_vote_count', { count: currentTotalVotes })}
           </span>
+          <PollAudience poll={poll} />
           {poll.homepagePlacement === 'recent' && <span className="font-semibold text-copper">{tHome('poll_recent')}</span>}
           {!user && openToGuests && <span>{tHome('poll_guest_access')}</span>}
         </div>
@@ -652,7 +656,7 @@ export default function PollCard({ poll, onVoted, variant }) {
                   href={actionHref}
                   className="inline-block bg-charcoal text-white px-4 py-2 rounded-lg hover:bg-black transition text-sm font-medium"
                 >
-                  Ψηφοφορία Τώρα
+                  {poll.localAudience && !poll.localEligible ? 'Προϋποθέσεις συμμετοχής' : 'Ψηφοφορία Τώρα'}
                 </PollAction>
               )
             ) : (

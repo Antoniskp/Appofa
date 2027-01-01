@@ -1,5 +1,6 @@
 'use client';
 
+import LocalAudienceFields, { audiencePayload } from '@/components/polls/LocalAudienceFields';
 import { useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -77,6 +78,10 @@ export default function EditSuggestionPage() {
         recipientKey: data.recipientKey || null,
         recipient: data.recipient || null,
         voteRestriction: data.voteRestriction || 'authenticated',
+        legacyLocal: data.voteRestriction === 'locals_only' && !data.localAudience,
+        localAudience: data.localAudience || (data.voteRestriction === 'locals_only' ? 'legacy' : 'resident'),
+        requireModeratorVerification: Boolean(data.requireModeratorVerification),
+        audienceLocked: Boolean(data.upvotes || data.downvotes || data.solutions?.some(item => item.upvotes || item.downvotes)),
         hideCreator: Boolean(data.hideCreator),
         category: data.category || '',
         tags: Array.isArray(data.tags) ? data.tags : [],
@@ -199,6 +204,7 @@ export default function EditSuggestionPage() {
         ...(form.type === INITIATIVE ? { legislation: draftPayload(form.draft) } : {}),
         locationId: form.locationId,
         voteRestriction: form.type === INITIATIVE ? 'authenticated' : form.voteRestriction,
+        ...audiencePayload(form, form.type !== INITIATIVE && form.voteRestriction === 'locals_only'),
         hideCreator: form.hideCreator,
         category: form.category || null,
         tags: form.tags,
@@ -357,14 +363,16 @@ export default function EditSuggestionPage() {
               </label>
               <select
                 name="voteRestriction"
-                disabled={form.type === INITIATIVE}
+                disabled={form.type === INITIATIVE || form.audienceLocked}
                 value={form.type === INITIATIVE ? 'authenticated' : form.voteRestriction}
                 onChange={handleChange}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="authenticated">Μόνο συνδεδεμένοι χρήστες</option>
-                <option value="locals_only">Μόνο τοπικοί χρήστες</option>
+                <option value="locals_only">Τοπική συμμετοχή</option>
               </select>
+              {form.type !== INITIATIVE && <LocalAudienceFields formData={form} handleInputChange={handleChange}
+                legacyLocal={form.legacyLocal} locked={form.audienceLocked} />}
               {form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId && (
                 <p className="text-amber-600 text-xs mt-1">⚠️ Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία</p>
               )}

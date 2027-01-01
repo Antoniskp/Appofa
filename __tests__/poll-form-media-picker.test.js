@@ -1,5 +1,6 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
 
+/* global document */
 const React = require('react');
 const { act } = require('react');
 const { createRoot } = require('react-dom/client');
@@ -56,7 +57,7 @@ jest.mock('@/components/ui/ConfirmDialog', () => ({
 
 jest.mock('next/image', () => {
   const React = require('react');
-  return ({ alt, unoptimized, ...props }) => React.createElement('img', { ...props, alt });
+  return ({ alt, unoptimized: _unoptimized, ...props }) => React.createElement('img', { ...props, alt });
 });
 
 async function flushPromises() {
@@ -90,6 +91,29 @@ describe('PollForm media picker', () => {
     });
     expect(locationAPI.getById).toHaveBeenCalledWith(42);
     expect(locationAPI.getById).not.toHaveBeenCalledWith(9);
+  });
+
+  test('chooses both local roles and requires confirmation, then clears both settings on a public vote', async () => {
+    const PollForm = require('../components/polls/PollForm').default;
+    const onSubmit = jest.fn();
+    const field = name => container.querySelector('[name="' + name + '"]');
+    const change = (name, value) => act(async () => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const submit = () => act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await act(async () => root.render(React.createElement(PollForm, {
+      mode: 'edit', onSubmit, poll: { title: 'Audience test', type: 'binary', locationId: 42, options: [] },
+    })));
+    await change('voteRestriction', 'locals_only');
+    expect(field('localAudience').value).toBe('resident');
+    await change('localAudience', 'both');
+    await act(async () => field('requireModeratorVerification').click());
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ localAudience: 'both', requireModeratorVerification: true, locationId: 42 });
+    await change('voteRestriction', 'anyone');
+    await submit();
+    expect(onSubmit.mock.calls[1][0]).toMatchObject({ localAudience: null, requireModeratorVerification: false });
   });
 
   test('a voting-intention ballot is locked after voting while status remains editable', async () => {

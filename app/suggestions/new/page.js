@@ -1,5 +1,6 @@
 'use client';
 
+import LocalAudienceFields, { audiencePayload } from '@/components/polls/LocalAudienceFields';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -49,6 +50,8 @@ export default function NewSuggestionPage() {
     locationId: null,
     recipientKey: null,
     voteRestriction: 'authenticated',
+    localAudience: 'resident',
+    requireModeratorVerification: false,
     hideCreator: false,
     category: '',
     tags: []
@@ -173,6 +176,7 @@ export default function NewSuggestionPage() {
         ...(form.type === INITIATIVE ? { legislation: draftPayload(form.draft) } : {}),
         ...(form.locationId ? { locationId: form.locationId } : { locationId: null }),
         voteRestriction: form.type === INITIATIVE ? 'authenticated' : form.voteRestriction,
+        ...audiencePayload(form, form.type !== INITIATIVE && form.voteRestriction === 'locals_only'),
         hideCreator: form.hideCreator,
         ...(form.category ? { category: form.category } : {}),
         tags: form.tags,
@@ -340,8 +344,10 @@ export default function NewSuggestionPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="authenticated">Μόνο συνδεδεμένοι χρήστες</option>
-                <option value="locals_only">Μόνο τοπικοί χρήστες</option>
+                <option value="locals_only">Τοπική συμμετοχή</option>
               </select>
+              {form.type !== INITIATIVE && <LocalAudienceFields formData={form} handleInputChange={handleChange}
+                legacyLocal={form.legacyLocal} locked={form.audienceLocked} />}
               {form.type !== INITIATIVE && form.voteRestriction === 'locals_only' && !form.locationId && (
                 <p className="text-amber-600 text-xs mt-1">⚠️ Πρέπει να επιλέξετε τοποθεσία για τοπική ψηφοφορία</p>
               )}

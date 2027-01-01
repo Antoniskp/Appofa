@@ -1,5 +1,6 @@
 'use client';
 
+import LocalAudienceFields, { audiencePayload } from '@/components/polls/LocalAudienceFields';
 import { useEffect, useRef, useState } from 'react';
 import { locationSource } from './LocationScope';
 import AlertMessage from '@/components/ui/AlertMessage';
@@ -52,6 +53,8 @@ export default function CivicQuestionForm({
     locationId: initialLocation?.id || null,
     visibility: 'public',
     voteRestriction: 'authenticated',
+    localAudience: 'resident',
+    requireModeratorVerification: false,
     resultsVisibility: initialLocation ? 'after_deadline' : 'always',
     category: '',
     officialIdentifier: '',
@@ -79,6 +82,8 @@ export default function CivicQuestionForm({
       locationId: civicQuestion.locationId || null,
       visibility: civicQuestion.visibility || 'public',
       voteRestriction: civicQuestion.voteRestriction || 'authenticated',
+      localAudience: civicQuestion.localAudience || (civicQuestion.voteRestriction === 'locals_only' ? 'legacy' : 'resident'),
+      requireModeratorVerification: Boolean(civicQuestion.requireModeratorVerification),
       resultsVisibility: civicQuestion.resultsVisibility || 'always',
       category: civicQuestion.category || '',
       officialIdentifier: civicQuestion.officialIdentifier || '',
@@ -135,6 +140,7 @@ export default function CivicQuestionForm({
     }
     onSubmit({
       ...formData,
+      ...audiencePayload(formData),
       decisionStatus: decision || null,
       decisionSummary: fields.get('decisionSummary') || null,
       decisionDate: fields.get('decisionDate') || null,
@@ -276,6 +282,7 @@ export default function CivicQuestionForm({
           {initialLocation?.type === 'electoral_district' && formData.locationId === initialLocation.id
             ? <p>{initialLocation.name_local || initialLocation.name}</p>
             : <CascadingLocationSelector
+            disabled={Boolean(civicQuestion?.totalVotes)}
             value={formData.locationId}
             onChange={(locationId) => setFormData((prev) => ({ ...prev, locationId }))}
             required={formData.visibility === 'locals_only' || formData.voteRestriction === 'locals_only'}
@@ -293,7 +300,7 @@ export default function CivicQuestionForm({
           </div>
           <div>
             <label htmlFor="civic-question-vote-restriction" className="block text-sm font-medium text-gray-700">{t('form.vote_restriction')}</label>
-            <select id="civic-question-vote-restriction" name="voteRestriction" value={formData.voteRestriction} onChange={handleInputChange} className="w-full border rounded-lg px-3 py-2">
+            <select disabled={Boolean(civicQuestion?.totalVotes)} id="civic-question-vote-restriction" name="voteRestriction" value={formData.voteRestriction} onChange={handleInputChange} className="w-full border rounded-lg px-3 py-2">
               <option value="authenticated">{t('vote_restrictions.authenticated')}</option>
               <option value="locals_only">{t('vote_restrictions.locals_only')}</option>
             </select>
@@ -307,6 +314,10 @@ export default function CivicQuestionForm({
             </select>
           </div>
         </div>
+
+        <LocalAudienceFields formData={formData} handleInputChange={handleInputChange}
+          legacyLocal={civicQuestion?.voteRestriction === 'locals_only' && !civicQuestion.localAudience}
+          locked={Boolean(civicQuestion?.totalVotes)} />
 
         {mode === 'edit' && (
           <div>

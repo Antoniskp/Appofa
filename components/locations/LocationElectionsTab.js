@@ -204,7 +204,9 @@ export default function LocationElectionsTab({
           </>
         ) : (
           <p className="text-sm text-gray-600">
-            {isAuthenticated ? 'Δεν είστε μέλος αυτής της τοποθεσίας ή κάποιας υποκείμενης τοποθεσίας.' : 'Συνδεθείτε για να ψηφίσετε.'}
+            {isAuthenticated ? <>Για να ψηφίσετε χρειάζεστε επιβεβαίωση ψηφοφόρου από συντονιστή για αυτή την περιοχή.{' '}
+              <Link href="/profile#location-politics" className="font-semibold underline">Δείτε τις δηλώσεις σας</Link>
+            </> : 'Συνδεθείτε για να ψηφίσετε.'}
           </p>
         )}
       </header>
@@ -220,6 +222,8 @@ export default function LocationElectionsTab({
               {!currentHolder && <span className="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-900">Κενή θέση</span>}
             </div>
             {currentHolder && <Person user={currentHolder} label="Στη θέση σήμερα" />}
+            {isAuthenticated && !canVote && myVote && <button type="button" className="py-2 text-red-700 underline" disabled={!!votingFor}
+              onClick={() => handleRemoveVote(roleKey)}>Αφαίρεση ψήφου</button>}
             {canVote && (
               <>
                 <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${myVote ? 'bg-emerald-50 text-emerald-800' : 'bg-orange-50 text-orange-900'}`}>

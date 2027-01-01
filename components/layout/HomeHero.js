@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from '@/components/polls/PollAudience';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -56,7 +57,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
 
   const options = Array.isArray(currentPoll.options) ? currentPoll.options : [];
   const isPollActive = currentPoll.status === 'active' && (!currentPoll.deadline || new Date(currentPoll.deadline) > new Date());
-  const canVote = isPollActive && (user || currentPoll.voteRestriction === 'anyone');
+  const canVote = isPollActive && (!currentPoll.localAudience || currentPoll.localEligible) && (user || currentPoll.voteRestriction === 'anyone');
   const totalVotes = options.reduce((sum, option) => sum + (option.voteCount || 0), 0);
   const splitGuestResults = hasGuestPollResults(currentPoll);
   const canViewResults = currentPoll.resultsVisibility === 'always'
@@ -95,6 +96,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
       <h2 className="mt-2 text-xl font-bold leading-7 text-white">
         {currentPoll.title}
       </h2>
+      <PollAudience poll={currentPoll} />
       {currentPoll.description && (
         <p className="mt-2 line-clamp-3 text-sm leading-6 text-white/75">
           {currentPoll.description}
@@ -165,6 +167,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
       )}
       {!canVote && isPollActive && (
         !user ? <Link href={`/register?next=${encodeURIComponent(`/polls/${currentPoll.id}`)}`} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-900">{journey('register_to_vote')}</Link>
+          : currentPoll.localAudience ? <Link className="underline" href="/profile#location-politics">Δες τις δηλώσεις σου</Link>
           : <p className="mt-3 text-sm text-white/85">{journey('poll_requirements')}</p>
       )}
       <div className="mt-4 flex items-center justify-between gap-3">

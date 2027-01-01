@@ -78,6 +78,9 @@ describe('Civic Questions API', () => {
 
     creator = await registerAndLogin('civic_creator', 'viewer', localLocation.id);
     voter = await registerAndLogin('civic_voter', 'viewer', localLocation.id);
+    await require('../src/models').MunicipalDeclaration.create({
+      userId: voter.id, kind: 'resident', locationId: localLocation.id, status: 'declared', slot: 'current', declaredAt: new Date(),
+    });
     outsider = await registerAndLogin('civic_outsider', 'viewer', null);
   });
 

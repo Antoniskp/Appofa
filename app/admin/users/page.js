@@ -310,7 +310,7 @@ function AdminUsersContent() {
                       <tr key={u.id} className="hover:bg-gray-50">
                         {/* Username + Name */}
                         <td className="px-4 py-3">
-                          <Link href={`/profile/${u.username}`} className="font-medium text-gray-900 hover:text-blue-600">
+                          <Link href={`/users/${encodeURIComponent(u.username)}`} className="font-medium text-gray-900 hover:text-blue-600">
                             {u.username}
                           </Link>
                           <p className="text-xs text-gray-400">

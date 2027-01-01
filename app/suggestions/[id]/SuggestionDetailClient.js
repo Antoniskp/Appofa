@@ -1,4 +1,5 @@
 'use client';
+import PollAudience from '@/components/polls/PollAudience';
 import RecipientLabel from '@/components/suggestions/RecipientLabel';
 import SuggestionLocation from '@/components/suggestions/SuggestionLocation';
 import SuggestionPhotos from '@/components/suggestions/SuggestionPhotos';
@@ -505,7 +506,11 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               />
             </div>
 
-            {!isInitiative && user && (
+            <PollAudience poll={suggestion} />
+            {user && suggestion.localEligible === false && <Link href="/profile#location-politics" className="text-sm font-semibold text-blue-700 underline">
+              Έλεγξε τις δηλώσεις σου για να ψηφίσεις στην πρόταση και στις λύσεις της
+            </Link>}
+            {!isInitiative && user && suggestion.localEligible !== false && (
               <VoteIdentitySelector
                 value={suggestionVoteIdentityVisibility}
                 onChange={setSuggestionVoteIdentityVisibility}
@@ -520,7 +525,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
               myVote={suggestion.myVote}
               isProposal
               onVote={handleSuggestionVote}
-              disabled={!user || votingId === 'suggestion'}
+              disabled={!user || suggestion.localEligible === false || votingId === 'suggestion'}
               type={suggestion.type}
             />}
           </div>
@@ -576,7 +581,7 @@ export default function SuggestionDetailPage({ initialSuggestion = null }) {
                 <SolutionCard
                   key={sol.id}
                   solution={sol}
-                  user={user}
+                  user={suggestion.localEligible === false ? null : user}
                   onVote={handleSolutionVote}
                   votingId={votingId}
                 />

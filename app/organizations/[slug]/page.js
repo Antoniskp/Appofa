@@ -23,6 +23,8 @@ import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import AlertMessage from '@/components/ui/AlertMessage';
 import LoginLink from '@/components/ui/LoginLink';
 import PersonSearch from '@/components/dream-team/PersonSearch';
+import OrganizationPollAudience from '@/components/polls/OrganizationPollAudience';
+import PollAudience from '@/components/polls/PollAudience';
 import PollCard from '@/components/polls/PollCard';
 import PollAttachmentEditor from '@/components/polls/PollAttachmentEditor';
 import SuggestionCard from '@/components/SuggestionCard';
@@ -1319,6 +1321,7 @@ export default function OrganizationProfilePage({ params }) {
                             </select>
                           </div>
                         </div>
+                        <OrganizationPollAudience form={pollForm} setForm={setPollForm} />
                         <div className="flex gap-2">
                           <button
                             type="submit"
@@ -1575,6 +1578,8 @@ export default function OrganizationProfilePage({ params }) {
                       placeholder={t('official_post_title')}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                     />
+                    {officialPostForm.contentType === 'poll' &&
+                      <OrganizationPollAudience form={officialPostForm} setForm={setOfficialPostForm} />}
                     <textarea
                       value={officialPostForm.body}
                       onChange={(e) => setOfficialPostForm((prev) => ({ ...prev, body: e.target.value }))}
@@ -1607,6 +1612,7 @@ export default function OrganizationProfilePage({ params }) {
                       <div key={`${post.contentType}-${post.id}`} className="rounded-lg border border-gray-200 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-medium text-gray-900">{post.title}</p>
+                          <PollAudience poll={post} />
                           <div className="flex items-center gap-2">
                             <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
                               {t(`official_post_type_${post.contentType}`)}

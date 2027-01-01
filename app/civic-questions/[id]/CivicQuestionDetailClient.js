@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from '@/components/polls/PollAudience';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -112,7 +113,8 @@ export default function CivicQuestionDetailClient() {
             <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
             <Badge variant="primary">{consultation ? tConsultations('title') : t(`source_types.${civicQuestion.sourceType}`)}</Badge>
 
-            {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
+            <PollAudience poll={civicQuestion} />
+          {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
 
           </div>
           <div className="flex flex-col gap-3">

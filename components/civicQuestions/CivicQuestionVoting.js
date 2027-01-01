@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { civicQuestionAPI } from '@/lib/api';
 import { useTranslations } from 'next-intl';
@@ -39,6 +40,10 @@ export default function CivicQuestionVoting({ civicQuestion, onVoteSuccess, comp
       setSubmitting(false);
     }
   };
+
+  if (!disabled && civicQuestion.localAudience && civicQuestion.localEligible === false) {
+    return <Link className="text-sm font-semibold text-blue-700 underline" href="/profile#location-politics">Έλεγξε τις δηλώσεις σου για να ψηφίσεις</Link>;
+  }
 
   return (
     <div className="space-y-3">

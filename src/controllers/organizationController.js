@@ -11,6 +11,7 @@ const {
   OrganizationRole,
   User,
   Location,
+  LocationLink,
   Poll,
   PollOption,
   PollVote,
@@ -18,6 +19,7 @@ const {
   sequelize,
 } = require('../models');
 const organizationService = require('../services/organizationService');
+const pollAudience = require('../services/pollAudience');
 const pollAttachments = require('../services/pollAttachmentService');
 const { notifyOrgInvite, notifyOrgJoinApproved, notifyOrgMemberRemoved } = require('../services/notificationService');
 const { normalizeRequiredText, normalizeEnum, normalizeOptionalText, normalizeEmail, normalizePublicHttpUrl } = require('../utils/validators');
@@ -165,6 +167,28 @@ function mapDbVisibilityToOrg(value) {
   return 'members_only';
 }
 
+const pollPlace = { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'slug'] };
+
+async function orgPollRules(body) {
+  const voteRestriction = body.localAudience ? 'locals_only' : 'authenticated';
+  const rules = pollAudience.settings(body, voteRestriction);
+  if (rules.error) return rules;
+  if (!rules.localAudience) return { voteRestriction };
+  const locationId = body.locationId;
+  if (!Number.isSafeInteger(locationId) || !await Location.findByPk(locationId)) {
+    return { error: 'Επιλέξτε περιοχή για την τοπική ψηφοφορία.' };
+  }
+  return { voteRestriction, locationId, ...rules };
+}
+
+async function createScopedPoll(values, transaction) {
+  const poll = await Poll.create(values, { transaction });
+  if (poll.locationId) {
+    await LocationLink.create({ location_id: poll.locationId, entity_id: poll.id, entity_type: 'poll' }, { transaction });
+  }
+  return poll;
+}
+
 function serializeOrgPoll(poll, viewer) {
   const data = sanitizePoll(poll, viewer);
   if (Array.isArray(data.options)) {
@@ -203,6 +227,9 @@ function mapOfficialPostItem(item, contentType, viewer = null) {
   return {
     id: data.id,
     contentType,
+    ...(contentType === 'poll' && data.localAudience && {
+      location: data.location, localAudience: data.localAudience, requireModeratorVerification: data.requireModeratorVerification,
+    }),
     organizationId: data.organizationId,
     title: data.title,
     body: contentType === 'poll' ? data.description : data.body,
@@ -1426,6 +1453,7 @@ const organizationController = {
         where,
         distinct: true,
         include: [
+          pollPlace,
           {
             model: User,
             as: 'creator',
@@ -1516,17 +1544,20 @@ const organizationController = {
         return res.status(400).json({ success: false, message: 'At least 2 poll options are required when options are provided.' });
       }
 
+      const participation = await orgPollRules(req.body);
+      if (participation.error) return res.status(400).json({ success: false, message: participation.error });
       const transaction = await sequelize.transaction();
       let poll;
       try {
-        poll = await Poll.create({
+        poll = await createScopedPoll({
+          ...participation,
           title: titleResult.value,
           description: req.body?.description || null,
           creatorId: req.user.id,
           organizationId,
           visibility: mapOrgVisibilityToDb(visibilityResult.value),
           deadline,
-        }, { transaction });
+        }, transaction);
 
         for (let index = 0; index < options.length; index += 1) {
           await PollOption.create({
@@ -1545,6 +1576,7 @@ const organizationController = {
 
       const createdPoll = await Poll.findByPk(poll.id, {
         include: [
+          pollPlace,
           {
             model: User,
             as: 'creator',
@@ -1734,6 +1766,7 @@ const organizationController = {
         Poll.findAll({
           where,
           include: [
+            pollPlace,
             {
               model: User,
               as: 'creator',
@@ -1839,7 +1872,10 @@ const organizationController = {
           }
         }
 
-        const poll = await Poll.create({
+        const participation = await orgPollRules(req.body);
+        if (participation.error) return res.status(400).json({ success: false, message: participation.error });
+        const poll = await sequelize.transaction(transaction => createScopedPoll({
+          ...participation,
           title: titleResult.value,
           description: req.body?.body || null,
           creatorId: req.user.id,
@@ -1848,10 +1884,11 @@ const organizationController = {
           deadline,
           isOfficialPost: true,
           officialPostScope: scopeResult.value,
-        });
+        }, transaction));
 
         const createdPoll = await Poll.findByPk(poll.id, {
           include: [
+            pollPlace,
             {
               model: User,
               as: 'creator',

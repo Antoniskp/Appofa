@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from '@/components/polls/PollAudience';
 import Link from 'next/link';
 import Badge from '@/components/ui/Badge';
 import LoginLink from '@/components/ui/LoginLink';
@@ -49,6 +50,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold text-slate-900">{t('decision.citizens')}</h4>
           <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
+          <PollAudience poll={civicQuestion} />
           {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
         </div>
         {participationOpen && <OpinionPrompt question={civicQuestion} />}

@@ -1,5 +1,6 @@
 const { queueLink, auditAdminLinkPublication } = require('../services/linkReview');
 const { Op } = require('sequelize');
+const audience = require('../services/pollAudience');
 const { Suggestion, Solution, SuggestionVote, User, Location, Organization, Tag, TaggableItem, sequelize } = require('../models');
 const { normalizeRequiredText, normalizeEnum, normalizeBoolean } = require('../utils/validators');
 const badgeService = require('../services/badgeService');
@@ -213,25 +214,18 @@ const suggestionController = {
         }
       }
 
+      const scope = await audience.areas(user?.id);
       if (!user || descendantsOnly || req.query.publicOnly === 'true') {
         where.visibility = 'public';
       } else if (user.role !== 'admin') {
-        const userRecord = await User.findByPk(user.id, { attributes: ['homeLocationId'] });
-        const homeLocationId = userRecord?.homeLocationId;
-        if (!homeLocationId) {
-          where.visibility = { [Op.in]: ['public', 'private'] };
-        } else {
-          const ancestorIds = await getAncestorLocationIds(homeLocationId, true);
-          where[Op.and] = [
-            ...(where[Op.and] || []),
-            {
-              [Op.or]: [
-                { visibility: { [Op.in]: ['public', 'private'] } },
-                { [Op.and]: [{ visibility: 'locals_only' }, { locationId: { [Op.in]: ancestorIds } }] }
-              ]
-            }
-          ];
-        }
+        const record = await User.findByPk(user.id, { attributes: ['homeLocationId'] });
+        const ids = await getAncestorLocationIds(record?.homeLocationId, true);
+        where[Op.and] = [...(where[Op.and] || []), { [Op.or]: [
+          { visibility: { [Op.in]: ['public', 'private'] } },
+          { locationId: { [Op.in]: ids } },
+          { authorId: user.id, localAudience: { [Op.ne]: null } },
+          ...audience.matching(scope),
+        ] }];
       }
 
       // Filter by tag using TaggableItems
@@ -294,6 +288,7 @@ const suggestionController = {
       let suggestions = await Promise.all(
         rows.map(async (s) => {
           const plain = sanitizeSuggestionAuthor(s, viewer);
+          if (plain.localAudience) plain.localEligible = audience.eligible(plain, scope);
           return attachVoteInfo(plain, 'suggestion', userId);
         })
       );
@@ -352,26 +347,18 @@ const suggestionController = {
       if (suggestion.visibility === 'private' && !req.user) {
         return res.status(403).json({ success: false, message: 'Access denied.' });
       }
-      if (suggestion.visibility === 'locals_only') {
-        if (!req.user) {
-          return res.status(403).json({ success: false, message: 'Access denied.' });
-        }
-        if (req.user.role !== 'admin') {
-          const userRecord = await User.findByPk(req.user.id, { attributes: ['homeLocationId'] });
-          const homeLocationId = userRecord?.homeLocationId;
-          if (!homeLocationId || !suggestion.locationId) {
-            return res.status(403).json({ success: false, message: 'Access denied.' });
-          }
-          const ancestorIds = await getAncestorLocationIds(homeLocationId, true);
-          if (!ancestorIds.includes(suggestion.locationId)) {
-            return res.status(403).json({ success: false, message: 'Access denied.' });
-          }
-        }
+      const localEligible = suggestion.localAudience && audience.eligible(suggestion, await audience.areas(req.user?.id));
+      if (suggestion.visibility === 'locals_only' && req.user?.role !== 'admin' && !localEligible &&
+        !(suggestion.localAudience && req.user?.id === suggestion.authorId)) {
+        const record = req.user && await User.findByPk(req.user.id, { attributes: ['homeLocationId'] });
+        const ids = await getAncestorLocationIds(record?.homeLocationId, true);
+        if (!ids.includes(suggestion.locationId)) return res.status(403).json({ success: false, message: 'Access denied.' });
       }
 
       const userId = req.user?.id;
       const viewer = req.user || null;
       const plain = sanitizeSuggestionAuthor(suggestion, viewer);
+      if (plain.localAudience) plain.localEligible = localEligible;
       const withVotes = await attachVoteInfo(plain, 'suggestion', userId);
 
       // Attach score and myVote to each solution and sort by score desc
@@ -440,7 +427,10 @@ const suggestionController = {
       const recipientResult = await resolveRecipient(req.body.recipientKey, parsedLocationId);
       if (recipientResult.error) return res.status(400).json({ success: false, message: recipientResult.error });
 
+      const rules = audience.settings(req.body, voteRestrictionResult.value);
+      if (rules.error) return res.status(400).json({ success: false, message: rules.error });
       const values = {
+        ...rules,
         photos: await resolvePhotos(req.body.photos || [], req.user),
         ...recipientResult,
         title: titleResult.value,
@@ -622,6 +612,9 @@ const suggestionController = {
       if (updates.type === initiative.TYPE && suggestion.type !== initiative.TYPE && !isOwner) {
         return res.status(403).json({ success: false, message: 'Μόνο ο δημιουργός μπορεί να μετατρέψει την πρόταση.' });
       }
+      const rules = audience.settings(req.body, nextVoteRestriction, suggestion);
+      if (rules.error) return res.status(400).json({ success: false, message: rules.error });
+      Object.assign(updates, rules);
       initiative.prepareInitiative(updates, req.body.legislation, suggestion);
       const submission = {
         kind: 'edit', values: updates, tags: req.body.tags,
@@ -632,10 +625,11 @@ const suggestionController = {
       const saved = await sequelize.transaction(async transaction => {
         const current = await Suggestion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!current || current.updatedAt.toISOString() !== submission.version || current.type !== suggestion.type) return false;
+        if (await audience.proposalLocked(current, updates, transaction)) return false;
         await current.update(updates, { transaction });
         return true;
       });
-      if (!saved) return res.status(409).json({ success: false, message: 'Η πρόταση άλλαξε. Ανανεώστε τη σελίδα.' });
+      if (!saved) return res.status(409).json({ success: false, message: 'Η πρόταση άλλαξε ή η συμμετοχή κλείδωσε μετά την πρώτη ψήφο.' });
 
       // Sync tags if provided
       if (req.body.tags !== undefined) {
@@ -761,22 +755,6 @@ const suggestionController = {
         return res.status(403).json({ success: false, message: 'Official organization suggestions are not open for voting.' });
       }
 
-      if (suggestion.voteRestriction === 'locals_only') {
-        if (!req.user) {
-          return res.status(403).json({ success: false, message: 'Authentication required.' });
-        }
-        if (req.user) {
-          const userRecord = await User.findByPk(req.user.id, { attributes: ['homeLocationId'] });
-          if (!userRecord?.homeLocationId) {
-            return res.status(403).json({ success: false, message: 'Πρέπει να έχετε αρχική τοποθεσία για να ψηφίσετε σε αυτή την πρόταση.' });
-          }
-          const ancestorIds = await getAncestorLocationIds(userRecord.homeLocationId, true);
-          if (!ancestorIds.includes(suggestion.locationId)) {
-            return res.status(403).json({ success: false, message: 'Αυτή η πρόταση είναι μόνο για τοπικούς χρήστες.' });
-          }
-        }
-      }
-
       return await handleVote(req, res, 'suggestion', targetId);
     } catch (error) {
       console.error('Vote suggestion error:', error);
@@ -824,17 +802,7 @@ const suggestionController = {
       const solution = await Solution.findByPk(targetId);
       if (!solution) return res.status(404).json({ success: false, message: 'Solution not found.' });
 
-      const parent = await Suggestion.findByPk(solution.suggestionId);
-      if (!parent) return res.status(404).json({ success: false, message: 'Suggestion not found.' });
-      if (parent.voteRestriction === 'locals_only') {
-        const voter = await User.findByPk(req.user.id, { attributes: ['homeLocationId'] });
-        const locations = voter?.homeLocationId ? await getAncestorLocationIds(voter.homeLocationId, true) : [];
-        if (!parent.locationId || !locations.includes(parent.locationId)) {
-          return res.status(403).json({ success: false, message: 'This solution is restricted to local members.' });
-        }
-      }
-
-      return handleVote(req, res, 'solution', targetId);
+      return await handleVote(req, res, 'solution', targetId, solution.suggestionId);
     } catch (error) {
       console.error('Vote solution error:', error);
       return res.status(500).json({ success: false, message: 'Error processing vote.' });
@@ -880,7 +848,7 @@ const suggestionController = {
 /**
  * Shared vote upsert/toggle logic.
  */
-async function handleVote(req, res, targetType, targetId) {
+async function handleVote(req, res, targetType, targetId, proposalId = targetId) {
   const value = parseInt(req.body.value, 10);
   if (!VOTE_VALUES.includes(value)) {
     return res.status(400).json({ success: false, message: 'Vote value must be 1 or -1.' });
@@ -896,12 +864,19 @@ async function handleVote(req, res, targetType, targetId) {
 
   const vote = { value, identityVisibility };
   async function recordVote(transaction) {
-    const proposal = transaction && await Suggestion.findByPk(targetId, { transaction, lock: transaction.LOCK.UPDATE });
+    const proposal = await Suggestion.findByPk(proposalId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!proposal) return { status: 404, message: 'Suggestion not found.' };
+    if (targetType === 'suggestion' && (proposal.isOfficialPost || proposal.type === initiative.TYPE)) {
+      return { status: 409, message: 'Η πρόταση δεν δέχεται ψήφους.' };
+    }
     const where = { userId, targetType, targetId };
     const existing = await SuggestionVote.findOne({ where, transaction });
     if (existing?.value === value && existing.identityVisibility === identityVisibility) {
       await existing.destroy({ transaction });
       return { myVote: null, message: 'Vote removed.' };
+    }
+    if (!await audience.canVote(proposal, userId, transaction)) {
+      return { status: 403, message: 'Έλεγξε την ιδιότητα και την περιοχή στις δηλώσεις σου.' };
     }
     if (existing?.value === value) {
       await existing.update({ identityVisibility }, { transaction });
@@ -910,12 +885,13 @@ async function handleVote(req, res, targetType, targetId) {
     if (existing) await existing.update(vote, { transaction });
     else await SuggestionVote.create({ ...where, ...vote }, { transaction });
 
-    const update = proposal && value === 1 ? await advanceIfSupported(proposal, transaction) : {};
+    const update = targetType === 'suggestion' && value === 1 ? await advanceIfSupported(proposal, transaction) : {};
     return { myVote: vote, update, created: !existing, message: existing ? 'Vote updated.' : 'Vote recorded.' };
   }
 
   // Serialize support changes with progress edits, including setting a target.
-  const result = targetType === 'suggestion' ? await sequelize.transaction(recordVote) : await recordVote();
+  const result = await sequelize.transaction(recordVote);
+  if (result.status) return res.status(result.status).json({ success: false, message: result.message });
   const data = await buildVoteSummary(targetType, targetId, result.myVote);
   if (result.created) badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
   return res.json({ success: true, data: { ...data, ...result.update }, message: result.message });

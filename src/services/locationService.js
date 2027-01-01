@@ -1134,7 +1134,7 @@ const getEntityLocations = async (entity_type, entity_id, viewer = null) => {
       const article = await Article.findByPk(id, { attributes: ['status', 'type', 'newsApprovedAt', 'authorId'] });
       if (!article || !canViewArticle(article, viewer)) return empty;
     } else {
-      const poll = await Poll.findByPk(id, { attributes: ['visibility', 'locationId', 'organizationId'] });
+      const poll = await Poll.findByPk(id, { attributes: ['visibility', 'locationId', 'organizationId', 'creatorId', 'localAudience', 'requireModeratorVerification'] });
       if (!poll || await getPollAccessError(poll, viewer)) return empty;
     }
 
@@ -1309,7 +1309,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
 
     const polls = pollIds.length > 0 ? await Poll.findAll({
       where: { id: pollIds },
-      attributes: ['id', 'title', 'description', 'category', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId', 'organizationId'],
+      attributes: ['id', 'title', 'description', 'category', 'status', 'visibility', 'createdAt', 'deadline', 'creatorId', 'hideCreator', 'locationId', 'organizationId', 'voteRestriction', 'localAudience', 'requireModeratorVerification'],
       include: [
         { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'type', 'slug', 'code'], required: false },
         {

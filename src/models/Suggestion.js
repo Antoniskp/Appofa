@@ -89,6 +89,8 @@ const Suggestion = sequelize.define('Suggestion', {
     defaultValue: 'public',
     allowNull: false
   },
+  localAudience: { type: DataTypes.STRING(12), allowNull: true },
+  requireModeratorVerification: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   voteRestriction: {
     type: DataTypes.ENUM('authenticated', 'locals_only'),
     defaultValue: 'authenticated',

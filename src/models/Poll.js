@@ -36,6 +36,9 @@ const Poll = sequelize.define('Poll', {
     defaultValue: false,
     allowNull: false
   },
+  // Null preserves the profile-location rule for pre-declaration local polls.
+  localAudience: { type: DataTypes.STRING(12), allowNull: true },
+  requireModeratorVerification: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   voteRestriction: {
     type: DataTypes.ENUM('anyone', 'authenticated', 'locals_only'),
     defaultValue: 'authenticated',

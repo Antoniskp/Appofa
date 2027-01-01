@@ -1,5 +1,10 @@
-const { Location, LocationRole, LocationElectionVote, User } = require('../models');
+const audience = require('../services/pollAudience');
+const { sequelize, Location, LocationRole, LocationElectionVote, User } = require('../models');
 const locationRolesConfig = require('../../config/locationRoles.json');
+
+const electionRules = locationId => ({
+  locationId, voteRestriction: 'locals_only', localAudience: 'voter', requireModeratorVerification: true,
+});
 
 const MODERATOR_ROLE = {
   key: 'moderator',
@@ -107,11 +112,7 @@ exports.getElections = async (req, res) => {
     const myVoteByRole = Object.fromEntries(
       myVotes.map((vote) => [vote.roleKey, vote])
     );
-    const canVote = req.user
-      ? allLocationIds.includes(
-        (await User.findByPk(req.user.id, { attributes: ['homeLocationId'] }))?.homeLocationId
-      )
-      : false;
+    const canVote = audience.eligible(electionRules(locationId), await audience.areas(req.user?.id));
 
     const elections = electionRoles.map((role) => {
       const roleVotes = votesByRole[role.key] || [];
@@ -193,10 +194,7 @@ exports.castVote = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Μη έγκυρος υποψήφιος.' });
     }
 
-    const [location, voter] = await Promise.all([
-      Location.findByPk(locationId, { attributes: ['id', 'type'] }),
-      User.findByPk(req.user.id, { attributes: ['id', 'homeLocationId'] }),
-    ]);
+    const location = await Location.findByPk(locationId, { attributes: ['id', 'type'] });
 
     if (!location) {
       return res.status(404).json({ success: false, message: 'Location not found' });
@@ -204,13 +202,6 @@ exports.castVote = async (req, res) => {
 
     const descendantIds = await getDescendantLocationIds(locationId);
     const allLocationIds = [locationId, ...descendantIds];
-
-    if (!voter || !allLocationIds.includes(voter.homeLocationId)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Μπορείτε να ψηφίσετε μόνο για την τοποθεσία σας.',
-      });
-    }
 
     if (!isRoleValidForLocationType(roleKey, location.type)) {
       return res.status(400).json({ success: false, message: 'Μη έγκυρος ρόλος για την τοποθεσία.' });
@@ -228,14 +219,15 @@ exports.castVote = async (req, res) => {
       });
     }
 
-    const [vote, created] = await LocationElectionVote.findOrCreate({
-      where: { locationId, roleKey, voterId: voter.id },
-      defaults: { locationId, roleKey, voterId: voter.id, candidateUserId },
+    const allowed = await sequelize.transaction(async transaction => {
+      if (!await audience.canVote(electionRules(locationId), req.user.id, transaction)) return false;
+      await LocationElectionVote.upsert({ locationId, roleKey, voterId: req.user.id, candidateUserId }, {
+        conflictFields: ['locationId', 'roleKey', 'voterId'], transaction,
+      });
+      return true;
     });
-
-    if (!created && vote.candidateUserId !== candidateUserId) {
-      vote.candidateUserId = candidateUserId;
-      await vote.save();
+    if (!allowed) {
+      return res.status(403).json({ success: false, message: 'Απαιτείται επιβεβαίωση ψηφοφόρου για αυτή την περιοχή.' });
     }
 
     return res.status(200).json({ success: true, message: 'Η ψήφος σας καταχωρήθηκε.' });
@@ -257,23 +249,10 @@ exports.removeVote = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid role key' });
     }
 
-    const [location, voter] = await Promise.all([
-      Location.findByPk(locationId, { attributes: ['id', 'type'] }),
-      User.findByPk(req.user.id, { attributes: ['id', 'homeLocationId'] }),
-    ]);
+    const location = await Location.findByPk(locationId, { attributes: ['id', 'type'] });
 
     if (!location) {
       return res.status(404).json({ success: false, message: 'Location not found' });
-    }
-
-    const descendantIds = await getDescendantLocationIds(locationId);
-    const allLocationIds = [locationId, ...descendantIds];
-
-    if (!voter || !allLocationIds.includes(voter.homeLocationId)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Μπορείτε να ψηφίσετε μόνο για την τοποθεσία σας.',
-      });
     }
 
     if (!isRoleValidForLocationType(roleKey, location.type)) {
@@ -281,7 +260,7 @@ exports.removeVote = async (req, res) => {
     }
 
     await LocationElectionVote.destroy({
-      where: { locationId, roleKey, voterId: voter.id },
+      where: { locationId, roleKey, voterId: req.user.id },
     });
 
     return res.status(200).json({ success: true, message: 'Η ψήφος σας αφαιρέθηκε.' });

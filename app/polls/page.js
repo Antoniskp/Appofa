@@ -120,7 +120,7 @@ function PollsContent() {
                 ))}
               </div>
               {!user.homeLocationId && view !== 'all' && (
-                <Link href="/profile" className="mt-2 block text-sm font-medium text-blue-700 underline">{tPolls('hub_set_location')}</Link>
+                <Link href="/profile#location-politics" className="mt-2 block text-sm font-medium text-blue-700 underline">Δες τις δηλώσεις κατοικίας και ψηφοφορίας</Link>
               )}
             </>
           ) : !authLoading && (
@@ -169,7 +169,7 @@ function PollsContent() {
                     { value: '', label: 'Όλες οι ψηφοφορίες' },
                     { value: 'anyone', label: 'Χωρίς εγγραφή' },
                     { value: 'authenticated', label: 'Μόνο εγγεγραμμένοι' },
-                    { value: 'locals_only', label: 'Μόνο τοπικοί χρήστες' },
+                    { value: 'locals_only', label: 'Τοπική συμμετοχή' },
                   ],
                 },
               ]}

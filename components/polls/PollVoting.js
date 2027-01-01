@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import PartyBallot from './PartyBallot';
 
 import { useState, useEffect, useId, useRef } from 'react';
@@ -183,6 +184,15 @@ export default function PollVoting({ poll, onVoteSuccess }) {
       description={tAuth('modal_vote_body')}
     />
   );
+
+  if (isPollActive && user && poll.localAudience && poll.localEligible === false) {
+    return <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+      <p>{poll.requireModeratorVerification
+        ? 'Για να ψηφίσεις, χρειάζεσαι επιβεβαίωση από συντονιστή για την αντίστοιχη ιδιότητα σε αυτή την περιοχή.'
+        : 'Για να ψηφίσεις, χρειάζεσαι την αντίστοιχη δήλωση για αυτή την περιοχή.'}</p>
+      <Link href="/profile#location-politics" className="mt-2 inline-block font-semibold underline">Δες τις δηλώσεις σου</Link>
+    </div>;
+  }
 
   if (!canVote) {
     return (

@@ -1,5 +1,6 @@
 'use strict';
 
+const audience = require('./pollAudience');
 const crypto = require('crypto');
 const { Poll, PollOption, PollVote, Comment, User, Location, Organization, LocationLink, Tag, TaggableItem, OrganizationMember, MediaAsset, sequelize } = require('../models');
 const { Op } = require('sequelize');
@@ -89,7 +90,7 @@ const canShowGuestVoteBreakdown = (poll, user, hasVoted) =>
     || (poll.resultsVisibility === 'after_deadline' && (poll.status === 'closed' || (poll.deadline && new Date(poll.deadline) <= new Date())))
     || (user && (poll.creatorId === user.id || user.role === 'admin')));
 
-// Match locals_only against current declared homes, including descendants.
+// Open-poll statistics retain the existing profile-location definition.
 // Batch the parent walk across the page, never return individual locations.
 async function localVoteCountsFor(polls) {
   const parents = new Map();
@@ -242,7 +243,7 @@ const resolvePollOptionMedia = async (option, userId, userRole) => {
 };
 
 /**
- * Returns the poll locationIds that `user` may access for locals_only polls.
+ * Returns profile-based reading areas. Declaration eligibility is checked separately.
  *   - 'all'  → admin user, bypass all location checks
  *   - null   → unauthenticated, no access to locals_only
  *   - []     → authenticated but no homeLocationId, no access to locals_only
@@ -396,6 +397,12 @@ const createPoll = async (userId, pollData) => {
       return { success: false, status: 400, message: 'Location is required for local-only polls.' };
     }
 
+    const participation = audience.settings(pollData, voteRestrictionResult.value);
+    if (participation.error) {
+      await transaction.rollback();
+      return { success: false, status: 400, message: participation.error };
+    }
+
     // Validate booleans
     const allowUserContributionsResult = normalizeBoolean(allowUserContributions, 'Allow user contributions');
     if (allowUserContributionsResult.error) {
@@ -431,6 +438,7 @@ const createPoll = async (userId, pollData) => {
         allowUserContributions:
           allowUserContributionsResult.value !== undefined ? allowUserContributionsResult.value : false,
         voteRestriction: voteRestrictionResult.value,
+        ...participation,
         visibility: visibilityResult.value,
         resultsVisibility: resultsVisibilityResult.value,
         deadline: deadlineValue,
@@ -622,6 +630,8 @@ const getAllPolls = async (filters, user, guestVoterId) => {
 
     const normalizedTag = typeof tag === 'string' ? tag.trim().toLowerCase() : '';
     const normalizedSearch = typeof search === 'string' ? search.trim() : '';
+    const scope = await audience.areas(user?.id);
+    const matches = audience.matching(scope);
     let localsOnlyIds = undefined;
     if (user) {
       localsOnlyIds = await getLocalsOnlyLocationIds(user);
@@ -697,44 +707,20 @@ const getAllPolls = async (filters, user, guestVoterId) => {
         return { success: false, status: 403, message: 'Access denied.' };
       }
 
-      if (v === 'locals_only' && localsOnlyIds !== 'all') {
-        if (!localsOnlyIds || localsOnlyIds.length === 0) {
-          return {
-            success: true,
-            data: {
-              polls: [],
-              pagination: {
-                currentPage: 1,
-                totalPages: 0,
-                totalItems: 0,
-                itemsPerPage: parseInt(limit, 10) || 10
-              }
-            }
-          };
-        }
-        where.visibility = 'locals_only';
-        where.locationId = { [Op.in]: localsOnlyIds };
-      } else {
-        where.visibility = v;
-      }
-    } else {
-      if (!user) {
-        where.visibility = 'public';
-      } else if (localsOnlyIds === 'all') {
-        // admin - no visibility restriction
-      } else if (!localsOnlyIds || localsOnlyIds.length === 0) {
-        where.visibility = { [Op.in]: ['public', 'private'] };
-      } else {
-        where[Op.and] = [
-          ...(where[Op.and] || []),
-          {
-            [Op.or]: [
-              { visibility: { [Op.in]: ['public', 'private'] } },
-              { visibility: 'locals_only', locationId: { [Op.in]: localsOnlyIds } }
-            ]
-          }
-        ];
-      }
+      where.visibility = v;
+    } else if (!user) {
+      where.visibility = 'public';
+    }
+    if (user && localsOnlyIds !== 'all' && (!visibility || where.visibility === 'locals_only')) {
+      // Keep existing reading access and include eligible participants living elsewhere.
+      where[Op.and] = [...(where[Op.and] || []), {
+        [Op.or]: [
+          { visibility: { [Op.ne]: 'locals_only' } },
+          { locationId: { [Op.in]: localsOnlyIds } },
+          ...matches,
+          { creatorId: user.id, localAudience: { [Op.ne]: null } },
+        ],
+      }];
     }
 
     // Filter by creator (only allowed for authenticated users)
@@ -827,8 +813,7 @@ const getAllPolls = async (filters, user, guestVoterId) => {
       }];
     }
 
-    // Personal queues are filtered before pagination, using the same home-area
-    // hierarchy as voting permissions (including for administrators).
+    // Apply audience eligibility before pagination, including for administrators.
     if (filters.personal) {
       if (!user) return { success: false, status: 401, message: 'Authentication required.' };
       if (!['unanswered', 'answered'].includes(filters.personal)) {
@@ -846,9 +831,14 @@ const getAllPolls = async (filters, user, guestVoterId) => {
       const votes = await PollVote.findAll({ where: { userId: user.id }, attributes: ['pollId'], raw: true });
       where[Op.and] = [
         ...(where[Op.and] || []),
-        { [Op.or]: [{ locationId: { [Op.in]: areaIds } }, { id: { [Op.in]: links.map(link => link.entity_id) } }] },
+        { [Op.or]: [
+          ...matches,
+          { localAudience: null, voteRestriction: 'locals_only', locationId: { [Op.in]: areaIds } },
+          { voteRestriction: { [Op.ne]: 'locals_only' }, [Op.or]: [
+            { locationId: { [Op.in]: areaIds } }, { id: { [Op.in]: links.map(link => link.entity_id) } },
+          ] },
+        ] },
         { [Op.or]: [{ organizationId: null }, { organizationId: { [Op.in]: memberships.map(member => member.organizationId) } }] },
-        { [Op.or]: [{ voteRestriction: { [Op.ne]: 'locals_only' } }, { locationId: { [Op.in]: areaIds } }] },
         { id: { [filters.personal === 'answered' ? Op.in : Op.notIn]: votes.map(vote => vote.pollId) } }
       ];
       if (filters.personal === 'unanswered') {
@@ -954,6 +944,7 @@ const getAllPolls = async (filters, user, guestVoterId) => {
         ...(includeBreakdown && poll.locationId && { localVotes: localCounts[option.id] })
       }));
       poll.totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
+      if (poll.localAudience) poll.localEligible = audience.eligible(poll, scope);
       if (isVotingIntention(poll)) poll.description = votingIntentionDescription(poll.description);
     }
 
@@ -998,17 +989,11 @@ const getPollAccessError = async (poll, user, access = {}) => {
         message: 'Access denied. Authentication required for local polls.'
       };
     }
-    if (user.role !== 'admin') {
-      const localsOnlyIds = access.locals ??= await getLocalsOnlyLocationIds(user);
-      if (
-        localsOnlyIds !== 'all'
-        && (!poll.locationId || !localsOnlyIds.includes(poll.locationId))
-      ) {
-        return {
-          success: false,
-          status: 403,
-          message: 'Access denied. This poll is restricted to local members.'
-        };
+    if (user.role !== 'admin' && !(poll.localAudience && poll.creatorId === user.id)) {
+      const ids = access.locals ??= await getLocalsOnlyLocationIds(user);
+      if (!ids.includes(poll.locationId) &&
+        !(poll.localAudience && audience.eligible(poll, access.scope ??= await audience.areas(user.id)))) {
+        return { success: false, status: 403, message: 'Access denied. This poll is restricted to local members.' };
       }
     }
   }
@@ -1079,7 +1064,8 @@ const getPollById = async (pollId, user, guestVoterId) => {
       return { success: false, status: 404, message: 'Poll not found.' };
     }
 
-    const accessError = await getPollAccessError(poll, user);
+    const access = {};
+    const accessError = await getPollAccessError(poll, user, access);
     if (accessError) return accessError;
 
     // Add vote statistics
@@ -1106,6 +1092,7 @@ const getPollById = async (pollId, user, guestVoterId) => {
     );
 
     const responsePoll = sanitizePoll(pollData, user);
+    if (poll.localAudience) responsePoll.localEligible = audience.eligible(poll, access.scope ?? await audience.areas(user?.id));
 
     if (isVotingIntention(poll)) {
       const voter = user ? await User.findByPk(user.id, { attributes: votingIntentionVoterAttributes }) : null;
@@ -1369,6 +1356,19 @@ const updatePoll = async (pollId, userId, userRole, updateData) => {
       await transaction.rollback();
       return { success: false, status: 400, message: 'Location is required for local-only polls.' };
     }
+
+    const participation = audience.settings(updateData, nextVoteRestriction, poll);
+    if (participation.error) {
+      await transaction.rollback();
+      return { success: false, status: 400, message: participation.error };
+    }
+    if (poll.votes.length && (poll.localAudience || participation.localAudience) &&
+        (poll.localAudience !== participation.localAudience || poll.locationId !== nextLocationId ||
+         poll.requireModeratorVerification !== participation.requireModeratorVerification)) {
+      await transaction.rollback();
+      return { success: false, status: 409, message: 'Η ομάδα συμμετοχής και η περιοχή κλειδώνουν μετά την πρώτη ψήφο.' };
+    }
+    Object.assign(updates, participation);
 
     if (hideCreator !== undefined) {
       const hideCreatorResult = normalizeBoolean(hideCreator, 'hideCreator');
@@ -1785,32 +1785,6 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
           message: 'Authentication required. This poll is for local members only.'
         };
       }
-      if (userId) {
-        const userRecord = await User.findByPk(userId, { attributes: ['homeLocationId'] });
-        const homeLocationId = userRecord?.homeLocationId;
-        if (!homeLocationId) {
-          return {
-            success: false,
-            status: 403,
-            message: 'Access denied. You must have a home location to vote on local polls.'
-          };
-        }
-        if (!poll.locationId) {
-          return {
-            success: false,
-            status: 403,
-            message: 'Access denied. This poll has no associated location.'
-          };
-        }
-        const ancestorIds = await getAncestorLocationIds(homeLocationId, true);
-        if (!ancestorIds.includes(poll.locationId)) {
-          return {
-            success: false,
-            status: 403,
-            message: 'Access denied. This poll is restricted to local members.'
-          };
-        }
-      }
     }
 
     // Org-scoped polls: enforce active membership
@@ -1839,10 +1813,18 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
     let voterKey = null;
     let accountVoterKey = null;
     let googleId = null;
+    // Serialize the first vote against concurrent edits to the participation rules.
+    const lockedPoll = await Poll.findByPk(pollId, {
+      transaction, lock: votingIntention ? transaction.LOCK.UPDATE : transaction.LOCK.SHARE,
+    });
+    if (!lockedPoll || lockedPoll.status !== 'active' || (lockedPoll.deadline && new Date(lockedPoll.deadline) <= new Date())
+      || ['voteRestriction', 'locationId', 'localAudience', 'requireModeratorVerification'].some(key => lockedPoll[key] !== poll[key])) {
+      await transaction.rollback();
+      return { success: false, status: 409, message: 'Η ψηφοφορία άλλαξε ή έληξε. Ανανεώστε τη σελίδα.' };
+    }
     if (votingIntention) {
-      const lockedPoll = await Poll.findByPk(pollId, { transaction, lock: transaction.LOCK.UPDATE });
       const currentOption = await PollOption.findOne({ where: { id: optionIdResult.value, pollId }, transaction });
-      if (!lockedPoll || lockedPoll.status !== 'active' || (lockedPoll.deadline && new Date(lockedPoll.deadline) <= new Date()) || !currentOption) {
+      if (!currentOption) {
         await transaction.rollback();
         return { success: false, status: 409, message: 'Η ψηφοφορία άλλαξε ή έληξε. Ανανεώστε τη σελίδα.' };
       }
@@ -1850,13 +1832,26 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
 
     // Serialize account votes with changes to their voting restriction and linked identity.
     const voter = isAuthenticated ? await User.findByPk(userId, {
-      attributes: votingIntention ? ['id', 'pollVotingBlocked', ...votingIntentionVoterAttributes] : ['id', 'pollVotingBlocked'],
+      attributes: votingIntention ? ['id', 'pollVotingBlocked', ...votingIntentionVoterAttributes] : ['id', 'pollVotingBlocked', 'homeLocationId'],
       transaction,
       lock: transaction.LOCK.UPDATE,
     }) : null;
     if (isAuthenticated && (!voter || voter.pollVotingBlocked)) {
       await transaction.rollback();
       return { success: false, status: 403, message: 'Poll voting is restricted for this account.' };
+    }
+
+    if (poll.voteRestriction === 'locals_only') {
+      // Declaration changes and reviews take the same applicant lock.
+      const eligible = poll.localAudience
+        ? audience.eligible(poll, await audience.areas(userId, transaction))
+        : (await getAncestorLocationIds(voter.homeLocationId, true, transaction)).includes(poll.locationId);
+      if (!eligible) {
+        await transaction.rollback();
+        return { success: false, status: 403, message: poll.localAudience
+          ? 'Δεν πληροίς τις προϋποθέσεις συμμετοχής. Έλεγξε τις δηλώσεις σου στο προφίλ.'
+          : 'Access denied. This poll is restricted to local members.' };
+      }
     }
 
     if (votingIntention) {
@@ -2106,46 +2101,8 @@ const getResults = async (pollId, user, guestVoterId) => {
       return { success: false, status: 404, message: 'Poll not found.' };
     }
 
-    if (poll.visibility === 'private' && !isOrgScopedPrivatePoll(poll) && !user) {
-      return { success: false, status: 403, message: 'Access denied. This poll is private.' };
-    }
-    if (poll.visibility === 'locals_only') {
-      if (!user) {
-        return {
-          success: false,
-          status: 403,
-          message: 'Access denied. Authentication required for local polls.'
-        };
-      }
-      if (user.role !== 'admin') {
-        const localsOnlyIds = await getLocalsOnlyLocationIds(user);
-        if (
-          localsOnlyIds !== 'all'
-          && (!poll.locationId || !localsOnlyIds.includes(poll.locationId))
-        ) {
-          return {
-            success: false,
-            status: 403,
-            message: 'Access denied. This poll is restricted to local members.'
-          };
-        }
-      }
-    }
-
-    // Org-scoped membership visibility check
-    if (isOrgScopedPrivatePoll(poll)) {
-      // 'private' for org polls means members_only — already handled by org controller for org-fetched polls,
-      // but direct /api/polls/:id access also needs guarding
-      if (!user) {
-        return { success: false, status: 401, message: 'Authentication required to view this poll.' };
-      }
-      if (user.role !== 'admin') {
-        const isMember = await hasActiveOrgMembership(poll.organizationId, user.id);
-        if (!isMember) {
-          return { success: false, status: 403, message: 'Access denied. This poll is restricted to organization members.' };
-        }
-      }
-    }
+    const accessError = await getPollAccessError(poll, user);
+    if (accessError) return accessError;
 
     // Check results visibility rules
     const canViewResults = () => {

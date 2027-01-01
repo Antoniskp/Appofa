@@ -841,6 +841,19 @@ describe('Organizations API', () => {
       .set('Cookie', `auth_token=${viewerToken}`);
     expect(resultsDeniedForNonMember.status).toBe(403);
 
+    const scoped = await request(app)
+      .post(`/api/organizations/${organizationId}/polls`)
+      .set(withCsrf(adminUser.id, adminToken, 'csrf-org-scoped'))
+      .send({ title: 'Local members only', options: ['Yes', 'No'], locationId: testLocation.id,
+        localAudience: 'both', requireModeratorVerification: true })
+      .expect(201);
+    expect(scoped.body.data.poll).toMatchObject({
+      voteRestriction: 'locals_only', localAudience: 'both', requireModeratorVerification: true, location: { id: testLocation.id },
+    });
+    await request(app).post(`/api/polls/${scoped.body.data.poll.id}/vote`)
+      .set(withCsrf(adminUser.id, adminToken, 'csrf-org-scoped-denied'))
+      .send({ voteConsent: 'poll-v1', optionId: scoped.body.data.poll.options[0].id }).expect(403);
+
     const nonMemberCreateSuggestion = await request(app)
       .post(`/api/organizations/${organizationId}/suggestions`)
       .set(withCsrf(viewerUser.id, viewerToken, 'csrf-org-create-suggestion-denied'))

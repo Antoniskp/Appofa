@@ -179,7 +179,7 @@ const bookmarkController = {
           'deadline',
           'createdAt',
           'creatorId',
-          'organizationId', 'locationId',
+          'organizationId', 'locationId', 'localAudience', 'requireModeratorVerification', 'voteRestriction',
           'hideCreator'
         ],
         include: [

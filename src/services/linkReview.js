@@ -96,6 +96,7 @@ async function decide(req, res) {
       if (kind === 'edit') {
         post = await Suggestion.findByPk(targetId, options);
         if (!post || post.authorId !== row.authorId || post.updatedAt.toISOString() !== version) return 409;
+        if (await require('./pollAudience').proposalLocked(post, values, transaction)) return 409;
         await post.update(values, { transaction });
       } else {
         post = await Suggestion.create(values, { transaction });

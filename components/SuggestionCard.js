@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from '@/components/polls/PollAudience';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState } from 'react';
@@ -54,7 +55,8 @@ export default function SuggestionCard({ suggestion }) {
           {suggestion.category && (
             <Badge variant="default">{suggestion.category}</Badge>
           )}
-          {suggestion.voteRestriction === 'locals_only' && suggestion.location && (
+          <PollAudience poll={suggestion} />
+          {!suggestion.localAudience && suggestion.voteRestriction === 'locals_only' && suggestion.location && (
             <span className="inline-flex items-center gap-1 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
               📍 {suggestion.location.name}
             </span>
@@ -109,6 +111,8 @@ export default function SuggestionCard({ suggestion }) {
           <Link className="text-sm font-semibold text-blue-700" href={`/suggestions/${suggestion.id}`}>
             Υποστήριξη στην Απόφαση{suggestion.supportCount != null && ` · ${suggestion.supportCount.toLocaleString('el-GR')}`}
           </Link>
+        ) : suggestion.localAudience && suggestion.localEligible === false ? (
+          <Link className="text-sm font-semibold text-blue-700" href={`/suggestions/${suggestion.id}`}>Προϋποθέσεις συμμετοχής</Link>
         ) : <InlineSuggestionVote
           onVoted={setVoteUpdate}
           suggestionId={suggestion.id}

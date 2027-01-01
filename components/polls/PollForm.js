@@ -1,5 +1,6 @@
 'use client';
 
+import LocalAudienceFields, { audiencePayload } from './LocalAudienceFields';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import { PlusIcon, TrashIcon, InformationCircleIcon, PhotoIcon } from '@heroicons/react/24/outline';
@@ -48,6 +49,8 @@ export default function PollForm({
 }) {
   const { user } = useAuth();
   const isVotingIntention = poll?.purpose === 'voting_intention';
+  const audienceLocked = Boolean(poll?.localAudience && poll.totalVotes > 0);
+  const legacyLocal = poll?.voteRestriction === 'locals_only' && !poll.localAudience;
   const ballotLocked = isVotingIntention && poll.totalVotes > 0;
   const [formData, setFormData] = useState({
     title: '',
@@ -59,6 +62,8 @@ export default function PollForm({
     binaryStyle: 'yes_no',
     visibility: 'public',
     voteRestriction: 'authenticated',
+    localAudience: 'resident',
+    requireModeratorVerification: false,
     resultsVisibility: 'after_vote',
     allowUserContributions: false,
     deadline: '',
@@ -98,6 +103,8 @@ export default function PollForm({
         binaryStyle: inferBinaryStyle(poll.options),
         visibility: poll.visibility || 'public',
         voteRestriction: poll.voteRestriction || 'authenticated',
+        localAudience: poll.localAudience || (poll.voteRestriction === 'locals_only' ? 'legacy' : 'resident'),
+        requireModeratorVerification: Boolean(poll.requireModeratorVerification),
         resultsVisibility: poll.resultsVisibility || 'after_vote',
         allowUserContributions: Boolean(poll.allowUserContributions),
         deadline: poll.deadline ? new Date(poll.deadline).toISOString().slice(0, 16) : '',
@@ -308,6 +315,7 @@ export default function PollForm({
     
     const payload = {
       ...formData,
+      ...audiencePayload(formData),
       // Only include `options` for non-binary polls — backend rejects any options field on binary polls
       ...(formData.type !== 'binary' && !ballotLocked && { options: validOptions }),
       deadline: formData.deadline || null,
@@ -505,7 +513,7 @@ export default function PollForm({
 
           <FormSelect
             name="voteRestriction"
-            disabled={isVotingIntention}
+            disabled={isVotingIntention || audienceLocked}
             label="Ποιος μπορεί να ψηφίσει"
             value={formData.voteRestriction}
             onChange={handleInputChange}
@@ -513,9 +521,12 @@ export default function PollForm({
             options={[
               { value: 'anyone', label: 'Όλοι (συμπ. επισκέπτες)' },
               { value: 'authenticated', label: 'Μόνο συνδεδεμένοι χρήστες' },
-              { value: 'locals_only', label: 'Μόνο τοπικοί χρήστες' },
+              ...(!poll?.totalVotes || poll.voteRestriction === 'locals_only'
+                ? [{ value: 'locals_only', label: 'Τοπική συμμετοχή' }] : []),
             ]}
           />
+          <LocalAudienceFields formData={formData} handleInputChange={handleInputChange}
+            legacyLocal={legacyLocal} locked={Boolean(poll?.totalVotes)} />
 
           <label className="flex items-center">
             <input
@@ -599,6 +610,7 @@ export default function PollForm({
             Τοποθεσία {(formData.voteRestriction === 'locals_only' || formData.visibility === 'locals_only') ? <span className="text-red-500">*</span> : <span className="text-gray-500">(Προαιρετικό)</span>}
           </label>
           <CascadingLocationSelector
+            disabled={audienceLocked}
             value={formData.locationId}
             onChange={(value) => setFormData(prev => ({ ...prev, locationId: value }))}
             placeholder="Επιλέξτε τοποθεσία"

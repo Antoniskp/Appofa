@@ -1,5 +1,6 @@
 'use client';
 
+import PollAudience from '@/components/polls/PollAudience';
 import { formatDate, formatDateTime } from '@/lib/utils/formatDate';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -258,6 +259,7 @@ export default function PollDetailPage({ initialPoll = null }) {
               </Link>
             )}
             <Badge variant={isPollActive ? 'success' : 'default'}>{isPollActive ? 'Ενεργή' : 'Κλειστή'}</Badge>
+            <PollAudience poll={poll} />
             {poll.visibility === 'locals_only' && <Badge variant="orange">Τοπική</Badge>}
           </div>
           <h1 className="max-w-[32ch] break-words text-2xl font-bold leading-tight tracking-tight text-charcoal sm:text-4xl">{poll.title}</h1>
