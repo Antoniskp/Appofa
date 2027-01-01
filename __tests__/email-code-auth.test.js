@@ -67,6 +67,41 @@ describe('email code sign-in', () => {
     expect(user.username).toMatch(/^citizen-[a-f0-9]{24}$/);
   });
 
+  test.each([
+    ['el', 'Ο κωδικός σύνδεσής σου', '10 λεπτά'],
+    ['en', 'Your sign-in code', '10 minutes'],
+    ['ro', 'Codul tău de conectare', '10 minute'],
+    ['unknown', 'Ο κωδικός σύνδεσής σου', '10 λεπτά'],
+  ])('delivers the branded, localized email for %s with the same code in all formats', async (locale, heading, expiry) => {
+    const sent = await requestCode('brand@example.com', { locale });
+    expect(sent.status).toBe(200);
+    expect(sent.body.data.expiresInSeconds).toBe(600);
+    const message = sendMail.mock.calls[0][0];
+    const code = lastCode();
+    expect(message.text).toContain(heading);
+    expect(message.text).toContain(expiry);
+    expect(message.text.split('\n')).toContain(code);
+    expect(message.html).toContain(heading);
+    expect(message.html).toContain(expiry);
+    expect(message.html).toMatch(new RegExp('>' + code + '</span>'));
+    expect(message.html).toContain('src="cid:appofasi-logo@appofasi.gr"');
+    expect(message.html).toContain('alt="Appofasi"');
+    expect(message.html).not.toMatch(/<img[^>]*src=["']https?:/);
+    expect(message.attachments).toHaveLength(1);
+    expect(message.attachments[0]).toMatchObject({
+      filename: 'appofasi-logo.png', contentType: 'image/png',
+      contentDisposition: 'inline', cid: 'appofasi-logo@appofasi.gr',
+    });
+    const officialLogo = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../public/images/branding/appofasi-high-resolution-logo-transparent.png'));
+    expect(message.attachments[0].content.equals(officialLogo)).toBe(true);
+    // Compose an actual MIME message in memory, not via a live SMTP server.
+    const transport = require('nodemailer').createTransport({ streamTransport: true, buffer: true });
+    const mime = (await transport.sendMail({ from: 'Appofasi <no-reply@appofasi.gr>', ...message })).message.toString();
+    expect(mime).toContain('multipart/related');
+    expect(mime).toContain('Content-ID: <appofasi-logo@appofasi.gr>');
+    expect(mime).toContain('Content-Disposition: inline');
+  });
+
   test('signs in an existing verified account without creating another or touching its password', async () => {
     const existing = await User.create({ username: 'existing', email: 'existing@example.com', password: 'Password123!', emailVerified: true });
     await requestCode('existing@example.com');

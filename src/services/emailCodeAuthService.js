@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { EmailLoginCode } = require('../models');
 const { sendMail } = require('./mailService');
+const { buildEmailCodeMessage } = require('./emailCodeTemplate');
 const newsletterService = require('./newsletterService');
 const { normalizeEmail } = require('../utils/validators');
 const { PROFILE_VISIBILITY } = require('../utils/profileVisibility');
@@ -41,21 +42,27 @@ const normalizeLocale = (locale) => {
 const codeCopy = {
   el: {
     subject: (code) => `Ο κωδικός σου για το Appofasi: ${code}`,
-    intro: 'Χρησιμοποίησε αυτόν τον κωδικό για να συνδεθείς στο Appofasi:',
+    heading: 'Ο κωδικός σύνδεσής σου',
+    intro: 'Χρησιμοποίησε τον παρακάτω κωδικό για να συνδεθείς στο Appofasi.',
+    security: 'Για την ασφάλειά σου, μην κοινοποιήσεις τον κωδικό.',
     expiry: `Ο κωδικός ισχύει για ${CODE_TTL_MINUTES} λεπτά και μπορεί να χρησιμοποιηθεί μία φορά.`,
     newAccount: 'Αν δεν έχεις ακόμη λογαριασμό, θα δημιουργηθεί αυτόματα.',
     ignore: 'Αν δεν ζήτησες εσύ αυτόν τον κωδικό, αγνόησε αυτό το email. Κανείς δεν μπορεί να συνδεθεί χωρίς αυτόν.',
   },
   en: {
     subject: (code) => `Your Appofasi code: ${code}`,
-    intro: 'Use this code to sign in to Appofasi:',
+    heading: 'Your sign-in code',
+    intro: 'Use the code below to sign in to Appofasi.',
+    security: 'For your security, do not share this code.',
     expiry: `The code is valid for ${CODE_TTL_MINUTES} minutes and can be used once.`,
     newAccount: 'If you do not have an account yet, one will be created for you.',
     ignore: 'If you did not ask for this code, ignore this email. Nobody can sign in without it.',
   },
   ro: {
     subject: (code) => `Codul tău Appofasi: ${code}`,
-    intro: 'Folosește acest cod pentru a te conecta la Appofasi:',
+    heading: 'Codul tău de conectare',
+    intro: 'Folosește codul de mai jos pentru a te conecta la Appofasi.',
+    security: 'Pentru siguranța ta, nu transmite acest cod altor persoane.',
     expiry: `Codul este valabil ${CODE_TTL_MINUTES} minute și poate fi folosit o singură dată.`,
     newAccount: 'Dacă nu ai încă un cont, acesta va fi creat automat.',
     ignore: 'Dacă nu ai cerut acest cod, ignoră acest e-mail. Nimeni nu se poate conecta fără el.',
@@ -85,22 +92,9 @@ const timingSafeEqualHex = (a, b) => {
 };
 
 async function sendCodeEmail(email, code, locale) {
-  const copy = codeCopy[normalizeLocale(locale)];
-  const spacedCode = `${code.slice(0, 3)} ${code.slice(3)}`;
-  await sendMail({
-    to: email,
-    subject: copy.subject(code),
-    text: [copy.intro, '', code, '', copy.expiry, copy.newAccount, '', copy.ignore].join('\n'),
-    html: `
-      <div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033;max-width:600px;margin:auto">
-        <p>${copy.intro}</p>
-        <p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">${spacedCode}</p>
-        <p>${copy.expiry}</p>
-        <p>${copy.newAccount}</p>
-        <p style="color:#52607a">${copy.ignore}</p>
-      </div>
-    `,
-  });
+  const language = normalizeLocale(locale);
+  const copy = codeCopy[language];
+  await sendMail({ to: email, ...buildEmailCodeMessage(copy, code, language) });
 }
 
 /**
