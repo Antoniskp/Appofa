@@ -40,6 +40,15 @@ afterEach(async () => {
   container.remove();
 });
 
+it('renders newest comments first without toSorted or mutating the response', async () => {
+  const comments = [row(1), row(3), row(2)];
+  Object.defineProperty(comments, 'toSorted', { value: undefined });
+  commentAPI.getComments.mockResolvedValueOnce(response(Object.freeze(comments)));
+  await render();
+  expect([...container.querySelectorAll('article[id]')].map(item => item.id))
+    .toEqual(['comment-3', 'comment-2', 'comment-1']);
+});
+
 it('opens and focuses a linked reply inside a collapsed branch', async () => {
   const branch = [row(1), row(2, 1), row(3, 1), row(4, 1), row(5, 1)];
   commentAPI.getComments.mockResolvedValueOnce(response([row(10), ...branch]));

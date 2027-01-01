@@ -220,7 +220,7 @@ function CommentItem({
 
 function buildTree(comments, targetId) {
   const nodes = new Map(
-    comments.toSorted((a, b) => a.id - b.id).map(comment => [comment.id, {
+    [...comments].sort((a, b) => a.id - b.id).map(comment => [comment.id, {
       ...comment, replies: [], replyCount: 0, containsTarget: comment.id === targetId,
     }])
   );
