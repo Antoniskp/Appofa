@@ -344,6 +344,7 @@ export default function EditSuggestionPage() {
                 Τοποθεσία <span className="text-gray-400 font-normal">(προαιρετικό)</span>
               </label>
               <CascadingLocationSelector
+                disabled={form.audienceLocked}
                 value={form.locationId}
                 onChange={handleLocationChange}
                 allowClear

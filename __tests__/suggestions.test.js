@@ -1031,6 +1031,29 @@ describe('Suggestions & Solutions API Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.myVote).toBe(1);
     });
+
+    it('applies voter verification to solutions and locks the proposal rules after a solution vote', async () => {
+      const { MunicipalDeclaration, Solution } = require('../src/models');
+      const author = req => req.set('Authorization', 'Bearer ' + user1Token).set(csrfHeadersFor(csrf1, user1Id));
+      const created = await author(request(app).post('/api/suggestions')).send({
+        title: 'Municipal planning proposal', body: 'Discuss the proposed changes to municipal planning.',
+        type: 'problem', locationId: childLocationId, voteRestriction: 'locals_only',
+        localAudience: 'voter', requireModeratorVerification: true,
+      }).expect(201);
+      const suggestionId = created.body.data.id;
+      const solution = await Solution.create({ suggestionId, body: 'Proposed solution', authorId: user1Id });
+      const url = '/api/solutions/' + solution.id + '/vote';
+      await author(request(app).post(url)).send({ value: 1 }).expect(403);
+      const declaration = await MunicipalDeclaration.create({
+        userId: user2Id, kind: 'voter', locationId: childLocationId, status: 'pending', slot: 'current', declaredAt: new Date(),
+      });
+      const vote = () => request(app).post(url).set('Authorization', 'Bearer ' + user2Token)
+        .set(csrfHeadersFor(csrf2, user2Id)).send({ value: 1 });
+      await vote().expect(403);
+      await declaration.update({ status: 'confirmed' });
+      await vote().expect(200);
+      await author(request(app).patch('/api/suggestions/' + suggestionId)).send({ localAudience: 'both' }).expect(409);
+    });
   });
 
   // ─── problem_request type — flows ────────────────────────────────────────────

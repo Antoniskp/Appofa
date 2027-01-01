@@ -696,4 +696,20 @@ describe('Civic Questions API', () => {
     expect(response.body.data.voteCounts).toHaveProperty('disagree');
     expect(response.body.data.voteCounts).toHaveProperty('present');
   });
+
+  test('either role needs its own confirmation when a question requires verification', async () => {
+    const question = await CivicQuestion.create({
+      title: 'Local participation', creatorId: creator.id, locationId: localLocation.id,
+      voteRestriction: 'locals_only', localAudience: 'both', requireModeratorVerification: true,
+    });
+    const headers = csrfHeadersFor(voterCsrf, voter.id);
+    const vote = choice => request(app).post('/api/civic-questions/' + question.id + '/vote')
+      .set('Cookie', ['auth_token=' + voter.token, ...headers.Cookie]).set('x-csrf-token', voterCsrf).send({ choice });
+    await vote('agree').expect(403);
+    const resident = await require('../src/models').MunicipalDeclaration.findOne({ where: { userId: voter.id, kind: 'resident' } });
+    await resident.update({ status: 'confirmed' });
+    await vote('agree').expect(200);
+    await resident.update({ status: 'revoked' });
+    await vote('disagree').expect(403);
+  });
 });

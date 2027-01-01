@@ -196,4 +196,18 @@ describe('Location Elections API', () => {
     expect(response.body.success).toBe(false);
     expect(response.body.message).toBe('Απαιτείται επιβεβαίωση ψηφοφόρου για αυτή την περιοχή.');
   });
+
+  it('uses the confirmed voting municipality independently of residence and permits withdrawal after revocation', async () => {
+    const declaration = await require('../src/models').MunicipalDeclaration.create({
+      userId: outsider.id, kind: 'voter', locationId: municipality.id, status: 'pending', slot: 'current', declaredAt: new Date(),
+    });
+    const url = '/api/locations/' + municipality.id + '/elections/moderator/vote';
+    const cast = candidateUserId => request(app).post(url).set(csrfHeaders(outsiderToken, outsider.id)).send({ candidateUserId });
+    await cast(residentA.id).expect(403);
+    await declaration.update({ status: 'confirmed' });
+    await cast(residentA.id).expect(200);
+    await declaration.update({ status: 'revoked' });
+    await cast(residentB.id).expect(403);
+    await request(app).delete(url).set(csrfHeaders(outsiderToken, outsider.id)).expect(200);
+  });
 });

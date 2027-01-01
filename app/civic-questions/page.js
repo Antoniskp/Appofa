@@ -173,7 +173,7 @@ function QuestionList({ location, parliament, initial }) {
               })),
               { label: t('area.results'), secondary: true, selected: filters.status === 'closed', values: { status: 'closed', closingSoon: '', decision: '' } },
               { label: t('list.sort_closing_soon'), secondary: true, selected: Boolean(filters.closingSoon), values: { status: 'open', closingSoon: 'true', sortBy: 'closing_soon', decision: '' } },
-              ...(!location && !parliament && user?.homeLocationId ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
+              ...(!location && !parliament && user ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
             ].map(({ label, selected, values, secondary }) => (
               <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-2.5 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3 ${secondary && !filterBarOpen && !selected ? 'hidden sm:block' : ''} ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
             ))}

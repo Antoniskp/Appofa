@@ -70,7 +70,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
           {hasResults && <VoteComparison question={civicQuestion} />}
           {participationOpen && <CivicQuestionVoting civicQuestion={civicQuestion} onVoteSuccess={onVoteSuccess} compact disabled={!user} showCounts={hasResults} />}
           {!user && participationOpen && <LoginLink className="block text-sm font-medium text-blue-700 hover:underline">{t('detail.login_vote')}</LoginLink>}
-          {user && participationOpen && civicQuestion.voteRestriction === 'locals_only' && <p className="text-xs text-gray-500">{t('card.local_voting')}</p>}
+          {user && participationOpen && !civicQuestion.localAudience && civicQuestion.voteRestriction === 'locals_only' && <p className="text-xs text-gray-500">{t('card.local_voting')}</p>}
         </div>
         <Link href={`/civic-questions/${civicQuestion.id}`} className="mt-4 inline-block rounded text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('card.read_question')} <span aria-hidden="true">→</span></Link>
       </div>

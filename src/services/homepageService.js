@@ -2,6 +2,7 @@
 
 const { Op, QueryTypes, fn, col } = require('sequelize');
 const articleService = require('../services/articleService');
+const audience = require('./pollAudience');
 const pollService = require('../services/pollService');
 const locationService = require('../services/locationService');
 const { attachTags } = require('../utils/tagUtils');
@@ -57,7 +58,7 @@ async function getTopTags(entityType) {
   return rows.map(tag => tag.name);
 }
 
-function buildSuggestionWhere(user, ancestorIds) {
+function buildSuggestionWhere(user, ancestorIds, scope) {
   if (!user) {
     return { visibility: 'public' };
   }
@@ -66,12 +67,10 @@ function buildSuggestionWhere(user, ancestorIds) {
     return {};
   }
 
-  if (!ancestorIds.length) {
-    return { visibility: { [Op.in]: ['public', 'private'] } };
-  }
-
   return {
     [Op.or]: [
+      ...audience.matching(scope),
+      { authorId: user.id, localAudience: { [Op.ne]: null } },
       { visibility: { [Op.in]: ['public', 'private'] } },
       { [Op.and]: [{ visibility: 'locals_only' }, { locationId: { [Op.in]: ancestorIds } }] },
     ],
@@ -112,7 +111,8 @@ async function getTopSuggestions(user, locationId) {
     : null;
   const homeId = profile?.homeLocationId;
   const ancestorIds = homeId ? await getAncestorLocationIds(homeId, true) : [];
-  const where = buildSuggestionWhere(user, ancestorIds);
+  const scope = await audience.areas(user?.id);
+  const where = buildSuggestionWhere(user, ancestorIds, scope);
   where.type = { [Op.ne]: 'legislative_initiative' };
   if (locationId) where.locationId = { [Op.in]: await getDescendantLocationIds(locationId, true) };
   const voteScore = sequelize.literal(`(
@@ -161,6 +161,7 @@ async function getTopSuggestions(user, locationId) {
 
   const suggestions = rows.map((row) => {
     const data = row.toJSON();
+    if (data.localAudience) data.localEligible = audience.eligible(data, scope);
     if (shouldHideSuggestionAuthor(data, user)) {
       data.author = null;
       delete data.authorId;
