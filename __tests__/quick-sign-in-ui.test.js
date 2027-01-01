@@ -150,6 +150,26 @@ describe('email code sign-in and vote-before-sign-in', () => {
     expect(sessionStorage.getItem('appofa_pending_vote')).toBeNull();
   });
 
+  test('refreshing ballot data preserves a draft but withdrawing a saved vote clears it', async () => {
+    useAuth.mockReturnValue({ user: { id: 5 } });
+    const poll = {
+      id: 7, status: 'active', type: 'simple', voteRestriction: 'authenticated',
+      options: [{ id: 70, text: 'Trees' }, { id: 71, text: 'Paths' }],
+    };
+    const renderBallot = userVote => act(async () => {
+      root.render(React.createElement(PollVoting, { poll: { ...poll, userVote } }));
+    });
+    await renderBallot();
+    const choices = container.querySelectorAll('input[type="radio"]');
+    await act(async () => { choices[0].click(); });
+    await renderBallot();
+    expect(choices[0].checked).toBe(true);
+    await renderBallot({ optionId: 71 });
+    expect(choices[1].checked).toBe(true);
+    await renderBallot();
+    expect([...choices].some(choice => choice.checked)).toBe(false);
+  });
+
   test('closing the pop-up forgets the chosen option', async () => {
     const poll = { id: 8, status: 'active', type: 'binary', voteRestriction: 'authenticated', options: [{ id: 80, text: 'Ναι' }, { id: 81, text: 'Όχι' }] };
     useAuth.mockReturnValue({ user: null, signInWithEmailCode: jest.fn() });

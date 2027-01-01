@@ -44,18 +44,14 @@ export default function PollVoting({ poll, onVoteSuccess }) {
   const [newOptionDisplayText, setNewOptionDisplayText] = useState('');
   const [newOptionImageError, setNewOptionImageError] = useState(false);
   
+  // A background refresh of the same ballot must preserve an unsent choice.
+  const savedOptionId = poll.userVote?.optionId ?? null;
+  const savedVisibility = poll.userVote?.identityVisibility || 'anonymous';
   useEffect(() => {
-    // Check if user has already voted
-    if (!poll.userVote) {
-      setHasVoted(false);
-      setSelectedOptionId(null);
-      setIdentityVisibility('anonymous');
-    } else {
-      setHasVoted(true);
-      setSelectedOptionId(poll.userVote.optionId);
-      setIdentityVisibility(poll.userVote.identityVisibility || 'anonymous');
-    }
-  }, [poll]);
+    setHasVoted(savedOptionId !== null);
+    setSelectedOptionId(savedOptionId);
+    setIdentityVisibility(savedVisibility);
+  }, [poll.id, savedOptionId, savedVisibility]);
   
   const isPollActive = poll.status === 'active' && (!poll.deadline || new Date(poll.deadline) > new Date());
   const isRateLimited = !!rateLimit && (rateLimit.resetTime ? rateLimit.resetTime > Date.now() : false);
