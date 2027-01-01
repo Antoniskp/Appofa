@@ -8,7 +8,7 @@ const cors = require('cors');
 const { corsOptions } = require('../src/config/securityHeaders');
 const authRoutes = require('../src/routes/authRoutes');
 const locationRoutes = require('../src/routes/locationRoutes');
-const { sequelize, User, Location } = require('../src/models');
+const { sequelize, User, Location, UserLocationRole } = require('../src/models');
 const { storeCsrfToken } = require('../src/utils/csrf');
 
 process.env.JWT_SECRET = 'test-jwt-secret-image-upload';
@@ -327,7 +327,19 @@ describe('Image Upload API', () => {
       expect(fs.existsSync(filePath)).toBe(true);
     });
 
-    test('moderator can successfully upload location image', async () => {
+    test('moderator needs an assignment to upload a location image', async () => {
+      const csrf = 'csrf-loc-mod-denied';
+      storeCsrfToken(csrf, moderatorId);
+      await request(app)
+        .post(`/api/locations/${testLocation.id}/image`)
+        .set('Cookie', [`auth_token=${moderatorToken}`, `csrf_token=${csrf}`])
+        .set('x-csrf-token', csrf)
+        .attach('image', VALID_PNG, { filename: 'loc2.png', contentType: 'image/png' })
+        .expect(403);
+    });
+
+    test('assigned moderator can successfully upload location image', async () => {
+      await UserLocationRole.create({ userId: moderatorId, roleKey: 'moderator', locationId: testLocation.id });
       const csrf = 'csrf-loc-mod-ok';
       storeCsrfToken(csrf, moderatorId);
       const res = await request(app)

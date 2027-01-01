@@ -72,7 +72,7 @@ test('homepage local map keeps navigation menus above the map search', async ({ 
   await expect(search).toBeFocused();
 });
 
-test('homepage local map uses the saved profile district and falls back to the home municipality', async ({ page }, testInfo) => {
+test('homepage local map uses a saved district until a voter declaration determines it', async ({ page }, testInfo) => {
   const manualDistrict = 'gr-electoral-arta';
   const locationTab = '/profile#location-politics';
   const districtText = profile.electoral_district;
@@ -87,7 +87,7 @@ test('homepage local map uses the saved profile district and falls back to the h
   const profileDistrict = page.getByRole('combobox', { name: districtText.label, exact: true });
   const save = page.getByRole('button', { name: profile.save_changes, exact: true });
   await expect(profileDistrict).toHaveValue('');
-  await expect(profileDistrict).toHaveAccessibleDescription(automaticDescription);
+  await expect(profileDistrict).toHaveAccessibleDescription(districtText.no_home_location);
   await profileDistrict.selectOption(manualDistrict);
   await save.click();
   await expect(page.getByText(profile.updated_successfully, { exact: true })).toBeVisible();
@@ -111,7 +111,19 @@ test('homepage local map uses the saved profile district and falls back to the h
 
   await page.reload();
   await expect(profileDistrict).toHaveValue('');
-  await expect(profileDistrict).toHaveAccessibleDescription(automaticDescription);
+  await expect(profileDistrict).toHaveAccessibleDescription(districtText.no_home_location);
+  await page.goto('/');
+  await expect(mapDistrict).toHaveValue('');
+
+  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'csrf_token').value;
+  const declaration = await page.request.post('/api/auth/municipal-declarations', {
+    headers: { 'x-csrf-token': csrf },
+    data: { kind: 'voter', action: 'declare', id: null, locationId: 3, accepted: true },
+  });
+  await expect(declaration).toBeOK();
+  await page.goto(locationTab);
+  await expect(page.getByText(automaticDescription, { exact: true })).toBeVisible();
+  await expect(profileDistrict).toHaveCount(0);
   await page.goto('/');
   await expect(mapDistrict).toHaveValue('district-athens-a');
   await expect(districtLink).toHaveAttribute('href', '/map?layer=political&district=district-athens-a');

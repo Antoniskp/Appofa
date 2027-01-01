@@ -22,7 +22,7 @@ require('../src/services/mailService').sendMail = async ({ to, text }) => {
 };
 const app = require('../src/index');
 const {
-  sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalityDistrictMap, Poll, PollOption, CandidateRegistration,
+  sequelize, User, Location, LocationRole, LocationSection, LocationLink, MunicipalDeclaration, MunicipalityDistrictMap, Poll, PollOption, CandidateRegistration,
   Organization, OrganizationMember, PolicyCategory, Topic, Tag, Suggestion, Solution, SuggestionVote, CivicQuestion, Article, MediaAsset,
 } = require('../src/models');
 
@@ -52,7 +52,7 @@ async function start() {
     bannerImageUrl: photoUrl,
     content: `![Street scene](${photoUrl})\n\n[![Linked street scene](${photoUrl})](/locations/test-municipality)`,
   });
-  await User.create({ username: 'e2e-contributor', email: 'contributor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
+  const contributor = await User.create({ username: 'e2e-contributor', email: 'contributor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
   const policyOrg = await Organization.create({ name: 'Civic Policy Lab', slug: 'civic-policy-lab', type: 'party', countryCode: 'GR', createdByUserId: author.id });
   await Organization.create({ name: 'Community Forum', slug: 'community-forum', type: 'party', createdByUserId: author.id });
   await OrganizationMember.create({ organizationId: policyOrg.id, userId: author.id, role: 'owner' });
@@ -64,6 +64,9 @@ async function start() {
   const town = await Location.create({ id: 3, name: 'Test Municipality', slug: 'test-municipality', type: 'municipality', parent_id: region.id,
     lat: 37.98, lng: 23.73, boundary_geojson: { type: 'Polygon', coordinates: [[[23.70, 37.96], [23.76, 37.96], [23.76, 38.00], [23.70, 38.00], [23.70, 37.96]]] } });
   const mayor = await User.create({ username: 'e2e-mayor', email: 'mayor@example.test', password: 'TestPassword123!', role: 'viewer', emailVerified: true });
+  await MunicipalDeclaration.create({
+    userId: contributor.id, locationId: town.id, kind: 'resident', status: 'declared', slot: 'current', declaredAt: new Date(),
+  });
   await LocationRole.create({ locationId: town.id, userId: mayor.id, roleKey: 'mayor' });
   const member = await User.create({ username: 'test-councillor', email: 'council@example.test', password: 'TestPassword123!', profileVisibility: 'public' });
   await LocationRole.create({ locationId: town.id, userId: member.id, roleKey: 'municipal_council' });
