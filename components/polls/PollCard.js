@@ -117,6 +117,10 @@ export default function PollCard({ poll, onVoted, variant }) {
 
     try {
       const res = await pollAPI.vote(poll.id, optionId);
+      if (res === null) {
+        setInlineVotedId(prevVotedId);
+        return;
+      }
       if (!res.success) throw new Error(res.message || 'Vote failed');
       if (res.data?.voteCounts) {
         setInlineVoteResult({ baseline: poll, data: res.data });

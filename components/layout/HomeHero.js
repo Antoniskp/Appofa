@@ -74,6 +74,7 @@ export function FeaturedLivePoll({ poll, loading, user }) {
 
     try {
       const response = await pollAPI.vote(currentPoll.id, optionId);
+      if (response === null) return;
       const voteResult = response?.data;
       setSelectedOptionId(optionId);
       setCurrentPoll((prev) => ({

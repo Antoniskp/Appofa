@@ -101,19 +101,19 @@ test('registers, submits a proposal, votes and rejects admin access', async ({ p
   // The ballot is open by default for users who have not voted yet.
   await page.getByRole('radio', { name: /More trees/ }).check();
   const submit = page.getByRole('button', { name: 'Υποβολή Ψήφου', exact: true });
-  page.once('dialog', dialog => dialog.dismiss());
+  const consent = page.getByRole('dialog', { name: 'Επιβεβαίωση ψήφου' });
   await submit.click();
-  await expect(page.getByText('Η ψήφος δεν υποβλήθηκε.', { exact: true })).toBeVisible();
+  await expect(consent).toContainText('συγκατατίθεμαι ρητά');
+  await consent.getByRole('button', { name: 'Ακύρωση' }).click();
+  await expect(consent).toBeHidden();
+  await expect(submit).toBeEnabled();
   expect((await (await page.request.get('/api/polls/1')).json()).data.userVote).toBeFalsy();
 
-  page.once('dialog', dialog => dialog.accept());
-  const [vote, consent] = await Promise.all([
+  await submit.click();
+  const [vote] = await Promise.all([
     page.waitForResponse(response => /\/api\/polls\/1\/vote$/.test(response.url()) && response.request().method() === 'POST'),
-    page.waitForEvent('dialog'),
-    submit.click(),
+    consent.getByRole('button', { name: 'Συμφωνώ και ψηφίζω' }).click(),
   ]);
-  expect(consent.type()).toBe('confirm');
-  expect(consent.message()).toContain('συγκατατίθεμαι ρητά');
   expect(vote.ok()).toBe(true);
   const result = await (await page.request.get('/api/polls/1')).json();
   expect(result.data.userVote.optionId).toBe(1);

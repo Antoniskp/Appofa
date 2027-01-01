@@ -131,6 +131,7 @@ export default function PollVoting({ poll, onVoteSuccess }) {
 
     try {
       const response = await pollAPI.vote(poll.id, optionId, visibility);
+      if (response === null) return;
       if (response.success) {
         setSuccess(hasVoted ? 'Η ψήφος σας ενημερώθηκε επιτυχώς!' : 'Η ψήφος σας καταχωρήθηκε επιτυχώς!');
         setHasVoted(true);
