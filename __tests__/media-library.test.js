@@ -177,6 +177,57 @@ describe('Media library integration', () => {
     expect(response.body.data.article.coverImageId).toBe(uploadedMediaId);
     expect(response.body.data.article.bannerImageUrl).toBe(expectedCoverUrl);
     expect(response.body.data.article.bannerImageAltText).toBe('Updated alt');
+    const original = { altText: media.altText, caption: media.caption, credit: media.credit };
+    expect((await media.reload()).toJSON()).toMatchObject(original);
+
+    const articleId = response.body.data.article.id;
+    const updateToken = 'csrf-article-cover-edit';
+    storeCsrfToken(updateToken, editorId);
+    const updated = await request(app)
+      .put('/api/articles/' + articleId)
+      .set('Authorization', 'Bearer ' + editorToken)
+      .set(csrfHeaderFor(updateToken))
+      .send({ bannerImageAltText: '', bannerImageCredit: 'New credit' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.article).toMatchObject({
+      bannerImageAltText: '', bannerImageCaption: 'Cover caption', bannerImageCredit: 'New credit',
+    });
+    expect((await media.reload()).toJSON()).toMatchObject(original);
+  });
+
+  test('editors can reuse shared covers and then switch to an external URL without changing the source', async () => {
+    const uploadToken = 'csrf-admin-cover-upload';
+    storeCsrfToken(uploadToken, adminId);
+    const upload = await request(app)
+      .post('/api/media/upload')
+      .set('Authorization', 'Bearer ' + adminToken)
+      .set(csrfHeaderFor(uploadToken))
+      .field('usageType', 'article_cover')
+      .field('entityType', 'article')
+      .field('credit', 'Archive')
+      .attach('image', TEST_PNG, { filename: 'archive.png', contentType: 'image/png' });
+    expect(upload.status).toBe(201);
+    const asset = upload.body.media;
+    const token = 'csrf-reuse-archive';
+    storeCsrfToken(token, editorId);
+    const created = await request(app)
+      .post('/api/articles')
+      .set('Authorization', 'Bearer ' + editorToken)
+      .set(csrfHeaderFor(token))
+      .send({ title: 'Reuse archive image', content: 'Another article using the archive image.', status: 'draft',
+        type: 'articles', coverImageId: asset.id, bannerImageCaption: 'Archive image' });
+    expect(created.status).toBe(201);
+    expect(created.body.data.article.bannerImageCredit).toBe('Archive');
+    const editToken = 'csrf-external-cover';
+    storeCsrfToken(editToken, editorId);
+    const edited = await request(app)
+      .put('/api/articles/' + created.body.data.article.id)
+      .set('Authorization', 'Bearer ' + editorToken)
+      .set(csrfHeaderFor(editToken))
+      .send({ coverImageId: null, bannerImageUrl: 'https://example.org/photo.jpg', bannerImageCredit: 'Agency' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.article).toMatchObject({ coverImageId: null, bannerImageCaption: null, bannerImageCredit: 'Agency' });
+    expect((await MediaAsset.findByPk(asset.id)).credit).toBe('Archive');
   });
 
   test('prevents deleting media asset that is still referenced', async () => {

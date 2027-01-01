@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Endorsement, User } = require('../models');
 const { ENDORSEMENT_TOPICS } = require('../models/Endorsement');
 const { normalizeInteger } = require('../utils/validators');
@@ -47,7 +48,7 @@ const endorsementController = {
       });
 
       if (created) {
-        notificationService.notifyEndorsement(endorsedId, req.user.id).catch(err => console.error('Notification error:', err));
+        notificationService.notifyEndorsement(endorsedId, req.user.id).catch(err => logFailure('Notification error:', err));
       }
 
       return res.status(200).json({
@@ -55,7 +56,7 @@ const endorsementController = {
         data: { endorsement: { id: endorsement.id, endorsedId, topic }, created }
       });
     } catch (error) {
-      console.error('Endorsement create error:', error);
+      logFailure('Endorsement create error:', error);
       return res.status(500).json({ success: false, message: 'Error creating endorsement.' });
     }
   },
@@ -90,7 +91,7 @@ const endorsementController = {
         data: { removed: deleted > 0 }
       });
     } catch (error) {
-      console.error('Endorsement remove error:', error);
+      logFailure('Endorsement remove error:', error);
       return res.status(500).json({ success: false, message: 'Error removing endorsement.' });
     }
   },
@@ -166,7 +167,7 @@ const endorsementController = {
         }
       });
     } catch (error) {
-      console.error('Endorsement leaderboard error:', error);
+      logFailure('Endorsement leaderboard error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching leaderboard.' });
     }
   },
@@ -213,7 +214,7 @@ const endorsementController = {
         data: { endorsedTopics, topicCounts: counts }
       });
     } catch (error) {
-      console.error('Endorsement status error:', error);
+      logFailure('Endorsement status error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching endorsement status.' });
     }
   },

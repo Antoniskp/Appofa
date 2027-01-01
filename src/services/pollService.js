@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const audience = require('./pollAudience');
 const crypto = require('crypto');
@@ -83,12 +84,41 @@ const requiresLocation = (visibility, voteRestriction) =>
 const supportsGuestBreakdown = poll =>
   poll.visibility === 'public' && poll.voteRestriction === 'anyone' && !poll.organizationId && !isVotingIntention(poll);
 
-const canShowGuestVoteBreakdown = (poll, user, hasVoted) =>
-  supportsGuestBreakdown(poll)
-  && (poll.resultsVisibility === 'always'
+const canShowResults = (poll, user, hasVoted) =>
+  (poll.resultsVisibility === 'always'
     || (poll.resultsVisibility === 'after_vote' && hasVoted)
     || (poll.resultsVisibility === 'after_deadline' && (poll.status === 'closed' || (poll.deadline && new Date(poll.deadline) <= new Date())))
     || (user && (poll.creatorId === user.id || user.role === 'admin')));
+
+const canShowGuestVoteBreakdown = (poll, user, hasVoted) =>
+  supportsGuestBreakdown(poll) && canShowResults(poll, user, hasVoted);
+
+// Store only the matching roles, never the municipality or declaration ID.
+// Zero denotes no matching role. Null means no snapshot (older ballots or guests).
+const RESIDENT = 1, VOTER = 2, CONFIRMED = 4;
+function snapshot(scope, locationId) {
+  return (scope.resident.includes(locationId) ? RESIDENT : 0)
+    | (scope.voter.includes(locationId) ? VOTER : 0)
+    | (scope.residentConfirmed?.includes(locationId) || scope.voterConfirmed?.includes(locationId) ? CONFIRMED : 0);
+}
+
+function participationCounts(options) {
+  const counts = { residents: 0, voters: 0, confirmed: 0, recorded: 0, unknown: 0 };
+  for (const option of options) {
+    for (const vote of option.votes || []) {
+      if (!vote.isAuthenticated) continue;
+      if (vote.localRoles == null) {
+        counts.unknown++;
+        continue;
+      }
+      counts.recorded++;
+      if (vote.localRoles & RESIDENT) counts.residents++;
+      if (vote.localRoles & VOTER) counts.voters++;
+      if (vote.localRoles & CONFIRMED) counts.confirmed++;
+    }
+  }
+  return counts;
+}
 
 // Open-poll statistics retain the existing profile-location definition.
 // Batch the parent walk across the page, never return individual locations.
@@ -596,7 +626,7 @@ const createPoll = async (userId, pollData) => {
     return { success: true, data: createdPollWithTags };
   } catch (error) {
     if (!transaction.finished) await transaction.rollback();
-    console.error('Error creating poll:', error);
+    logFailure('Error creating poll:', error);
     return {
       success: false,
       status: error.status || 500,
@@ -963,7 +993,7 @@ const getAllPolls = async (filters, user, guestVoterId) => {
       }
     };
   } catch (error) {
-    console.error('Error fetching polls:', error);
+    logFailure('Error fetching polls:', error);
     return {
       success: false,
       status: 500,
@@ -1044,7 +1074,7 @@ const getPollById = async (pollId, user, guestVoterId) => {
             {
               model: PollVote,
               as: 'votes',
-              attributes: ['id', 'isAuthenticated', 'identityVisibility'],
+              attributes: ['id', 'isAuthenticated', 'identityVisibility', 'localRoles'],
               include: [
                 {
                   model: User,
@@ -1129,10 +1159,13 @@ const getPollById = async (pollId, user, guestVoterId) => {
       const counts = await localVoteCountsFor([{ locationId: poll.locationId, options: originalOptions }]);
       for (const option of responsePoll.options) option.localVotes = counts[option.id];
     }
+    if (poll.locationId && !isVotingIntention(poll) && canShowResults(poll, user, Boolean(responsePoll.userVote))) {
+      responsePoll.participation = participationCounts(originalOptions);
+    }
     const responsePollWithTags = await attachTags('poll', responsePoll);
     return { success: true, data: responsePollWithTags };
   } catch (error) {
-    console.error('Error fetching poll:', error);
+    logFailure('Error fetching poll:', error);
     return {
       success: false,
       status: 500,
@@ -1636,10 +1669,10 @@ const updatePoll = async (pollId, userId, userRole, updateData) => {
       try {
         await transaction.rollback();
       } catch (rollbackError) {
-        console.error('Error rolling back transaction:', rollbackError);
+        logFailure('Error rolling back transaction:', rollbackError);
       }
     }
-    console.error('Error updating poll:', error);
+    logFailure('Error updating poll:', error);
     return {
       success: false,
       status: error.status || 500,
@@ -1705,7 +1738,7 @@ const deletePoll = async (pollId, userId, userRole) => {
     return { success: true, data: null };
   } catch (error) {
     await transaction.rollback();
-    console.error('Error deleting poll:', error);
+    logFailure('Error deleting poll:', error);
     return {
       success: false,
       status: 500,
@@ -1841,10 +1874,12 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
       return { success: false, status: 403, message: 'Poll voting is restricted for this account.' };
     }
 
+    const scope = isAuthenticated && poll.locationId && !votingIntention ? await audience.areas(userId, transaction) : null;
+    const localRoles = scope ? snapshot(scope, poll.locationId) : null;
     if (poll.voteRestriction === 'locals_only') {
       // Declaration changes and reviews take the same applicant lock.
       const eligible = poll.localAudience
-        ? audience.eligible(poll, await audience.areas(userId, transaction))
+        ? audience.eligible(poll, scope || await audience.areas(userId, transaction))
         : (await getAncestorLocationIds(voter.homeLocationId, true, transaction)).includes(poll.locationId);
       if (!eligible) {
         await transaction.rollback();
@@ -1883,6 +1918,7 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
         }
         // Update existing vote
         await existingVote.update({
+          localRoles,
           optionId: optionIdResult.value,
           ipAddress: null, userAgent: null, consentVersion: 'poll-v1',
           identityVisibility: voteIdentityVisibility,
@@ -1893,6 +1929,7 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
         // Create new vote
         vote = await PollVote.create(
           {
+            localRoles,
             pollId,
             optionId: optionIdResult.value,
             userId,
@@ -1948,7 +1985,7 @@ const votePoll = async (pollId, optionId, userId, userRole, identityVisibility =
     if (transaction && !transaction.finished) {
       await transaction.rollback();
     }
-    console.error('Error voting on poll:', error);
+    logFailure('Error voting on poll:', error);
     if (error.name === 'SequelizeUniqueConstraintError') {
       return { success: false, status: 409, message: 'Η ψήφος έχει ήδη καταχωριστεί. Ανανεώστε τη σελίδα.' };
     }
@@ -2048,7 +2085,7 @@ const addPollOption = async (pollId, userId, optionData) => {
 
     return { success: true, data: option };
   } catch (error) {
-    console.error('Error adding poll option:', error);
+    logFailure('Error adding poll option:', error);
     return {
       success: false,
       status: 500,
@@ -2081,7 +2118,7 @@ const getResults = async (pollId, user, guestVoterId) => {
             {
               model: PollVote,
               as: 'votes',
-              attributes: ['id', 'isAuthenticated', 'createdAt', 'identityVisibility'],
+              attributes: ['id', 'isAuthenticated', 'createdAt', 'identityVisibility', 'localRoles'],
               include: [
                 {
                   model: User,
@@ -2142,6 +2179,7 @@ const getResults = async (pollId, user, guestVoterId) => {
 
     // Calculate statistics
     const pollData = poll.toJSON();
+    const participation = poll.locationId && !isVotingIntention(poll) ? participationCounts(pollData.options) : null;
     const localCounts = poll.locationId && supportsGuestBreakdown(poll)
       ? await localVoteCountsFor([pollData]) : null;
     const totalVotes = pollData.options.reduce(
@@ -2205,6 +2243,7 @@ const getResults = async (pollId, user, guestVoterId) => {
           creator: responseCreator
         },
         results: {
+          ...(participation && { participation }),
           options: pollData.options,
           totalVotes,
           totalAuthenticatedVotes,
@@ -2214,7 +2253,7 @@ const getResults = async (pollId, user, guestVoterId) => {
       }
     };
   } catch (error) {
-    console.error('Error fetching poll results:', error);
+    logFailure('Error fetching poll results:', error);
     return {
       success: false,
       status: 500,
@@ -2318,7 +2357,7 @@ const getMyVotedPolls = async (userId, page, limit) => {
       }
     };
   } catch (error) {
-    console.error('Error fetching voted polls:', error);
+    logFailure('Error fetching voted polls:', error);
     return {
       success: false,
       status: 500,
@@ -2410,7 +2449,7 @@ const exportPoll = async (pollId, userId, userRole) => {
       }
     };
   } catch (error) {
-    console.error('Error exporting poll data:', error);
+    logFailure('Error exporting poll data:', error);
     return {
       success: false,
       status: 500,
@@ -2455,7 +2494,7 @@ const getCategoryCounts = async (queryParams = {}) => {
 
     return { success: true, data: { counts } };
   } catch (error) {
-    console.error('Get poll category counts error:', error);
+    logFailure('Get poll category counts error:', error);
     return { success: false, status: 500, message: 'Error fetching poll category counts.' };
   }
 };

@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { queueLink, auditAdminLinkPublication } = require('../services/linkReview');
 const { Op } = require('sequelize');
 const audience = require('../services/pollAudience');
@@ -162,7 +163,7 @@ const suggestionController = {
       if (result.error) return res.status(400).json({ success: false, message: result.error });
       return res.json({ success: true, data: result.data });
     } catch (error) {
-      console.error('Get suggestion recipients error:', error.message);
+      logFailure('Get suggestion recipients error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching recipients.' });
     }
   },
@@ -310,7 +311,7 @@ const suggestionController = {
         }
       });
     } catch (error) {
-      console.error('Get suggestions error:', error);
+      logFailure('Get suggestions error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching suggestions.' });
     }
   },
@@ -374,7 +375,7 @@ const suggestionController = {
         data: { ...withTags, solutions: solutionsWithVotes, canPublishProgress: Boolean(await progressPublisher(viewer, suggestion)) }
       });
     } catch (error) {
-      console.error('Get suggestion by ID error:', error);
+      logFailure('Get suggestion by ID error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching suggestion.' });
     }
   },
@@ -448,6 +449,9 @@ const suggestionController = {
         ...(category ? { category } : {})
       };
       initiative.prepareInitiative(values, req.body.legislation);
+      if (!await audience.canReport(req.user.id, values)) {
+        return res.status(403).json({ success: false, message: audience.reportError });
+      }
       const submission = { kind: 'suggestion', values, tags };
       if (await queueLink(req.user, submission, res)) return;
       const suggestion = await Suggestion.create(values);
@@ -480,7 +484,7 @@ const suggestionController = {
         message: 'Suggestion created successfully.'
       });
     } catch (error) {
-      console.error('Create suggestion error:', error);
+      logFailure('Create suggestion error:', error);
       if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
       return res.status(500).json({ success: false, message: 'Error creating suggestion.' });
     }
@@ -616,6 +620,9 @@ const suggestionController = {
       if (rules.error) return res.status(400).json({ success: false, message: rules.error });
       Object.assign(updates, rules);
       initiative.prepareInitiative(updates, req.body.legislation, suggestion);
+      if (!await audience.canReport(suggestion.authorId, updates, suggestion)) {
+        return res.status(403).json({ success: false, message: audience.reportError });
+      }
       const submission = {
         kind: 'edit', values: updates, tags: req.body.tags,
         targetId: id, version: suggestion.updatedAt.toISOString(),
@@ -648,7 +655,7 @@ const suggestionController = {
       if (updated.type === initiative.TYPE) Object.assign(updatedData, await initiative.supportSummary(updated, req.user.id));
       return res.json({ success: true, data: updatedData, message: 'Suggestion updated.' });
     } catch (error) {
-      console.error('Update suggestion error:', error);
+      logFailure('Update suggestion error:', error);
       if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
       return res.status(500).json({ success: false, message: 'Error updating suggestion.' });
     }
@@ -682,7 +689,7 @@ const suggestionController = {
 
       return res.json({ success: true, data: withVotes });
     } catch (error) {
-      console.error('Get solutions error:', error);
+      logFailure('Get solutions error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching solutions.' });
     }
   },
@@ -728,7 +735,7 @@ const suggestionController = {
         message: 'Solution created successfully.'
       });
     } catch (error) {
-      console.error('Create solution error:', error);
+      logFailure('Create solution error:', error);
       return res.status(500).json({ success: false, message: 'Error creating solution.' });
     }
   },
@@ -757,7 +764,7 @@ const suggestionController = {
 
       return await handleVote(req, res, 'suggestion', targetId);
     } catch (error) {
-      console.error('Vote suggestion error:', error);
+      logFailure('Vote suggestion error:', error);
       return res.status(500).json({ success: false, message: 'Error processing vote.' });
     }
   },
@@ -785,7 +792,7 @@ const suggestionController = {
 
       return res.json({ success: true, message: 'Suggestion deleted.' });
     } catch (error) {
-      console.error('Delete suggestion error:', error);
+      logFailure('Delete suggestion error:', error);
       return res.status(500).json({ success: false, message: 'Error deleting suggestion.' });
     }
   },
@@ -804,7 +811,7 @@ const suggestionController = {
 
       return await handleVote(req, res, 'solution', targetId, solution.suggestionId);
     } catch (error) {
-      console.error('Vote solution error:', error);
+      logFailure('Vote solution error:', error);
       return res.status(500).json({ success: false, message: 'Error processing vote.' });
     }
   },
@@ -839,7 +846,7 @@ const suggestionController = {
 
       return res.json({ success: true, data: { counts } });
     } catch (error) {
-      console.error('Get suggestion category counts error:', error);
+      logFailure('Get suggestion category counts error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching suggestion category counts.' });
     }
   }
@@ -893,7 +900,7 @@ async function handleVote(req, res, targetType, targetId, proposalId = targetId)
   const result = await sequelize.transaction(recordVote);
   if (result.status) return res.status(result.status).json({ success: false, message: result.message });
   const data = await buildVoteSummary(targetType, targetId, result.myVote);
-  if (result.created) badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
+  if (result.created) badgeService.evaluate(userId).catch(err => logFailure('Badge evaluation error:', err));
   return res.json({ success: true, data: { ...data, ...result.update }, message: result.message });
 }
 

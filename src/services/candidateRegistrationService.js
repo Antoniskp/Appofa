@@ -1,9 +1,10 @@
 'use strict';
 
 const { Op, UniqueConstraintError } = require('sequelize');
-const { CandidateRegistration, Location, User } = require('../models');
+const { canManage } = require('./locationManagementPermissions');
+const { CandidateRegistration, Location, User, UserLocationRole } = require('../models');
 const dbConfig = require('../config/database');
-const { getDescendantLocationIds, getAncestorLocationIds } = require('../utils/locationUtils');
+const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
 const { PROFILE_VISIBILITY, getDiscoverableVisibilities } = require('../utils/profileVisibility');
 const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
 
@@ -24,6 +25,7 @@ const POSITION_TYPES_BY_LOCATION_TYPE = {
   international: ['other'],
   country: ['parliamentary', 'regional_council', 'other'],
   prefecture: ['county_council', 'regional_council', 'parliamentary', 'other'],
+  electoral_district: ['parliamentary', 'other'],
   municipality: ['mayor', 'local_council', 'other'],
 };
 
@@ -75,16 +77,11 @@ function validatePositionForLocation(positionType, location) {
   }
 }
 
-async function assertUserCanRegisterAtLocation(userId, locationId) {
-  const user = await User.findByPk(userId, { attributes: ['id', 'homeLocationId'] });
-  if (!user?.homeLocationId) {
-    throw new ServiceError(400, 'Set your home location before registering as a candidate.');
-  }
-
-  const allowedLocationIds = await getAncestorLocationIds(user.homeLocationId, true);
-  if (!allowedLocationIds.map(Number).includes(Number(locationId))) {
-    throw new ServiceError(403, 'You can only register as a candidate for your own location hierarchy.');
-  }
+async function assertUserCanRegisterAtLocation(userId, locationId, transaction) {
+  const ok = await require('./pollAudience').canVote({
+    voteRestriction: 'locals_only', localAudience: 'voter', requireModeratorVerification: true, locationId,
+  }, userId, transaction);
+  if (!ok) throw new ServiceError(403, 'Απαιτείται επιβεβαιωμένη ιδιότητα ψηφοφόρου στην περιοχή της υποψηφιότητας.');
 }
 
 function serializeRegistration(registration) {
@@ -143,7 +140,6 @@ async function createRegistration(userId, data) {
 
   const positionType = normalizePositionType(data.positionType);
   validatePositionForLocation(positionType, location);
-  await assertUserCanRegisterAtLocation(userId, locationId);
   const electionCycle = cleanString(data.electionCycle, 80) || 'current';
 
   const existing = await CandidateRegistration.findOne({
@@ -172,19 +168,21 @@ async function createRegistration(userId, data) {
   };
   payload.partyName = payload.isIndependent ? null : cleanString(data.partyName, 160);
 
-  const registration = existing
-    ? await existing.update(payload)
-    : await CandidateRegistration.create(payload);
+  const registration = await dbConfig.transaction(async transaction => {
+    await assertUserCanRegisterAtLocation(userId, locationId, transaction);
+    const record = existing
+      ? await existing.update(payload, { transaction })
+      : await CandidateRegistration.create(payload, { transaction });
 
-  await User.update(
-    { role: 'candidate', homeLocationId: locationId, profileVisibility: PROFILE_VISIBILITY.PUBLIC },
-    {
-      where: {
+    await User.update(
+      { role: 'candidate', profileVisibility: PROFILE_VISIBILITY.PUBLIC },
+      { transaction, where: {
         id: userId,
         role: { [Op.notIn]: ['admin', 'regional_admin', 'moderator', 'editor'] },
-      },
-    }
-  );
+      } }
+    );
+    return record;
+  });
 
   return getRegistrationById(registration.id, userId);
 }
@@ -248,7 +246,6 @@ async function createFoundingApplication(userId, data) {
 
 async function getRegistrationById(id, viewer = null) {
   const viewerUserId = typeof viewer === 'object' ? viewer?.id : viewer;
-  const isStaff = ['admin', 'moderator'].includes(viewer?.role);
   const registration = await CandidateRegistration.findByPk(id, {
     include: [
       { model: Location, as: 'location', attributes: ['id', 'name', 'name_local', 'slug', 'type'] },
@@ -268,7 +265,8 @@ async function getRegistrationById(id, viewer = null) {
   if (registration.source === FOUNDING_SOURCE && registration.userId !== viewerUserId && viewer?.role !== 'admin') {
     throw new ServiceError(404, 'Candidate registration not found.');
   }
-  if (registration.status !== 'approved' && registration.userId !== viewerUserId && !isStaff) {
+  if (registration.status !== 'approved' && registration.userId !== viewerUserId &&
+      !(viewer?.role === 'admin' || (viewer?.role === 'moderator' && await canManage(viewer, registration.locationId)))) {
     throw new ServiceError(404, 'Candidate registration not found.');
   }
   return serializeRegistration(registration);
@@ -294,6 +292,12 @@ async function listRegistrations({
   const offset = (pageNum - 1) * limitNum;
   const where = {};
   const isStaff = ['admin', 'moderator'].includes(viewer?.role);
+  if (viewer?.role === 'moderator' && status !== 'approved') {
+    const assignments = await UserLocationRole.findAll({
+      where: { userId: viewer.id, roleKey: 'moderator' }, attributes: ['locationId'],
+    });
+    where[Op.and] = [{ locationId: { [Op.in]: await getManageableLocationIdsFromAssignments(assignments) } }];
+  }
   const isFoundingQueue = source === FOUNDING_SOURCE && viewer?.role === 'admin';
   where.source = isFoundingQueue ? FOUNDING_SOURCE : null;
 
@@ -422,7 +426,9 @@ async function updateRegistration(userId, userRole, id, data) {
   if (isFoundingApplication && !isOwner && userRole !== 'admin') {
     throw new ServiceError(404, 'Candidate registration not found.');
   }
-  const isModerator = ['admin', 'moderator'].includes(userRole);
+  const actor = { id: userId, role: userRole };
+  const isModerator = !isOwner && ['admin', 'moderator'].includes(userRole)
+    && await canManage(actor, registration.locationId);
   if (!isOwner && !isModerator) throw new ServiceError(403, 'You cannot update this candidate registration.');
 
   const updates = {};
@@ -432,6 +438,7 @@ async function updateRegistration(userId, userRole, id, data) {
     if (!Number.isInteger(locationId)) throw new ServiceError(400, 'Invalid location.');
     const location = await Location.findByPk(locationId);
     if (!location) throw new ServiceError(404, 'Location not found.');
+    if (isModerator && !await canManage(actor, locationId)) throw new ServiceError(403, 'Location outside your scope.');
     updates.locationId = locationId;
     targetLocation = location;
   }
@@ -472,10 +479,14 @@ async function updateRegistration(userId, userRole, id, data) {
     }
     const targetPositionType = updates.positionType || registration.positionType;
     validatePositionForLocation(targetPositionType, targetLocation);
-    await assertUserCanRegisterAtLocation(userId, targetLocationId);
   }
 
-  await registration.update(updates);
+  await dbConfig.transaction(async transaction => {
+    if (!isFoundingApplication && (isOwner || updates.locationId || updates.status === 'approved')) {
+      await assertUserCanRegisterAtLocation(registration.userId, updates.locationId || registration.locationId, transaction);
+    }
+    await registration.update(updates, { transaction });
+  });
   return getRegistrationById(registration.id, { id: userId, role: userRole });
 }
 
@@ -485,7 +496,8 @@ async function archiveRegistration(userId, userRole, id) {
   if (registration.source === FOUNDING_SOURCE && registration.userId !== userId && userRole !== 'admin') {
     throw new ServiceError(404, 'Candidate registration not found.');
   }
-  if (registration.userId !== userId && !['admin', 'moderator'].includes(userRole)) {
+  if (registration.userId !== userId && (!['admin', 'moderator'].includes(userRole) ||
+      !await canManage({ id: userId, role: userRole }, registration.locationId))) {
     throw new ServiceError(403, 'You cannot archive this candidate registration.');
   }
   await registration.update({ status: 'archived' });

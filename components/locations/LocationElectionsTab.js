@@ -100,6 +100,9 @@ function Results({ election }) {
             </div>
           </li>
         ))}
+        {election.restrictedVotes > 0 && <li className="text-sm text-gray-600">
+          Συνδεθείτε για να δείτε τα υπόλοιπα προφίλ ({voteCount(election.restrictedVotes)}).
+        </li>}
       </ol>
     </details>
   );
@@ -193,6 +196,9 @@ export default function LocationElectionsTab({
         </div>
         {canVote ? (
           <>
+            <Link href="/profile#location-politics" className="text-sm font-semibold underline">
+              Διαχείριση υποψηφιότητας στις εκλογές της πλατφόρμας
+            </Link>
             <div className="flex gap-1" aria-hidden="true">
               {elections.map((role, index) => (
                 <div key={role.roleKey} className={`h-1.5 flex-1 rounded-full ${index < completed ? 'bg-emerald-600' : 'bg-gray-200'}`} />

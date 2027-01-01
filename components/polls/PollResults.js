@@ -59,9 +59,32 @@ export default function PollResults({ poll, canView = true, canEdit = false }) {
     );
   }
 
-  if (hasGuestPollResults(poll)) return <SplitPollResults poll={poll} canEdit={canEdit} />;
+  return <>
+    {poll.participation && <ParticipationTotals counts={poll.participation} />}
+    {hasGuestPollResults(poll)
+      ? <SplitPollResults poll={poll} canEdit={canEdit} />
+      : <PollChartResults poll={poll} canEdit={canEdit} />}
+  </>;
+}
 
-  return <PollChartResults poll={poll} canEdit={canEdit} />;
+function ParticipationTotals({ counts }) {
+  const t = useTranslations('polls.vote_breakdown');
+  if (!counts.recorded && !counts.unknown) return null;
+  return <section className="mb-5 rounded-xl border border-brand-border p-4">
+    <h3 className="font-semibold">{t('participation')}</h3>
+    {counts.recorded > 0 && <>
+      <dl className="my-3 grid gap-2 sm:grid-cols-3">
+        {['residents', 'voters', 'confirmed'].map(key => (
+          <div key={key} className="rounded-lg bg-gray-50 p-3">
+            <dt className="text-sm">{t(key)}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{counts[key]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-gray-600">{t('overlap', { count: counts.recorded })}</p>
+    </>}
+    {counts.unknown > 0 && <p className="mt-1 text-sm text-gray-600">{t('unknown', { count: counts.unknown })}</p>}
+  </section>;
 }
 
 function SplitPollResults({ poll, canEdit }) {

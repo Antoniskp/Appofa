@@ -43,12 +43,12 @@ describe('Security visitor entry tracking — always-on, no consent required', (
     const res = await request(app)
       .post('/api/admin/geo-stats/track')
       .set('x-forwarded-for', '203.0.113.1')
-      .send({ path: '/security-anonymous', countryCode: 'GR', locale: 'el' });
+      .send({ path: '/news', countryCode: 'GR', locale: 'el' });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path: '/security-anonymous' } });
+    const saved = await GeoVisit.findOne({ where: { path: '/news' } });
     expect(saved).toBeTruthy();
     expect(saved.isAuthenticated).toBe(false);
     expect(saved.userId).toBeNull();
@@ -61,12 +61,12 @@ describe('Security visitor entry tracking — always-on, no consent required', (
     const res = await request(app)
       .post('/api/admin/geo-stats/track')
       .set('x-forwarded-for', '198.51.100.42')
-      .send({ path: '/security-no-consent' });
+      .send({ path: '/login' });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path: '/security-no-consent' } });
+    const saved = await GeoVisit.findOne({ where: { path: '/login' } });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('198.51.100.42');
   });
@@ -81,12 +81,12 @@ describe('Security visitor entry tracking — always-on, no consent required', (
       .set('cf-ipcountry', 'DE')
       // No analytics consent header — consent decisions are client-side only.
       // Country is server-provided; /track must not rely on client-supplied countryCode.
-      .send({ path: '/security-consent-declined', countryCode: 'DE', locale: 'en' });
+      .send({ path: '/register', countryCode: 'DE', locale: 'en' });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path: '/security-consent-declined' } });
+    const saved = await GeoVisit.findOne({ where: { path: '/register' } });
     expect(saved).toBeTruthy();
     expect(saved.countryCode).toBe('DE');
     expect(saved.locale).toBe('en');
@@ -107,9 +107,9 @@ describe('Security visitor entry tracking — always-on, no consent required', (
   it('POST /track accepts visits from multiple distinct IPs in sequence', async () => {
     // Verifies that repeated calls from different IPs all get recorded
     const visitors = [
-      { ip: '10.0.0.1', path: '/multi-visitor-1' },
-      { ip: '10.0.0.2', path: '/multi-visitor-2' },
-      { ip: '10.0.0.3', path: '/multi-visitor-3' },
+      { ip: '10.0.0.1', path: '/articles' },
+      { ip: '10.0.0.2', path: '/suggestions' },
+      { ip: '10.0.0.3', path: '/polls' },
     ];
 
     for (const { ip, path } of visitors) {
@@ -123,7 +123,7 @@ describe('Security visitor entry tracking — always-on, no consent required', (
     }
 
     const count = await GeoVisit.count({
-      where: { path: { [Op.in]: ['/multi-visitor-1', '/multi-visitor-2', '/multi-visitor-3'] } },
+      where: { path: { [Op.in]: ['/articles', '/suggestions', '/polls'] } },
     });
     expect(count).toBe(3);
   });

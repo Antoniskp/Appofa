@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const projectFiles = require('../services/projectCommentFiles');
 const { MunicipalProject, CommentFile, Comment, User, Article, Poll, CivicQuestion, Location, OrganizationPosition, PositionRevision, sequelize } = require('../models');
@@ -186,7 +187,7 @@ async function setCommentVisibility(req, res, status) {
     if ([403, 404].includes(error.status)) {
       return res.status(error.status).json({ success: false, message: error.message });
     }
-    console.error('Comment visibility error:', error);
+    logFailure('Comment visibility error:', error);
     return res.status(500).json({ success: false, message: 'Error updating comment visibility.' });
   }
 }
@@ -255,7 +256,7 @@ const commentController = {
       const comments = roots.concat(replies).map(comment => serializeComment(comment, req.user));
       return res.json({ success: true, data: { comments, totalCount, nextCursor, permissions } });
     } catch (error) {
-      console.error('Get comments error:', error);
+      logFailure('Get comments error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching comments.' });
     }
   },
@@ -334,15 +335,15 @@ const commentController = {
 
       const created = await Comment.findByPk(comment.id, { include: [AUTHOR_INCLUDE] });
 
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
-      notifyCommentParticipants(settings, comment, parent).catch(err => console.error('Notification error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge evaluation error:', err));
+      notifyCommentParticipants(settings, comment, parent).catch(err => logFailure('Notification error:', err));
 
       return res.status(201).json({ success: true, message: 'Comment created successfully.', data: { comment: created } });
     } catch (error) {
       if ([400, 404, 503].includes(error.status)) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Create comment error:', error);
+      logFailure('Create comment error:', error);
       return res.status(500).json({ success: false, message: 'Error creating comment.' });
     }
   },
@@ -401,7 +402,7 @@ const commentController = {
       return res.json({ success: true, message: 'Comment deleted.', data: { comment: placeholder } });
     } catch (error) {
       if (error.status === 404) return res.status(404).json({ success: false, message: error.message });
-      console.error('Delete comment error:', error);
+      logFailure('Delete comment error:', error);
       return res.status(500).json({ success: false, message: 'Error deleting comment.' });
     }
   },
@@ -434,7 +435,7 @@ const commentController = {
         data: { commentsEnabled: article.commentsEnabled, commentsLocked: article.commentsLocked }
       });
     } catch (error) {
-      console.error('Update article comment settings error:', error);
+      logFailure('Update article comment settings error:', error);
       return res.status(500).json({ success: false, message: 'Error updating comment settings.' });
     }
   },
@@ -466,7 +467,7 @@ const commentController = {
         data: { commentsEnabled: poll.commentsEnabled, commentsLocked: poll.commentsLocked }
       });
     } catch (error) {
-      console.error('Update poll comment settings error:', error);
+      logFailure('Update poll comment settings error:', error);
       return res.status(500).json({ success: false, message: 'Error updating comment settings.' });
     }
   },
@@ -516,7 +517,7 @@ const commentController = {
         }
       });
     } catch (error) {
-      console.error('Update user profile comment settings error:', error);
+      logFailure('Update user profile comment settings error:', error);
       return res.status(500).json({ success: false, message: 'Error updating profile comment settings.' });
     }
   }

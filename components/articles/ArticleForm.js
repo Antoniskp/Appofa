@@ -14,6 +14,7 @@ import TagInput from '@/components/ui/TagInput';
 import VideoEmbedField from '@/components/articles/VideoEmbedField';
 import FacebookEmbedPlayer from '@/components/articles/FacebookEmbedPlayer';
 import { parseFacebookVideoUrl } from '@/lib/utils/facebookVideo';
+import { articleBannerImage, defaultArticleImage } from '@/lib/utils/articleImage';
 import ArticleBannerImageField from '@/components/articles/ArticleBannerImageField';
 import { NewsPriorityFields } from './NewsPriority';
 import ArticleMapPin from './ArticleMapPin';
@@ -92,11 +93,11 @@ export default function ArticleForm({
         title: article.title || '',
         content: article.content || '',
         summary: article.summary || '',
-        bannerImageUrl: article.bannerImageUrl || '',
+        bannerImageUrl: articleBannerImage(article) === defaultArticleImage(article) ? '' : article.bannerImageUrl,
         coverImageId: article.coverImageId ? String(article.coverImageId) : '',
-        bannerImageAltText: article.coverImage?.altText || '',
-        bannerImageCaption: article.coverImage?.caption || '',
-        bannerImageCredit: article.coverImage?.credit || '',
+        bannerImageAltText: article.bannerImageAltText ?? article.coverMetadata?.altText ?? article.coverImage?.altText ?? '',
+        bannerImageCaption: article.bannerImageCaption ?? article.coverMetadata?.caption ?? article.coverImage?.caption ?? '',
+        bannerImageCredit: article.bannerImageCredit ?? article.coverMetadata?.credit ?? article.coverImage?.credit ?? '',
         hasScenePhotos: article.hasScenePhotos === true,
         type: article.type || 'personal',
         mapLat: article.mapLat,
@@ -564,20 +565,7 @@ export default function ArticleForm({
           credit={formData.bannerImageCredit}
           onChange={handleInputChange}
           canManageMedia={canManageArticleMedia}
-          label={tArticles('form_banner_url_label')}
-          placeholder={tArticles('form_banner_url_placeholder')}
-          uiText={{
-            upload: tArticles('media_upload_button'),
-            uploading: tArticles('media_uploading_button'),
-            refresh: tArticles('media_refresh_button'),
-            loading: tArticles('media_loading_button'),
-            searchPlaceholder: tArticles('media_search_placeholder'),
-            altLabel: tArticles('media_alt_label'),
-            captionLabel: tArticles('media_caption_label'),
-            creditLabel: tArticles('media_credit_label'),
-            emptyLibrary: tArticles('media_empty_library'),
-            quotaStatus: tArticles('media_quota_status'),
-          }}
+          onSelect={(fields) => setFormData(previous => ({ ...previous, ...fields }))}
         />
       )}
 
@@ -593,6 +581,7 @@ export default function ArticleForm({
         />
       ) : (
         <TagInput
+          helpText={tArticles('cover_tags_hint')}
           label={tArticles('table_tags')}
           value={formData.tags}
           onChange={(tags) => setFormData((prev) => ({ ...prev, tags }))}

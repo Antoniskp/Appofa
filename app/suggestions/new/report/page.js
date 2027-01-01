@@ -105,6 +105,7 @@ function ReportForm() {
 
   return <form onSubmit={submit}>
     <fieldset disabled={saving} className="min-w-0 space-y-4">
+      <p className="text-sm text-gray-600">Για την αναφορά αρκεί να έχεις δηλώσει κατοικία στην περιοχή <Link className="font-semibold underline" href="/profile#location-politics">στο προφίλ σου</Link>.</p>
       <CurrentLocation autoLocate mode="pin" lat={point?.lat} lng={point?.lng} disabled={saving}
         onSelect={pin => { setDevicePin(pin); movePin(pin); }} />
       <div className="isolate">

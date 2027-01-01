@@ -91,4 +91,15 @@ async function proposalLocked(current, updates, transaction) {
   }));
 }
 
-module.exports = { settings, areas, eligible, matching, canVote, changesRules, proposalLocked };
+// Only a new local problem or a change to its area/type needs a declaration.
+// Existing reports can still receive progress updates when their author moves.
+async function canReport(userId, values, previous, transaction) {
+  const type = values.type ?? previous?.type;
+  const locationId = values.locationId === undefined ? previous?.locationId : values.locationId;
+  if (!locationId || type !== 'problem' || (previous?.type === type && previous.locationId === locationId)) return true;
+  return (await areas(userId, transaction)).resident.includes(locationId);
+}
+
+const reportError = 'Για αναφορά προβλήματος χρειάζεται δήλωση κατοικίας στην περιοχή από το προφίλ σου.';
+
+module.exports = { canReport, reportError, settings, areas, eligible, matching, canVote, changesRules, proposalLocked };

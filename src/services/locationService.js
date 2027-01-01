@@ -1,9 +1,11 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { sequelize, Location, LocationLink, LocationImprovement, Article, User, UserLocationRole, Poll, PollVote, PollAttachment, LocationRequest, MunicipalityDistrictMap, CandidateRegistration } = require('../models');
 const { Op, fn, col, where, QueryTypes } = require('sequelize');
 const { fetchWikipediaData } = require('../utils/wikipediaFetcher');
 const { getDescendantLocationIds, getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
+const { canManage } = require('./locationManagementPermissions');
 const { canViewArticle, sanitizeArticle } = require('./articleService');
 const { getPollAccessError, sanitizePoll } = require('./pollService');
 const { PROFILE_VISIBILITY, getDiscoverableVisibilities, canViewProfile } = require('../utils/profileVisibility');
@@ -313,7 +315,7 @@ const createLocation = async (locationData) => {
 
     return { success: true, location };
   } catch (error) {
-    console.error('Error creating location:', error);
+    logFailure('Error creating location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to create location',
@@ -598,7 +600,7 @@ const getLocations = async (queryParams) => {
       }
     };
   } catch (error) {
-    console.error('Error fetching locations:', error);
+    logFailure('Error fetching locations:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch locations',
@@ -730,7 +732,7 @@ const getLocation = async (id) => {
       }
     };
   } catch (error) {
-    console.error('Error fetching location:', error);
+    logFailure('Error fetching location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch location',
@@ -932,7 +934,7 @@ const updateLocation = async (id, updateData, actorRole = null, actorUserId = nu
 
     return { success: true, location };
   } catch (error) {
-    console.error('Error updating location:', error);
+    logFailure('Error updating location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to update location',
@@ -979,7 +981,7 @@ const deleteLocation = async (id, actorRole = null, actorUserId = null) => {
     await location.destroy();
     return { success: true };
   } catch (error) {
-    console.error('Error deleting location:', error);
+    logFailure('Error deleting location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to delete location',
@@ -1016,7 +1018,7 @@ const linkLocation = async (linkData, user) => {
       if (!article) {
         return { success: false, status: 404, message: 'Article not found' };
       }
-      if (article.authorId !== user.id && !['admin', 'moderator'].includes(user.role)) {
+      if (article.authorId !== user.id && !await canManage(user, location_id)) {
         return { success: false, status: 403, message: 'Not authorized to link this article' };
       }
     } else if (entity_type === 'user') {
@@ -1032,7 +1034,7 @@ const linkLocation = async (linkData, user) => {
       if (!poll) {
         return { success: false, status: 404, message: 'Poll not found' };
       }
-      if (poll.creatorId !== user.id && !['admin', 'moderator'].includes(user.role)) {
+      if (poll.creatorId !== user.id && !await canManage(user, location_id)) {
         return { success: false, status: 403, message: 'Not authorized to link this poll' };
       }
     }
@@ -1049,7 +1051,7 @@ const linkLocation = async (linkData, user) => {
 
     return { success: true, link };
   } catch (error) {
-    console.error('Error linking location:', error);
+    logFailure('Error linking location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to link location',
@@ -1074,7 +1076,7 @@ const unlinkLocation = async (linkData, user) => {
 
     if (entity_type === 'article') {
       const article = await Article.findByPk(entity_id);
-      if (article && article.authorId !== user.id && !['admin', 'moderator'].includes(user.role)) {
+      if (article && article.authorId !== user.id && !await canManage(user, location_id)) {
         return { success: false, status: 403, message: 'Not authorized to unlink this article' };
       }
     } else if (entity_type === 'user') {
@@ -1083,7 +1085,7 @@ const unlinkLocation = async (linkData, user) => {
       }
     } else if (entity_type === 'poll') {
       const poll = await Poll.findByPk(entity_id);
-      if (poll && poll.creatorId !== user.id && !['admin', 'moderator'].includes(user.role)) {
+      if (poll && poll.creatorId !== user.id && !await canManage(user, location_id)) {
         return { success: false, status: 403, message: 'Not authorized to unlink this poll' };
       }
     }
@@ -1099,7 +1101,7 @@ const unlinkLocation = async (linkData, user) => {
     await link.destroy();
     return { success: true };
   } catch (error) {
-    console.error('Error unlinking location:', error);
+    logFailure('Error unlinking location:', error);
     return {
       success: false, status: 500,
       message: 'Failed to unlink location',
@@ -1159,7 +1161,7 @@ const getEntityLocations = async (entity_type, entity_id, viewer = null) => {
 
     return { success: true, locations };
   } catch (error) {
-    console.error('Error fetching entity locations:', error);
+    logFailure('Error fetching entity locations:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch entity locations',
@@ -1369,7 +1371,7 @@ const getLocationEntities = async (locationId, queryParams, user) => {
       polls: pollsWithVisibility
     };
   } catch (error) {
-    console.error('Error fetching location entities:', error);
+    logFailure('Error fetching location entities:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch location entities',
@@ -1402,7 +1404,7 @@ const createLocationRequest = async (requestData, userId) => {
 
     return { success: true, request };
   } catch (error) {
-    console.error('Error creating location request:', error);
+    logFailure('Error creating location request:', error);
     return {
       success: false, status: 500,
       message: 'Failed to submit country request',
@@ -1453,7 +1455,7 @@ const getLocationRequests = async (queryParams) => {
       totalPages: Math.ceil(count / limitNum)
     };
   } catch (error) {
-    console.error('Error fetching location requests:', error);
+    logFailure('Error fetching location requests:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch location requests',
@@ -1492,7 +1494,7 @@ const updateLocationRequest = async (id, updateData, userId) => {
 
     return { success: true, request };
   } catch (error) {
-    console.error('Error updating location request:', error);
+    logFailure('Error updating location request:', error);
     return {
       success: false, status: 500,
       message: 'Failed to update location request',
@@ -1532,7 +1534,7 @@ const getMunicipalityDistricts = async (locationId) => {
     const districts = mappings.map((m) => ({ mappingId: m.id, ...m.electoralDistrict.toJSON() }));
     return { success: true, districts };
   } catch (error) {
-    console.error('Error fetching municipality districts:', error);
+    logFailure('Error fetching municipality districts:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch electoral districts for location',
@@ -1571,7 +1573,7 @@ const getDistrictMunicipalities = async (districtId) => {
     const municipalities = mappings.map((m) => ({ mappingId: m.id, ...m.municipality.toJSON() }));
     return { success: true, municipalities };
   } catch (error) {
-    console.error('Error fetching district municipalities:', error);
+    logFailure('Error fetching district municipalities:', error);
     return {
       success: false, status: 500,
       message: 'Failed to fetch municipalities for electoral district',
@@ -1611,7 +1613,7 @@ const addMunicipalityDistrictMapping = async (municipalityId, electoralDistrictI
     const mapping = await MunicipalityDistrictMap.create({ municipalityId, electoralDistrictId });
     return { success: true, mapping };
   } catch (error) {
-    console.error('Error adding municipality-district mapping:', error);
+    logFailure('Error adding municipality-district mapping:', error);
     return {
       success: false, status: 500,
       message: 'Failed to add mapping',
@@ -1625,16 +1627,16 @@ const addMunicipalityDistrictMapping = async (municipalityId, electoralDistrictI
  * @param {number} mappingId - primary key of the MunicipalityDistrictMap row
  * @returns {Promise<{success: boolean}>}
  */
-const removeMunicipalityDistrictMapping = async (mappingId) => {
+const removeMunicipalityDistrictMapping = async (mappingId, municipalityId) => {
   try {
-    const mapping = await MunicipalityDistrictMap.findByPk(mappingId);
+    const mapping = await MunicipalityDistrictMap.findOne({ where: { id: mappingId, municipalityId } });
     if (!mapping) {
       return { success: false, status: 404, message: 'Mapping not found' };
     }
     await mapping.destroy();
     return { success: true };
   } catch (error) {
-    console.error('Error removing municipality-district mapping:', error);
+    logFailure('Error removing municipality-district mapping:', error);
     return {
       success: false, status: 500,
       message: 'Failed to remove mapping',

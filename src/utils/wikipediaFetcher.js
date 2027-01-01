@@ -1,3 +1,4 @@
+const { logFailure } = require('./logFailure');
 const axios = require('axios');
 
 // Constants
@@ -150,7 +151,7 @@ async function fetchWikipediaData(wikipediaUrl) {
 
     return { image_url, population };
   } catch (error) {
-    console.error('Error fetching Wikipedia data:', error.message);
+    logFailure('Error fetching Wikipedia data:', error);
     // Return null values on error instead of throwing
     return { image_url: null, population: null };
   }

@@ -30,6 +30,7 @@ const Article = sequelize.define('Article', {
     allowNull: true,
     defaultValue: '/images/branding/news default.png'
   },
+  coverMetadata: { type: DataTypes.JSON, allowNull: true },
   coverImageId: {
     type: DataTypes.INTEGER,
     allowNull: true,

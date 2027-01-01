@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const articleService = require('../services/articleService');
 const badgeService = require('../services/badgeService');
@@ -16,7 +17,7 @@ const articleController = {
     }
     const responseArticle = articleService.sanitizeArticle(result.data.article, toUserObj(req.user));
     if (result.data.article.status === 'published') {
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge evaluation error:', err));
     }
     return res.status(201).json({
       success: true,
@@ -51,7 +52,7 @@ const articleController = {
     }
     const responseArticle = articleService.sanitizeArticle(result.data.article, toUserObj(req.user));
     if (result.data.article.status === 'published') {
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge evaluation error:', err));
     }
     return res.status(200).json({
       success: true,
@@ -85,7 +86,7 @@ const articleController = {
       return res.status(result.status).json({ success: false, message: result.message });
     }
     const responseArticle = articleService.sanitizeArticle(result.data.article, toUserObj(req.user));
-    notificationService.notifyArticleApproved(result.data.article).catch(err => console.error('Notification error:', err));
+    notificationService.notifyArticleApproved(result.data.article).catch(err => logFailure('Notification error:', err));
     return res.status(200).json({
       success: true,
       message: 'News approved and published successfully.',

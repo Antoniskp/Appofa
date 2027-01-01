@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { sequelize, Location, LocationImprovement, User } = require('../models');
 const { canManage } = require('../services/locationManagementPermissions');
@@ -44,7 +45,7 @@ function validate(body) {
 const handle = fn => async (req, res) => {
   try { await fn(req, res); }
   catch (error) {
-    if (!error.status) console.error('Location improvement error:', error.message);
+    if (!error.status) logFailure('Location improvement error:', error);
     res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Unable to process this contribution.' });
   }
 };

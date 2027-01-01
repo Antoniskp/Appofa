@@ -15,7 +15,6 @@ const { storeCsrfToken } = require('../src/utils/csrf');
 describe('UserLocationRole join table', () => {
   let adminToken;
   let adminUserId;
-  let adminCsrfToken;
 
   const makeAdminCsrf = () => {
     const token = `csrf-ulr-${Date.now()}-${Math.random()}`;
@@ -41,10 +40,6 @@ describe('UserLocationRole join table', () => {
       .find((c) => c.startsWith('auth_token='))
       .split(';')[0]
       .replace('auth_token=', '');
-    adminCsrfToken = login.headers['set-cookie']
-      .find((c) => c.startsWith('csrf_token='))
-      .split(';')[0]
-      .replace('csrf_token=', '');
   });
 
   afterAll(async () => {
@@ -106,6 +101,9 @@ describe('UserLocationRole join table', () => {
     it('creates UserLocationRole record when assigning moderator role', async () => {
       const country = await Location.create({ name: 'ULR Assign Country', slug: 'ulr-assign-country', type: 'country' });
       const viewer = await User.create({ username: 'ulr_viewer', email: 'ulr_viewer@test.com', password: 'pw123', role: 'viewer', homeLocationId: country.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: viewer.id, locationId: country.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
 
       const csrf = makeAdminCsrf();
       const res = await request(app)
@@ -126,6 +124,9 @@ describe('UserLocationRole join table', () => {
       const country = await Location.create({ name: 'ULR Home Country', slug: 'ulr-home-country', type: 'country' });
       const municipality = await Location.create({ name: 'ULR Home Muni', slug: 'ulr-home-muni', type: 'municipality', parent_id: country.id });
       const viewer = await User.create({ username: 'ulr_hometest', email: 'ulr_hometest@test.com', password: 'pw123', role: 'viewer', homeLocationId: municipality.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: viewer.id, locationId: municipality.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
 
       const originalHomeId = viewer.homeLocationId;
 
@@ -172,6 +173,9 @@ describe('UserLocationRole join table', () => {
 
       // User lives in Athens
       const viewer = await User.create({ username: 'ulr_athensuser', email: 'ulr_athens@test.com', password: 'pw123', role: 'viewer', homeLocationId: athens.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: viewer.id, locationId: athens.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
 
       const csrf = makeAdminCsrf();
       // Try to assign as moderator of Crete (not in Athens ancestry chain)
@@ -183,13 +187,16 @@ describe('UserLocationRole join table', () => {
         .expect(400);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.message).toContain('ancestor');
+      expect(res.body.message).toContain('κατοικία');
     });
 
     it('allows moderator assignment to exact home location', async () => {
       const country = await Location.create({ name: 'ULR Allow Country', slug: 'ulr-allow-country', type: 'country' });
       const muni = await Location.create({ name: 'ULR Allow Muni', slug: 'ulr-allow-muni', type: 'municipality', parent_id: country.id });
       const viewer = await User.create({ username: 'ulr_allowhome', email: 'ulr_allowhome@test.com', password: 'pw123', role: 'viewer', homeLocationId: muni.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: viewer.id, locationId: muni.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
 
       const csrf = makeAdminCsrf();
       const res = await request(app)
@@ -207,6 +214,9 @@ describe('UserLocationRole join table', () => {
       const prefecture = await Location.create({ name: 'ULR Parent Pref', slug: 'ulr-parent-pref', type: 'prefecture', parent_id: country.id });
       const muni = await Location.create({ name: 'ULR Parent Muni', slug: 'ulr-parent-muni', type: 'municipality', parent_id: prefecture.id });
       const viewer = await User.create({ username: 'ulr_parentok', email: 'ulr_parentok@test.com', password: 'pw123', role: 'viewer', homeLocationId: muni.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: viewer.id, locationId: muni.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
 
       const csrf = makeAdminCsrf();
       // Assign as moderator of prefecture (ancestor of home)
@@ -232,6 +242,9 @@ describe('UserLocationRole join table', () => {
 
       // User lives in municipality
       const user = await User.create({ username: 'ulr_preserve', email: 'ulr_preserve@test.com', password: 'pw123', role: 'viewer', homeLocationId: muni.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: muni.id, slot: 'current', kind: 'resident', status: 'confirmed', declaredAt: new Date(),
+      });
       const originalHomeId = user.homeLocationId;
 
       const csrf1 = makeAdminCsrf();

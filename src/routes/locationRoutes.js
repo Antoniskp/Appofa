@@ -16,7 +16,15 @@ const checkRole = require('../middleware/checkRole');
 const { apiLimiter, uploadLimiter, createLimiter } = require('../middleware/rateLimiter');
 const { locationImageUpload } = require('../middleware/upload');
 const csrfProtection = require('../middleware/csrfProtection');
-const { REGIONAL_ADMIN } = require('../services/locationManagementPermissions');
+const { REGIONAL_ADMIN, canManage } = require('../services/locationManagementPermissions');
+
+// A new place belongs to its parent's territory. Root creation is admin-only.
+async function requireTerritory(req, res, next) {
+  const locationId = req.params.id ?? req.body?.parent_id;
+  if (req.user.role === 'admin' || (Number.isSafeInteger(Number(locationId)) && Number(locationId) > 0 &&
+      await canManage(req.user, Number(locationId)))) return next();
+  return res.status(403).json({ success: false, message: 'Forbidden: location outside your scope.' });
+}
 
 const sectionStaff = checkRole('admin', 'moderator', REGIONAL_ADMIN);
 const regionalAdminCsrf = (req, res, next) => req.user.role === REGIONAL_ADMIN
@@ -80,16 +88,16 @@ router.delete('/:locationId/elections/:roleKey/vote', apiLimiter, authMiddleware
 router.get('/:id/electoral-districts', apiLimiter, electoralDistrictController.getMunicipalityDistricts);
 router.get('/:id/municipalities', apiLimiter, electoralDistrictController.getDistrictMunicipalities);
 // Admin/Moderator: manage mappings
-router.post('/:id/electoral-districts', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, electoralDistrictController.addMapping);
-router.delete('/:id/electoral-districts/:mappingId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, electoralDistrictController.removeMapping);
+router.post('/:id/electoral-districts', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, requireTerritory, electoralDistrictController.addMapping);
+router.delete('/:id/electoral-districts/:mappingId', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, requireTerritory, electoralDistrictController.removeMapping);
 
 // Admin/Moderator only routes
-router.post('/', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationController.createLocation);
+router.post('/', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), requireTerritory, locationController.createLocation);
 router.put('/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationController.updateLocation);
 router.delete('/:id', apiLimiter, authMiddleware, checkRole('admin', 'moderator'), locationController.deleteLocation);
 
 // Location image upload (admin/moderator only) — overwrites previous image
-router.post('/:id/image', uploadLimiter, authMiddleware, checkRole('admin', 'moderator'), csrfProtection, (req, res, next) => {
+router.post('/:id/image', uploadLimiter, authMiddleware, checkRole('admin', 'moderator'), requireTerritory, csrfProtection, (req, res, next) => {
   locationImageUpload.single('image')(req, res, (err) => {
     if (!err) return next();
     const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : (err.status || 400);

@@ -1,4 +1,5 @@
-const { LocationSection, Location, User } = require('../models');
+const { logFailure } = require('../utils/logFailure');
+const { LocationSection, Location } = require('../models');
 const { Op } = require('sequelize');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
 const { canManage, REGIONAL_ADMIN } = require('../services/locationManagementPermissions');
@@ -199,7 +200,7 @@ exports.getSections = async (req, res) => {
 
     return res.status(200).json({ success: true, sections });
   } catch (err) {
-    console.error('getSections error:', err);
+    logFailure('getSections error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -275,7 +276,7 @@ exports.getAllCameras = async (req, res) => {
     res.set('Cache-Control', 'no-store');
     return res.status(200).json({ success: true, cameras });
   } catch (err) {
-    console.error('getAllCameras error:', err);
+    logFailure('getAllCameras error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -337,7 +338,7 @@ exports.updateCameraStatus = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('updateCameraStatus error:', err);
+    logFailure('updateCameraStatus error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -406,7 +407,7 @@ exports.createSection = async (req, res) => {
 
     return res.status(201).json({ success: true, section });
   } catch (err) {
-    console.error('createSection error:', err);
+    logFailure('createSection error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -450,7 +451,7 @@ exports.updateSection = async (req, res) => {
 
     return res.status(200).json({ success: true, section });
   } catch (err) {
-    console.error('updateSection error:', err);
+    logFailure('updateSection error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -476,7 +477,7 @@ exports.deleteSection = async (req, res) => {
     await section.destroy();
     return res.status(200).json({ success: true, message: 'Section deleted' });
   } catch (err) {
-    console.error('deleteSection error:', err);
+    logFailure('deleteSection error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -489,6 +490,8 @@ exports.deleteSection = async (req, res) => {
 exports.reorderSections = async (req, res) => {
   try {
     const { locationId } = req.params;
+    const scopeError = await ensureModeratorWithinScope(req, locationId);
+    if (scopeError) return res.status(403).json(scopeError);
     const { order } = req.body;
 
     if (!Array.isArray(order)) {
@@ -510,7 +513,7 @@ exports.reorderSections = async (req, res) => {
 
     return res.status(200).json({ success: true, message: 'Sections reordered' });
   } catch (err) {
-    console.error('reorderSections error:', err);
+    logFailure('reorderSections error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -518,19 +521,8 @@ exports.reorderSections = async (req, res) => {
 // Export validateContent for use in tests
 exports.validateContent = validateContent;
 exports.isValidHttpsUrl = isValidHttpsUrl;
-const ensureModeratorWithinScope = async (req, locationId) => {
-  if (req.user?.role === REGIONAL_ADMIN) {
-    return await canManage(req.user, locationId) ? null : { status: 403, message: 'Forbidden: location outside your scope.' };
-  }
-  if (!(req.user && req.user.role === 'moderator')) return null;
-  const actor = await User.findByPk(req.user.id, { attributes: ['id', 'homeLocationId'] });
-  if (!actor || !actor.homeLocationId) {
-    return { success: false, status: 403, message: 'Moderator must have an assigned location.' };
-  }
-  const allowedIds = await getDescendantLocationIds(actor.homeLocationId, true);
-  const allowedIdSet = new Set(allowedIds.map(Number));
-  if (!allowedIdSet.has(Number(locationId))) {
-    return { success: false, status: 403, message: 'Forbidden: location outside your scope.' };
-  }
-  return null;
-};
+async function ensureModeratorWithinScope(req, locationId) {
+  if (!['moderator', REGIONAL_ADMIN].includes(req.user?.role)) return null;
+  return await canManage(req.user, locationId) ? null
+    : { success: false, status: 403, message: 'Forbidden: location outside your scope.' };
+}

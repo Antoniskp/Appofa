@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const notificationService = require('../services/notificationService');
 const BROADCAST_ROLES = ['admin', 'moderator', 'candidate', 'citizen', 'editor', 'viewer'];
 
@@ -83,7 +84,7 @@ exports.getPreferences = async (req, res) => {
     const prefs = req.user.notificationPreferences || {};
     return res.status(200).json({ success: true, data: { preferences: prefs } });
   } catch (err) {
-    console.error('getPreferences error:', err);
+    logFailure('getPreferences error:', err);
     return res.status(500).json({ success: false, message: 'Error fetching preferences.' });
   }
 };
@@ -98,7 +99,7 @@ exports.updatePreferences = async (req, res) => {
     return res.status(200).json({ success: true, data: { preferences: updated }, message: 'Preferences updated.' });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ success: false, message: err.message });
-    console.error('updatePreferences error:', err);
+    logFailure('updatePreferences error:', err);
     return res.status(500).json({ success: false, message: 'Error updating preferences.' });
   }
 };
@@ -127,7 +128,7 @@ exports.adminBroadcast = async (req, res) => {
       message: `Broadcast sent to ${count} users.`
     });
   } catch (err) {
-    console.error('adminBroadcast error:', err);
+    logFailure('adminBroadcast error:', err);
     return res.status(500).json({ success: false, message: 'Error sending broadcast.' });
   }
 };

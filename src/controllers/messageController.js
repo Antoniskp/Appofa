@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Message, User, Location } = require('../models');
 const { Op } = require('sequelize');
 const {
@@ -186,10 +187,10 @@ const messageController = {
           body: 'We will notify you when your application has been reviewed.',
           actionUrl: '/become-moderator',
           metadata: { messageId: newMessage.id },
-        }).catch((err) => console.error('Error creating moderator application notification:', err));
+        }).catch((err) => logFailure('Error creating moderator application notification:', err));
       }
     } catch (error) {
-      console.error('Create message error:', error);
+      logFailure('Create message error:', error);
       res.status(500).json({
         success: false,
         message: 'Error submitting message.'
@@ -268,7 +269,7 @@ const messageController = {
         }
       });
     } catch (error) {
-      console.error('Get all messages error:', error);
+      logFailure('Get all messages error:', error);
       res.status(500).json({
         success: false,
         message: 'Error fetching messages.'
@@ -324,7 +325,7 @@ const messageController = {
         data: { message }
       });
     } catch (error) {
-      console.error('Get message error:', error);
+      logFailure('Get message error:', error);
       res.status(500).json({
         success: false,
         message: 'Error fetching message.'
@@ -374,7 +375,7 @@ const messageController = {
         data: { message }
       });
     } catch (error) {
-      console.error('Update message status error:', error);
+      logFailure('Update message status error:', error);
       res.status(500).json({
         success: false,
         message: 'Error updating message status.'
@@ -469,7 +470,7 @@ const messageController = {
           body: `Θέμα: ${updatedMessage.subject}`,
           actionUrl: '/profile', // User can see their messages there (if implemented) or just a general notification
           metadata: { messageId: updatedMessage.id }
-        }).catch(err => console.error('Error creating message response notification:', err));
+        }).catch(err => logFailure('Error creating message response notification:', err));
       }
 
       // Send email notification to user
@@ -504,10 +505,10 @@ const messageController = {
           subject: emailSubject,
           html: emailBody,
           text: emailText
-        }).catch(err => console.error('Error sending message response email:', err));
+        }).catch(err => logFailure('Error sending message response email:', err));
       }
     } catch (error) {
-      console.error('Respond to message error:', error);
+      logFailure('Respond to message error:', error);
       res.status(500).json({
         success: false,
         message: 'Error responding to message.'
@@ -546,7 +547,7 @@ const messageController = {
         message: 'Message deleted successfully.'
       });
     } catch (error) {
-      console.error('Delete message error:', error);
+      logFailure('Delete message error:', error);
       res.status(500).json({
         success: false,
         message: 'Error deleting message.'
@@ -623,7 +624,7 @@ const messageController = {
         },
       });
     } catch (error) {
-      console.error('Get my moderator application error:', error);
+      logFailure('Get my moderator application error:', error);
       res.status(500).json({ success: false, message: 'Error fetching moderator application.' });
     }
   },

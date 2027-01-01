@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { electoralDistrictOptions, getElectoralDistrictId, loadMappedElectoralDistrictIds } from '@/lib/electoral-districts';
 
-export default function ProfileElectoralDistrictSelect({ homeLocationId, homeLocation, value, onChange }) {
+export default function ProfileElectoralDistrictSelect({ homeLocationId, homeLocation, value, onChange, locked = false }) {
   const t = useTranslations('profile.electoral_district');
   const tMap = useTranslations('homeMap.electoral');
   const id = useId();
@@ -41,6 +41,13 @@ export default function ProfileElectoralDistrictSelect({ homeLocationId, homeLoc
     else if (matches.length > 1) help = t('multiple_matches');
     else help = t('no_match');
   }
+
+  if (locked) return (
+    <div className="text-sm" role="status">
+      <p className="font-medium">{t('label')}</p>
+      <p>{help}</p>
+    </div>
+  );
 
   return (
     <div>

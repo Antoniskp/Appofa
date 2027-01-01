@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const candidateRegistrationService = require('../services/candidateRegistrationService');
 
@@ -6,7 +7,7 @@ function handleError(res, error, fallbackMessage) {
   if (error.status) {
     return res.status(error.status).json({ success: false, message: error.message });
   }
-  console.error(fallbackMessage, error);
+  logFailure('Candidate registration operation failed', error);
   return res.status(500).json({ success: false, message: fallbackMessage });
 }
 
@@ -16,7 +17,7 @@ exports.listRegistrations = async (req, res) => {
       ...req.query,
       viewer: req.user || null,
     });
-    if (req.user?.role === 'admin' && req.query.source === 'founding_initiative') res.set('Cache-Control', 'private, no-store');
+    if (req.user) res.set('Cache-Control', 'private, no-store');
     return res.json({ success: true, data });
   } catch (error) {
     return handleError(res, error, 'Error fetching candidate registrations.');
@@ -39,7 +40,7 @@ exports.getRegistration = async (req, res) => {
       parseInt(req.params.id, 10),
       req.user || null
     );
-    if (registration.source === 'founding_initiative') res.set('Cache-Control', 'private, no-store');
+    if (req.user) res.set('Cache-Control', 'private, no-store');
     return res.json({ success: true, data: { registration } });
   } catch (error) {
     return handleError(res, error, 'Error fetching candidate registration.');

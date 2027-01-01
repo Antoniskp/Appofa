@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { sequelize, GovernmentPosition, Organization, PartyCabinet } = require('../models');
 const { isRepresentative } = require('../utils/organizationUtils');
 
@@ -14,7 +15,7 @@ function handle(action) {
       const data = await action(id, req);
       res.json({ success: true, data });
     } catch (error) {
-      if (!error.status) console.error('Cabinet error', error);
+      if (!error.status) logFailure('Cabinet error', error);
       res.status(error.status || 500).json({
         success: false, message: error.status ? error.message : 'Unable to load the cabinet.',
       });

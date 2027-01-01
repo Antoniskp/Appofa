@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 const { recordAttempt } = require('./signInStats');
 
 /**
@@ -139,7 +140,7 @@ async function requestEmailCode({ email, locale } = {}) {
   try {
     await sendCodeEmail(normalizedEmail, code, locale);
   } catch (error) {
-    console.error('[requestEmailCode] SMTP send failed:', error);
+    logFailure('[requestEmailCode] SMTP send failed:', error);
     await recordAttempt('email', record.id, 'failed', record.expiresAt);
     await record.destroy().catch(() => {});
     throw new ServiceError(503, 'The code could not be sent. Please try again.');
@@ -247,7 +248,7 @@ async function verifyEmailCode({ email, code, locale, newsletterOptIn } = {}) {
       try {
         await newsletterService.subscribePublic({ email: user.email, name: user.username, locale: preferredLocale });
       } catch (error) {
-        console.error('[verifyEmailCode] Newsletter opt-in could not be saved:', error?.message || error);
+        logFailure('[verifyEmailCode] Newsletter opt-in could not be saved:', error);
       }
     }
   }

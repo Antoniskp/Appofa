@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { recordAttempt } = require('../services/signInStats');
 const authService = require('../services/authService');
 const oauthService = require('../services/oauthService');
@@ -98,7 +99,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Registration error:', error);
+      logFailure('Registration error:', error);
       res.status(500).json({ success: false, message: 'Error registering user.' });
     }
   },
@@ -124,7 +125,7 @@ const authController = {
             avatar: user.avatar,
             avatarColor: user.avatarColor,
             homeLocationId: user.homeLocationId,
-            electoralDistrictSlug: user.electoralDistrictSlug
+            ...await userService.votingProfile(user)
           }
         }
       });
@@ -139,7 +140,7 @@ const authController = {
           ...(safeCode ? { code: safeCode } : {}),
         });
       }
-      console.error('Login error:', error);
+      logFailure('Login error:', error);
       res.status(500).json({ success: false, message: 'Error logging in.' });
     }
   },
@@ -163,7 +164,7 @@ const authController = {
           ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}),
         });
       }
-      console.error('Request email code error:', error);
+      logFailure('Request email code error:', error);
       return res.status(500).json({ success: false, message: 'Error sending sign-in code.' });
     }
   },
@@ -204,7 +205,7 @@ const authController = {
           ...(error.code ? { code: error.code } : {}),
         });
       }
-      console.error('Verify email code error:', error);
+      logFailure('Verify email code error:', error);
       return res.status(500).json({ success: false, message: 'Error signing in.' });
     }
   },
@@ -218,7 +219,7 @@ const authController = {
       if (error.status === 400) {
         return res.status(400).json({ success: false, message: error.message });
       }
-      console.error('Forgot password error:', error);
+      logFailure('Forgot password error:', error);
       return res.status(200).json({ success: true, message: genericMessage });
     }
   },
@@ -235,7 +236,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Reset password error:', error);
+      logFailure('Reset password error:', error);
       return res.status(500).json({ success: false, message: 'Error resetting password.' });
     }
   },
@@ -249,7 +250,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message, code: error.code });
       }
-      console.error('Verify email error:', error);
+      logFailure('Verify email error:', error);
       return res.status(500).json({ success: false, message: 'Error verifying email.' });
     }
   },
@@ -262,7 +263,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Resend verification error:', error);
+      logFailure('Resend verification error:', error);
       return res.status(500).json({ success: false, message: 'Error resending verification email.' });
     }
   },
@@ -277,7 +278,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get profile error:', error);
+      logFailure('Get profile error:', error);
       res.status(500).json({ success: false, message: 'Error fetching user profile.' });
     }
   },
@@ -286,7 +287,7 @@ const authController = {
   updateProfile: async (req, res) => {
     try {
       const updatedUser = await userService.updateUserProfile(req.user.id, req.body);
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge evaluation error:', err));
       res.status(200).json({
         success: true,
         message: 'Profile updated successfully.',
@@ -296,7 +297,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Update profile error:', error);
+      logFailure('Update profile error:', error);
       res.status(500).json({ success: false, message: 'Error updating profile.' });
     }
   },
@@ -322,7 +323,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Update password error:', error);
+      logFailure('Update password error:', error);
       res.status(500).json({ success: false, message: 'Error updating password.' });
     }
   },
@@ -336,7 +337,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get users error:', error);
+      logFailure('Get users error:', error);
       res.status(500).json({ success: false, message: 'Error fetching users.' });
     }
   },
@@ -353,7 +354,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get admin users error:', error);
+      logFailure('Get admin users error:', error);
       res.status(500).json({ success: false, message: 'Error fetching users.' });
     }
   },
@@ -367,7 +368,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get user stats error:', error);
+      logFailure('Get user stats error:', error);
       res.status(500).json({ success: false, message: 'Error fetching user stats.' });
     }
   },
@@ -406,7 +407,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Update user role error:', error);
+      logFailure('Update user role error:', error);
       res.status(500).json({ success: false, message: 'Error updating user role.' });
     }
   },
@@ -428,7 +429,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('GitHub OAuth initiation error:', error);
+      logFailure('GitHub OAuth initiation error:', error);
       res.status(500).json({ success: false, message: 'Error initiating GitHub OAuth.' });
     }
   },
@@ -447,7 +448,7 @@ const authController = {
       if (error.redirectUrl) {
         return res.redirect(error.redirectUrl);
       }
-      console.error('GitHub callback error:', error);
+      logFailure('GitHub callback error:', error);
       res.redirect(`${process.env.FRONTEND_URL}/login?error=oauth_failed`);
     }
   },
@@ -461,7 +462,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Unlink GitHub error:', error);
+      logFailure('Unlink GitHub error:', error);
       res.status(500).json({ success: false, message: 'Error unlinking GitHub account.' });
     }
   },
@@ -482,7 +483,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Google OAuth initiation error:', error);
+      logFailure('Google OAuth initiation error:', error);
       res.status(500).json({ success: false, message: 'Error initiating Google OAuth.' });
     }
   },
@@ -504,7 +505,7 @@ const authController = {
       if (error.redirectUrl) {
         return res.redirect(error.redirectUrl);
       }
-      console.error('Google callback error:', error);
+      logFailure('Google callback error:', error);
       res.redirect(`${process.env.FRONTEND_URL}/login?error=oauth_failed`);
     }
   },
@@ -518,7 +519,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Unlink Google error:', error);
+      logFailure('Unlink Google error:', error);
       res.status(500).json({ success: false, message: 'Error unlinking Google account.' });
     }
   },
@@ -537,7 +538,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Update avatar source error:', error);
+      logFailure('Update avatar source error:', error);
       res.status(500).json({ success: false, message: 'Error updating avatar source.' });
     }
   },
@@ -548,7 +549,7 @@ const authController = {
       const config = oauthService.getOAuthConfig();
       res.status(200).json({ success: true, data: config });
     } catch (error) {
-      console.error('Get OAuth config error:', error);
+      logFailure('Get OAuth config error:', error);
       res.status(500).json({ success: false, message: 'Error fetching OAuth configuration.' });
     }
   },
@@ -560,7 +561,7 @@ const authController = {
       clearAuthCookies(res);
       res.status(200).json({ success: true, message: 'Logged out successfully.' });
     } catch (error) {
-      console.error('Logout error:', error);
+      logFailure('Logout error:', error);
       res.status(500).json({ success: false, message: 'Error logging out.' });
     }
   },
@@ -570,7 +571,7 @@ const authController = {
       const people = await userService.getContactPeople();
       res.status(200).json({ success: true, data: people });
     } catch (error) {
-      console.error('Get contact people error:', error);
+      logFailure('Get contact people error:', error);
       res.status(500).json({ success: false, message: 'Error fetching contact profiles.' });
     }
   },
@@ -586,7 +587,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get public user profile error:', error);
+      logFailure('Get public user profile error:', error);
       res.status(500).json({ success: false, message: 'Error fetching public user profile.' });
     }
   },
@@ -602,7 +603,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Get public user profile by username error:', error);
+      logFailure('Get public user profile by username error:', error);
       res.status(500).json({ success: false, message: 'Error fetching public user profile.' });
     }
   },
@@ -626,7 +627,7 @@ const authController = {
       const data = await getDirectory(req.query, req.user);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('getDirectory error:', error);
+      logFailure('getDirectory error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching directory.' });
     }
   },
@@ -691,7 +692,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Search users error:', error);
+      logFailure('Search users error:', error);
       res.status(500).json({ success: false, message: 'Error searching users.' });
     }
   },
@@ -702,7 +703,7 @@ const authController = {
       const data = await userService.getPublicUserStats();
       res.status(200).json({ success: true, data });
     } catch (error) {
-      console.error('Get public user stats error:', error);
+      logFailure('Get public user stats error:', error);
       res.status(500).json({ success: false, message: 'Error fetching user statistics.' });
     }
   },
@@ -721,7 +722,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Delete account error:', error);
+      logFailure('Delete account error:', error);
       res.status(500).json({ success: false, message: 'Error deleting account.' });
     }
   },
@@ -731,7 +732,7 @@ const authController = {
       ensureUserCsrfCookie(req, res, req.user.id);
       return res.status(200).json({ success: true });
     } catch (error) {
-      console.error('CSRF refresh error:', error);
+      logFailure('CSRF refresh error:', error);
       return res.status(500).json({ success: false, message: 'Error refreshing CSRF token.' });
     }
   },
@@ -749,7 +750,7 @@ const authController = {
         isVerified
       );
       // Trigger badge evaluation so the verified badge is auto-awarded immediately
-      badgeService.evaluate(targetId).catch(err => console.error('Badge evaluation error after verify:', err));
+      badgeService.evaluate(targetId).catch(err => logFailure('Badge evaluation error after verify:', err));
       return res.status(200).json({
         success: true,
         message: isVerified ? 'User verified successfully.' : 'User unverified successfully.',
@@ -759,7 +760,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Verify user error:', error);
+      logFailure('Verify user error:', error);
       return res.status(500).json({ success: false, message: 'Error updating verification status.' });
     }
   },
@@ -772,7 +773,7 @@ const authController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Admin delete user error:', error);
+      logFailure('Admin delete user error:', error);
       res.status(500).json({ success: false, message: 'Error deleting user.' });
     }
   },
@@ -787,7 +788,7 @@ const authController = {
       const available = await userService.isUsernameAvailable(username.trim(), req.user?.id);
       return res.status(200).json({ success: true, available });
     } catch (error) {
-      console.error('Username availability check error:', error);
+      logFailure('Username availability check error:', error);
       return res.status(500).json({ success: false, message: 'Error checking username.' });
     }
   },
@@ -821,7 +822,7 @@ const authController = {
         data: { avatarUrl, avatarUpdatedAt: user.avatarUpdatedAt, media: result.media, quota: result.quota }
       });
     } catch (error) {
-      console.error('Upload avatar error:', error.message);
+      logFailure('Upload avatar error:', error);
       return res.status(500).json({ success: false, message: 'Error uploading avatar.' });
     }
   },
@@ -850,7 +851,7 @@ const authController = {
       }
       res.status(200).json({ success: true, data: { onboarding: user } });
     } catch (error) {
-      console.error('Get onboarding error:', error);
+      logFailure('Get onboarding error:', error);
       res.status(500).json({ success: false, message: 'Error fetching onboarding state.' });
     }
   },
@@ -906,7 +907,7 @@ const authController = {
         },
       });
     } catch (error) {
-      console.error('Update onboarding error:', error);
+      logFailure('Update onboarding error:', error);
       res.status(500).json({ success: false, message: 'Error updating onboarding state.' });
     }
   },
@@ -938,7 +939,7 @@ const authController = {
         },
       });
     } catch (error) {
-      console.error('Get contribution summary error:', error);
+      logFailure('Get contribution summary error:', error);
       res.status(500).json({ success: false, message: 'Error fetching contribution summary.' });
     }
   },
@@ -1018,7 +1019,7 @@ const authController = {
 
       return res.json({ success: true, data: result });
     } catch (error) {
-      console.error('Get my contributions error:', error);
+      logFailure('Get my contributions error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching contributions.' });
     }
   },
@@ -1099,7 +1100,7 @@ const authController = {
         },
       });
     } catch (error) {
-      console.error('Get profile readiness error:', error);
+      logFailure('Get profile readiness error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching profile readiness.' });
     }
   },

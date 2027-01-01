@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { Poll, Suggestion } = require('../models');
 const IssueFollow = require('../models/IssueFollow');
@@ -54,7 +55,7 @@ exports.getDigestPreference = async (req, res) => {
     const data = await proposalDigestService.getPreference(req.user);
     return res.json({ success: true, data });
   } catch (error) {
-    console.error('Proposal digest preference read error:', error);
+    logFailure('Proposal digest preference read error:', error);
     return res.status(500).json({ success: false, message: 'Unable to load email preference.' });
   }
 };
@@ -73,7 +74,7 @@ exports.unsubscribeDigest = async (req, res) => {
     await proposalDigestService.unsubscribe(req.body?.token);
     return res.json({ success: true });
   } catch (error) {
-    console.error('Proposal digest unsubscribe error:', error);
+    logFailure('Proposal digest unsubscribe error:', error);
     return res.status(500).json({ success: false, message: 'Unable to update email preference.' });
   }
 };

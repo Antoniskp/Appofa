@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { processDueOnboardingFollowups } = require('../services/onboardingFollowupService');
 
@@ -11,7 +12,7 @@ async function runOnboardingFollowups() {
     const summary = await processDueOnboardingFollowups();
     if (summary.sent || summary.failed) console.log('[onboardingFollowupScheduler] Follow-up run:', summary);
   } catch (error) {
-    console.error('[onboardingFollowupScheduler] Error processing follow-ups:', error);
+    logFailure('[onboardingFollowupScheduler] Error processing follow-ups:', error);
   } finally {
     isRunning = false;
   }

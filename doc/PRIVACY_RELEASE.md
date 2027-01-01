@@ -1,6 +1,14 @@
 # Appofasi privacy release
 
-These changes are local. This checklist covers decisions and production work that a source review cannot verify.
+This checklist covers decisions and production work that a source review cannot verify.
+
+## Before deploying automatic cleanup
+
+- The API starts cleanup immediately on startup, then hourly. The security retention job uses existing tables and needs no new secret or schema migration. Confirm the chosen periods with the operator and review the incident checklist below before pushing. Deleted rows and stripped fields cannot be recovered from the live database.
+- If evidence is needed, preserve the relevant records securely first. For a temporary incident hold, set SECURITY_LOG_HOLD_UNTIL in the API runtime environment on every instance before deployment. Use a future UTC timestamp in the form YYYY-MM-DDTHH:mm:ssZ. Confirm the hold in the admin visit report. Record the owner, reason and deadline. An unparsable value pauses security cleanup and logs an error. Cleanup resumes on the first run after expiry.
+- The hold pauses security visit cleanup, manual visit purges, sign-in log purges and removal of expired IP rules. It does not preserve credentials, analytics, account deletions, ballots, host logs or provider data. It does not restore detailed collection. Verify any separate preservation needs with the incident lead.
+- The first unheld run reduces existing paths to sections, strips detailed browser strings and removes session hashes. Visit IPs and account links expire after 7 days. Visits, failed sign-ins and expired sign-in counters expire after 30 days. Temporary IP rules are removed 30 days after expiry. Permanent rules remain until explicitly removed. Expired account links are cleared hourly. Expired email codes stay through the one-hour delivery limit.
+- Check the admin report after restart and monitor API logs for [securityRetention] errors. Verify trusted proxy settings with known client traffic. Configure URL and token redaction, rotation and access controls separately for the reverse proxy, process manager, hosting provider and backups. Repeat after restoring any backup.
 
 ## Triage now
 

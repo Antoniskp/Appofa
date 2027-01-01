@@ -85,7 +85,7 @@ const proxyRequest = async (request) => {
     });
   } catch (error) {
     // Log error for debugging
-    console.error(`[Proxy Error] Failed to proxy request to ${targetUrl}:`, error.message);
+    console.error('[Proxy Error] Backend request failed', error.name === 'AbortError' ? 'timeout' : 'network');
     
     // Handle specific error types
     if (error.name === 'AbortError') {

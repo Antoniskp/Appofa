@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const fs = require('fs/promises');
 const path = require('path');
@@ -37,7 +38,7 @@ async function removeFiles(rows) {
   for (const row of rows) {
     for (const key of [row.storageKey, row.thumbnailKey].filter(Boolean)) {
       await fs.unlink(storagePath(key)).catch(error => {
-        if (error.code !== 'ENOENT') console.error('Attachment cleanup failed:', error.message);
+        if (error.code !== 'ENOENT') logFailure('Attachment cleanup failed:', error);
       });
     }
   }

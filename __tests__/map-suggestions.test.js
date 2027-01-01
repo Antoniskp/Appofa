@@ -22,7 +22,17 @@ beforeAll(async () => {
 beforeEach(async () => { await Suggestion.destroy({ where: {} }); });
 afterAll(async () => { await sequelize.close(); });
 
+test('voting in a municipality alone cannot authorize a local problem report', async () => {
+  await require('../src/models').MunicipalDeclaration.create({
+        userId: author.id, locationId: town.id, kind: 'voter', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
+  await request(app).post('/reports').send(report({})).expect(403);
+});
+
 test('a quick public report appears on the municipal map at the submitted point', async () => {
+  await require('../src/models').MunicipalDeclaration.create({
+        userId: author.id, locationId: town.id, kind: 'resident', status: 'declared', slot: 'current', declaredAt: new Date(),
+      });
   const created = await request(app).post('/reports').send({
     title: 'Pothole · Local issue report', body: 'Pothole · Local issue report',
     type: 'problem', visibility: 'public', locationId: town.id, photos: [],

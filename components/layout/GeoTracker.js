@@ -1,5 +1,6 @@
 'use client';
 
+import { securitySection } from '@/lib/securityVisit';
 import { useEffect, useRef, Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { geoAdminAPI } from '@/lib/api/geoAdmin';
@@ -62,7 +63,7 @@ function GeoTrackerInner() {
       try {
         const fallbackLocale = navigator.language?.split('-')[0] || null;
         const locale = readCookie('NEXT_LOCALE') || (['el', 'en', 'ro'].includes(fallbackLocale) ? fallbackLocale : null);
-        await geoAdminAPI.trackVisit({ path: pathname, locale });
+        await geoAdminAPI.trackVisit({ path: securitySection(pathname), locale });
       } catch {
         // Silently ignore telemetry errors.
       }

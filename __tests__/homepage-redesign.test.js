@@ -190,7 +190,7 @@ describe('Political map homepage', () => {
     expect(container.querySelector('#home-area')).toBeNull();
   });
   test('shows varied activity for the saved area and removes it on logout', async () => {
-    mockUser = { id: 1, homeLocation: { id: 42, slug: 'athens', name: 'Athens', name_local: 'Αθήνα' } };
+    mockUser = { id: 1, votingLocationId: 77, homeLocation: { id: 42, slug: 'athens', name: 'Athens', name_local: 'Αθήνα' } };
     mockGet.mockImplementation(async locationId => ({ success: true, data: locationId === 42 ? {
       latestNews: [{ id: 8, title: 'Road closure', newsApprovedAt: '2026-11-24T10:00:00Z' }],
       suggestions: [
@@ -202,7 +202,7 @@ describe('Political map homepage', () => {
     } : payload }));
     await render();
     expect(mockGet).toHaveBeenCalledWith(42, ['latestNews', 'latestArticles', 'suggestions', 'polls']);
-    expect(container.querySelector('[data-testid="territory-map"]').getAttribute('data-home-location')).toBe('42');
+    expect(container.querySelector('[data-testid="territory-map"]').getAttribute('data-home-location')).toBe('77');
     const activity = container.querySelectorAll('section')[2];
     expect(activity.getAttribute('aria-label')).toBe('Στην περιοχή σου · Αθήνα');
     expect(activity.querySelector('a[href="/locations/athens"]').textContent).toContain('Δες τη σελίδα της περιοχής');
@@ -376,7 +376,7 @@ describe('Political map homepage', () => {
     ];
     await act(async () => root.render(React.createElement(PartyAgreementResults, { answers: replies })));
     expect([...container.querySelectorAll('li strong')].map(node => node.textContent)).toEqual(['67%']);
-    expect(container.textContent.match(new RegExp(quizText.limited_evidence.replace(/[.*+?^{}()|\[\]\\]/g, '\\$&'), 'g'))).toHaveLength(2);
+    expect(container.textContent.match(new RegExp(quizText.limited_evidence.replace(/[.*+?^{}()|[\]\\]/g, '\\$&'), 'g'))).toHaveLength(2);
     expect(container.textContent).not.toContain('Community suggestion');
     expect(container.querySelectorAll('a[href="/positions/151"]')).toHaveLength(1);
   });

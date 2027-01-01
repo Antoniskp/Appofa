@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Manifest, ManifestAcceptance, User, sequelize } = require('../models');
 const badgeService = require('../services/badgeService');
 
@@ -27,7 +28,7 @@ const manifestController = {
         data: { manifests: manifests.map((m) => ({ ...m.toJSON(), supportersCount: parseInt(m.get('supportersCount'), 10) || 0 })) },
       });
     } catch (error) {
-      console.error('List all manifests error:', error);
+      logFailure('List all manifests error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching manifests.' });
     }
   },
@@ -58,7 +59,7 @@ const manifestController = {
         data: { manifests: manifests.map((m) => ({ ...m.toJSON(), supportersCount: parseInt(m.get('supportersCount'), 10) || 0 })) },
       });
     } catch (error) {
-      console.error('List manifests error:', error);
+      logFailure('List manifests error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching manifests.' });
     }
   },
@@ -82,7 +83,7 @@ const manifestController = {
 
       return res.status(200).json({ success: true, data: { acceptances: data } });
     } catch (error) {
-      console.error('My acceptances error:', error);
+      logFailure('My acceptances error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching acceptances.' });
     }
   },
@@ -132,7 +133,7 @@ const manifestController = {
         data: { users, total, page, limit },
       });
     } catch (error) {
-      console.error('Get supporters error:', error);
+      logFailure('Get supporters error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching supporters.' });
     }
   },
@@ -175,7 +176,7 @@ const manifestController = {
 
       return res.status(200).json({ success: true, data: { users } });
     } catch (error) {
-      console.error('Get random supporters error:', error);
+      logFailure('Get random supporters error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching random supporters.' });
     }
   },
@@ -199,7 +200,7 @@ const manifestController = {
       });
 
       // Fire-and-forget badge evaluation
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge eval error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge eval error:', err));
 
       return res.status(200).json({
         success: true,
@@ -207,7 +208,7 @@ const manifestController = {
         message: created ? 'Manifest accepted.' : 'Already accepted.',
       });
     } catch (error) {
-      console.error('Accept manifest error:', error);
+      logFailure('Accept manifest error:', error);
       return res.status(500).json({ success: false, message: 'Error accepting manifest.' });
     }
   },
@@ -230,7 +231,7 @@ const manifestController = {
       });
 
       // Fire-and-forget badge evaluation
-      badgeService.evaluate(req.user.id).catch(err => console.error('Badge eval error:', err));
+      badgeService.evaluate(req.user.id).catch(err => logFailure('Badge eval error:', err));
 
       return res.status(200).json({
         success: true,
@@ -238,7 +239,7 @@ const manifestController = {
         message: deleted > 0 ? 'Acceptance withdrawn.' : 'No acceptance found.',
       });
     } catch (error) {
-      console.error('Withdraw manifest error:', error);
+      logFailure('Withdraw manifest error:', error);
       return res.status(500).json({ success: false, message: 'Error withdrawing acceptance.' });
     }
   },
@@ -275,7 +276,7 @@ const manifestController = {
         message: 'Manifest created.',
       });
     } catch (error) {
-      console.error('Create manifest error:', error);
+      logFailure('Create manifest error:', error);
       return res.status(500).json({ success: false, message: 'Error creating manifest.' });
     }
   },
@@ -314,7 +315,7 @@ const manifestController = {
         message: 'Manifest updated.',
       });
     } catch (error) {
-      console.error('Update manifest error:', error);
+      logFailure('Update manifest error:', error);
       return res.status(500).json({ success: false, message: 'Error updating manifest.' });
     }
   },
@@ -339,7 +340,7 @@ const manifestController = {
         message: 'Manifest deleted.',
       });
     } catch (error) {
-      console.error('Delete manifest error:', error);
+      logFailure('Delete manifest error:', error);
       return res.status(500).json({ success: false, message: 'Error deleting manifest.' });
     }
   },

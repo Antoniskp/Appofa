@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const newsletterService = require('../services/newsletterService');
 
@@ -10,7 +11,7 @@ async function runDueCampaigns() {
   try {
     await newsletterService.processDueScheduledCampaigns();
   } catch (error) {
-    console.error('[newsletterCampaignScheduler] Error processing due campaigns:', error);
+    logFailure('[newsletterCampaignScheduler] Error processing due campaigns:', error);
   } finally {
     isRunning = false;
   }

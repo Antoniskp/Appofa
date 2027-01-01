@@ -61,7 +61,7 @@ function PhotoCover({ article, className, sizes, loading }) {
     (banner !== fallback ? banner : article.sourceMeta?.thumbnailUrl);
   const src = [cover, variants?.thumbnail?.url, fallback]
     .find(url => url && !failedSources.includes(url));
-  const alt = article.bannerImageAltText || article.coverImage?.altText || '';
+  const alt = article.bannerImageAltText ?? article.coverImage?.altText ?? '';
   const photo = src && <Image
     src={src}
     alt={src === fallback ? '' : alt}
@@ -79,7 +79,7 @@ function PhotoCover({ article, className, sizes, loading }) {
         <ExpandablePhoto
           src={cover && !failedSources.includes(cover) ? cover : src}
           name={alt || article.title}
-          caption={article.bannerImageCaption || article.coverImage?.caption}
+          caption={article.bannerImageCaption ?? article.coverImage?.caption}
           className="h-full w-full align-top focus-visible:-outline-offset-2"
         >
           {photo}

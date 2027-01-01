@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { Op } = require('sequelize');
 const { Tag, TaggableItem, Topic, TopicExternalLink, TopicFollow, sequelize } = require('../models');
@@ -423,7 +424,7 @@ async function createTopic(payload, userId) {
     if (error.name === 'SequelizeUniqueConstraintError') {
       return { success: false, status: 409, message: 'A topic with this slug or tag already exists.' };
     }
-    console.error('createTopic error:', error);
+    logFailure('createTopic error:', error);
     return { success: false, status: error.status || 500, message: error.message || 'Failed to create topic.' };
   }
 }
@@ -460,7 +461,7 @@ async function updateTopic(id, payload, userId) {
     if (error.name === 'SequelizeUniqueConstraintError') {
       return { success: false, status: 409, message: 'A topic with this slug or tag already exists.' };
     }
-    console.error('updateTopic error:', error);
+    logFailure('updateTopic error:', error);
     return { success: false, status: error.status || 500, message: error.message || 'Failed to update topic.' };
   }
 }
@@ -481,7 +482,7 @@ async function followTopic(slug, userId) {
 
     return { success: true, data: await getTopicBySlug(topic.slug, { userId }) };
   } catch (error) {
-    console.error('followTopic error:', error);
+    logFailure('followTopic error:', error);
     return { success: false, status: 500, message: 'Failed to follow topic.' };
   }
 }
@@ -499,7 +500,7 @@ async function unfollowTopic(slug, userId) {
     await TopicFollow.destroy({ where: { topicId: topic.id, userId } });
     return { success: true, data: await getTopicBySlug(topic.slug, { userId }) };
   } catch (error) {
-    console.error('unfollowTopic error:', error);
+    logFailure('unfollowTopic error:', error);
     return { success: false, status: 500, message: 'Failed to unfollow topic.' };
   }
 }

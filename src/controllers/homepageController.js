@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { buildHomepagePayload, HOMEPAGE_SECTIONS } = require('../services/homepageService');
 
@@ -17,7 +18,7 @@ const getHomepagePayload = async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     return res.json({ success: true, ...payload });
   } catch (error) {
-    console.error('Homepage payload error:', error.message);
+    logFailure('Homepage payload error:', error);
     return res.status(500).json({ success: false, message: 'Failed to load homepage payload.' });
   }
 };

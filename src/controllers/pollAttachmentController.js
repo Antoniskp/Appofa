@@ -1,11 +1,12 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { PollAttachment, Poll } = require('../models');
 const attachments = require('../services/pollAttachmentService');
 const pollService = require('../services/pollService');
 
 const handleError = (error, res) => {
-  if (!error.status) console.error('Poll attachment error:', error.message);
+  if (!error.status) logFailure('Poll attachment error:', error);
   return res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Αποτυχία επεξεργασίας συνημμένου.' });
 };
 

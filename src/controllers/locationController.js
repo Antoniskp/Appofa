@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const locationService = require('../services/locationService');
 const { Location } = require('../models');
@@ -46,7 +47,7 @@ exports.getMunicipalityCenters = async (req, res) => {
     const locations = await locationService.getMunicipalityCenters();
     return res.json({ success: true, locations });
   } catch (error) {
-    console.error('Error fetching municipality centers:', error);
+    logFailure('Error fetching municipality centers:', error);
     return res.status(500).json({ success: false, message: 'Failed to load municipalities.' });
   }
 };
@@ -258,7 +259,7 @@ exports.uploadLocationImage = async (req, res) => {
     try {
       optimizedBuffer = await processLocationImage(req.file.buffer);
     } catch (err) {
-      console.error('Location image processing failed:', err);
+      logFailure('Location image processing failed:', err);
       const isHeic = /^image\/hei[cf](-sequence)?$/.test(req.file.mimetype || '');
       if (isHeic) {
         return res.status(422).json({
@@ -279,7 +280,7 @@ exports.uploadLocationImage = async (req, res) => {
       data: { imageUrl, imageUpdatedAt: location.imageUpdatedAt }
     });
   } catch (error) {
-    console.error('Upload location image error:', error);
+    logFailure('Upload location image error:', error);
     return res.status(500).json({ success: false, message: 'Error uploading location image.' });
   }
 };

@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const crypto = require('crypto');
 const { Op } = require('sequelize');
@@ -137,7 +138,7 @@ async function processDueOnboardingFollowups({ now = new Date(), batchSize = 100
     } catch (error) {
       await user.update({ onboardingFollowupClaimedAt: null });
       summary.failed += 1;
-      console.error(`[onboardingFollowupService] Failed follow-up for user ${user.id}:`, error?.message || error);
+      logFailure('Onboarding follow-up failed', error);
     }
   }
   return summary;

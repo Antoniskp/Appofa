@@ -1,3 +1,4 @@
+const { logFailure } = require('./logFailure');
 const crypto = require('crypto');
 
 // Encryption configuration
@@ -69,7 +70,7 @@ function decryptToken(encryptedToken) {
     
     return decrypted;
   } catch (error) {
-    console.error('Token decryption failed:', error);
+    logFailure('Token decryption failed:', error);
     return null;
   }
 }

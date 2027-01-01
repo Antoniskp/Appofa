@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { sequelize, CalendarSubscription, LocationEvent, Location, User } = require('../models');
 const { getAncestorLocationIds } = require('../utils/locationUtils');
@@ -49,7 +50,7 @@ function validate(body) {
 }
 const handle = fn => async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  try { await fn(req, res); } catch (e) { if (!e.status) console.error('Calendar error:', e.message); res.status(e.status || 500).json({ success: false, message: e.status ? e.message : 'Unable to process event.' }); }
+  try { await fn(req, res); } catch (e) { if (!e.status) logFailure('Calendar error:', e); res.status(e.status || 500).json({ success: false, message: e.status ? e.message : 'Unable to process event.' }); }
 };
 async function filtersOf(query, user) {
   const view = query.view || 'public';
@@ -177,7 +178,7 @@ exports.update = handle(async (req, res) => {
       title: { publish: 'Your event was approved', reject: 'Your event needs changes', cancel: 'Your event was cancelled' }[req.body.action],
       body: data.title, actionUrl: `/events/${data.id}`,
       metadata: { kind: 'calendar_review', status: data.status, eventId: data.id },
-    }).catch(error => console.error('Event notification failed:', error.message));
+    }).catch(error => logFailure('Event notification failed:', error));
   }
   res.json({ success: true, data });
 });

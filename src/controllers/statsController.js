@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { fn, col, Op } = require('sequelize');
 const { User, Location, Article, Poll, PollVote, Comment, Suggestion } = require('../models');
 
@@ -80,7 +81,7 @@ exports.getCommunityStats = async (req, res) => {
     const data = await inflightPromise;
     res.json({ success: true, data });
   } catch (error) {
-    console.error('Error fetching community stats:', error);
+    logFailure('Error fetching community stats:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching community stats.'
@@ -109,7 +110,7 @@ exports.getUserHomeLocation = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching user home location:', error);
+    logFailure('Error fetching user home location:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching user home location.'

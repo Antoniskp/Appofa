@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
@@ -247,7 +248,7 @@ async function registerUser({
     try {
       await sendVerificationEmail(user.email, rawToken, user.preferredLocale);
     } catch (error) {
-      console.error('[registerUser] SMTP send failed:', error);
+      logFailure('[registerUser] SMTP send failed:', error);
     }
   }
 
@@ -257,7 +258,7 @@ async function registerUser({
     try {
       await newsletterService.subscribePublic({ email: user.email, name: user.username, locale });
     } catch (error) {
-      console.error('[registerUser] Newsletter opt-in could not be saved:', error?.message || error);
+      logFailure('[registerUser] Newsletter opt-in could not be saved:', error);
     }
   }
 
@@ -358,7 +359,7 @@ async function requestPasswordReset(email) {
     // The generic success message is returned regardless to avoid leaking
     // whether the account exists or whether email delivery succeeded
     // (enumeration protection).
-    console.error('[requestPasswordReset] SMTP send failed:', error);
+    logFailure('[requestPasswordReset] SMTP send failed:', error);
     await User.update({ resetPasswordTokenHash: null, resetPasswordExpires: null }, {
       where: { id: user.id, resetPasswordTokenHash: tokenHash },
     });
@@ -462,7 +463,7 @@ async function resendVerificationEmail(userId, correctedEmail) {
   try {
     await sendVerificationEmail(user.email, rawToken, user.preferredLocale);
   } catch (error) {
-    console.error('[resendVerificationEmail] SMTP send failed:', error);
+    logFailure('[resendVerificationEmail] SMTP send failed:', error);
     throw new ServiceError(503, 'The verification email could not be sent. Please try again.');
   }
 

@@ -8,6 +8,7 @@ module.exports = sequelize.define('MunicipalDeclaration', {
   locationId: { type: S.INTEGER, allowNull: false, references: { model: 'Locations', key: 'id' }, onDelete: 'RESTRICT' },
   kind: { type: S.STRING(12), allowNull: false },
   slot: S.STRING(12),
+  candidateOptIn: { type: S.BOOLEAN, allowNull: false, defaultValue: false },
   status: { type: S.STRING(16), allowNull: false },
   declaredAt: { type: S.DATE, allowNull: false },
   requestedAt: S.DATE,

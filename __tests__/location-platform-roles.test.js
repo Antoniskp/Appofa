@@ -98,6 +98,9 @@ describe('Location platform-roles endpoints', () => {
     it('adds a moderator assignment for a user whose home is that location', async () => {
       const loc = await Location.create({ name: 'PLR Country C', slug: 'plr-country-c', type: 'country' });
       const user = await User.create({ username: 'plr_viewer1', email: 'plr_viewer1@test.com', password: 'pw123', role: 'viewer', homeLocationId: loc.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: loc.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       const res = await request(app)
@@ -120,6 +123,9 @@ describe('Location platform-roles endpoints', () => {
       const country = await Location.create({ name: 'PLR Country D', slug: 'plr-country-d', type: 'country' });
       const muni = await Location.create({ name: 'PLR Muni D', slug: 'plr-muni-d', type: 'municipality', parent_id: country.id });
       const user = await User.create({ username: 'plr_viewer2', email: 'plr_viewer2@test.com', password: 'pw123', role: 'viewer', homeLocationId: muni.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: muni.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       // Assign to country (ancestor of municipality home)
@@ -185,6 +191,9 @@ describe('Location platform-roles endpoints', () => {
       const attica = await Location.create({ name: 'PLR Attica AC', slug: 'plr-attica-ac', type: 'prefecture', parent_id: country.id });
       const athens = await Location.create({ name: 'PLR Athens AC', slug: 'plr-athens-ac', type: 'municipality', parent_id: attica.id });
       const user = await User.create({ username: 'plr_ac1', email: 'plr_ac1@test.com', password: 'pw123', role: 'viewer', homeLocationId: athens.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: athens.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       // Try to assign as moderator of Crete (not in Athens ancestor chain)
@@ -196,13 +205,16 @@ describe('Location platform-roles endpoints', () => {
         .expect(400);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/ancestor/i);
+      expect(res.body.message).toMatch(/κατοικία/);
     });
 
     it('accepts assignment for valid ancestor location', async () => {
       const country = await Location.create({ name: 'PLR Greece OK', slug: 'plr-greece-ok', type: 'country' });
       const muni = await Location.create({ name: 'PLR Athens OK', slug: 'plr-athens-ok', type: 'municipality', parent_id: country.id });
       const user = await User.create({ username: 'plr_ok1', email: 'plr_ok1@test.com', password: 'pw123', role: 'viewer', homeLocationId: muni.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: muni.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       const res = await request(app)
@@ -254,7 +266,7 @@ describe('Location platform-roles endpoints', () => {
         .expect(400);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/home location/i);
+      expect(res.body.message).toMatch(/κατοικία/);
     });
   });
 
@@ -265,6 +277,9 @@ describe('Location platform-roles endpoints', () => {
     it('sets user.role to moderator when adding first moderator assignment', async () => {
       const loc = await Location.create({ name: 'PLR Country H', slug: 'plr-country-h', type: 'country' });
       const user = await User.create({ username: 'plr_elevate', email: 'plr_elevate@test.com', password: 'pw123', role: 'viewer', homeLocationId: loc.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: user.id, locationId: loc.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       await request(app)
@@ -281,6 +296,9 @@ describe('Location platform-roles endpoints', () => {
     it('does not downgrade admin role when adding moderator assignment', async () => {
       const loc = await Location.create({ name: 'PLR Country I', slug: 'plr-country-i', type: 'country' });
       const adminUser = await User.create({ username: 'plr_admin2', email: 'plr_admin2@test.com', password: 'pw123', role: 'admin', homeLocationId: loc.id });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: adminUser.id, locationId: loc.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
 
       const csrf = makeCsrf();
       await request(app)
@@ -493,6 +511,9 @@ describe('Location platform-roles endpoints', () => {
         password: 'password123',
         role: 'viewer',
         homeLocationId: grandchild.id,
+      });
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: targetUser.id, locationId: grandchild.id, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
       });
     });
 

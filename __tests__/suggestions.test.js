@@ -287,6 +287,9 @@ describe('Suggestions & Solutions API Tests', () => {
         type: 'municipality',
         slug: 'pinned-issue-municipality'
       });
+      const declaration = await require('../src/models').MunicipalDeclaration.create({
+        userId: user1Id, locationId: location.id, kind: 'resident', status: 'declared', slot: 'current', declaredAt: new Date(),
+      });
 
       const res = await request(app)
         .post('/api/suggestions')
@@ -313,6 +316,7 @@ describe('Suggestions & Solutions API Tests', () => {
       });
       expect(Number(res.body.data.mapLat)).toBeCloseTo(37.98381);
       expect(Number(res.body.data.mapLng)).toBeCloseTo(23.72754);
+      await declaration.destroy();
     });
 
     it('should reject incomplete map pins', async () => {
@@ -1061,7 +1065,6 @@ describe('Suggestions & Solutions API Tests', () => {
   describe('problem_request type — flows', () => {
     let problemRequestId;
     let ideaSuggestionId;
-    let problemSuggestionId;
 
     it('should allow any authenticated user to create a problem_request suggestion', async () => {
       const res = await request(app)
@@ -1136,7 +1139,7 @@ describe('Suggestions & Solutions API Tests', () => {
         });
       expect(res.status).toBe(201);
       expect(res.body.data.type).toBe('problem');
-      problemSuggestionId = res.body.data.id;
+      expect(res.body.data.id).toBeTruthy();
     });
 
     it('should allow users to add responses to a problem_request suggestion', async () => {

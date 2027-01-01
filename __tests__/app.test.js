@@ -216,6 +216,9 @@ describe('News Application Integration Tests', () => {
     });
 
     test('admin should update moderator role', async () => {
+      await require('../src/models').MunicipalDeclaration.create({
+        userId: moderatorUserId, locationId: moderatorLocationId, kind: 'resident', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
       const csrfToken = 'csrf-admin-moderator-role';
       setCsrfToken(csrfToken, adminUserId);
       const response = await request(app)

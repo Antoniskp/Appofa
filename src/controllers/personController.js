@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const personService = require('../services/personService');
 const { User } = require('../models');
 
@@ -66,7 +67,7 @@ const personController = {
       return res.status(200).json({ success: true, data });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('getPersons error:', error);
+      logFailure('getPersons error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching persons.' });
     }
   },
@@ -78,7 +79,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('getProfileById error:', error);
+      logFailure('getProfileById error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching person profile.' });
     }
   },
@@ -91,7 +92,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { users } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('searchPersons error:', error);
+      logFailure('searchPersons error:', error);
       return res.status(500).json({ success: false, message: 'Error searching persons.' });
     }
   },
@@ -104,7 +105,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { results } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('unifiedSearch error:', error);
+      logFailure('unifiedSearch error:', error);
       return res.status(500).json({ success: false, message: 'Error performing unified search.' });
     }
   },
@@ -117,7 +118,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('getPersonBySlug error:', error);
+      logFailure('getPersonBySlug error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching person.' });
     }
   },
@@ -129,7 +130,7 @@ const personController = {
       return res.status(201).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('createProfile error:', error);
+      logFailure('createProfile error:', error);
       return res.status(500).json({ success: false, message: 'Error creating person profile.' });
     }
   },
@@ -141,7 +142,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('updateProfile error:', error);
+      logFailure('updateProfile error:', error);
       return res.status(500).json({ success: false, message: 'Error updating person profile.' });
     }
   },
@@ -153,7 +154,7 @@ const personController = {
       return res.status(200).json({ success: true, data: result });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('deleteProfile error:', error);
+      logFailure('deleteProfile error:', error);
       return res.status(500).json({ success: false, message: 'Error deleting person profile.' });
     }
   },
@@ -166,7 +167,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('submitClaim error:', error);
+      logFailure('submitClaim error:', error);
       return res.status(500).json({ success: false, message: 'Error submitting claim.' });
     }
   },
@@ -179,7 +180,7 @@ const personController = {
       return res.status(200).json({ success: true, data });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('getPendingClaims error:', error);
+      logFailure('getPendingClaims error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching claims.' });
     }
   },
@@ -191,7 +192,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('approveClaim error:', error);
+      logFailure('approveClaim error:', error);
       return res.status(500).json({ success: false, message: 'Error approving claim.' });
     }
   },
@@ -204,7 +205,7 @@ const personController = {
       return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-      console.error('rejectClaim error:', error);
+      logFailure('rejectClaim error:', error);
       return res.status(500).json({ success: false, message: 'Error rejecting claim.' });
     }
   },
@@ -221,7 +222,7 @@ const personController = {
       try {
         optimizedBuffer = await processAvatar(req.file.buffer);
       } catch (err) {
-        console.error('Person photo processing failed:', err);
+        logFailure('Person photo processing failed:', err);
         const isHeic = /^image\/hei[cf](-sequence)?$/.test(req.file.mimetype || '');
         if (isHeic) {
           return res.status(422).json({
@@ -248,7 +249,7 @@ const personController = {
         data: { photoUrl, avatarUpdatedAt: person.avatarUpdatedAt }
       });
     } catch (error) {
-      console.error('uploadPersonPhoto error:', error);
+      logFailure('uploadPersonPhoto error:', error);
       return res.status(500).json({ success: false, message: 'Error uploading person photo.' });
     }
   }

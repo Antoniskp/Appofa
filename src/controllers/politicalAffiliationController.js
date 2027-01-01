@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { UserPoliticalAffiliation, Organization, User } = require('../models');
 
@@ -44,7 +45,7 @@ async function getAffiliations(req, res) {
 
     return res.status(200).json({ success: true, data: { affiliations } });
   } catch (err) {
-    console.error('getAffiliations error:', err);
+    logFailure('getAffiliations error:', err);
     return res.status(500).json({ success: false, message: 'Error fetching affiliations.' });
   }
 }
@@ -100,7 +101,7 @@ async function addAffiliation(req, res) {
 
     return res.status(201).json({ success: true, data: { affiliation: result } });
   } catch (err) {
-    console.error('addAffiliation error:', err);
+    logFailure('addAffiliation error:', err);
     return res.status(500).json({ success: false, message: 'Error adding affiliation.' });
   }
 }
@@ -146,7 +147,7 @@ async function updateAffiliation(req, res) {
 
     return res.status(200).json({ success: true, data: { affiliation: result } });
   } catch (err) {
-    console.error('updateAffiliation error:', err);
+    logFailure('updateAffiliation error:', err);
     return res.status(500).json({ success: false, message: 'Error updating affiliation.' });
   }
 }
@@ -176,7 +177,7 @@ async function removeAffiliation(req, res) {
     await affiliation.destroy();
     return res.status(200).json({ success: true, message: 'Affiliation removed.' });
   } catch (err) {
-    console.error('removeAffiliation error:', err);
+    logFailure('removeAffiliation error:', err);
     return res.status(500).json({ success: false, message: 'Error removing affiliation.' });
   }
 }

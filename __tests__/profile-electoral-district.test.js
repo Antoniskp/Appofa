@@ -1,4 +1,5 @@
 /** @jest-environment <rootDir>/jest-jsdom-env.js */
+/* global document */
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
@@ -23,7 +24,7 @@ let container;
 let root;
 
 async function render(props) {
-  await act(async () => root.render(<ProfileElectoralDistrictSelect onChange={jest.fn()} {...props} />));
+  await act(async () => root.render(React.createElement(ProfileElectoralDistrictSelect, { onChange: jest.fn(), ...props })));
 }
 
 beforeEach(() => {
@@ -86,4 +87,12 @@ test('leaves manual selection available without a mapping', async () => {
   await render({ homeLocationId: 10 });
   expect(container.querySelector('[role="status"]').textContent).toBe(text.no_match);
   expect(container.querySelector(`option[value="${athens.slug}"]`)).toBeTruthy();
+});
+
+test('a voting declaration displays the mapped district without a manual override', async () => {
+  electoralDistrictAPI.getMunicipalityDistricts.mockResolvedValue(response(arta));
+  await render({ homeLocationId: 99, locked: true });
+  expect(electoralDistrictAPI.getMunicipalityDistricts).toHaveBeenCalledWith(99);
+  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('[role="status"]').textContent).toContain('Άρτας');
 });

@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const verifiedEmail = require('../middleware/verifiedEmail');
 const router = require('express').Router();
 const service = require('../services/positionService');
@@ -12,7 +13,7 @@ const handle = fn => async (req, res) => {
     res.json({ success: true, data });
   } catch (error) {
     const status = error.status || (error.name === 'SequelizeUniqueConstraintError' ? 409 : error.name === 'SequelizeValidationError' ? 400 : 500);
-    if (status === 500) console.error('Position API failed:', error);
+    if (status === 500) logFailure('Position API failed:', error);
     res.status(status).json({ success: false, message: status === 500 ? 'Unable to process positions right now.' : status === 409 ? 'This record changed or already exists. Refresh and try again.' : error.message });
   }
 };

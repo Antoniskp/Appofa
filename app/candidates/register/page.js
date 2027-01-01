@@ -14,22 +14,9 @@ const POSITION_OPTIONS_BY_LOCATION_TYPE = {
   international: ['other'],
   country: ['parliamentary', 'regional_council', 'other'],
   prefecture: ['county_council', 'regional_council', 'parliamentary', 'other'],
+  electoral_district: ['parliamentary', 'other'],
   municipality: ['mayor', 'local_council', 'other'],
 };
-
-function buildLocationChain(homeLocation) {
-  const chain = [];
-  const seen = new Set();
-  let current = homeLocation;
-
-  while (current?.id && !seen.has(current.id)) {
-    chain.push(current);
-    seen.add(current.id);
-    current = current.parent;
-  }
-
-  return chain;
-}
 
 function getPositionOptions(locationType) {
   return POSITION_OPTIONS_BY_LOCATION_TYPE[locationType] || ['other'];
@@ -64,7 +51,7 @@ function GeneralCandidateRegistrationForm({ searchParams }) {
     websiteUrl: '',
     contactEmail: '',
   });
-  const locationOptions = useMemo(() => buildLocationChain(user?.homeLocation), [user?.homeLocation]);
+  const locationOptions = useMemo(() => user?.candidateLocations || [], [user?.candidateLocations]);
   const selectedLocation = locationOptions.find((location) => String(location.id) === String(form.locationId));
   const positionOptions = getPositionOptions(selectedLocation?.type);
 
@@ -194,7 +181,7 @@ function GeneralCandidateRegistrationForm({ searchParams }) {
           {locationOptions.length === 0 && (
             <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               {t('register_page.no_home_location')}
-              <Link href="/profile" className="ml-1 font-medium text-amber-950 underline">
+              <Link href="/profile#location-politics" className="ml-1 font-medium text-amber-950 underline">
                 {t('register_page.update_profile')}
               </Link>
             </div>

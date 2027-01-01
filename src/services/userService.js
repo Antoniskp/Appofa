@@ -157,6 +157,28 @@ const profileFields = [
   'createdAt', 'updatedAt', 'fullNameNative', 'fullNameEn', 'displayName',
 ];
 
+// Only private account responses receive the current voting municipality.
+// A pending transfer or an ambiguous district mapping never changes electoral rights.
+async function votingProfile(user) {
+  const { MunicipalDeclaration, MunicipalityDistrictMap } = require('../models');
+  const current = await MunicipalDeclaration.findOne({
+    where: { userId: user.id, kind: 'voter', slot: 'current' }, attributes: ['locationId', 'status'],
+  });
+  if (!current) return { votingLocationId: null, candidateLocations: [], electoralDistrictSlug: user.electoralDistrictSlug };
+  const maps = await MunicipalityDistrictMap.findAll({
+    where: { municipalityId: current.locationId }, limit: 2,
+    include: [{ association: 'electoralDistrict', attributes: ['slug'] }],
+  });
+  const candidateLocations = [];
+  if (current.status === 'confirmed') {
+    const ids = await require('../utils/locationUtils').getAncestorLocationIds(current.locationId, true);
+    if (maps.length === 1) ids.push(maps[0].electoralDistrictId);
+    const locations = await Location.findAll({ where: { id: ids }, attributes: ['id', 'type', 'name_local', 'name'] });
+    candidateLocations.push(...locations.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+  }
+  return { votingLocationId: current.locationId, candidateLocations, electoralDistrictSlug: maps.length === 1 ? maps[0].electoralDistrict?.slug ?? null : null };
+}
+
 async function getUserProfile(userId) {
   const user = await User.findByPk(userId, {
     attributes: profileFields,
@@ -207,7 +229,7 @@ async function getUserProfile(userId) {
   const rawUser = await User.findByPk(userId, { attributes: ['password'] });
   userJson.hasPassword = !!(rawUser && rawUser.password);
 
-  return userJson;
+  return { ...userJson, ...await votingProfile(userJson) };
 }
 
 async function updateUserProfile(userId, data) {
@@ -222,7 +244,11 @@ async function updateUserProfile(userId, data) {
       || !Object.hasOwn(districtSlugs, electoralDistrictSlug) || districtSlugs[electoralDistrictSlug] === 'district-state')) {
       throw new ServiceError(400, 'Invalid electoral district.');
     }
-    user.electoralDistrictSlug = electoralDistrictSlug;
+    const voting = await votingProfile(user);
+    if (voting.votingLocationId && electoralDistrictSlug !== voting.electoralDistrictSlug) {
+      throw new ServiceError(400, 'Η εκλογική περιφέρεια καθορίζεται από τον δήμο ψήφου.');
+    }
+    if (!voting.votingLocationId) user.electoralDistrictSlug = electoralDistrictSlug;
   }
 
   if (username !== undefined) {
@@ -543,6 +569,9 @@ async function updateUserProfile(userId, data) {
     attributes: profileFields
   });
 
+  for (const [field, value] of Object.entries(await votingProfile(updatedUser))) {
+    updatedUser.setDataValue(field, value);
+  }
   return updatedUser;
 }
 
@@ -564,11 +593,12 @@ function requireRemainingAdmin(user, admins) {
 async function clearPrivateParticipation(userId, transaction) {
   const q = sequelize.getQueryInterface();
   for (const table of [
-    'MunicipalDeclarations', 'PollVotes', 'ProfileVoteShowcases', 'FoundingInterests', 'ProductVisits', 'GeoVisits', 'Bookmarks',
+    'LegalLibraryVotes', 'MunicipalDeclarations', 'PollVotes', 'ProfileVoteShowcases', 'FoundingInterests', 'ProductVisits', 'GeoVisits', 'Bookmarks',
     'PositionVotes', 'ProjectVotes', 'CivicQuestionVotes', 'DreamTeamVotes', 'SuggestionVotes', 'InitiativeSupports',
   ]) {
     await q.bulkDelete(table, { userId }, { transaction });
   }
+  await q.bulkDelete('PersonVotes', { voterId: userId }, { transaction });
   await q.bulkDelete('LocationElectionVotes', { voterId: userId }, { transaction });
   // Signed legal records have a separate retention decision. End optional publication.
   await q.bulkUpdate('FoundingSignatures', { userId: null, publicName: null }, { userId }, { transaction });
@@ -1376,6 +1406,7 @@ module.exports = {
   buildUserStats,
   buildUserStatsFromList,
   getUserStatsForModeratorScope,
+  votingProfile,
   getUserProfile,
   updateUserProfile,
   deleteUserAccount,

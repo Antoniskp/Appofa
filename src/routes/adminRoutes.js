@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const express = require('express');
 const router = express.Router();
 const { sequelize, User, Article, Location, LocationLink, Poll, PollOption, PollVote, CandidateRegistration, Follow, Suggestion, UserLocationRole } = require('../models');
@@ -704,7 +705,7 @@ router.get(
         },
       });
     } catch (err) {
-      console.error('Admin onboarding context error:', err);
+      logFailure('Admin onboarding context error:', err);
       return res.status(500).json({ success: false, message: 'Failed to fetch onboarding context.' });
     }
   }

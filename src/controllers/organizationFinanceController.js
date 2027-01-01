@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Organization, OrganizationFinanceEntry: Entry } = require('../models');
 const { isOrgAdmin } = require('../utils/organizationUtils');
 const { normalizePublicHttpUrl } = require('../utils/validators');
@@ -53,7 +54,7 @@ function handle(action) {
       if (error.name === 'SequelizeOptimisticLockError' || error.status === 409) {
         return res.status(409).json({ success: false, code: 'STALE_ENTRY', message: 'Entry changed. Reload before editing.' });
       }
-      if (!error.status) console.error('Organization finances error:', error.name);
+      if (!error.status) logFailure('Organization finances error:', error);
       res.status(error.status || 500).json({
         success: false, code: error.status ? error.code : undefined,
         message: error.status ? error.message : 'Unable to process financial records.',

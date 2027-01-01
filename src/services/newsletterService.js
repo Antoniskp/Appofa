@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const {
@@ -1453,7 +1454,7 @@ async function processDueScheduledCampaigns({ limit = 5 } = {}) {
       processed += 1;
     } catch (error) {
       failed += 1;
-      console.error('[newsletter] scheduled campaign processing failed:', error?.message || error);
+      logFailure('[newsletter] scheduled campaign processing failed:', error);
     }
   }
 

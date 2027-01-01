@@ -28,7 +28,7 @@ test('records route changes without waiting for a country lookup', async () => {
     expect(mockTrackVisit).toHaveBeenCalledWith({ path: '/news', locale: 'el' });
     expect(mockDetect).not.toHaveBeenCalled();
 
-    mockPathname = '/polls';
+    mockPathname = '/el/polls/42-private-title?code=secret';
     await act(async () => { root.render(React.createElement(GeoTracker)); });
     expect(mockTrackVisit).toHaveBeenLastCalledWith({ path: '/polls', locale: 'el' });
     expect(mockTrackVisit).toHaveBeenCalledTimes(2);

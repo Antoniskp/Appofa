@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { fn, col } = require('sequelize');
 const {
   Report, Message, User, PersonRemovalRequest, TikTokCreator, PlatformFeedback, FoundingInterest,
@@ -55,7 +56,7 @@ async function getAdminQueues(viewer) {
     try {
       return [path, await load()];
     } catch (error) {
-      console.error('Could not summarize queue', path, error.name);
+      logFailure('Could not summarize queue', error);
       return [path, { count: null, oldestAt: null }];
     }
   })));

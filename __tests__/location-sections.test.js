@@ -40,12 +40,15 @@ describe('Location Sections', () => {
 
     outOfScopeLocation = parentLocation;
 
-    await User.create({
+    const moderator = await User.create({
       username: 'moderator',
       email: 'mod@test.com',
       password: 'password123',
       role: 'moderator',
-      homeLocationId: testLocation.id
+      homeLocationId: parentLocation.id
+    });
+    await require('../src/models').UserLocationRole.create({
+      userId: moderator.id, roleKey: 'moderator', locationId: testLocation.id,
     });
 
     const adminLogin = await request(app).post('/api/auth/login').send({ email: 'admin@test.com', password: 'password123' });

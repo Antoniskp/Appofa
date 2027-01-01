@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op, fn, json, col, literal, where: sqlWhere } = require('sequelize');
 const { Location, Suggestion, Solution, Organization } = require('../models');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
@@ -98,7 +99,7 @@ exports.list = async (req, res) => {
       success: true, data, areas, canRespond, pagination: { page: currentPage, total: count, totalPages: Math.ceil(count / PAGE_SIZE) },
     });
   } catch (error) {
-    console.error('Municipal activity error:', error.message);
+    logFailure('Municipal activity error:', error);
     return res.status(500).json({ success: false, message: 'Unable to load municipal activity.' });
   }
 };

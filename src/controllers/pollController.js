@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { randomBytes, createHash } = require('node:crypto');
 const embedSession = code => 'embed:' + createHash('sha256').update(code).digest('hex');
@@ -35,7 +36,7 @@ const pollController = {
       });
     }
     const responsePoll = pollService.sanitizePoll(result.data, toUserObj(req.user));
-    badgeService.evaluate(req.user.id).catch(err => console.error('Badge evaluation error:', err));
+    badgeService.evaluate(req.user.id).catch(err => logFailure('Badge evaluation error:', err));
     return res.status(201).json({
       success: true,
       message: 'Poll created successfully.',
@@ -158,7 +159,7 @@ const pollController = {
       });
     }
     if (userId) {
-      badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(userId).catch(err => logFailure('Badge evaluation error:', err));
     }
     return res.status(200).json({
       success: true,

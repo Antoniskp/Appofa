@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const express = require('express');
 const router = express.Router();
 const badgeService = require('../services/badgeService');
@@ -11,7 +12,7 @@ router.get('/my', apiLimiter, authMiddleware, async (req, res) => {
     const progress = await badgeService.getUserBadgeProgress(req.user.id);
     return res.status(200).json({ success: true, data: { badges: progress } });
   } catch (error) {
-    console.error('Get badge progress error:', error);
+    logFailure('Get badge progress error:', error);
     return res.status(500).json({ success: false, message: 'Error fetching badge progress.' });
   }
 });
@@ -26,7 +27,7 @@ router.get('/user/:userId', apiLimiter, async (req, res) => {
     const badges = await badgeService.getUserBadges(userId);
     return res.status(200).json({ success: true, data: { badges } });
   } catch (error) {
-    console.error('Get user badges error:', error);
+    logFailure('Get user badges error:', error);
     return res.status(500).json({ success: false, message: 'Error fetching user badges.' });
   }
 });
@@ -37,7 +38,7 @@ router.post('/evaluate', apiLimiter, authMiddleware, async (req, res) => {
     const newBadges = await badgeService.evaluate(req.user.id);
     return res.status(200).json({ success: true, data: { newBadges } });
   } catch (error) {
-    console.error('Badge evaluation error:', error);
+    logFailure('Badge evaluation error:', error);
     return res.status(500).json({ success: false, message: 'Error evaluating badges.' });
   }
 });
@@ -76,7 +77,7 @@ router.put('/display', apiLimiter, authMiddleware, async (req, res) => {
     );
     return res.status(200).json({ success: true, message: 'Display badge updated.' });
   } catch (error) {
-    console.error('Set display badge error:', error);
+    logFailure('Set display badge error:', error);
     return res.status(500).json({ success: false, message: 'Error setting display badge.' });
   }
 });

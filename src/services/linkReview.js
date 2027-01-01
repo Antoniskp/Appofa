@@ -96,9 +96,11 @@ async function decide(req, res) {
       if (kind === 'edit') {
         post = await Suggestion.findByPk(targetId, options);
         if (!post || post.authorId !== row.authorId || post.updatedAt.toISOString() !== version) return 409;
+        if (!await require('./pollAudience').canReport(row.authorId, values, post, transaction)) return 403;
         if (await require('./pollAudience').proposalLocked(post, values, transaction)) return 409;
         await post.update(values, { transaction });
       } else {
+        if (!await require('./pollAudience').canReport(row.authorId, values, null, transaction)) return 403;
         post = await Suggestion.create(values, { transaction });
       }
       if (tags !== undefined) await syncTags('suggestion', post.id, tags, transaction);

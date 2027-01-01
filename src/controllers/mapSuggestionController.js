@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { issueType: issueTypes, issueStatus: statuses, days: dateOptions } = require('../../config/mapFilters.json');
 const { Suggestion, Location } = require('../models');
@@ -46,7 +47,7 @@ exports.list = async (req, res) => {
     });
     return res.json({ success: true, data: rows, pagination: { total: count, page, limit, totalPages: Math.ceil(count / limit) } });
   } catch (error) {
-    console.error('Map suggestions error:', error.message);
+    logFailure('Map suggestions error:', error);
     return res.status(500).json({ success: false, message: 'Unable to load map issues.' });
   }
 };

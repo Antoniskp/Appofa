@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { createHash } = require('node:crypto');
 const axios = require('axios');
@@ -82,7 +83,7 @@ function startTikTokCoverScheduler() {
       before = articles.length === BATCH_SIZE ? articles.at(-1).id : undefined;
       if (before) delay = 5000;
     } catch (error) {
-      console.error('[TikTok covers] Scan failed', error.message);
+      logFailure('[TikTok covers] Scan failed', error);
     } finally {
       setTimeout(run, delay).unref();
     }

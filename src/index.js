@@ -3,6 +3,7 @@
 // as a module-level constant, so dotenv must run first.
 require('dotenv').config();
 
+const { logFailure } = require('./utils/logFailure');
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -110,7 +111,7 @@ const startServer = async () => {
       } catch (error) {
         // Ignore errors if columns don't exist yet (first run)
         if (error?.message && !error.message.includes('does not exist')) {
-          console.warn('Warning: Could not apply column comments:', error.message);
+          logFailure('Warning: Could not apply column comments:', error);
         }
       }
     } else if (isProductionEnv()) {
@@ -122,7 +123,7 @@ const startServer = async () => {
     try {
       await deduplicateHeroSettings();
     } catch (error) {
-      console.warn('Warning: Failed to deduplicate hero settings:', error.message);
+      logFailure('Warning: Failed to deduplicate hero settings:', error);
     }
 
     // Start server
@@ -139,18 +140,17 @@ const startServer = async () => {
     const { startNewsletterCampaignScheduler } = require('./jobs/newsletterCampaignScheduler');
     const { startProposalDigestScheduler } = require('./jobs/proposalDigestScheduler');
     const { startOnboardingFollowupScheduler } = require('./jobs/onboardingFollowupScheduler');
-    const { startFailedSignInCleanup } = require('./services/failedSignInService');
     const { startProductAnalyticsCleanup } = require('./services/productAnalytics');
     startNotificationCleanupJob();
     require('./jobs/tiktokCoverScheduler').startTikTokCoverScheduler();
     startNewsletterCampaignScheduler();
     startProposalDigestScheduler();
     startOnboardingFollowupScheduler();
-    startFailedSignInCleanup();
+    require('./jobs/securityRetention').startSecurityRetention();
     startProductAnalyticsCleanup();
     require('./jobs/guestVoteCleanup').startGuestVoteCleanup();
   } catch (error) {
-    console.error('Unable to start server:', error);
+    logFailure('Unable to start server', error);
     process.exit(1);
   }
 };

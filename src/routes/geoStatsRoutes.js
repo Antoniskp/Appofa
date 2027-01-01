@@ -1,12 +1,12 @@
 const { getSignInStats } = require('../services/signInStats');
-const { classifyTraffic, discoverSuspectNetworks } = require('../services/geoTrafficClassification');
+const { crawlerCategory, classifyTraffic, discoverSuspectNetworks } = require('../services/geoTrafficClassification');
 const { browserKeyFor, getProductAnalytics } = require('../services/productAnalytics');
 const express = require('express');
-const crypto = require('crypto');
+const { securitySection } = require('../../lib/securityVisit');
+const { VISIT_DAYS, IDENTITY_DAYS, DAY, securityHold } = require('../jobs/securityRetention');
 const { resolveSession } = require('../services/sessionService');
 const { fn, col, literal, Op, QueryTypes } = require('sequelize');
 const { normalizeIp } = require('../utils/normalizeIp');
-const { getCookie } = require('../utils/cookies');
 const {
   sequelize,
   GeoVisit,
@@ -40,20 +40,6 @@ const getCountryNameLocal = (code) => {
   } catch {
     return null;
   }
-};
-
-const getFirstForwardedIp = (value) => {
-  if (!value) return null;
-  if (Array.isArray(value)) return value[0] || null;
-  return String(value).split(',')[0].trim() || null;
-};
-
-const getValidTrackingIp = (...candidates) => {
-  for (const candidate of candidates) {
-    const ip = normalizeIp(candidate);
-    if (ip) return ip;
-  }
-  return null;
 };
 
 const getServerDetectedCountryCode = (req, ipAddress) => {
@@ -108,41 +94,23 @@ router.post('/track', apiLimiter, async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'path is required.' });
     }
 
-    // Resolve IP from trusted server-side sources only — never from client-supplied body.
-    const ipAddress = getValidTrackingIp(
-      req.headers['cf-connecting-ip'],
-      req.headers['x-real-ip'],
-      getFirstForwardedIp(req.headers['x-forwarded-for']),
-      req.ip
-    );
-
-    // Identify the authenticated user from the verified HttpOnly cookie sent by the browser.
-    // Fall back to body token (analytics hints from non-browser callers) but always verify it.
-    const cookieToken = getCookie(req, 'auth_token');
-    const bodyToken = typeof req.body.token === 'string' ? req.body.token : null;
-    const effectiveToken = cookieToken || bodyToken;
-    const session = effectiveToken
-      ? await resolveSession({ headers: { authorization: 'Bearer ' + effectiveToken } })
-      : await resolveSession(req);
+    // Use Express's configured trusted proxy chain, not arbitrary client headers.
+    const ipAddress = normalizeIp(req.ip);
+    const session = await resolveSession(req);
     const userId = session?.id || null;
     const isAuthenticated = Boolean(userId);
 
     const validCode = getServerDetectedCountryCode(req, ipAddress);
-    const sessionHash = ipAddress
-      ? crypto.createHash('sha256').update(String(ipAddress)).digest('hex')
-      : null;
     await GeoVisit.create({
       countryCode: validCode,
       countryName: getCountryNameLocal(validCode),
       isAuthenticated,
       isDiaspora: null,
       userId,
-      sessionHash,
       ipAddress,
-      // Discard query strings and private detail paths (including poll IDs and reset links).
-      path: visitPath.split(/[?#]/, 1)[0].replace(/^\/(polls|persons|users|profile|messages|reset-password|verify-email|invitations|political|admin|auth)\/.*$/i, '/$1').slice(0, 500),
-      locale: locale ? String(locale).slice(0, 10) : null,
-      userAgent: req.headers['user-agent'] ? String(req.headers['user-agent']).slice(0, 500) : null,
+      path: securitySection(visitPath),
+      locale: typeof locale === 'string' && /^(el|en|ro)(-[a-z]{2})?$/i.test(locale) ? locale.slice(0, 2).toLowerCase() : null,
+      userAgent: crawlerCategory(req.headers['user-agent']),
     });
     return res.json({ success: true });
   } catch (err) {
@@ -162,10 +130,7 @@ router.post('/product-track', apiLimiter, async (req, res, next) => {
     }
     const session = await resolveSession(req);
     const userId = session?.id || null;
-    const ipAddress = getValidTrackingIp(
-      req.headers['cf-connecting-ip'], req.headers['x-real-ip'],
-      getFirstForwardedIp(req.headers['x-forwarded-for']), req.ip
-    );
+    const ipAddress = normalizeIp(req.ip);
     const classification = classifyTraffic({ ipAddress, userId, userAgent: req.headers['user-agent'] });
     if (classification.trafficType !== 'human' || !req.headers['user-agent']) {
       return res.json({ success: true, recorded: false });
@@ -195,10 +160,8 @@ const VALID_PERIODS = new Set(['7d', '30d', 'all']);
 const VALID_STATUSES = new Set(['locked', 'funding', 'unlocked']);
 
 const getDateFilterForPeriod = (period) => {
-  if (period === 'all') return null;
-  const days = period === '30d' ? 30 : 7;
-  const fromDate = new Date();
-  fromDate.setDate(fromDate.getDate() - days);
+  const days = period === '7d' ? 7 : VISIT_DAYS;
+  const fromDate = new Date(Date.now() - days * DAY);
   return { [Op.gte]: fromDate };
 };
 
@@ -251,6 +214,7 @@ router.get('/country-funding/:locationId/public', apiLimiter, async (req, res, n
 
 router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'private, no-store');
     const period = VALID_PERIODS.has(req.query.period) ? req.query.period : '7d';
     const where = {};
     if (req.query.hideMine === 'true') {
@@ -288,6 +252,16 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
     const ipGroupMap = new Map();
     const activityGroups = new Map();
 
+    const identityCutoff = Date.now() - IDENTITY_DAYS * DAY;
+    for (const row of allVisitRows) {
+      row.path = securitySection(row.path);
+      row.userAgent = crawlerCategory(row.userAgent);
+      if (row.createdAt.getTime() <= identityCutoff) {
+        row.ipAddress = null;
+        row.userId = null;
+        row.user = null;
+      }
+    }
     const suspectNetworks = discoverSuspectNetworks(allVisitRows);
     allVisitRows.forEach((row) => {
       const classification = classifyTraffic(row, suspectNetworks);
@@ -367,6 +341,7 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
       success: true,
       data: {
         period,
+        retentionDays: VISIT_DAYS, identityDays: IDENTITY_DAYS, cleanupOnHold: securityHold(),
         activityGroupCount: activityGroups.size,
         activityGroups: Array.from(activityGroups.values()).slice(0, 100).map(({ key, latest, viewCount, details }) =>
           ({ ...latest, key, viewCount, details })),
@@ -405,6 +380,7 @@ router.get('/visits', apiLimiter, authMiddleware, checkRole('admin'), async (req
 
 router.delete('/visits', apiLimiter, authMiddleware, checkRole('admin'), csrfProtection, async (req, res, next) => {
   try {
+    if (securityHold()) return res.status(409).json({ success: false, message: 'Η διαγραφή έχει ανασταλεί για διερεύνηση περιστατικού.' });
     const days = Number(req.query.olderThanDays);
     if (!Number.isInteger(days) || days < 0) {
       return res.status(400).json({ success: false, message: 'olderThanDays must be a non-negative integer.' });
@@ -436,6 +412,7 @@ router.delete('/visits', apiLimiter, authMiddleware, checkRole('admin'), csrfPro
 
 router.get('/countries', apiLimiter, authMiddleware, checkRole('admin'), async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'private, no-store');
     const visitRows = await GeoVisit.findAll({
       attributes: [
         'countryCode',
@@ -443,6 +420,7 @@ router.get('/countries', apiLimiter, authMiddleware, checkRole('admin'), async (
         [fn('COUNT', col('id')), 'totalVisits'],
       ],
       where: {
+        createdAt: getDateFilterForPeriod("all"),
         countryCode: {
           [Op.not]: null,
           [Op.ne]: '',

@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const path = require('path');
 const crypto = require('crypto');
@@ -107,7 +108,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getCurrentHolders error:', error);
+      logFailure('dreamTeamController.getCurrentHolders error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -221,7 +222,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getPositionsWithData error:', error);
+      logFailure('dreamTeamController.getPositionsWithData error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -346,7 +347,7 @@ const dreamTeamController = {
         message: 'Ψήφος καταγράφηκε επιτυχώς.',
       });
     } catch (error) {
-      console.error('dreamTeamController.vote error:', error);
+      logFailure('dreamTeamController.vote error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -462,7 +463,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, data: dreamTeam });
     } catch (error) {
-      console.error('dreamTeamController.getResults error:', error);
+      logFailure('dreamTeamController.getResults error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -489,7 +490,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, data: votes });
     } catch (error) {
-      console.error('dreamTeamController.getMyVotes error:', error);
+      logFailure('dreamTeamController.getMyVotes error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -509,7 +510,7 @@ const dreamTeamController = {
       }
       return res.status(200).json({ success: true, message: 'Ψήφος διαγράφηκε.' });
     } catch (error) {
-      console.error('dreamTeamController.deleteVote error:', error);
+      logFailure('dreamTeamController.deleteVote error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -558,7 +559,7 @@ const dreamTeamController = {
       });
       return res.status(200).json({ success: true, data: positions });
     } catch (error) {
-      console.error('dreamTeamController.adminGetPositions error:', error);
+      logFailure('dreamTeamController.adminGetPositions error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -597,7 +598,7 @@ const dreamTeamController = {
       });
       return res.status(201).json({ success: true, data: suggestionWithUser });
     } catch (error) {
-      console.error('dreamTeamController.adminCreateSuggestion error:', error);
+      logFailure('dreamTeamController.adminCreateSuggestion error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -632,7 +633,7 @@ const dreamTeamController = {
       });
       return res.status(200).json({ success: true, data: updated });
     } catch (error) {
-      console.error('dreamTeamController.adminUpdateSuggestion error:', error);
+      logFailure('dreamTeamController.adminUpdateSuggestion error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -647,7 +648,7 @@ const dreamTeamController = {
       await suggestion.destroy();
       return res.status(200).json({ success: true, message: 'Η πρόταση διαγράφηκε.' });
     } catch (error) {
-      console.error('dreamTeamController.adminDeleteSuggestion error:', error);
+      logFailure('dreamTeamController.adminDeleteSuggestion error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -701,7 +702,7 @@ const dreamTeamController = {
 
       return res.status(201).json({ success: true, data: holderWithUser });
     } catch (error) {
-      console.error('dreamTeamController.adminCreateHolder error:', error);
+      logFailure('dreamTeamController.adminCreateHolder error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -744,7 +745,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, data: updated });
     } catch (error) {
-      console.error('dreamTeamController.adminUpdateHolder error:', error);
+      logFailure('dreamTeamController.adminUpdateHolder error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -767,7 +768,7 @@ const dreamTeamController = {
 
       return res.status(200).json({ success: true, message: 'Ο κάτοχος διαγράφηκε.' });
     } catch (error) {
-      console.error('dreamTeamController.adminDeleteHolder error:', error);
+      logFailure('dreamTeamController.adminDeleteHolder error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -850,7 +851,7 @@ const dreamTeamController = {
       );
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getMyFormations error:', error);
+      logFailure('dreamTeamController.getMyFormations error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -887,10 +888,10 @@ const dreamTeamController = {
 
       const likedSet = await dreamTeamController._getLikedSet([full.id], userId);
       const data = await dreamTeamController._serializeFormation(full, likedSet);
-      badgeService.evaluate(userId).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(userId).catch(err => logFailure('Badge evaluation error:', err));
       return res.status(201).json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.createFormation error:', error);
+      logFailure('dreamTeamController.createFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -914,7 +915,7 @@ const dreamTeamController = {
       const data = await dreamTeamController._serializeFormation(formation, likedSet);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getFormation error:', error);
+      logFailure('dreamTeamController.getFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -957,7 +958,7 @@ const dreamTeamController = {
       const data = await dreamTeamController._serializeFormation(full, likedSet);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.updateFormation error:', error);
+      logFailure('dreamTeamController.updateFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -978,7 +979,7 @@ const dreamTeamController = {
       await formation.destroy();
       return res.json({ success: true, message: 'Η σύνθεση διαγράφηκε.' });
     } catch (error) {
-      console.error('dreamTeamController.deleteFormation error:', error);
+      logFailure('dreamTeamController.deleteFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1043,7 +1044,7 @@ const dreamTeamController = {
       const data = await dreamTeamController._serializeFormation(full, likedSet);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.updateFormationPicks error:', error);
+      logFailure('dreamTeamController.updateFormationPicks error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1108,7 +1109,7 @@ const dreamTeamController = {
         },
       });
     } catch (error) {
-      console.error('dreamTeamController.getPublicFormations error:', error);
+      logFailure('dreamTeamController.getPublicFormations error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1144,7 +1145,7 @@ const dreamTeamController = {
       await formation.reload();
       return res.json({ success: true, data: { likedByMe, likeCount: formation.likeCount } });
     } catch (error) {
-      console.error('dreamTeamController.likeFormation error:', error);
+      logFailure('dreamTeamController.likeFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1169,7 +1170,7 @@ const dreamTeamController = {
       const data = await dreamTeamController._serializeFormation(formation, likedSet);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getSharedFormation error:', error);
+      logFailure('dreamTeamController.getSharedFormation error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1224,7 +1225,7 @@ const dreamTeamController = {
 
       return res.json({ success: true, data: results });
     } catch (error) {
-      console.error('dreamTeamController.getPopularPicks error:', error);
+      logFailure('dreamTeamController.getPopularPicks error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1253,7 +1254,7 @@ const dreamTeamController = {
       const data = await dreamTeamController._serializeFormation(formation, likedSet);
       return res.json({ success: true, data });
     } catch (error) {
-      console.error('dreamTeamController.getFormationOfTheWeek error:', error);
+      logFailure('dreamTeamController.getFormationOfTheWeek error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1337,7 +1338,7 @@ const dreamTeamController = {
 
       return res.json({ success: true, data: leaderboard, hasMore, currentUserRank });
     } catch (error) {
-      console.error('dreamTeamController.getLeaderboard error:', error);
+      logFailure('dreamTeamController.getLeaderboard error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1401,7 +1402,7 @@ const dreamTeamController = {
         },
       });
     } catch (error) {
-      console.error('dreamTeamController.getMyStats error:', error);
+      logFailure('dreamTeamController.getMyStats error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1444,7 +1445,7 @@ const dreamTeamController = {
 
       return res.json({ success: true, data: activities });
     } catch (error) {
-      console.error('dreamTeamController.getActivityFeed error:', error);
+      logFailure('dreamTeamController.getActivityFeed error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },
@@ -1459,7 +1460,7 @@ const dreamTeamController = {
       }));
       return res.json({ success: true, data: countries });
     } catch (error) {
-      console.error('dreamTeamController.getCountries error:', error);
+      logFailure('dreamTeamController.getCountries error:', error);
       return res.status(500).json({ success: false, message: 'Σφάλμα διακομιστή.' });
     }
   },

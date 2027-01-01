@@ -2,6 +2,7 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const PollVote = sequelize.define('PollVote', {
+  localRoles: DataTypes.SMALLINT,
   consentVersion: DataTypes.STRING(32),
   voterKey: {
     type: DataTypes.STRING(64),

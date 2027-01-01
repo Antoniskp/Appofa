@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Article, Tag, TaggableItem, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { ARTICLE_TYPES } = require('../constants/articleTypes');
@@ -114,7 +115,7 @@ const getSuggestions = async (req, res) => {
 
     return res.json({ success: true, tags: result });
   } catch (error) {
-    console.error('tagController.getSuggestions error:', error);
+    logFailure('tagController.getSuggestions error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch tag suggestions.' });
   }
 };
@@ -157,7 +158,7 @@ const getTopics = async (req, res) => {
 
     return res.json({ success: true, topics });
   } catch (error) {
-    console.error('tagController.getTopics error:', error);
+    logFailure('tagController.getTopics error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch topics.' });
   }
 };
@@ -176,7 +177,7 @@ const getTopicBySlug = async (req, res) => {
 
     return res.json({ success: true, topic });
   } catch (error) {
-    console.error('tagController.getTopicBySlug error:', error);
+    logFailure('tagController.getTopicBySlug error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch topic.' });
   }
 };

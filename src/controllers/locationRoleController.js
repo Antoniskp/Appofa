@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { LocationRole, Location, User, GovernmentPosition, GovernmentCurrentHolder, UserLocationRole } = require('../models');
 const locationRolesConfig = require('../../config/locationRoles.json');
 const { getManageableLocationIdsFromAssignments } = require('../utils/locationUtils');
@@ -45,7 +46,7 @@ async function syncLocationRoleToHolder(roleKey, userId, countryCode = 'GR') {
       });
     }
   } catch (err) {
-    console.error('syncLocationRoleToHolder error (non-fatal):', err);
+    logFailure('syncLocationRoleToHolder error (non-fatal):', err);
   }
 }
 
@@ -149,7 +150,7 @@ exports.getRoles = async (req, res) => {
       roles,
     });
   } catch (err) {
-    console.error('getRoles error:', err);
+    logFailure('getRoles error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -318,14 +319,14 @@ exports.upsertRoles = async (req, res) => {
         const { roleKey, userId } = entry;
         if (ROLE_KEY_TO_POSITION_TYPE[roleKey]) {
           syncLocationRoleToHolder(roleKey, userId || null, locationCountryCode)
-            .catch((err) => console.error('upsertRoles syncLocationRoleToHolder error:', err));
+            .catch((err) => logFailure('upsertRoles syncLocationRoleToHolder error:', err));
         }
       }
     }
 
     return res.status(200).json({ success: true, locationType: location.type, roles: mergedRoles });
   } catch (err) {
-    console.error('upsertRoles error:', err);
+    logFailure('upsertRoles error:', err);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };

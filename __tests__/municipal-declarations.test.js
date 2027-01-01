@@ -30,6 +30,8 @@ beforeAll(async () => {
   const q = sequelize.getQueryInterface();
   await migration.down(q);
   await migration.up(q, require('sequelize'));
+  await q.removeColumn('PollVotes', 'localRoles');
+  await require('../src/migrations/20270101000004-local-participation').up(q, require('sequelize'));
   region = await Location.create({ name: 'Region', type: 'prefecture', slug: 'region' });
   town = await Location.create({ name: 'Town', type: 'municipality', slug: 'town', parent_id: region.id });
   other = await Location.create({ name: 'Other', type: 'municipality', slug: 'other' });
@@ -107,4 +109,37 @@ test.each(['moderator', 'admin'])('%s cannot review their own declaration', asyn
   const [pending] = await submit(actor, 'resident', 'request', row.id);
   expect((await api(actor, '/reviews')).body.data.rows).toEqual([]);
   await decide(actor, pending, 'approve', 'personal').expect(403);
+});
+
+test('candidate listing needs explicit consent and revocation clears it', async () => {
+  const [row] = await submit(member, 'voter', 'declare', null, town.id);
+  const opt = (id, enabled) => api(member, '', { kind: 'voter', id, action: 'candidacy', enabled });
+  await opt(row.id, true).expect(409);
+  const [pending] = await submit(member, 'voter', 'request', row.id);
+  await decide(moderator, pending, 'approve', 'evidence').expect(200);
+  expect((await api(member)).body.data[0].candidateOptIn).toBe(false);
+  await opt(pending.id, true).expect(200);
+  expect((await api(member)).body.data[0].candidateOptIn).toBe(true);
+  await decide(admin, pending, 'revoke').expect(200);
+  expect((await api(member)).body.data[0].candidateOptIn).toBe(false);
+});
+
+test('the private district and candidate areas follow only the current voting municipality', async () => {
+  const { MunicipalityDistrictMap } = require('../src/models');
+  const users = require('../src/services/userService');
+  const district = await Location.create({ name: 'District', slug: 'gr-electoral-arta', type: 'electoral_district' });
+  await MunicipalityDistrictMap.create({ municipalityId: town.id, electoralDistrictId: district.id });
+  const [row] = await submit(member, 'voter', 'declare', null, town.id);
+  expect(await users.getUserProfile(member.id)).toMatchObject({
+    homeLocationId: other.id, votingLocationId: town.id, electoralDistrictSlug: district.slug, candidateLocations: [],
+  });
+  await expect(users.updateUserProfile(member.id, { electoralDistrictSlug: 'gr-electoral-athens-a' })).rejects.toMatchObject({ status: 400 });
+  const [pending] = await submit(member, 'voter', 'request', row.id);
+  await decide(moderator, pending, 'approve', 'evidence').expect(200);
+  await submit(member, 'voter', 'declare', pending.id, other.id);
+  const profile = await users.getUserProfile(member.id);
+  expect(profile.candidateLocations.map(place => place.id)).toEqual([town.id, region.id, district.id]);
+  const second = await Location.create({ name: 'Second', slug: 'gr-electoral-athens-a', type: 'electoral_district' });
+  await MunicipalityDistrictMap.create({ municipalityId: town.id, electoralDistrictId: second.id });
+  expect((await users.getUserProfile(member.id)).electoralDistrictSlug).toBeNull();
 });

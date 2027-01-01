@@ -318,6 +318,7 @@ export default function NewSuggestionPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 Τοποθεσία <span className="text-gray-400 font-normal">(προαιρετικό)</span>
               </label>
+              {form.type === 'problem' && <p className="mb-2 text-sm text-gray-600">Για τοπικό πρόβλημα χρειάζεται δήλωση κατοικίας στην περιοχή.</p>}
               <CascadingLocationSelector
                 value={form.locationId}
                 onChange={handleLocationChange}

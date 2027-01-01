@@ -44,6 +44,12 @@ function Declaration({ kind, rows, submit, busy }) {
         {statusText[current.status]} · {new Date(current.revokedAt || current.reviewedAt || current.requestedAt || current.declaredAt).toLocaleDateString('el-GR')}
       </p>
     </div>}
+    {voter && current?.status === 'confirmed' && <label className="flex items-start gap-2">
+      <input type="checkbox" className="mt-1" checked={Boolean(current.candidateOptIn)} disabled={busy}
+        onChange={event => submit({ kind, action: 'candidacy', id: current.id, enabled: event.target.checked })} />
+      Θέλω να εμφανίζομαι ως υποψήφιος στις εκλογές της πλατφόρμας για τον δήμο ψήφου και τις ευρύτερες περιοχές του.
+      Το όνομα και το προφίλ μου θα εμφανίζονται στις λίστες και στα αποτελέσματα σύμφωνα με την ορατότητα του προφίλ μου.
+    </label>}
     {change && <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
       Αίτημα αλλαγής σε <strong>{town(change)}</strong> · {statusText[change.status]}. Μέχρι την έγκριση ισχύει η προηγούμενη δήλωση.
     </p>}
@@ -84,6 +90,7 @@ function Declaration({ kind, rows, submit, busy }) {
 }
 
 function Records() {
+  const { refreshUser } = useAuth();
   const { data, setData, loading, error, refetch } = useAsyncData(async () => (await authAPI.getDeclarations()).data, []);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,6 +100,7 @@ function Records() {
     try {
       const result = await authAPI.submitDeclaration(body);
       setData(result.data);
+      if (body.kind === 'voter') await refreshUser?.();
     } catch (err) {
       setMessage(err.message);
     } finally {

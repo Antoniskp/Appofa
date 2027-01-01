@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { Article, User, Organization, Location, LocationLink, TaggableItem, Tag, UserLocationRole, MediaAsset, sequelize } = require('../models');
 const { resolvePriority, newsPlacement } = require('./newsPriority');
@@ -70,9 +71,9 @@ const sanitizeArticle = (article, user) => {
   const data = article?.toJSON ? article.toJSON() : article;
   const enriched = {
     ...data,
-    bannerImageAltText: data?.coverImage?.altText || null,
-    bannerImageCaption: data?.coverImage?.caption || null,
-    bannerImageCredit: data?.coverImage?.credit || null,
+    bannerImageAltText: data?.coverMetadata?.altText ?? data?.coverImage?.altText ?? null,
+    bannerImageCaption: data?.coverMetadata?.caption ?? data?.coverImage?.caption ?? null,
+    bannerImageCredit: data?.coverMetadata?.credit ?? data?.coverImage?.credit ?? null,
   };
   if (shouldHideAuthor(data, user)) {
     delete enriched.authorId;
@@ -180,7 +181,8 @@ const resolveArticleCoverImage = async (coverImageId, userId, userRole, transact
     return { error: 'Selected cover image was not found.' };
   }
 
-  const canUseAny = ['admin', 'moderator'].includes(userRole);
+  const canUseAny = ['admin', 'moderator'].includes(userRole) ||
+    (userRole === 'editor' && coverImage.usageType === 'article_cover');
   if (!canUseAny && coverImage.uploadedByUserId !== userId) {
     return { error: 'You do not have permission to use this cover image.' };
   }
@@ -199,38 +201,21 @@ const normalizeCoverMetaField = (value, fieldLabel, maxLength) => {
   return { value: trimmed };
 };
 
-const updateCoverMetadata = async (coverImage, metadata, transaction) => {
-  if (!coverImage) return { success: true };
-  const { bannerImageAltText, bannerImageCaption, bannerImageCredit } = metadata;
-  let didChange = false;
-
-  const altResult = normalizeCoverMetaField(bannerImageAltText, 'Cover image alt text', 255);
-  if (altResult.error) return { success: false, error: altResult.error };
-  if (altResult.value !== undefined) {
-    coverImage.altText = altResult.value;
-    didChange = true;
+// An explicit empty string suppresses the library default for this article.
+function normalizeCoverMetadata({ bannerImageAltText, bannerImageCaption, bannerImageCredit }, previous) {
+  const value = { ...previous };
+  for (const [key, input, label, limit] of [
+    ['altText', bannerImageAltText, 'Cover image alt text', 255],
+    ['caption', bannerImageCaption, 'Cover image caption', 500],
+    ['credit', bannerImageCredit, 'Cover image credit', 255],
+  ]) {
+    if (input === undefined) continue;
+    const result = normalizeCoverMetaField(input, label, limit);
+    if (result.error) return result;
+    value[key] = result.value ?? '';
   }
-
-  const captionResult = normalizeCoverMetaField(bannerImageCaption, 'Cover image caption', 500);
-  if (captionResult.error) return { success: false, error: captionResult.error };
-  if (captionResult.value !== undefined) {
-    coverImage.caption = captionResult.value;
-    didChange = true;
-  }
-
-  const creditResult = normalizeCoverMetaField(bannerImageCredit, 'Cover image credit', 255);
-  if (creditResult.error) return { success: false, error: creditResult.error };
-  if (creditResult.value !== undefined) {
-    coverImage.credit = creditResult.value;
-    didChange = true;
-  }
-
-  if (didChange) {
-    await coverImage.save({ transaction });
-  }
-
-  return { success: true };
-};
+  return { value: Object.keys(value).length ? value : null };
+}
 
 
 /**
@@ -406,8 +391,8 @@ const createArticle = async (userId, userRole, articleData) => {
         return { success: false, status: 400, message: 'Selected location was not found.' };
       }
 
-      const coverMetaUpdate = await updateCoverMetadata(coverImage, { bannerImageAltText, bannerImageCaption, bannerImageCredit }, transaction);
-      if (!coverMetaUpdate.success) {
+      const coverMetaUpdate = normalizeCoverMetadata({ bannerImageAltText, bannerImageCaption, bannerImageCredit });
+      if (coverMetaUpdate.error) {
         return { success: false, status: 400, message: coverMetaUpdate.error };
       }
 
@@ -423,6 +408,7 @@ const createArticle = async (userId, userRole, articleData) => {
         type: articleType,
         ...pin,
         bannerImageUrl: coverImageResult.value?.bannerUrl || (bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL),
+        coverMetadata: coverMetaUpdate.value,
         coverImageId: coverImage?.id ?? null,
         hasScenePhotos: articleType === 'news' && scenePhotos.value === true,
         hideAuthor: hideAuthorResult.value ?? false,
@@ -461,7 +447,7 @@ const createArticle = async (userId, userRole, articleData) => {
       return { success: true, data: { article: articleWithLinks } };
     });
   } catch (error) {
-    console.error('Create article error:', error);
+    logFailure('Create article error:', error);
     return { success: false, status: 500, message: 'Error creating article.' };
   }
 };
@@ -691,7 +677,7 @@ const getAllArticles = async (queryParams, user, placementMode = 'feed') => {
       }
     };
   } catch (error) {
-    console.error('Get articles error:', error);
+    logFailure('Get articles error:', error);
     return { success: false, status: 500, message: 'Error fetching articles.' };
   }
 };
@@ -735,7 +721,7 @@ const getArticleById = async (articleId, user) => {
     const responseArticleWithLinks = await attachProfileLinks(article, responseArticleWithTags);
     return { success: true, data: { article: responseArticleWithLinks } };
   } catch (error) {
-    console.error('Get article error:', error);
+    logFailure('Get article error:', error);
     return { success: false, status: 500, message: 'Error fetching article.' };
   }
 };
@@ -846,6 +832,8 @@ const updateArticle = (articleId, user, updateData) => (
       return { success: false, status: 400, message: tagsResult.error };
     }
 
+    const previousUrl = article.bannerImageUrl;
+    const previousCover = article.coverImageId;
     if (bannerImageUrl !== undefined) {
       const bannerImageResult = normalizeBannerImageUrl(bannerImageUrl);
       if (bannerImageResult.error) {
@@ -854,21 +842,17 @@ const updateArticle = (articleId, user, updateData) => (
       article.bannerImageUrl = bannerImageResult.value ?? DEFAULT_BANNER_IMAGE_URL;
     }
 
-    let coverImageForMetadata;
     if (coverImageId !== undefined) {
       const coverImageResult = await resolveArticleCoverImage(coverImageId, user.id, user.role, transaction);
       if (coverImageResult.error) {
         return { success: false, status: 400, message: coverImageResult.error };
       }
       if (coverImageResult.value?.asset) {
-        coverImageForMetadata = coverImageResult.value.asset;
-        article.coverImageId = coverImageForMetadata.id;
+        article.coverImageId = coverImageResult.value.asset.id;
         article.bannerImageUrl = coverImageResult.value.bannerUrl || article.bannerImageUrl;
       } else {
         article.coverImageId = null;
       }
-    } else if (article.coverImageId && (bannerImageAltText !== undefined || bannerImageCaption !== undefined || bannerImageCredit !== undefined)) {
-      coverImageForMetadata = await MediaAsset.findByPk(article.coverImageId, { transaction });
     }
 
     if (hideAuthor !== undefined) {
@@ -935,13 +919,15 @@ const updateArticle = (articleId, user, updateData) => (
     if (priority.status) return { success: false, ...priority };
     article.set(priority.fields);
 
-    const coverMetaUpdate = await updateCoverMetadata(
-      coverImageForMetadata, { bannerImageAltText, bannerImageCaption, bannerImageCredit }, transaction
+    const coverMetaUpdate = normalizeCoverMetadata(
+      { bannerImageAltText, bannerImageCaption, bannerImageCredit },
+      previousCover === article.coverImageId && previousUrl === article.bannerImageUrl ? article.coverMetadata : null
     );
-    if (!coverMetaUpdate.success) {
+    if (coverMetaUpdate.error) {
       return { success: false, status: 400, message: coverMetaUpdate.error };
     }
 
+    article.coverMetadata = coverMetaUpdate.value;
     await article.save({ transaction });
 
     // Sync tags if tags were provided in the update
@@ -967,7 +953,7 @@ const updateArticle = (articleId, user, updateData) => (
     const updatedArticleWithLinks = await attachProfileLinks(article, updatedArticleData, transaction);
     return { success: true, data: { article: updatedArticleWithLinks } };
   }).catch((error) => {
-    console.error('Update article error:', error);
+    logFailure('Update article error:', error);
     return { success: false, status: 500, message: 'Error updating article.' };
   })
 );
@@ -1007,7 +993,7 @@ const deleteArticle = async (articleId, user) => {
     }
     return { success: true };
   } catch (error) {
-    console.error('Delete article error:', error);
+    logFailure('Delete article error:', error);
     return { success: false, status: 500, message: 'Error deleting article.' };
   }
 };
@@ -1051,7 +1037,7 @@ const approveNews = async (articleId, user) => {
 
     return { success: true, data: { article: updatedArticle } };
   } catch (error) {
-    console.error('Approve news error:', error);
+    logFailure('Approve news error:', error);
     return { success: false, status: 500, message: 'Error approving news.' };
   }
 };
@@ -1095,7 +1081,7 @@ const getCategoryCounts = async (queryParams = {}) => {
 
     return { success: true, data: { counts } };
   } catch (error) {
-    console.error('Get category counts error:', error);
+    logFailure('Get category counts error:', error);
     return { success: false, status: 500, message: 'Error fetching category counts.' };
   }
 };

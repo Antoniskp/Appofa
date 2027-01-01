@@ -166,9 +166,8 @@ function buildProductMetrics({ visits, users, votes, now = Date.now(), period = 
 }
 
 // Read accepted, currently stored, account-linked votes; never inspect vote
-// choices, targets or voter demographics. These are platform participation
-// totals, separate from the opt-in browser funnel. A deleted/withdrawn vote
-// is not present and cannot be reconstructed as a historical event.
+// choices, targets or voter demographics. Count only events since the first
+// retained opt-in visit associated with the account.
 const VOTE_TABLES = [
   ['PollVotes', 'userId'],
   ['CivicQuestionVotes', 'userId'],
@@ -185,10 +184,12 @@ async function getAccountVotes(now, hideUserId) {
     'SELECT "' + col + '" AS "userId", "createdAt" AS "voteAt" FROM "' + table + '"'
   ).join(' UNION ALL ');
   return sequelize.query(
-    'SELECT "userId", MIN("voteAt") AS "firstVoteAt", MAX("voteAt") AS "lastVoteAt" FROM (' + sql +
-    ') AS participation WHERE "userId" IS NOT NULL AND "voteAt" <= :end' +
-    (hideUserId == null ? '' : ' AND "userId" <> :hideUserId') + ' GROUP BY "userId"',
-    { type: QueryTypes.SELECT, replacements: { end: new Date(now), ...(hideUserId == null ? {} : { hideUserId }) } }
+    'SELECT p."userId", MIN(p."voteAt") AS "firstVoteAt", MAX(p."voteAt") AS "lastVoteAt" FROM (' + sql +
+    ') AS p JOIN (SELECT "userId", MIN("createdAt") AS "since" FROM "ProductVisits" ' +
+    'WHERE "createdAt" BETWEEN :start AND :end AND "userId" IS NOT NULL GROUP BY "userId") AS opted ' +
+    'ON opted."userId" = p."userId" WHERE p."voteAt" BETWEEN opted."since" AND :end' +
+    (hideUserId == null ? '' : ' AND p."userId" <> :hideUserId') + ' GROUP BY p."userId"',
+    { type: QueryTypes.SELECT, replacements: { start: new Date(now - RETENTION_DAYS * DAY), end: new Date(now), hideUserId } }
   );
 }
 
@@ -214,13 +215,11 @@ async function getProductAnalytics({ period = '7d', hideUserId = null, now = Dat
       where: { id: { [Op.in]: ids.slice(i, i + 500) } },
     }));
   }
-  const [votes, registeredAccounts] = await Promise.all([
-    getAccountVotes(now, hideUserId),
-    User.count({ where: {
-      createdAt: { [Op.gte]: new Date(from), [Op.lte]: new Date(now) },
-      ...(hideUserId == null ? {} : { id: { [Op.ne]: hideUserId } }),
-    } }),
-  ]);
+  const votes = ids.length ? await getAccountVotes(now, hideUserId) : [];
+  const registeredAccounts = users.filter(user => {
+    const created = new Date(user.createdAt).getTime();
+    return created >= from && created <= now && String(user.id) !== String(hideUserId);
+  }).length;
   return buildProductMetrics({ visits, users, votes, now, period, hideUserId, registeredAccounts });
 }
 

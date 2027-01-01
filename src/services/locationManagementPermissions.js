@@ -9,12 +9,9 @@ async function validateModeratorAssignment(user, locationId, transaction) {
   if (!['viewer', 'moderator', 'admin'].includes(user.role)) {
     return { status: 409, message: 'Change the existing role before assigning this account as a moderator.' };
   }
-  if (!user.homeLocationId) {
-    return { status: 400, message: 'Set a home location before assigning a moderator.' };
-  }
-  const ancestors = await getAncestorLocationIds(user.homeLocationId, true, transaction);
-  if (!ancestors.includes(Number(locationId))) {
-    return { status: 400, message: "Moderator location must be the user's home location or one of its ancestor locations." };
+  const scope = await require('./pollAudience').areas(user.id, transaction);
+  if (!scope.residentConfirmed?.includes(Number(locationId))) {
+    return { status: 400, message: 'Απαιτείται επιβεβαιωμένη κατοικία στην περιοχή συντονισμού.' };
   }
   return null;
 }

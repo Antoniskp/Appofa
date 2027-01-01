@@ -89,6 +89,10 @@ describe('Poll presentation', () => {
       expect(account.querySelector('li strong').textContent).toBe('75%');
       expect(guest.querySelector('li strong').textContent).toBe('20%');
 
+      const participation = { residents: 2, voters: 3, confirmed: 1, recorded: 4, unknown: 0 };
+      await act(async () => root.render(<Results poll={{ ...localPoll, participation }} />));
+      expect([...container.querySelectorAll('dl dd')].map(node => node.textContent)).toEqual(['2', '3', '1']);
+
       const guestOnlyPoll = { ...openPoll, options: openPoll.options.map(option => ({ ...option, authenticatedVotes: 0 })) };
       await act(async () => root.render(<Results poll={guestOnlyPoll} />));
       expect(account.textContent).toContain(messages.account_empty);

@@ -88,11 +88,4 @@ async function listFailedSignIns(before) {
   };
 }
 
-function startFailedSignInCleanup() {
-  const purge = () => FailedSignIn.destroy({ where: { createdAt: { [Op.lt]: retentionCutoff(Date.now()) } } })
-    .catch(() => console.error('Failed to remove expired failed sign-in records.'));
-  void purge();
-  setInterval(purge, DAY_MS).unref();
-}
-
-module.exports = { recordFailedSignIn, listFailedSignIns, startFailedSignInCleanup };
+module.exports = { recordFailedSignIn, listFailedSignIns };

@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { ProposalDigestPreference, User, IssueFollow, Suggestion } = require('../models');
@@ -90,7 +91,7 @@ async function processWeeklyDigests({ now = new Date() } = {}) {
       if (updates.length) summary.sent += 1; else summary.skipped += 1;
     } catch (error) {
       summary.failed += 1;
-      console.error(`[proposalDigestService] Failed digest for preference ${row.id}:`, error.message);
+      logFailure('Proposal digest failed', error);
     }
   }
   return summary;

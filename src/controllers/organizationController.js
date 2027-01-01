@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const { countryCondition } = require('../utils/directoryCountry');
 
@@ -394,7 +395,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.getOrganizations error:', error);
+      logFailure('organizationController.getOrganizations error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organizations.' });
     }
   },
@@ -424,7 +425,7 @@ const organizationController = {
       }
       return res.status(200).json({ success: true, data: { organization } });
     } catch (error) {
-      console.error('organizationController.getOrganizationBySlug error:', error);
+      logFailure('organizationController.getOrganizationBySlug error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization.' });
     }
   },
@@ -449,7 +450,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { organizations: children } });
     } catch (error) {
-      console.error('organizationController.getChildren error:', error);
+      logFailure('organizationController.getChildren error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization children.' });
     }
   },
@@ -501,7 +502,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { organization: updatedOrganization } });
     } catch (error) {
-      console.error('organizationController.setParent error:', error);
+      logFailure('organizationController.setParent error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update organization parent.' });
     }
   },
@@ -622,7 +623,7 @@ const organizationController = {
       return res.status(201).json({ success: true, data: { organization: createdOrganization } });
     } catch (error) {
       await transaction.rollback();
-      console.error('organizationController.createOrganization error:', error);
+      logFailure('organizationController.createOrganization error:', error);
       return res.status(500).json({ success: false, message: 'Failed to create organization.' });
     }
   },
@@ -769,7 +770,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { organization: updatedOrganization } });
     } catch (error) {
-      console.error('organizationController.updateOrganization error:', error);
+      logFailure('organizationController.updateOrganization error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update organization.' });
     }
   },
@@ -784,7 +785,7 @@ const organizationController = {
       await organization.destroy();
       return res.status(200).json({ success: true, data: { deleted: true } });
     } catch (error) {
-      console.error('organizationController.deleteOrganization error:', error);
+      logFailure('organizationController.deleteOrganization error:', error);
       return res.status(500).json({ success: false, message: 'Failed to delete organization.' });
     }
   },
@@ -868,7 +869,7 @@ const organizationController = {
 
       return res.status(201).json({ success: true, data: { claim } });
     } catch (error) {
-      console.error('organizationController.submitClaim error:', error);
+      logFailure('organizationController.submitClaim error:', error);
       return res.status(500).json({ success: false, message: 'Failed to submit organization claim.' });
     }
   },
@@ -913,7 +914,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.getPendingClaims error:', error);
+      logFailure('organizationController.getPendingClaims error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization claims.' });
     }
   },
@@ -999,7 +1000,7 @@ const organizationController = {
       return res.status(200).json({ success: true, data: { claim: updatedClaim } });
     } catch (error) {
       await transaction.rollback();
-      console.error('organizationController.approveClaim error:', error);
+      logFailure('organizationController.approveClaim error:', error);
       return res.status(500).json({ success: false, message: 'Failed to approve organization claim.' });
     }
   },
@@ -1041,7 +1042,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { claim: updatedClaim } });
     } catch (error) {
-      console.error('organizationController.rejectClaim error:', error);
+      logFailure('organizationController.rejectClaim error:', error);
       return res.status(500).json({ success: false, message: 'Failed to reject organization claim.' });
     }
   },
@@ -1057,7 +1058,7 @@ const organizationController = {
       if (!changed) return res.status(404).json({ success: false, message: 'Representative not found.' });
       return res.json({ success: true, data: { revoked: true } });
     } catch (error) {
-      console.error('Unable to revoke representative:', error);
+      logFailure('Unable to revoke representative:', error);
       return res.status(500).json({ success: false, message: 'Unable to revoke representative.' });
     }
   },
@@ -1131,7 +1132,7 @@ const organizationController = {
       }
       return res.status(200).json({ success: true, data: { members } });
     } catch (error) {
-      console.error('organizationController.getMembers error:', error);
+      logFailure('organizationController.getMembers error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch members.' });
     }
   },
@@ -1165,7 +1166,7 @@ const organizationController = {
 
       return res.status(201).json({ success: true, data: { membership } });
     } catch (error) {
-      console.error('organizationController.joinOrganization error:', error);
+      logFailure('organizationController.joinOrganization error:', error);
       return res.status(500).json({ success: false, message: 'Failed to join organization.' });
     }
   },
@@ -1200,7 +1201,7 @@ const organizationController = {
       await membership.destroy();
       return res.status(200).json({ success: true, data: { left: true } });
     } catch (error) {
-      console.error('organizationController.leaveOrganization error:', error);
+      logFailure('organizationController.leaveOrganization error:', error);
       return res.status(500).json({ success: false, message: 'Failed to leave organization.' });
     }
   },
@@ -1248,11 +1249,11 @@ const organizationController = {
         inviteToken: randomUUID(),
         invitedByUserId: req.user.id,
       });
-      notifyOrgInvite(targetUserId, req.user.id, organization).catch(err => console.error('Notification error:', err));
+      notifyOrgInvite(targetUserId, req.user.id, organization).catch(err => logFailure('Notification error:', err));
 
       return res.status(201).json({ success: true, data: { membership } });
     } catch (error) {
-      console.error('organizationController.inviteMember error:', error);
+      logFailure('organizationController.inviteMember error:', error);
       return res.status(500).json({ success: false, message: 'Failed to invite member.' });
     }
   },
@@ -1289,10 +1290,10 @@ const organizationController = {
       }
 
       await membership.update({ status: 'active' });
-      notifyOrgJoinApproved(targetUserId, organization).catch(err => console.error('Notification error:', err));
+      notifyOrgJoinApproved(targetUserId, organization).catch(err => logFailure('Notification error:', err));
       return res.status(200).json({ success: true, data: { membership } });
     } catch (error) {
-      console.error('organizationController.approvePendingMember error:', error);
+      logFailure('organizationController.approvePendingMember error:', error);
       return res.status(500).json({ success: false, message: 'Failed to approve member.' });
     }
   },
@@ -1332,10 +1333,10 @@ const organizationController = {
       }
 
       await membership.destroy();
-      notifyOrgMemberRemoved(targetUserId, req.user.id, organization).catch(err => console.error('Notification error:', err));
+      notifyOrgMemberRemoved(targetUserId, req.user.id, organization).catch(err => logFailure('Notification error:', err));
       return res.status(200).json({ success: true, data: { removed: true } });
     } catch (error) {
-      console.error('organizationController.removeMember error:', error);
+      logFailure('organizationController.removeMember error:', error);
       return res.status(500).json({ success: false, message: 'Failed to remove member.' });
     }
   },
@@ -1382,7 +1383,7 @@ const organizationController = {
       await membership.update({ role: nextRole, ...(nextRole !== 'admin' ? { partyClaimId: null } : {}) });
       return res.status(200).json({ success: true, data: { membership } });
     } catch (error) {
-      console.error('organizationController.updateMemberRole error:', error);
+      logFailure('organizationController.updateMemberRole error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update member role.' });
     }
   },
@@ -1421,7 +1422,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { members } });
     } catch (error) {
-      console.error('organizationController.getPendingMembers error:', error);
+      logFailure('organizationController.getPendingMembers error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch pending members.' });
     }
   },
@@ -1490,7 +1491,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.getOrgPolls error:', error);
+      logFailure('organizationController.getOrgPolls error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization polls.' });
     }
   },
@@ -1603,7 +1604,7 @@ const organizationController = {
         data: { poll: serializeOrgPoll(createdPoll, req.user) },
       });
     } catch (error) {
-      console.error('organizationController.createOrgPoll error:', error);
+      logFailure('organizationController.createOrgPoll error:', error);
       return res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Failed to create organization poll.' });
     }
   },
@@ -1668,7 +1669,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.getOrgSuggestions error:', error);
+      logFailure('organizationController.getOrgSuggestions error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization suggestions.' });
     }
   },
@@ -1714,6 +1715,10 @@ const organizationController = {
         return res.status(400).json({ success: false, message: visibilityResult.error });
       }
 
+      const reportLocation = parsePositiveInt(req.body?.locationId) || null;
+      if (!await pollAudience.canReport(req.user.id, { type: typeResult.value, locationId: reportLocation })) {
+        return res.status(403).json({ success: false, message: pollAudience.reportError });
+      }
       const suggestion = await Suggestion.create({
         title: titleResult.value,
         body: bodyResult.value,
@@ -1731,7 +1736,7 @@ const organizationController = {
         data: { suggestion: serializeOrgSuggestion(suggestion, req.user || null) },
       });
     } catch (error) {
-      console.error('organizationController.createOrgSuggestion error:', error);
+      logFailure('organizationController.createOrgSuggestion error:', error);
       return res.status(500).json({ success: false, message: 'Failed to create organization suggestion.' });
     }
   },
@@ -1808,7 +1813,7 @@ const organizationController = {
         data: { officialPosts },
       });
     } catch (error) {
-      console.error('organizationController.getOfficialPosts error:', error);
+      logFailure('organizationController.getOfficialPosts error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization official posts.' });
     }
   },
@@ -1950,7 +1955,7 @@ const organizationController = {
         data: { officialPost: mapOfficialPostItem(createdSuggestion, 'suggestion', req.user || null) },
       });
     } catch (error) {
-      console.error('organizationController.createOfficialPost error:', error);
+      logFailure('organizationController.createOfficialPost error:', error);
       return res.status(500).json({ success: false, message: 'Failed to create official post.' });
     }
   },
@@ -1976,7 +1981,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.getOrgVerificationStatus error:', error);
+      logFailure('organizationController.getOrgVerificationStatus error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch verification status.' });
     }
   },
@@ -2018,7 +2023,7 @@ const organizationController = {
         },
       });
     } catch (error) {
-      console.error('organizationController.setVerified error:', error);
+      logFailure('organizationController.setVerified error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update verification status.' });
     }
   },
@@ -2056,7 +2061,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { analytics } });
     } catch (error) {
-      console.error('organizationController.getAnalytics error:', error);
+      logFailure('organizationController.getAnalytics error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization analytics.' });
     }
   },
@@ -2106,7 +2111,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { roles } });
     } catch (error) {
-      console.error('organizationController.getRoles error:', error);
+      logFailure('organizationController.getRoles error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch organization roles.' });
     }
   },
@@ -2205,7 +2210,7 @@ const organizationController = {
 
       return res.status(201).json({ success: true, data: { role: created } });
     } catch (error) {
-      console.error('organizationController.createRole error:', error);
+      logFailure('organizationController.createRole error:', error);
       return res.status(500).json({ success: false, message: 'Failed to create organization role.' });
     }
   },
@@ -2314,7 +2319,7 @@ const organizationController = {
 
       return res.status(200).json({ success: true, data: { role: updated } });
     } catch (error) {
-      console.error('organizationController.updateRole error:', error);
+      logFailure('organizationController.updateRole error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update organization role.' });
     }
   },
@@ -2344,7 +2349,7 @@ const organizationController = {
       await role.destroy();
       return res.status(200).json({ success: true, data: { deleted: true } });
     } catch (error) {
-      console.error('organizationController.deleteRole error:', error);
+      logFailure('organizationController.deleteRole error:', error);
       return res.status(500).json({ success: false, message: 'Failed to delete organization role.' });
     }
   },

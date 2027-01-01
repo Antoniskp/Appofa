@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { Follow, User } = require('../models');
 const { normalizeInteger } = require('../utils/validators');
@@ -47,10 +48,10 @@ const followController = {
       });
 
       // Evaluate badges for the followed user (they gained a follower)
-      badgeService.evaluate(target.id).catch(err => console.error('Badge evaluation error:', err));
+      badgeService.evaluate(target.id).catch(err => logFailure('Badge evaluation error:', err));
 
       if (created) {
-        notificationService.notifyNewFollower(target.id, req.user.id).catch(err => console.error('Notification error:', err));
+        notificationService.notifyNewFollower(target.id, req.user.id).catch(err => logFailure('Notification error:', err));
       }
 
       return res.status(200).json({
@@ -58,7 +59,7 @@ const followController = {
         data: { following: true, created }
       });
     } catch (error) {
-      console.error('Follow error:', error);
+      logFailure('Follow error:', error);
       return res.status(500).json({ success: false, message: 'Error following user.' });
     }
   },
@@ -84,7 +85,7 @@ const followController = {
         data: { following: false, deleted: deleted > 0 }
       });
     } catch (error) {
-      console.error('Unfollow error:', error);
+      logFailure('Unfollow error:', error);
       return res.status(500).json({ success: false, message: 'Error unfollowing user.' });
     }
   },
@@ -106,7 +107,7 @@ const followController = {
         data: { following: !!existing }
       });
     } catch (error) {
-      console.error('Follow status error:', error);
+      logFailure('Follow status error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching follow status.' });
     }
   },
@@ -129,7 +130,7 @@ const followController = {
         data: { followersCount, followingCount }
       });
     } catch (error) {
-      console.error('Follow counts error:', error);
+      logFailure('Follow counts error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching follow counts.' });
     }
   },
@@ -179,7 +180,7 @@ const followController = {
         }
       });
     } catch (error) {
-      console.error('Get followers error:', error);
+      logFailure('Get followers error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching followers.' });
     }
   },
@@ -229,7 +230,7 @@ const followController = {
         }
       });
     } catch (error) {
-      console.error('Get following error:', error);
+      logFailure('Get following error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching following list.' });
     }
   }

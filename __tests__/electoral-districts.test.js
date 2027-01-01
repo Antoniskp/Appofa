@@ -102,6 +102,21 @@ describe('Electoral Districts API', () => {
     await sequelize.close();
   });
 
+  it('limits district mapping changes to assigned municipalities and checks the mapping owner', async () => {
+    const moderator = await User.create({
+      username: 'mapping_moderator', email: 'mapping_mod@example.net', role: 'moderator', homeLocationId: municipality2.id,
+    });
+    const token = require('../src/services/authService').generateToken(moderator);
+    await require('../src/models').UserLocationRole.create({ userId: moderator.id, roleKey: 'moderator', locationId: municipality.id });
+    const path = id => '/api/locations/' + id + '/electoral-districts';
+    const headers = csrfHeaders(token, moderator.id);
+    await request(app).post(path(municipality2.id)).set(headers).send({ electoralDistrictId: district1.id }).expect(403);
+    const foreign = await MunicipalityDistrictMap.create({ municipalityId: municipality2.id, electoralDistrictId: district1.id });
+    await request(app).delete(path(municipality.id) + '/' + foreign.id).set(headers).expect(404);
+    expect(await MunicipalityDistrictMap.findByPk(foreign.id)).toBeTruthy();
+    await foreign.destroy();
+  });
+
   it('saves, restores, and clears a profile district independently of the home municipality', async () => {
     const route = '/api/auth/profile';
     const headers = csrfHeaders(regularToken, regularUser.id);

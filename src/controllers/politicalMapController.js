@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { CandidateRegistration, Location, User } = require('../models');
 const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
 
@@ -37,7 +38,7 @@ exports.candidates = async (req, res) => {
     return res.json({ success: true, data: { registrations,
       pagination: { totalPages: Math.ceil(result.count / Number(limit)) } } });
   } catch (error) {
-    console.error('Political map candidates error:', error.message);
+    logFailure('Political map candidates error:', error);
     return res.status(500).json({ success: false, message: 'Candidates unavailable.' });
   }
 };

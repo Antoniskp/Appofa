@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 const { processWeeklyDigests } = require('../services/proposalDigestService');
 
 let isRunning = false;
@@ -9,7 +10,7 @@ async function runProposalDigests() {
     const summary = await processWeeklyDigests();
     if (summary.sent || summary.failed) console.log('[proposalDigestScheduler] Weekly digest run:', summary);
   } catch (error) {
-    console.error('[proposalDigestScheduler] Error processing weekly digests:', error);
+    logFailure('[proposalDigestScheduler] Error processing weekly digests:', error);
   } finally {
     isRunning = false;
   }

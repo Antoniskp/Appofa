@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 /**
  * Push notification delivery service.
@@ -73,7 +74,7 @@ function ensureVapidConfigured() {
     _vapidConfigured = true;
     return true;
   } catch (err) {
-    console.error('[pushService] Failed to configure VAPID:', err.message);
+    logFailure('[pushService] Failed to configure VAPID:', err);
     return false;
   }
 }
@@ -107,7 +108,7 @@ async function sendPushToUser(userId, payload) {
   try {
     subscriptions = await PushSubscription.findAll({ where: { userId } });
   } catch (err) {
-    console.error('[pushService] DB lookup failed for userId', userId, err.message);
+    logFailure('[pushService] DB lookup failed', err);
     return { sent: 0, failed: 0, staleRemoved: 0, skipped: true };
   }
 
@@ -138,7 +139,7 @@ async function sendPushToUser(userId, payload) {
           staleIds.push(sub.id);
         } else {
           failed += 1;
-          console.error('[pushService] sendNotification error for sub', sub.id, err.message);
+          logFailure('[pushService] sendNotification error', err);
         }
       }
     })
@@ -146,7 +147,7 @@ async function sendPushToUser(userId, payload) {
 
   if (staleIds.length) {
     await PushSubscription.destroy({ where: { id: staleIds } }).catch((err) =>
-      console.error('[pushService] Failed to remove stale subscriptions:', err.message)
+      logFailure('[pushService] Failed to remove stale subscriptions:', err)
     );
   }
 
@@ -162,7 +163,7 @@ async function getPushStatusForUser(userId) {
       order: [['updatedAt', 'DESC']],
     });
   } catch (err) {
-    console.error('[pushService] status DB lookup failed for userId', userId, err.message);
+    logFailure('[pushService] status DB lookup failed', err);
   }
 
   const endpointHostFor = (endpoint) => {
@@ -265,7 +266,7 @@ async function getUnreadCount(userId) {
   try {
     return await Notification.count({ where: { userId, isRead: false } });
   } catch (err) {
-    console.error('[pushService] getUnreadCount failed for user', userId, err.message);
+    logFailure('[pushService] getUnreadCount failed', err);
     return 0;
   }
 }

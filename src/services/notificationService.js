@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Notification, User, UserLocationRole, sequelize } = require('../models');
 const { recordAdminActivity } = require('./adminActivityService');
 const { Op } = require('sequelize');
@@ -46,10 +47,8 @@ async function createNotification({
         unreadCount,
         url: actionUrl || '/notifications',
       });
-    }).then((result) => {
-      console.log('[notificationService] push delivery result', { userId, type, result });
     }).catch((err) => {
-      console.error('[notificationService] push delivery failed for user', userId, err.message);
+      logFailure('[notificationService] push delivery failed', err);
     });
   });
 
@@ -78,10 +77,8 @@ function _fanOutPush(userIds, payload) {
           unreadCount,
           url: payload.actionUrl || '/notifications',
         });
-      }).then((result) => {
-        console.log('[notificationService] push fan-out result', { userId, result });
       }).catch((err) => {
-        console.error('[notificationService] push delivery failed for user', userId, err.message);
+        logFailure('[notificationService] push delivery failed', err);
       });
     }
   });
@@ -117,7 +114,7 @@ async function notifyNewRegistration(user) {
     const admins = await User.findAll({ where: { role: 'admin', claimStatus: null }, attributes: ['id'] });
     await notifyMany(admins.map(admin => admin.id), registrationNotification(user.id, 'New user registered'));
   } catch (error) {
-    console.error('[notificationService] Could not notify admins about registration', user.id, error.name);
+    logFailure('[notificationService] Could not notify admins about registration', error);
   }
 }
 
@@ -147,7 +144,7 @@ async function notifyRegistrationArea(user) {
       );
     });
   } catch (error) {
-    console.error('[notificationService] Could not notify area moderators about registration', user.id, error.name);
+    logFailure('[notificationService] Could not notify area moderators about registration', error);
   }
 }
 

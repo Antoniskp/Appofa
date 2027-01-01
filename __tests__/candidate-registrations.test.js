@@ -80,7 +80,10 @@ describe('Candidate registrations API', () => {
       type: 'municipality',
     });
 
-    await viewerUser.update({ homeLocationId: testLocation.id });
+    await viewerUser.update({ homeLocationId: outsideLocation.id });
+    await require('../src/models').MunicipalDeclaration.create({
+        userId: viewerUser.id, locationId: testLocation.id, kind: 'voter', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
   });
 
   afterAll(async () => {
@@ -150,7 +153,7 @@ describe('Candidate registrations API', () => {
     expect(resubmitted.body.data.registration).toMatchObject({ id: registration.id, status: 'submitted', reviewedAt: null });
   });
 
-  it('rejects registrations outside the user location hierarchy', async () => {
+  it('rejects registrations in the home municipality without a confirmed voter declaration there', async () => {
     const createRes = await request(app)
       .post('/api/candidate-registrations')
       .set(withCsrf(viewerUser.id, viewerToken, 'csrf-candidate-outside-location'))
@@ -161,7 +164,7 @@ describe('Candidate registrations API', () => {
       });
 
     expect(createRes.status).toBe(403);
-    expect(createRes.body.message).toMatch(/own location hierarchy/i);
+    expect(createRes.body.message).toMatch(/ψηφοφόρου/);
   });
 
   it('rejects positions that do not match the selected location type', async () => {
@@ -201,7 +204,7 @@ describe('Candidate registrations API', () => {
 
     const promoted = await User.findByPk(viewerUser.id);
     expect(promoted.role).toBe('candidate');
-    expect(promoted.homeLocationId).toBe(testLocation.id);
+    expect(promoted.homeLocationId).toBe(outsideLocation.id);
     expect(promoted.profileVisibility).toBe('public');
 
     const publicList = await request(app)
@@ -210,6 +213,20 @@ describe('Candidate registrations API', () => {
 
     expect(publicList.status).toBe(200);
     expect(publicList.body.data.registrations).toHaveLength(0);
+  });
+
+  it('scopes candidate review and changes to explicit assignments, regardless of moderator home', async () => {
+    const { user, token } = await registerAndLogin('candidate_reviewer', 'moderator');
+    await user.update({ homeLocationId: testLocation.id });
+    const registration = await CandidateRegistration.findOne({ where: { userId: viewerUser.id } });
+    const path = '/api/candidate-registrations/' + registration.id;
+    const queue = () => request(app).get('/api/candidate-registrations').query({ status: 'submitted' }).set('Cookie', 'auth_token=' + token);
+    expect((await queue()).body.data.registrations).toHaveLength(0);
+    await request(app).get(path).set('Cookie', 'auth_token=' + token).expect(404);
+    await request(app).put(path).set(withCsrf(user.id, token, 'csrf-candidate-no-scope')).send({ status: 'approved' }).expect(403);
+    await require('../src/models').UserLocationRole.create({ userId: user.id, locationId: testLocation.id, roleKey: 'moderator' });
+    expect((await queue()).body.data.registrations.map(item => item.id)).toContain(registration.id);
+    await request(app).put(path).set(withCsrf(user.id, token, 'csrf-candidate-move')).send({ locationId: outsideLocation.id }).expect(403);
   });
 
   it('lets staff approve with review notes and exposes approved registrations publicly', async () => {

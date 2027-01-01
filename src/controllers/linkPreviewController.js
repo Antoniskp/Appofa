@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 /**
  * Link Preview Controller
  *
@@ -532,7 +533,7 @@ const buildPreview = async (urlObj, provider, originalUrl) => {
       }
       if (videoId) meta.videoId = videoId;
     } catch (err) {
-      console.warn(`[link-preview] TikTok page metadata unavailable: ${err.message}`);
+      logFailure('TikTok page metadata unavailable', err);
     }
   }
 
@@ -563,7 +564,7 @@ const purgeExpiredCache = () => {
   LinkPreviewCache.destroy({
     where: { expiresAt: { [Op.lt]: new Date() } }
   }).catch((err) => {
-    console.warn('[link-preview] cache purge error:', err.message);
+    logFailure('Preview cache purge failed', err);
   });
 };
 
@@ -670,7 +671,7 @@ const getLinkPreview = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('[link-preview] Unexpected error:', error);
+    logFailure('[link-preview] Unexpected error:', error);
     return res.status(500).json({
       success: false,
       message: 'Failed to fetch link preview.'

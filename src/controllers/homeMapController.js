@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op, fn, col } = require('sequelize');
 const { Location, Suggestion, Poll, LocationSection, Article, LocationLink, VideoPin, LocationEvent } = require('../models');
 const filterOptions = require('../../config/mapFilters.json');
@@ -297,7 +298,7 @@ exports.list = async (req, res) => {
     return res.json({ success: true, location: { ...root, totals }, areas, totals, items,
       pagination: { total, page: Number(page), totalPages } });
   } catch (error) {
-    console.error('Home map error:', error.message);
+    logFailure('Home map error:', error);
     return res.status(500).json({ success: false, message: 'Map activity unavailable.' });
   }
 };

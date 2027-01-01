@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Bookmark, Article, Poll, PollOption, PollVote, User } = require('../models');
 const { Op } = require('sequelize');
 const { normalizeEnum, normalizeInteger } = require('../utils/validators');
@@ -99,7 +100,7 @@ const bookmarkController = {
         }
       });
     } catch (error) {
-      console.error('Count bookmarks error:', error);
+      logFailure('Count bookmarks error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error fetching bookmark count.'
@@ -263,7 +264,7 @@ const bookmarkController = {
         }
       });
     } catch (error) {
-      console.error('List bookmarks error:', error);
+      logFailure('List bookmarks error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error fetching bookmarks.'
@@ -296,7 +297,7 @@ const bookmarkController = {
         }
       });
     } catch (error) {
-      console.error('Get bookmark status error:', error);
+      logFailure('Get bookmark status error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error fetching bookmark status.'
@@ -346,7 +347,7 @@ const bookmarkController = {
         }
       });
     } catch (error) {
-      console.error('Toggle bookmark error:', error);
+      logFailure('Toggle bookmark error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error updating bookmark.'

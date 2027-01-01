@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 /**
  * Controller for managing platform-level location-scoped role assignments
@@ -128,7 +129,7 @@ exports.listAssignments = async (req, res) => {
       })),
     });
   } catch (err) {
-    console.error('listAssignments error:', err);
+    logFailure('listAssignments error:', err);
     return res.status(500).json({ success: false, message: 'Server error.' });
   }
 };
@@ -141,7 +142,7 @@ exports.listAssignments = async (req, res) => {
  * Validates:
  * - roleKey must be in ALLOWED_ROLE_KEYS
  * - userId must exist
- * - For 'moderator': locationId must be an ancestor-or-self of user's homeLocationId
+ * - For 'moderator': locationId must be an ancestor-or-self of a confirmed residence
  * - Duplicate (userId, locationId, roleKey) is prevented (DB unique constraint + pre-check)
  * - Moderators may only assign within their own manageable scope
  *
@@ -261,7 +262,7 @@ exports.addAssignment = async (req, res) => {
     if ([400, 403, 409].includes(err.status)) {
       return res.status(err.status).json({ success: false, message: err.message });
     }
-    console.error('addAssignment error:', err);
+    logFailure('addAssignment error:', err);
     return res.status(500).json({ success: false, message: 'Server error.' });
   }
 };
@@ -331,7 +332,7 @@ exports.removeAssignment = async (req, res) => {
     if (err.status === 403) {
       return res.status(403).json({ success: false, message: err.message });
     }
-    console.error('removeAssignment error:', err);
+    logFailure('removeAssignment error:', err);
     return res.status(500).json({ success: false, message: 'Server error.' });
   }
 };

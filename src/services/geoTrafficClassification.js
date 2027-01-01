@@ -17,10 +17,16 @@ const CRAWLER_USER_AGENT_PATTERNS = [
 ];
 
 function classifyUserAgent(userAgent) {
-  const match = CRAWLER_USER_AGENT_PATTERNS.find(({ pattern }) => pattern.test(String(userAgent || '')));
+  const category = CRAWLER_USER_AGENT_PATTERNS.find(({ key }) => userAgent === 'crawler:' + key);
+  const match = category || CRAWLER_USER_AGENT_PATTERNS.find(({ pattern }) => pattern.test(String(userAgent || '')));
   return match
     ? { trafficType: 'crawler', crawlerKey: match.key, crawlerLabel: match.label }
     : { trafficType: 'human', crawlerKey: 'human', crawlerLabel: 'Human / unknown' };
+}
+
+function crawlerCategory(agent) {
+  const { trafficType, crawlerKey } = classifyUserAgent(agent);
+  return trafficType === 'crawler' ? 'crawler:' + crawlerKey : null;
 }
 
 function getNetwork(ipAddress) {
@@ -77,4 +83,4 @@ function classifyTraffic(row, suspectNetworks = DOCUMENTED_SUSPECT_NETWORKS) {
   return ua;
 }
 
-module.exports = { classifyUserAgent, classifyTraffic, discoverSuspectNetworks, getNetwork };
+module.exports = { crawlerCategory, classifyUserAgent, classifyTraffic, discoverSuspectNetworks, getNetwork };

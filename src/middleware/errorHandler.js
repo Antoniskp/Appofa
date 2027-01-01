@@ -1,3 +1,5 @@
+const { logFailure } = require('../utils/logFailure');
+
 /**
  * Centralized error handling middleware
  */
@@ -7,17 +9,12 @@
  * Catches errors from async routes and provides consistent error responses
  */
 const errorHandler = (err, req, res, _next) => {
-  // Log error for debugging
-  console.error('Error occurred:', {
-    path: req.path,
-    method: req.method,
-    error: err.message,
-    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
-  });
-
-  // Default error status and message
-  const statusCode = err.statusCode || 500;
-  const message = err.message || 'Internal server error';
+  const status = err.statusCode || err.status;
+  const statusCode = Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
+  const development = process.env.NODE_ENV === 'development';
+  logFailure('HTTP request failed (' + statusCode + ')', err);
+  const message = development || (statusCode < 500 && err.expose === true)
+    ? err.message : statusCode < 500 ? 'Invalid request' : 'Internal server error';
 
   // Send error response
   res.status(statusCode).json({
@@ -47,6 +44,7 @@ const asyncHandler = (fn) => {
 const createError = (message, statusCode = 500) => {
   const error = new Error(message);
   error.statusCode = statusCode;
+  error.expose = statusCode < 500;
   return error;
 };
 

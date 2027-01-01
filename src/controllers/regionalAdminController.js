@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { Op } = require('sequelize');
 const { Location, LocationEvent, LocationImprovement } = require('../models');
 const { getRegionalAdminLocationIds, REGIONAL_LOCATION_TYPES } = require('../services/locationManagementPermissions');
@@ -45,7 +46,7 @@ exports.list = async (req, res) => {
     }));
     return res.json({ success: true, items, totalPages: Math.ceil(count / pageSize) });
   } catch (error) {
-    console.error('Regional admin dashboard error:', error);
+    logFailure('Regional admin dashboard error:', error);
     return res.status(500).json({ success: false, message: 'Unable to load the regional admin dashboard.' });
   }
 };

@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const pushService = require('../services/pushService');
 
@@ -11,7 +12,7 @@ exports.status = async (req, res) => {
     const status = await pushService.getPushStatusForUser(req.user.id);
     return res.status(200).json({ success: true, data: status });
   } catch (err) {
-    console.error('[pushController] status error:', err);
+    logFailure('[pushController] status error:', err);
     return res.status(500).json({ success: false, message: 'Failed to fetch push status.' });
   }
 };
@@ -31,7 +32,7 @@ exports.test = async (req, res) => {
         : 'No test push was sent. Check subscriptions and VAPID configuration.',
     });
   } catch (err) {
-    console.error('[pushController] test error:', err);
+    logFailure('[pushController] test error:', err);
     return res.status(500).json({ success: false, message: 'Failed to send test push.' });
   }
 };
@@ -58,7 +59,7 @@ exports.subscribe = async (req, res) => {
     if (err.status === 400) {
       return res.status(400).json({ success: false, message: err.message });
     }
-    console.error('[pushController] subscribe error:', err);
+    logFailure('[pushController] subscribe error:', err);
     return res.status(500).json({ success: false, message: 'Failed to save push subscription.' });
   }
 };
@@ -78,7 +79,7 @@ exports.unsubscribe = async (req, res) => {
     await pushService.removeSubscription(req.user.id, endpoint);
     return res.status(200).json({ success: true, message: 'Push subscription removed.' });
   } catch (err) {
-    console.error('[pushController] unsubscribe error:', err);
+    logFailure('[pushController] unsubscribe error:', err);
     return res.status(500).json({ success: false, message: 'Failed to remove push subscription.' });
   }
 };

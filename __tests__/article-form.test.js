@@ -49,6 +49,7 @@ const mockLocationAPI = {
 
 const mockMediaAPI = {
   list: jest.fn(() => Promise.resolve({ success: true, media: [] })),
+  update: jest.fn(async () => ({ success: true })),
   uploadArticleImage: jest.fn(() => Promise.resolve({
     success: true,
     media: { id: 1, url: '/uploads/media/test.webp' },
@@ -405,7 +406,8 @@ describe('ArticleForm Component', () => {
       submitError: ''
     });
 
-    const bannerInput = container.querySelector('input[name="bannerImageUrl"]');
+    await act(async () => container.querySelector('section button').click());
+    const bannerInput = document.querySelector('input[name="bannerImageUrl"]');
     
     // Verify input type is "text" not "url" to allow relative paths
     expect(bannerInput.type).toBe('text');
@@ -510,11 +512,73 @@ describe('ArticleForm Component', () => {
     });
 
     expect(container.textContent).toContain('Ανέβασμα φωτογραφίας');
-    expect(container.textContent).toContain('Ανανέωση βιβλιοθήκης');
+    expect(mockMediaAPI.list).not.toHaveBeenCalled();
+    await act(async () => container.querySelector('section button').click());
+    await act(flushPromises);
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
     expect(container.querySelector('input[type="file"]')).toBeTruthy();
-    expect(mockMediaAPI.list).toHaveBeenCalledWith({ usageType: 'article_cover', shared: 'true', limit: 12, search: undefined });
+    expect(mockMediaAPI.list).toHaveBeenCalledWith(expect.objectContaining({ usageType: 'article_cover', shared: 'true', limit: 12, search: undefined }));
 
     await act(async () => { root.unmount(); });
+  });
+
+  test('previews a library photo before applying metadata and clears the whole selection', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: 3, role: 'editor' } });
+    mockMediaAPI.list.mockResolvedValueOnce({ media: [{
+      id: 42, url: '/uploads/42.webp', altText: 'Sky', caption: 'Blue sky', credit: 'Editor',
+    }], quota: { usedBytes: 2, totalBytes: 10 } });
+    const { container, root } = await renderComponent(require('../components/articles/ArticleForm').default, {
+      article: null, onSubmit: jest.fn(), onCancel: jest.fn(),
+    });
+    const click = async element => act(async () => element.click());
+    await click(container.querySelector('section button'));
+    await act(flushPromises);
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog.querySelector('progress').value).toBe(2);
+    await click(dialog.querySelector('[aria-pressed="false"]'));
+    expect(container.querySelector('[name="coverImageId"]').value).toBe('');
+    const preview = dialog.querySelector('aside img');
+    Object.defineProperties(preview, { naturalWidth: { value: 1600 }, naturalHeight: { value: 900 } });
+    const canvas = jest.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await act(async () => preview.dispatchEvent(new window.Event('load')));
+    canvas.mockRestore();
+    await click(Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === 'Χρήση εικόνας'));
+    expect(container.querySelector('[name="coverImageId"]').value).toBe('42');
+    expect(container.querySelector('[name="bannerImageAltText"]').value).toBe('Sky');
+    expect(container.querySelector('[name="bannerImageCaption"]').value).toBe('Blue sky');
+    expect(container.querySelector('[name="bannerImageCredit"]').value).toBe('Editor');
+    await click(Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Αφαίρεση'));
+    expect(container.querySelector('[name="coverImageId"]').value).toBe('');
+    expect(container.querySelector('[name="bannerImageCredit"]')).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  test('drops an image, saves its library credit and pre-fills the article', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: 3, role: 'editor' } });
+    const { container, root } = await renderComponent(require('../components/articles/ArticleForm').default, {
+      article: null, onSubmit: jest.fn(), onCancel: jest.fn(),
+    });
+    const file = new window.File(['photo'], 'test.jpg', { type: 'image/jpeg' });
+    const drop = new window.Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', { value: { files: [file] } });
+    await act(async () => container.querySelector('section button').dispatchEvent(drop));
+    await act(flushPromises);
+    expect(mockMediaAPI.uploadArticleImage).toHaveBeenCalledWith(file, {});
+    const dialog = document.querySelector('[role="dialog"]');
+    const preview = dialog.querySelector('aside img');
+    Object.defineProperties(preview, { naturalWidth: { value: 1600 }, naturalHeight: { value: 900 } });
+    const canvas = jest.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await act(async () => preview.dispatchEvent(new window.Event('load')));
+    canvas.mockRestore();
+    const credit = dialog.querySelector('[name="library-credit"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(credit, 'Photographer');
+      credit.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await act(async () => Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === 'Χρήση εικόνας').click());
+    expect(mockMediaAPI.update).toHaveBeenCalledWith(1, expect.objectContaining({ credit: 'Photographer' }));
+    expect(container.querySelector('[name="bannerImageCredit"]').value).toBe('Photographer');
+    await act(async () => root.unmount());
   });
 
   test('banner image upload controls are hidden for regular viewers', async () => {

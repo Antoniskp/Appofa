@@ -73,8 +73,11 @@ describe('Location Elections API', () => {
     });
 
     await require('../src/models').MunicipalDeclaration.create({
-      userId: residentA.id, kind: 'voter', locationId: municipality.id, status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      userId: residentA.id, candidateOptIn: true, kind: 'voter', locationId: municipality.id, status: 'confirmed', slot: 'current', declaredAt: new Date(),
     });
+    await require('../src/models').MunicipalDeclaration.create({
+        userId: residentB.id, candidateOptIn: true, locationId: municipality.id, kind: 'voter', status: 'confirmed', slot: 'current', declaredAt: new Date(),
+      });
     await LocationRole.create({
       locationId: municipality.id,
       roleKey: 'moderator',
@@ -123,7 +126,7 @@ describe('Location Elections API', () => {
     expect(response.body.elections.map((election) => election.roleKey)).toEqual(['moderator']);
   });
 
-  it('includes descendant residents as candidates and canVote for parent elections', async () => {
+  it('includes confirmed voters from descendant municipalities as candidates and canVote for parent elections', async () => {
     const response = await request(app)
       .get(`/api/locations/${prefecture.id}/elections`)
       .set('Authorization', `Bearer ${residentAToken}`)
@@ -205,7 +208,13 @@ describe('Location Elections API', () => {
     const cast = candidateUserId => request(app).post(url).set(csrfHeaders(outsiderToken, outsider.id)).send({ candidateUserId });
     await cast(residentA.id).expect(403);
     await declaration.update({ status: 'confirmed' });
+    const list = await request(app).get('/api/locations/' + municipality.id + '/elections')
+      .set('Authorization', 'Bearer ' + outsiderToken).expect(200);
+    expect(list.body.elections[0].results.map(row => row.userId)).not.toContain(outsider.id);
+    await cast(outsider.id).expect(400);
     await cast(residentA.id).expect(200);
+    const guest = await request(app).get('/api/locations/' + municipality.id + '/elections').expect(200);
+    expect(guest.body.elections[0]).toMatchObject({ totalVotes: 1, restrictedVotes: 1, results: [] });
     await declaration.update({ status: 'revoked' });
     await cast(residentB.id).expect(403);
     await request(app).delete(url).set(csrfHeaders(outsiderToken, outsider.id)).expect(200);

@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const express = require('express');
 const { Op } = require('sequelize');
 const { Poll, Suggestion, Organization, User } = require('../models');
@@ -104,7 +105,7 @@ router.get('/', optionalAuthMiddleware, apiLimiter, async (req, res) => {
       data: { officialPosts },
     });
   } catch (error) {
-    console.error('officialPostsRoutes.get / error:', error);
+    logFailure('officialPostsRoutes.get / error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch official posts.' });
   }
 });

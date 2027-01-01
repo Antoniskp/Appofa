@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const topicService = require('../services/topicService');
 
@@ -16,7 +17,7 @@ const listTopics = async (req, res) => {
     });
     return res.json({ success: true, topics });
   } catch (error) {
-    console.error('topicController.listTopics error:', error);
+    logFailure('topicController.listTopics error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch topics.' });
   }
 };
@@ -32,7 +33,7 @@ const getTopic = async (req, res) => {
     }
     return res.json({ success: true, topic });
   } catch (error) {
-    console.error('topicController.getTopic error:', error);
+    logFailure('topicController.getTopic error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch topic.' });
   }
 };
@@ -60,7 +61,7 @@ const listFollowedTopics = async (req, res) => {
     const topics = await topicService.listFollowedTopics(req.user.id);
     return res.json({ success: true, topics });
   } catch (error) {
-    console.error('topicController.listFollowedTopics error:', error);
+    logFailure('topicController.listFollowedTopics error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch followed topics.' });
   }
 };

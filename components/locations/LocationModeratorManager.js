@@ -52,7 +52,7 @@ function UserSearchPicker({ onSelect, onClose, regional, delegateId }) {
             ? user.id !== delegateId
             : regional
               ? ['viewer', 'regional_admin'].includes(user.role)
-              : user.homeLocationId && ['viewer', 'moderator', 'admin'].includes(user.role)));
+              : ['viewer', 'moderator', 'admin'].includes(user.role)));
         }
       } catch {
         if (active) setSearchError(true);
@@ -223,6 +223,9 @@ export default function LocationModeratorManager({ locationId, roleKey = 'modera
         </button>
       </div>
 
+      {!regional && showPicker && <p className="mb-2 text-sm text-gray-600">
+        Ο νέος συντονιστής χρειάζεται επιβεβαιωμένη δήλωση κατοικίας στην περιοχή ή σε δήμο της.
+      </p>}
       {/* Search picker */}
       {showPicker && (
         <UserSearchPicker regional={regional} delegateId={delegateId} onSelect={handleAdd} onClose={() => setShowPicker(false)} />

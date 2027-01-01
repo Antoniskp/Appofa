@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const audience = require('./pollAudience');
 const { Op } = require('sequelize');
@@ -637,7 +638,7 @@ const listCivicQuestions = async (query, user) => {
       },
     };
   } catch (error) {
-    console.error('List civic questions error:', error);
+    logFailure('List civic questions error:', error);
     return { success: false, status: 500, message: 'Error fetching civic questions.' };
   }
 };
@@ -655,7 +656,7 @@ const getCivicQuestionCategories = async (user) => {
     ))].sort((a, b) => a.localeCompare(b, 'el'));
     return { success: true, status: 200, data: categories };
   } catch (error) {
-    console.error('Civic question categories error:', error);
+    logFailure('Civic question categories error:', error);
     return { success: false, status: 500, message: 'Error fetching categories.' };
   }
 };
@@ -689,7 +690,7 @@ const getFeaturedCivicQuestion = async (user) => {
       ...question.toJSON(), recentParticipants: Number(ranked[0].recentParticipants),
     } : null };
   } catch (error) {
-    console.error('Featured civic question error:', error);
+    logFailure('Featured civic question error:', error);
     return { success: false, status: 500, message: 'Error fetching featured civic question.' };
   }
 };
@@ -720,7 +721,7 @@ const getCivicQuestionById = async (id, user) => {
 
     return { success: true, status: 200, data: await visibleVoteData(plain, user) };
   } catch (error) {
-    console.error('Get civic question by ID error:', error);
+    logFailure('Get civic question by ID error:', error);
     return { success: false, status: 500, message: 'Error fetching civic question.' };
   }
 };
@@ -756,7 +757,7 @@ const createCivicQuestion = async (userId, payload, parliamentaryConsultation, r
       data: await attachVoteData(withIncludes.toJSON(), userId),
     };
   } catch (error) {
-    console.error('Create civic question error:', error);
+    logFailure('Create civic question error:', error);
     return { success: false, status: 500, message: 'Error creating civic question.' };
   }
 };
@@ -826,7 +827,7 @@ const updateCivicQuestion = async (id, userId, userRole, payload) => {
       data: await attachVoteData(withIncludes.toJSON(), userId),
     };
   } catch (error) {
-    console.error('Update civic question error:', error);
+    logFailure('Update civic question error:', error);
     return { success: false, status: 500, message: 'Error updating civic question.' };
   }
 };
@@ -852,7 +853,7 @@ const deleteCivicQuestion = async (id, userId, userRole) => {
     await question.destroy();
     return { success: true, status: 200 };
   } catch (error) {
-    console.error('Delete civic question error:', error);
+    logFailure('Delete civic question error:', error);
     return { success: false, status: 500, message: 'Error deleting civic question.' };
   }
 };
@@ -914,7 +915,7 @@ const voteCivicQuestion = async (id, user, payload) => {
       data: await visibleVoteData(refreshed.toJSON(), user),
     };
   } catch (error) {
-    console.error('Vote civic question error:', error);
+    logFailure('Vote civic question error:', error);
     return { success: false, status: 500, message: 'Error processing civic question vote.' };
   }
 };
@@ -954,7 +955,7 @@ const getCivicQuestionResults = async (id, user) => {
       data: await attachVoteData(plain, user?.id || null),
     };
   } catch (error) {
-    console.error('Get civic question results error:', error);
+    logFailure('Get civic question results error:', error);
     return { success: false, status: 500, message: 'Error fetching civic question results.' };
   }
 };

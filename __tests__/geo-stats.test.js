@@ -262,7 +262,7 @@ describe('Geo Stats Admin API', () => {
       expect(suspected.totalVisits).toBe(1);
       expect(suspected.trafficSummary).toMatchObject({ human: 0, crawler: 0, suspected: 1 });
       expect(suspected.byCountry[0].visits).toBe(1);
-      expect(suspected.topPaths).toEqual([{ path: '/suspected-test', visits: 1 }]);
+      expect(suspected.topPaths).toEqual([{ path: '/other', visits: 1 }]);
       expect(suspected.activityGroups[0].trafficType).toBe('suspected');
       expect(suspected.ipGroups[0].trafficType).toBe('suspected');
       expect(suspected.recentVisits[0].trafficType).toBe('suspected');
@@ -330,10 +330,39 @@ describe('Geo Stats Admin API', () => {
       expect(a.browsers).toMatchObject({ active: 1, returning: 1 });
       expect(a.browserRetention.find(row => row.days === 30)).toMatchObject({ eligible: 1, returned: 1, rate: 100 });
       expect(JSON.stringify(a)).not.toContain(browserKey);
+      const { getProductAnalytics } = require('../src/services/productAnalytics');
+      const report = async () => (await getProductAnalytics({ now: daysAgo(36).getTime() })).participation;
+      expect(await report()).toMatchObject({ firstTimeVoters: 1, registeredAccounts: 1 });
+      await ProductVisit.destroy({ where: { browserKey } });
+      await ProductVisit.create({ browserKey, userId: account.id, createdAt: daysAgo(37) });
+      expect(await report()).toMatchObject({ firstTimeVoters: 0, registeredAccounts: 1 });
+      await ProductVisit.destroy({ where: { browserKey } });
+      expect(await report()).toMatchObject({ firstTimeVoters: 0, registeredAccounts: 0 });
     } finally {
       await ProductVisit.destroy({ where: { browserKey } });
       await SuggestionVote.destroy({ where: { userId: account.id } });
       await account.destroy();
+    }
+  });
+
+  it('hides old identifiers during a hold and refuses manual deletion', async () => {
+    const saved = process.env.SECURITY_LOG_HOLD_UNTIL;
+    const visit = await GeoVisit.create({ userId: adminId, isAuthenticated: true, countryCode: 'ZZ',
+      ipAddress: '192.0.2.234', path: '/profile/private', userAgent: 'secret-agent',
+      createdAt: new Date(Date.now() - 8 * 86400000) });
+    process.env.SECURITY_LOG_HOLD_UNTIL = new Date(Date.now() + 86400000).toISOString();
+    try {
+      const res = await request(app).get('/api/admin/geo-stats/visits').query({ period: 'all', countryCode: 'ZZ' })
+        .set('Authorization', 'Bearer ' + adminToken).expect(200);
+      expect(res.body.data.cleanupOnHold).toBe(true);
+      expect(JSON.stringify(res.body.data)).not.toMatch(/192\.0\.2\.234|geo_admin|secret-agent|profile\/private/);
+      await request(app).delete('/api/admin/geo-stats/visits').query({ olderThanDays: 7 })
+        .set('Authorization', 'Bearer ' + adminToken).set(csrfHeadersFor('csrf-geo-held', adminId)).expect(409);
+      expect((await visit.reload()).ipAddress).toBe('192.0.2.234');
+    } finally {
+      if (saved === undefined) delete process.env.SECURITY_LOG_HOLD_UNTIL;
+      else process.env.SECURITY_LOG_HOLD_UNTIL = saved;
+      await visit.destroy();
     }
   });
 
@@ -495,18 +524,17 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path: '/locations/gr' } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.countryCode).toBe('GR');
     expect(saved.countryName).toBe('Greece');
     expect(saved.ipAddress).toBe('185.230.31.201');
-    expect(saved.userAgent).toBe('Mozilla/5.0 Test Browser');
-    expect(saved.locale).toBe('el-GR');
+    expect(saved.userAgent).toBeNull();
+    expect(saved.path).toBe('/locations');
+    expect(saved.locale).toBe('el');
     expect(saved.isAuthenticated).toBe(false);
     expect(saved.userId).toBeNull();
-    expect(saved.sessionHash).toBe(
-      crypto.createHash('sha256').update('185.230.31.201').digest('hex')
-    );
+    expect(saved.sessionHash).toBeNull();
   });
 
   it('POST /track prefers server country headers over client-supplied countryCode', async () => {
@@ -522,7 +550,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.countryCode).toBe('CY');
     expect(saved.countryName).toBe('Cyprus');
@@ -542,7 +570,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     // The x-forwarded-for header takes precedence over the body IP
     expect(saved.ipAddress).toBe('9.9.9.9');
@@ -562,12 +590,10 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('9.9.9.9');
-    expect(saved.sessionHash).toBe(
-      crypto.createHash('sha256').update('9.9.9.9').digest('hex')
-    );
+    expect(saved.sessionHash).toBeNull();
   });
 
   it('POST /track verifies cookie auth_token to identify authenticated user', async () => {
@@ -586,13 +612,13 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.isAuthenticated).toBe(true);
     expect(saved.userId).toBe(adminId);
   });
 
-  it('POST /track falls back to verified body token when no cookie is present', async () => {
+  it('POST /track ignores body credentials when no session is present', async () => {
     const token = jwt.sign({ id: adminId }, process.env.JWT_SECRET, { expiresIn: '1h' });
     const path = '/locations/with-body-token';
 
@@ -608,10 +634,10 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
-    expect(saved.isAuthenticated).toBe(true);
-    expect(saved.userId).toBe(adminId);
+    expect(saved.isAuthenticated).toBe(false);
+    expect(saved.userId).toBeNull();
   });
 
   it('POST /track rejects an unverified/forged body token (stays anonymous)', async () => {
@@ -630,7 +656,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.isAuthenticated).toBe(false);
     expect(saved.userId).toBeNull();
@@ -649,7 +675,7 @@ describe('Geo Stats Admin API', () => {
         .send({ path, countryCode: code });
 
       expect(res.status).toBe(200);
-      const saved = await GeoVisit.findOne({ where: { path } });
+      const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
       expect(saved).toBeTruthy();
       expect(saved.countryCode).toBeNull();
       expect(saved.countryName).toBeNull();
@@ -675,7 +701,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.countryCode).toBeNull();
     expect(saved.countryName).toBeNull();
@@ -691,7 +717,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('127.0.0.1');
   });
@@ -706,7 +732,7 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('10.0.0.1');
     expect(saved.countryCode).toBeNull();
@@ -722,12 +748,10 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('203.0.113.10');
-    expect(saved.sessionHash).toBe(
-      crypto.createHash('sha256').update('203.0.113.10').digest('hex')
-    );
+    expect(saved.sessionHash).toBeNull();
   });
 
   it('POST /track unwraps bracketed IPv6 in x-forwarded-for header', async () => {
@@ -740,12 +764,12 @@ describe('Geo Stats Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
     expect(saved.ipAddress).toBe('2001:db8::1');
   });
 
-  it('POST /track prefers cf-connecting-ip over x-forwarded-for for trusted IP resolution', async () => {
+  it('POST /track uses the Express proxy chain even when a conflicting CF header is present', async () => {
     const path = '/track-cf-ip';
     const res = await request(app)
       .post('/api/admin/geo-stats/track')
@@ -754,8 +778,8 @@ describe('Geo Stats Admin API', () => {
       .send({ path, countryCode: 'US' });
 
     expect(res.status).toBe(200);
-    const saved = await GeoVisit.findOne({ where: { path } });
+    const saved = await GeoVisit.findOne({ order: [['id', 'DESC']] });
     expect(saved).toBeTruthy();
-    expect(saved.ipAddress).toBe('8.8.8.8');
+    expect(saved.ipAddress).toBe('1.1.1.1');
   });
 });

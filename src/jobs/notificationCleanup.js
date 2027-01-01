@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const notificationService = require('../services/notificationService');
 
@@ -14,7 +15,7 @@ async function runPurge() {
   try {
     await notificationService.purgeOldNotifications();
   } catch (err) {
-    console.error('[notificationCleanup] Error purging notifications:', err);
+    logFailure('[notificationCleanup] Error purging notifications:', err);
   }
 }
 

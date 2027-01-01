@@ -105,5 +105,5 @@ test('keeps signup successful if the admin notification write fails', async () =
   const { user } = await register();
   expect(await User.findByPk(user.id)).toBeTruthy();
   expect(await notices(user.id)).toEqual([]);
-  expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('Could not notify admins'), user.id, 'Error');
+  expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('Could not notify admins'), 'Error');
 });

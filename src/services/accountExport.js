@@ -1,6 +1,6 @@
 'use strict';
 
-const { MunicipalDeclaration, User, UserPoliticalAffiliation, FoundingInterest, PollVote, PositionVote, ProjectVote,
+const { LegalLibraryVote, PersonVote, MunicipalDeclaration, User, UserPoliticalAffiliation, FoundingInterest, PollVote, PositionVote, ProjectVote,
   CivicQuestionVote, DreamTeamVote, SuggestionVote, InitiativeSupport, LocationElectionVote } = require('../models');
 
 // An explicit allowlist keeps credentials, government codes, and internal
@@ -25,6 +25,8 @@ module.exports = async function accountExport(userId) {
     attributes: ['kind', 'locationId', 'slot', 'status', 'declaredAt', 'requestedAt', 'reviewedAt', 'method', 'revokedAt', 'archivedAt'],
   });
   for (const [model, fields] of [
+    [LegalLibraryVote, ['targetId', 'choice']],
+    [PersonVote, ['round', 'personId']],
     [PositionVote, ['revisionId', 'value', 'identityVisibility']],
     [ProjectVote, ['projectId', 'question', 'answer']],
     [CivicQuestionVote, ['civicQuestionId', 'choice']],
@@ -33,7 +35,7 @@ module.exports = async function accountExport(userId) {
     [InitiativeSupport, ['suggestionId', 'revision']],
     [LocationElectionVote, ['locationId', 'roleKey', 'candidateUserId']],
   ]) {
-    const where = model === LocationElectionVote ? { voterId: userId } : { userId };
+    const where = (model === LocationElectionVote || model === PersonVote) ? { voterId: userId } : { userId };
     participation[model.name] = await model.findAll({ where, attributes: fields });
   }
   return { profile, affiliations, polls, foundingInterest, participation };

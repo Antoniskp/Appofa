@@ -77,13 +77,13 @@ export default function ProductAnalyticsPanel({ data }) {
         <p className="text-xs text-gray-500">Συντηρητική συσχέτιση· όχι απόδειξη της συσκευής ή της αιτίας εγγραφής. Οι διαγραμμένες ψήφοι δεν ανακατασκευάζονται.</p>
       </div>
       <div className="space-y-2 border-t border-gray-200 pt-4">
-        <h3 className="font-semibold">Συμμετοχή λογαριασμών (ανεξάρτητα από προαιρετικά analytics)</h3>
+        <h3 className="font-semibold">Συμμετοχή λογαριασμών με προαιρετικές μετρήσεις</h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="Νέοι λογαριασμοί στην περίοδο" value={participation.registeredAccounts} />
-          <Stat label="Πρώτη αποθηκευμένη ψήφος στην περίοδο" value={participation.firstTimeVoters} />
+          <Stat label="Πρώτη παρατηρούμενη ψήφος στην περίοδο" value={participation.firstTimeVoters} />
           <Stat label="Επανερχόμενοι ψηφοφόροι στην περίοδο" value={participation.returningVoters} />
         </div>
-        <p className="text-xs text-gray-500">Συγκεντρωτικά στοιχεία από υπαρκτές ψήφους συνδεδεμένων λογαριασμών (δημοσκοπήσεις, ερωτήσεις πολιτών, προτάσεις, έργα, θέσεις, Dream Team, εκλογές, διαγωνισμοί προσώπων και νομικά κείμενα). Όχι ανώνυμες ψήφοι ή επιλογές ψήφου.</p>
+        <p className="text-xs text-gray-500">Υπολογίζονται μόνο ψήφοι από την πρώτη διαθέσιμη επίσκεψη με συγκατάθεση για μετρήσεις. Συγκεντρωτικά στοιχεία από υπαρκτές ψήφους συνδεδεμένων λογαριασμών (δημοσκοπήσεις, ερωτήσεις πολιτών, προτάσεις, έργα, θέσεις, Dream Team, εκλογές, διαγωνισμοί προσώπων και νομικά κείμενα). Όχι ανώνυμες ψήφοι ή επιλογές ψήφου.</p>
       </div>
     </section>
   );

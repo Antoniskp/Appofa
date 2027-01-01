@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const newsletterService = require('../services/newsletterService');
 
 const newsletterController = {
@@ -9,7 +10,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter subscribe error:', error);
+      logFailure('Newsletter subscribe error:', error);
       return res.status(500).json({ success: false, message: 'Error subscribing to newsletter.' });
     }
   },
@@ -23,7 +24,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter unsubscribe error:', error);
+      logFailure('Newsletter unsubscribe error:', error);
       return res.status(500).json({ success: false, message: 'Error unsubscribing from newsletter.' });
     }
   },
@@ -36,7 +37,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter preference read error:', error);
+      logFailure('Newsletter preference read error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching newsletter preference.' });
     }
   },
@@ -53,7 +54,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter preference update error:', error);
+      logFailure('Newsletter preference update error:', error);
       return res.status(500).json({ success: false, message: 'Error updating newsletter preference.' });
     }
   },
@@ -66,7 +67,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter admin list error:', error);
+      logFailure('Newsletter admin list error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching subscribers.' });
     }
   },
@@ -76,7 +77,7 @@ const newsletterController = {
       const data = await newsletterService.getAdminStats();
       return res.status(200).json({ success: true, data });
     } catch (error) {
-      console.error('Newsletter admin stats error:', error);
+      logFailure('Newsletter admin stats error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching newsletter stats.' });
     }
   },
@@ -93,7 +94,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter admin add error:', error);
+      logFailure('Newsletter admin add error:', error);
       return res.status(500).json({ success: false, message: 'Error saving subscriber.' });
     }
   },
@@ -110,7 +111,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter bulk add error:', error);
+      logFailure('Newsletter bulk add error:', error);
       return res.status(500).json({ success: false, message: 'Error importing subscribers.' });
     }
   },
@@ -127,7 +128,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter CSV import error:', error);
+      logFailure('Newsletter CSV import error:', error);
       return res.status(500).json({ success: false, message: 'Error importing subscribers CSV.' });
     }
   },
@@ -143,7 +144,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter CSV export error:', error);
+      logFailure('Newsletter CSV export error:', error);
       return res.status(500).json({ success: false, message: 'Error exporting subscribers CSV.' });
     }
   },
@@ -160,7 +161,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter admin update error:', error);
+      logFailure('Newsletter admin update error:', error);
       return res.status(500).json({ success: false, message: 'Error updating subscriber.' });
     }
   },
@@ -173,7 +174,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign list error:', error);
+      logFailure('Newsletter campaign list error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching campaigns.' });
     }
   },
@@ -190,7 +191,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign create error:', error);
+      logFailure('Newsletter campaign create error:', error);
       return res.status(500).json({ success: false, message: 'Error creating campaign.' });
     }
   },
@@ -203,7 +204,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign get error:', error);
+      logFailure('Newsletter campaign get error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching campaign.' });
     }
   },
@@ -220,7 +221,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign update error:', error);
+      logFailure('Newsletter campaign update error:', error);
       return res.status(500).json({ success: false, message: 'Error updating campaign.' });
     }
   },
@@ -237,7 +238,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign test-send error:', error);
+      logFailure('Newsletter campaign test-send error:', error);
       return res.status(500).json({ success: false, message: 'Error sending test email.' });
     }
   },
@@ -254,7 +255,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign send error:', error);
+      logFailure('Newsletter campaign send error:', error);
       return res.status(500).json({ success: false, message: 'Error sending campaign.' });
     }
   },
@@ -271,7 +272,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign schedule error:', error);
+      logFailure('Newsletter campaign schedule error:', error);
       return res.status(500).json({ success: false, message: 'Error scheduling campaign.' });
     }
   },
@@ -288,7 +289,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter due campaign processing error:', error);
+      logFailure('Newsletter due campaign processing error:', error);
       return res.status(500).json({ success: false, message: 'Error processing due campaigns.' });
     }
   },
@@ -301,7 +302,7 @@ const newsletterController = {
       if (error.status) {
         return res.status(error.status).json({ success: false, message: error.message });
       }
-      console.error('Newsletter campaign logs error:', error);
+      logFailure('Newsletter campaign logs error:', error);
       return res.status(500).json({ success: false, message: 'Error fetching campaign logs.' });
     }
   },

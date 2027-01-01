@@ -13,7 +13,7 @@ const forbidden = () => new ServiceError(403, 'Δεν έχεις δικαίωμ�
 async function mine(userId, transaction) {
   return Claim.findAll({
     where: { userId, slot: live }, include: [place], transaction,
-    attributes: ['id', 'kind', 'slot', 'status', 'declaredAt', 'requestedAt', 'reviewedAt', 'method', 'revokedAt'],
+    attributes: ['id', 'kind', 'slot', 'status', 'candidateOptIn', 'declaredAt', 'requestedAt', 'reviewedAt', 'method', 'revokedAt'],
     order: [['id', 'ASC']],
   });
 }
@@ -38,7 +38,10 @@ async function submit(userId, body) {
     const current = rows.find(row => row.slot === 'current');
     const change = rows.find(row => row.slot === 'change');
     const now = new Date();
-    if (action === 'declare') {
+    if (action === 'candidacy') {
+      if (kind !== 'voter' || current?.status !== 'confirmed' || current.id !== id || typeof body.enabled !== 'boolean') throw conflict();
+      await current.update({ candidateOptIn: body.enabled }, { transaction });
+    } else if (action === 'declare') {
       if (body.accepted !== true || !Number.isSafeInteger(locationId)) {
         throw new ServiceError(400, 'Επίλεξε δήμο και επιβεβαίωσε τη δήλωσή σου.');
       }
@@ -121,7 +124,7 @@ async function review(actorId, id, { action, method }) {
     if (action === 'revoke') {
       if (ids !== null) throw forbidden();
       if (row.status !== 'confirmed') throw conflict();
-      await row.update({ status: 'revoked', revokedBy: actorId, revokedAt: new Date() }, { transaction });
+      await row.update({ status: 'revoked', candidateOptIn: false, revokedBy: actorId, revokedAt: new Date() }, { transaction });
       return;
     }
     if (row.status !== 'pending') throw conflict();

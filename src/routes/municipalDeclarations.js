@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const router = require('express').Router();
 const { apiLimiter } = require('../middleware/rateLimiter');
 const auth = require('../middleware/auth');
@@ -14,7 +15,7 @@ const handle = operation => async (req, res) => {
     return res.json({ success: true, data });
   } catch (error) {
     if (error instanceof ServiceError) return res.status(error.status).json({ success: false, message: error.message });
-    console.error('Municipal declaration operation failed', error.name);
+    logFailure('Municipal declaration operation failed', error);
     return res.status(500).json({ success: false, message: 'Η ενέργεια δεν ολοκληρώθηκε.' });
   }
 };

@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { sequelize, Location, MunicipalProject, ProjectUpdate, ProjectVote } = require('../models');
 const { canManage } = require('../services/locationManagementPermissions');
 const { getDescendantLocationIds } = require('../utils/locationUtils');
@@ -94,7 +95,7 @@ const handle = (fn, { allowParentList = false } = {}) => async (req, res) => {
       : await canManage(req.user, location.id);
     await fn(req, res, location, allowed);
   } catch (error) {
-    if (!error.status) console.error('Municipal projects:', error.message);
+    if (!error.status) logFailure('Municipal projects:', error);
     res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Project request failed' });
   }
 };

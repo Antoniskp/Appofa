@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/lib/auth-context';
 import NationalitySelector from '@/components/ui/NationalitySelector';
 import ProfileElectoralDistrictSelect from '@/components/profile/ProfileElectoralDistrictSelect';
 import ProfileHomeLocationSection from '@/components/profile/ProfileHomeLocationSection';
@@ -25,6 +26,7 @@ export default function ProfileLocationSection({
   onToggle,
   onLocationChange,
 }) {
+  const { user } = useAuth();
   return (
     <div className="space-y-4">
       <div>
@@ -45,12 +47,11 @@ export default function ProfileLocationSection({
         onToggle={onToggle}
         onLocationChange={onLocationChange}
       />
-      <ProfileElectoralDistrictSelect
-        homeLocationId={homeLocationId}
-        homeLocation={homeLocation}
-        value={profileData.electoralDistrictSlug}
-        onChange={onChange}
-      />
+      {user?.votingLocationId ? (
+        <ProfileElectoralDistrictSelect homeLocationId={user.votingLocationId} locked />
+      ) : (
+        <ProfileElectoralDistrictSelect value={profileData.electoralDistrictSlug} onChange={onChange} />
+      )}
     </div>
   );
 }

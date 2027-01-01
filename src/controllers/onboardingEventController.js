@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 /**
  * onboardingEventController — server-side funnel analytics for onboarding milestones.
@@ -86,7 +87,7 @@ exports.recordEvent = async (req, res) => {
 
     return res.status(201).json({ success: true, data: { recorded: true } });
   } catch (err) {
-    console.error('Record onboarding event error:', err);
+    logFailure('Record onboarding event error:', err);
     return res.status(500).json({ success: false, message: 'Failed to record event.' });
   }
 };
@@ -223,7 +224,7 @@ exports.getAdminFunnel = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('[onboarding funnel] Error building funnel response:', err.message);
+    logFailure('[onboarding funnel] Error building funnel response:', err);
     return res.status(500).json({ success: false, message: 'Failed to fetch funnel data.' });
   }
 };

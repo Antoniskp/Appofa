@@ -1,3 +1,4 @@
+const { logFailure } = require('../utils/logFailure');
 const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
 const { sequelize, Location, Organization, PartyBallot, User } = require('../models');
@@ -28,7 +29,7 @@ function handle(action) {
       if (!validId(id)) fail(400, 'invalid');
       res.json({ success: true, data: await action(id, req) });
     } catch (error) {
-      if (!error.status) console.error('Party ballot error', error);
+      if (!error.status) logFailure('Party ballot error', error);
       const code = error.status ? error.code : 'failed';
       res.status(error.status || 500).json({ success: false, code, message: 'Unable to process party ballot.' });
     }

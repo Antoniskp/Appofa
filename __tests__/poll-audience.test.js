@@ -90,3 +90,27 @@ test('invalid participation rules are rejected and older polls retain the home-l
   const option = await PollOption.create({ pollId: poll.id, order: 0, text: 'Yes' });
   expect((await votePoll(poll.id, option.id, member.id, member.role)).success).toBe(true);
 });
+
+test('participation counts overlap without double-counting confirmation and preserve the voting-time snapshot', async () => {
+  await declare('resident', town, 'confirmed');
+  await declare('voter', town, 'confirmed');
+  const poll = await ballot('both');
+  expect((await vote(poll)).success).toBe(true);
+  await MunicipalDeclaration.destroy({ where: {} });
+  const counts = { residents: 1, voters: 1, confirmed: 1, recorded: 1, unknown: 0 };
+  const detail = (await getPollById(poll.id, owner)).data;
+  expect(detail.participation).toEqual(counts);
+  expect(JSON.stringify(detail)).not.toContain('localRoles');
+  expect((await getResults(poll.id, owner)).data.results.participation).toEqual(counts);
+  await PollVote.update({ localRoles: null }, { where: { pollId: poll.id } });
+  expect((await getPollById(poll.id, owner)).data.participation).toMatchObject({ unknown: 1, recorded: 0, residents: 0 });
+});
+
+test('role counts respect result visibility and separate confirmation in a different area', async () => {
+  await declare('resident', town);
+  await declare('voter', other, 'confirmed');
+  const poll = await ballot('resident', false, { resultsVisibility: 'after_vote' });
+  expect((await getPollById(poll.id, member)).data.participation).toBeUndefined();
+  expect((await vote(poll)).success).toBe(true);
+  expect((await getPollById(poll.id, member)).data.participation).toMatchObject({ residents: 1, voters: 0, confirmed: 0 });
+});

@@ -1,4 +1,5 @@
 'use strict';
+const { logFailure } = require('../utils/logFailure');
 
 const mediaService = require('../services/mediaService');
 
@@ -29,7 +30,7 @@ const mediaController = {
         quota: result.quota,
       });
     } catch (error) {
-      console.error('mediaController.listMedia error:', error.message);
+      logFailure('mediaController.listMedia error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch media.' });
     }
   },
@@ -45,7 +46,7 @@ const mediaController = {
 
       return res.status(201).json({ success: true, media: result.media, quota: result.quota });
     } catch (error) {
-      console.error('mediaController.uploadMedia error:', error.message);
+      logFailure('mediaController.uploadMedia error:', error);
       return res.status(500).json({ success: false, message: 'Failed to upload image.' });
     }
   },
@@ -59,7 +60,7 @@ const mediaController = {
 
       return res.status(200).json({ success: true, media: result.media });
     } catch (error) {
-      console.error('mediaController.getMediaById error:', error.message);
+      logFailure('mediaController.getMediaById error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch media details.' });
     }
   },
@@ -73,7 +74,7 @@ const mediaController = {
 
       return res.status(200).json({ success: true, media: result.media });
     } catch (error) {
-      console.error('mediaController.updateMedia error:', error.message);
+      logFailure('mediaController.updateMedia error:', error);
       return res.status(500).json({ success: false, message: 'Failed to update media.' });
     }
   },
@@ -93,7 +94,7 @@ const mediaController = {
 
       return res.status(200).json({ success: true, id: result.id });
     } catch (error) {
-      console.error('mediaController.deleteMedia error:', error.message);
+      logFailure('mediaController.deleteMedia error:', error);
       return res.status(500).json({ success: false, message: 'Failed to delete media.' });
     }
   },
@@ -106,7 +107,7 @@ const mediaController = {
       }
       return res.status(200).json({ success: true, stats: result.stats });
     } catch (error) {
-      console.error('mediaController.getAdminStats error:', error.message);
+      logFailure('mediaController.getAdminStats error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch media statistics.' });
     }
   },
@@ -119,7 +120,7 @@ const mediaController = {
       }
       return res.status(200).json({ success: true, health: result.health });
     } catch (error) {
-      console.error('mediaController.getAdminSchemaHealth error:', error.message);
+      logFailure('mediaController.getAdminSchemaHealth error:', error);
       return res.status(500).json({ success: false, message: 'Failed to inspect media schema.' });
     }
   },
@@ -132,7 +133,7 @@ const mediaController = {
       }
       return res.status(200).json({ success: true, report: result.report });
     } catch (error) {
-      console.error('mediaController.getAdminCleanupReport error:', error.message);
+      logFailure('mediaController.getAdminCleanupReport error:', error);
       return res.status(500).json({ success: false, message: 'Failed to generate cleanup report.' });
     }
   },
@@ -145,7 +146,7 @@ const mediaController = {
       }
       return res.status(200).json({ success: true, report: result.report });
     } catch (error) {
-      console.error('mediaController.runAdminCleanup error:', error.message);
+      logFailure('mediaController.runAdminCleanup error:', error);
       return res.status(500).json({ success: false, message: 'Failed to run media cleanup.' });
     }
   },

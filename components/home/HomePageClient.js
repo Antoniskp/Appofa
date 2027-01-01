@@ -104,8 +104,8 @@ export default function HomePageClient({ initialPayload = null }) {
           mapSlot={
             <div className="-mt-2 md:-mt-3">
               <PoliticalMapWidget
-                homeLocationId={homeLocationId}
-                homeLocation={user?.homeLocation}
+                homeLocationId={user?.votingLocationId}
+                homeLocation={null}
                 electoralDistrictSlug={user?.electoralDistrictSlug}
               />
             </div>
