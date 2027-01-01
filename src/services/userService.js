@@ -564,7 +564,7 @@ function requireRemainingAdmin(user, admins) {
 async function clearPrivateParticipation(userId, transaction) {
   const q = sequelize.getQueryInterface();
   for (const table of [
-    'PollVotes', 'ProfileVoteShowcases', 'FoundingInterests', 'ProductVisits', 'GeoVisits', 'Bookmarks',
+    'MunicipalDeclarations', 'PollVotes', 'ProfileVoteShowcases', 'FoundingInterests', 'ProductVisits', 'GeoVisits', 'Bookmarks',
     'PositionVotes', 'ProjectVotes', 'CivicQuestionVotes', 'DreamTeamVotes', 'SuggestionVotes', 'InitiativeSupports',
   ]) {
     await q.bulkDelete(table, { userId }, { transaction });

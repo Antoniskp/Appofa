@@ -53,6 +53,9 @@ function AdminDashboardContent() {
 
           <AdminQueues />
           <LinkReviews />
+          <Link href="/moderator#declarations" className="mb-6 inline-block font-semibold text-blue-700 hover:underline">
+            Έλεγχος δηλώσεων κατοίκων και ψηφοφόρων →
+          </Link>
 
           <h2 className="mb-2 text-xl font-semibold">{t('nav.Users')}</h2>
           {!statsLoading && !statsError && userStats?.latest && (

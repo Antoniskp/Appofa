@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { Poll, PollOption, PollVote, FoundingInterest, FoundingSignature, BorrowerMembership, CalendarSubscription, sequelize, User } = require('../src/models');
+const { Location, MunicipalDeclaration, Poll, PollOption, PollVote, FoundingInterest, FoundingSignature, BorrowerMembership, CalendarSubscription, sequelize, User } = require('../src/models');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -103,6 +103,10 @@ describe('Delete Account endpoint', () => {
     const loginRes = await request(app)
       .post('/api/auth/login')
       .send({ email: 'anon@test.com', password: 'anon1234' });
+    const town = await Location.create({ name: 'Private town', slug: 'private-town', type: 'municipality' });
+    await MunicipalDeclaration.create({
+      userId: fresh.id, locationId: town.id, kind: 'voter', status: 'declared', slot: 'current', declaredAt: new Date(),
+    });
     await CalendarSubscription.create({ userId: fresh.id, category: 'meeting' });
     const poll = await Poll.create({ title: 'Private choice', creatorId: userId });
     const option = await PollOption.create({ pollId: poll.id, text: 'Example' });
@@ -138,6 +142,7 @@ describe('Delete Account endpoint', () => {
     expect(scrubbed.email).toBe(`deleted-user-${fresh.id}@deleted.invalid`);
     expect(scrubbed.password).toBeNull();
     expect(scrubbed.profileVisibility).toBe('hidden');
+    expect(await MunicipalDeclaration.count({ where: { userId: fresh.id } })).toBe(0);
     expect(await CalendarSubscription.count({ where: { userId: fresh.id } })).toBe(0);
     expect(await BorrowerMembership.count({ where: { userId: fresh.id } })).toBe(0);
   });

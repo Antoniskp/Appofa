@@ -46,6 +46,7 @@ router.get('/profile/export', apiLimiter, authMiddleware, async (req, res) => {
   const data = await require('../services/accountExport')(req.user.id);
   return res.json({ success: true, data });
 });
+router.use('/municipal-declarations', require('./municipalDeclarations'));
 router.get('/profile', apiLimiter, authMiddleware, authController.getProfile);
 router.put('/profile', apiLimiter, authMiddleware, csrfProtection, authController.updateProfile);
 router.get('/profile/vote-showcase', apiLimiter, authMiddleware, authController.getProfileVoteShowcase);

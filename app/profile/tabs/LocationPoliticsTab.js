@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import MunicipalDeclarations from '@/components/profile/MunicipalDeclarations';
 import Card from '@/components/ui/Card';
 import ProfileLocationSection from '@/components/profile/ProfileLocationSection';
 import ProfilePoliticsSection from '@/components/profile/ProfilePoliticsSection';
@@ -22,6 +23,7 @@ export default function LocationPoliticsTab({
 
   return (
     <div className="space-y-8">
+      <MunicipalDeclarations />
       <Card>
         <h2 id="profile-location-heading" className="text-lg font-semibold text-gray-900 mb-4">{tProfile('location_nationality')}</h2>
         <ProfileLocationSection

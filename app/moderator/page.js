@@ -17,6 +17,7 @@ import { authAPI, messageAPI, onboardingEventAPI } from '@/lib/api';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
+import DeclarationReviews from '@/components/moderator/DeclarationReviews';
 import AlertMessage from '@/components/ui/AlertMessage';
 
 function ModeratorWorkspaceContent() {
@@ -114,14 +115,6 @@ function ModeratorWorkspaceContent() {
     );
   }
 
-  if (locationError) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <AlertMessage type="error" message={t('load_error')} />
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       {/* Header */}
@@ -131,6 +124,9 @@ function ModeratorWorkspaceContent() {
       </div>
       <p className="text-gray-600 mb-8">{t('subtitle')}</p>
 
+      {user && <DeclarationReviews key={user.id} admin={user.role === 'admin'} />}
+
+      {locationError && <AlertMessage type="error" message={t('load_error')} />}
       {/* Assigned location */}
       {assignedLocation && (
         <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 mb-6 flex items-center gap-3">

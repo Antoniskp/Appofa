@@ -641,7 +641,12 @@ PositionRevision.hasMany(PositionVote, { foreignKey: 'revisionId', as: 'votes' }
 PositionVote.belongsTo(PositionRevision, { foreignKey: 'revisionId', as: 'revision' });
 PositionVote.belongsTo(User, { foreignKey: 'userId', as: 'voter' });
 
+const MunicipalDeclaration = require('./MunicipalDeclaration');
+MunicipalDeclaration.belongsTo(User, { foreignKey: 'userId', as: 'applicant' });
+MunicipalDeclaration.belongsTo(Location, { foreignKey: 'locationId', as: 'municipality' });
+
 module.exports = {
+  MunicipalDeclaration,
   BorrowerMembership: require('./BorrowerMembership'),
   OutreachRecord: require('./OutreachRecord'),
   AdminActivity,

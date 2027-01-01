@@ -1,6 +1,6 @@
 'use strict';
 
-const { User, UserPoliticalAffiliation, FoundingInterest, PollVote, PositionVote, ProjectVote,
+const { MunicipalDeclaration, User, UserPoliticalAffiliation, FoundingInterest, PollVote, PositionVote, ProjectVote,
   CivicQuestionVote, DreamTeamVote, SuggestionVote, InitiativeSupport, LocationElectionVote } = require('../models');
 
 // An explicit allowlist keeps credentials, government codes, and internal
@@ -20,6 +20,10 @@ module.exports = async function accountExport(userId) {
     ] }),
   ]);
   const participation = {};
+  participation.municipalDeclarations = await MunicipalDeclaration.findAll({
+    where: { userId },
+    attributes: ['kind', 'locationId', 'slot', 'status', 'declaredAt', 'requestedAt', 'reviewedAt', 'method', 'revokedAt', 'archivedAt'],
+  });
   for (const [model, fields] of [
     [PositionVote, ['revisionId', 'value', 'identityVisibility']],
     [ProjectVote, ['projectId', 'question', 'answer']],
