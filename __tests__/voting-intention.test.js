@@ -37,7 +37,7 @@ describe('Voting intention on the existing poll system', () => {
     expect((await options[0].reload()).text).toBe('Party A');
   });
 
-  const vote = (user, option = options[0]) => polls.votePoll(poll.id, option.id, user?.id, user?.role, '127.0.0.1', 'test', 'public');
+  const vote = (user, option = options[0]) => polls.votePoll(poll.id, option.id, user?.id, user?.role, 'public');
 
   test('rejects guests and unverified accounts without Google, including admins', async () => {
     expect((await vote(null)).success).toBe(false);

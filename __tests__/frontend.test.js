@@ -700,6 +700,7 @@ describe('Frontend smoke tests', () => {
     expect(registerMock).toHaveBeenCalledTimes(1);
     expect(registerMock).toHaveBeenCalledWith({
       email: 'member@example.com', password: 'secret123',
+      termsVersion: '2027-01', age16Confirmed: true,
       profileVisibility: 'registered', locale: 'el',
     });
     expect(mockRouter.push).toHaveBeenCalledWith(destination);

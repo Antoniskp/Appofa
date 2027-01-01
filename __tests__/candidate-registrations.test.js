@@ -22,7 +22,7 @@ describe('Candidate registrations API', () => {
   const registerAndLogin = async (username, role = 'viewer') => {
     await request(app)
       .post('/api/auth/register')
-      .send({
+      .send({ age16Confirmed: true, termsVersion: '2027-01',
         username,
         email: `${username}@test.com`,
         password: 'Test1234!',

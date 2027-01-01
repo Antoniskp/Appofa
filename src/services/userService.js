@@ -3,7 +3,7 @@ const { anonymizeAccount } = require('../utils/anonymizeAccount');
 const { recordAdminActivity } = require('./adminActivityService');
 const { notifyRegistrationArea } = require('./notificationService');
 const districtSlugs = require('../../config/map-data/electoral-district-location-slugs.json');
-const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Bookmark, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
+const { User, Location, LocationLink, Article, Poll, PollOption, PollVote, Follow, sequelize, UserLocationRole, UserPoliticalAffiliation, Organization } = require('../models');
 const {
   normalizeRequiredText,
   normalizeOptionalText,
@@ -476,6 +476,13 @@ async function updateUserProfile(userId, data) {
     user.politicalAffiliationOtherText = null;
   }
 
+  if (user.changed('politicalAffiliationStatus') || user.changed('politicalAffiliationOtherText')) {
+    if (user.politicalAffiliationStatus && data.politicsConsent !== true) {
+      throw new ServiceError(400, 'Απαιτείται ρητή συγκατάθεση για την πολιτική τοποθέτηση.');
+    }
+    user.politicsConsentAt = user.politicalAffiliationStatus ? new Date() : null;
+  }
+
   if (nationality !== undefined) {
     if (nationality === null || nationality === '') {
       user.nationality = null;
@@ -554,6 +561,19 @@ function requireRemainingAdmin(user, admins) {
   }
 }
 
+async function clearPrivateParticipation(userId, transaction) {
+  const q = sequelize.getQueryInterface();
+  for (const table of [
+    'PollVotes', 'ProfileVoteShowcases', 'FoundingInterests', 'ProductVisits', 'GeoVisits', 'Bookmarks',
+    'PositionVotes', 'ProjectVotes', 'CivicQuestionVotes', 'DreamTeamVotes', 'SuggestionVotes', 'InitiativeSupports',
+  ]) {
+    await q.bulkDelete(table, { userId }, { transaction });
+  }
+  await q.bulkDelete('LocationElectionVotes', { voterId: userId }, { transaction });
+  // Signed legal records have a separate retention decision. End optional publication.
+  await q.bulkUpdate('FoundingSignatures', { userId: null, publicName: null }, { userId }, { transaction });
+}
+
 async function deleteUserAccount(userId, password, mode) {
   if (!mode || !['purge', 'anonymize'].includes(mode)) {
     throw new ServiceError(400, 'Invalid mode. Must be "purge" or "anonymize".');
@@ -577,14 +597,13 @@ async function deleteUserAccount(userId, password, mode) {
       throw new ServiceError(409, 'Account changed. Please sign in again.');
     }
     requireRemainingAdmin(current, admins);
+    await clearPrivateParticipation(current.id, t);
     if (mode === 'purge') {
       await LocationLink.destroy({ where: { entity_type: 'user', entity_id: user.id }, transaction: t });
       await Follow.destroy({
         where: { [Op.or]: [{ followerId: user.id }, { followingId: user.id }] },
         transaction: t
       });
-      await Bookmark.destroy({ where: { userId: user.id }, transaction: t });
-      await PollVote.destroy({ where: { userId: user.id }, transaction: t });
       await Article.destroy({ where: { authorId: user.id }, transaction: t });
       const userPolls = await Poll.findAll({ where: { creatorId: user.id }, attributes: ['id'], transaction: t });
       if (userPolls.length > 0) {
@@ -596,6 +615,7 @@ async function deleteUserAccount(userId, password, mode) {
       await current.destroy({ transaction: t });
     } else {
       await sequelize.getQueryInterface().bulkDelete('BorrowerMemberships', { userId: user.id }, { transaction: t });
+      await current.update({ termsVersion: null, termsAcceptedAt: null, politicsConsentAt: null }, { transaction: t });
       await anonymizeAccount(sequelize.getQueryInterface(), user.id, t);
     }
   });
@@ -622,8 +642,7 @@ async function adminDeleteUser(actorId, actorRole, targetId, actorUsername) {
       where: { [Op.or]: [{ followerId: target.id }, { followingId: target.id }] },
       transaction: t
     });
-    await Bookmark.destroy({ where: { userId: target.id }, transaction: t });
-    await PollVote.destroy({ where: { userId: target.id }, transaction: t });
+    await clearPrivateParticipation(target.id, t);
     await Article.destroy({ where: { authorId: target.id }, transaction: t });
     const userPolls = await Poll.findAll({ where: { creatorId: target.id }, attributes: ['id'], transaction: t });
     if (userPolls.length > 0) {

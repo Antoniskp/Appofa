@@ -41,6 +41,11 @@ router.get('/google', optionalAuthMiddleware, apiLimiter, authController.initiat
 router.get('/google/callback', apiLimiter, optionalAuthMiddleware, authController.googleCallback);
 
 // Protected routes with rate limiting
+router.get('/profile/export', apiLimiter, authMiddleware, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const data = await require('../services/accountExport')(req.user.id);
+  return res.json({ success: true, data });
+});
 router.get('/profile', apiLimiter, authMiddleware, authController.getProfile);
 router.put('/profile', apiLimiter, authMiddleware, csrfProtection, authController.updateProfile);
 router.get('/profile/vote-showcase', apiLimiter, authMiddleware, authController.getProfileVoteShowcase);

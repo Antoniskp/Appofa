@@ -23,7 +23,7 @@ if (cleanupInterval.unref) {
 /**
  * Generate a secure random state token
  */
-function generateState(provider, mode, browserToken, user) {
+function generateState(provider, mode, browserToken, user, signupConfirmed = false) {
   if (!['github', 'google'].includes(provider) || !['login', 'link'].includes(mode) || !browserToken) {
     throw Object.assign(new Error('Invalid OAuth request.'), { status: 400 });
   }
@@ -32,7 +32,7 @@ function generateState(provider, mode, browserToken, user) {
   }
   const state = crypto.randomBytes(32).toString('hex');
   oauthStates.set(state, {
-    provider, mode, browserToken, expiresAt: Date.now() + 10 * 60 * 1000,
+    provider, mode, browserToken, signupConfirmed, expiresAt: Date.now() + 10 * 60 * 1000,
     ...(mode === 'link' && { userId: user.id, sessionVersion: user.sessionVersion }),
   });
   return state;

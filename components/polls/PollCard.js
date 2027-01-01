@@ -120,10 +120,10 @@ export default function PollCard({ poll, onVoted, variant }) {
         setInlineVoteResult({ baseline: poll, data: res.data });
       }
       onVoted?.();
-    } catch {
+    } catch (error) {
       // Rollback to the previous vote on error
       setInlineVotedId(prevVotedId);
-      setInlineVoteError(true);
+      setInlineVoteError(error?.message || tHome('poll_vote_error'));
     } finally {
       setIsInlineSubmitting(false);
     }
@@ -578,7 +578,7 @@ export default function PollCard({ poll, onVoted, variant }) {
               ? <PollVoteGroupTotals groups={voteGroups} className="mt-3 text-xs text-gray-700" />
               : renderInlineResults())}
           </div>
-          {inlineVoteError && <p role="alert" className="mt-2 text-sm text-red-700">{tHome('poll_vote_error')}</p>}
+          {inlineVoteError && <p role="alert" className="mt-2 text-sm text-red-700">{inlineVoteError}</p>}
           {(!isInlineVotable || confirmedVote) && (
             <Link href={pollHref} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-charcoal px-4 text-sm font-semibold text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
               {actionLabel}<ArrowRightIcon aria-hidden="true" className="h-4 w-4" />

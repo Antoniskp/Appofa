@@ -84,7 +84,7 @@ function RegisterForm() {
     registrationOwnsRedirect.current = true;
     setLoading(true);
     try {
-      await register({ email: formData.email.trim(), password: formData.password, locale, profileVisibility: 'registered' });
+      await register({ email: formData.email.trim(), password: formData.password, age16Confirmed: formData.gdprConsent, termsVersion: '2027-01', locale, profileVisibility: 'registered' });
       const destination = returnsToActivity ? nextDestination : '/onboarding';
       if (nextDestination) resolveAuthDestination(searchParams);
       router.push(destination);

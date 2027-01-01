@@ -82,6 +82,7 @@ function PollEmbedBody({ entity }) {
   const [selected, setSelected] = useState(null);
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
   const original = entity.options || [];
   const options = receipt ? applyPollVoteCounts(original, receipt) : original;
@@ -93,9 +94,29 @@ function PollEmbedBody({ entity }) {
   const canVote = entity.status === 'active' && splitGuestResults && options.length >= 2
     && options.every(option => option.text || option.displayText);
 
+  async function withdraw() {
+    setPending(true);
+    setError('');
+    try {
+      const response = await fetch('/api/polls/' + entity.id + '/vote', {
+        method: 'DELETE', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ withdrawalCode: receipt.withdrawalCode }),
+      });
+      if (!response.ok) throw new Error('Withdrawal failed');
+      setReceipt(null);
+      setSelected(null);
+      setAccepted(false);
+    } catch {
+      setError('Η ανάκληση απέτυχε. Δοκιμάστε ξανά.');
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (!selected || pending || receipt || !canVote) return;
+    if (!accepted) return;
     setPending(true);
     setError('');
     try {
@@ -104,10 +125,11 @@ function PollEmbedBody({ entity }) {
         method: 'POST',
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ optionId: selected, identityVisibility: 'anonymous' }),
+        body: JSON.stringify({ optionId: selected, embedded: true, voteConsent: 'poll-v1', identityVisibility: 'anonymous' }),
       });
       if (!response.ok) {
         setError(response.status === 429 ? 'Πολλές προσπάθειες. Δοκιμάστε αργότερα.'
+          : response.status === 409 ? 'Επιτρέπεται μία ψήφος επισκέπτη ανά IP. Συνδεθείτε στο Appofasi.'
           : 'Η ψήφος δεν καταχωρίστηκε. Ανοίξτε τη δημοσκόπηση στο Appofasi.');
         return;
       }
@@ -138,13 +160,18 @@ function PollEmbedBody({ entity }) {
                 <span className="[overflow-wrap:anywhere]">{option.text || option.displayText}</span>
               </label>
             ))}
-            <button type="submit" disabled={!selected || pending} className="w-full rounded-xl bg-blue-700 py-3 font-semibold text-white disabled:opacity-50">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
+              <span>Είμαι 16 ετών ή μεγαλύτερος και συγκατατίθεμαι ρητά στην αποθήκευση και καταμέτρηση της επιλογής μου, που μπορεί να αποκαλύπτει πολιτικές απόψεις. Μία ψήφος ανά IP με ψευδωνυμοποιημένο κωδικό. Ανάκληση εδώ πριν κλείσω τη σελίδα. <a className="underline" href="/privacy" target="_blank" rel="noopener noreferrer">Πολιτική απορρήτου</a></span>
+            </label>
+            <button type="submit" disabled={!accepted || !selected || pending} className="w-full rounded-xl bg-blue-700 py-3 font-semibold text-white disabled:opacity-50">
               {pending ? 'Καταχώριση…' : 'Ψήφισε ως επισκέπτης'}
             </button>
           </fieldset>
-          {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
         </form>
       )}
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {receipt?.withdrawalCode && <button type="button" className="underline text-red-800" disabled={pending} onClick={withdraw}>Ανάκληση και διαγραφή ψήφου</button>}
       {receipt && <p role="status" className="rounded-xl bg-green-50 p-3 font-medium text-green-800">Η ψήφος σου καταχωρίστηκε!</p>}
       {!canVote && <p className="text-sm text-gray-600">{entity.status === 'active'
         ? 'Για να ψηφίσετε, ανοίξτε τη δημοσκόπηση στο Appofasi.' : 'Η ψηφοφορία έχει κλείσει.'}</p>}

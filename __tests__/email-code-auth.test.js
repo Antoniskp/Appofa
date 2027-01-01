@@ -19,7 +19,7 @@ const requestCode = (email, extra = {}) => request(app).post('/api/auth/email-co
 const verifyCode = (email, code, cookies = []) => request(app)
   .post('/api/auth/email-code/verify')
   .set('Cookie', cookies)
-  .send({ email, code, locale: 'el' });
+  .send({ email, code, locale: 'el', termsVersion: '2027-01', age16Confirmed: true });
 const cookieValue = (res, name) => (res.headers['set-cookie'] || [])
   .map((cookie) => cookie.split(';')[0])
   .find((cookie) => cookie.startsWith(`${name}=`) && cookie.length > name.length + 1);
@@ -184,10 +184,10 @@ describe('email code sign-in', () => {
   });
 });
 
-describe('guest votes move to the account at sign-in', () => {
-  test('a vote cast before signing in is kept on the new account', async () => {
+describe('guest votes stay separate from the account at sign-in', () => {
+  test('a vote cast before signing in is not linked to the new account', async () => {
     const { poll, options } = await createPoll('anyone');
-    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest').send({ optionId: options[0].id });
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest').send({ voteConsent: 'poll-v1', optionId: options[0].id });
     expect(vote.status).toBe(200);
     expect(vote.body.data.voteCounts).toEqual({ [options[0].id]: 1 });
     expect(vote.body.data.authenticatedVoteCounts).toEqual({});
@@ -197,18 +197,17 @@ describe('guest votes move to the account at sign-in', () => {
     await requestCode('voter@example.com');
     const res = await verifyCode('voter@example.com', lastCode(), [guestCookie]);
     expect(res.status).toBe(201);
-    expect(res.body.data.claimedVotes).toBe(1);
+    expect(res.body.data.claimedVotes).toBe(0);
 
-    const user = await User.findOne({ where: { email: 'voter@example.com' } });
     const votes = await PollVote.findAll({ where: { pollId: poll.id } });
     expect(votes).toHaveLength(1);
-    expect(votes[0]).toMatchObject({ userId: user.id, isAuthenticated: true, optionId: options[0].id, sessionId: null });
+    expect(votes[0]).toMatchObject({ userId: null, isAuthenticated: false, optionId: options[0].id, sessionId: expect.any(String) });
 
     const detail = await request(app).get(`/api/polls/${poll.id}`);
     const listing = await request(app).get('/api/polls');
     const listedPoll = listing.body.data.find(item => item.id === poll.id);
     for (const result of [detail.body.data, listedPoll]) {
-      expect(result.options[0]).toMatchObject({ voteCount: 1, authenticatedVotes: 1 });
+      expect(result.options[0]).toMatchObject({ voteCount: 1, authenticatedVotes: 0 });
     }
   });
 
@@ -219,48 +218,48 @@ describe('guest votes move to the account at sign-in', () => {
     const voter = await User.create({ username: 'other-voter', email: 'other-voter@example.com', password: 'Password123!' });
     await PollVote.create({ pollId: poll.id, optionId: options[0].id, userId: voter.id, isAuthenticated: true });
 
-    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', voterAgent).send({ optionId: options[0].id });
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', voterAgent).send({ voteConsent: 'poll-v1', optionId: options[0].id });
     expect(vote.status).toBe(200);
     expect(vote.body.data.voteCounts).toEqual({ [options[0].id]: 2 });
     expect(vote.body.data.authenticatedVoteCounts).toEqual({ [options[0].id]: 1 });
 
-    const guest = await request(app).get('/api/polls').set('User-Agent', voterAgent);
+    const guest = await request(app).get('/api/polls').set('Cookie', cookieValue(vote, 'guest_voter'));
     expect(guest.body.data.find(item => item.id === poll.id).options[0]).toMatchObject({ voteCount: 2, authenticatedVotes: 1 });
     const observer = await request(app).get('/api/polls').set('User-Agent', 'jest-guest-observer');
     expect(observer.body.data.find(item => item.id === poll.id).options[0]).not.toHaveProperty('authenticatedVotes');
   });
 
-  test('an earlier account vote wins over the guest vote so nobody is counted twice', async () => {
+  test('sign-in leaves both existing ballots unchanged', async () => {
     const { poll, options } = await createPoll('anyone');
     const user = await User.create({ username: 'voted-before', email: 'voted@example.com', password: 'Password123!', emailVerified: true });
     await PollVote.create({ pollId: poll.id, optionId: options[1].id, userId: user.id, isAuthenticated: true });
-    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest-2').send({ optionId: options[0].id });
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest-2').send({ voteConsent: 'poll-v1', optionId: options[0].id });
     const guestCookie = cookieValue(vote, 'guest_voter');
 
     await requestCode('voted@example.com');
     const res = await verifyCode('voted@example.com', lastCode(), [guestCookie]);
     expect(res.body.data.claimedVotes).toBe(0);
     const votes = await PollVote.findAll({ where: { pollId: poll.id } });
-    expect(votes).toHaveLength(1);
-    expect(votes[0]).toMatchObject({ userId: user.id, optionId: options[1].id });
+    expect(votes).toHaveLength(2);
+    expect(votes.find(v => v.userId === user.id)).toMatchObject({ optionId: options[1].id });
   });
 
   test('guests still cannot vote on polls that need an account', async () => {
     const { poll, options } = await createPoll('authenticated');
-    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).send({ optionId: options[0].id });
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).send({ voteConsent: 'poll-v1', optionId: options[0].id });
     expect(vote.status).toBe(401);
     expect(await PollVote.count()).toBe(0);
   });
 
-  test('password sign-in also claims guest votes', async () => {
+  test('password sign-in leaves guest votes alone', async () => {
     const { poll, options } = await createPoll('anyone');
     await User.create({ username: 'pw-user', email: 'pw@example.com', password: 'Password123!', emailVerified: true });
-    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest-3').send({ optionId: options[0].id });
+    const vote = await request(app).post(`/api/polls/${poll.id}/vote`).set('User-Agent', 'jest-guest-3').send({ voteConsent: 'poll-v1', optionId: options[0].id });
     const guestCookie = cookieValue(vote, 'guest_voter');
     const login = await request(app).post('/api/auth/login').set('Cookie', [guestCookie]).send({ email: 'pw@example.com', password: 'Password123!' });
     expect(login.status).toBe(200);
     const stored = await PollVote.findOne({ where: { pollId: poll.id } });
-    expect(stored.isAuthenticated).toBe(true);
+    expect(stored.isAuthenticated).toBe(false);
   });
 
   test('password sign-in to an account without a password is refused, not an error', async () => {

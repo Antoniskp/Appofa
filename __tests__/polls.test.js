@@ -646,7 +646,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({ optionId: testPollOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: testPollOptionId });
 
       const response = await request(app)
         .get('/api/polls')
@@ -819,7 +819,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${hiddenPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headersVote.Cookie])
         .set('x-csrf-token', csrfTokenVote)
-        .send({ optionId: hiddenOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: hiddenOptionId });
 
       // Fetch the poll as the regular user; userVote must be present even though creator is hidden
       const response = await request(app)
@@ -1008,7 +1008,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${localsOnlyPollId}/vote`)
         .set('Cookie', [`auth_token=${outsiderToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({ optionId: localsOnlyPollOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: localsOnlyPollOptionId });
 
       expect(response.status).toBe(403);
       expect(response.body.success).toBe(false);
@@ -1022,7 +1022,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${localsOnlyPollId}/vote`)
         .set('Cookie', [`auth_token=${noHomeToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({ optionId: localsOnlyPollOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: localsOnlyPollOptionId });
 
       expect(response.status).toBe(403);
       expect(response.body.success).toBe(false);
@@ -1039,7 +1039,7 @@ describe('Poll API Tests', () => {
       const first = await PollOption.create({ pollId: poll.id, text: 'First', order: 0 });
       const second = await PollOption.create({ pollId: poll.id, text: 'Second', order: 1 });
       const endpoint = `/api/admin/users/${regularUserId}/poll-voting`;
-      const castVote = optionId => request(app).post(`/api/polls/${poll.id}/vote`).set(voterHeaders).send({ optionId });
+      const castVote = optionId => request(app).post(`/api/polls/${poll.id}/vote`).set(voterHeaders).send({ voteConsent: 'poll-v1', optionId });
 
       try {
         expect((await castVote(first.id)).status).toBe(200);
@@ -1069,7 +1069,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: testPollOptionId
         });
 
@@ -1087,7 +1087,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: testPollOptionId,
           identityVisibility: 'public'
         });
@@ -1118,7 +1118,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', headers.Cookie)
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: testPollOptionId
         });
 
@@ -1140,7 +1140,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: secondOptionId
         });
 
@@ -1163,7 +1163,7 @@ describe('Poll API Tests', () => {
         .post('/api/polls/99999/vote')
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: 1
         });
 
@@ -1179,7 +1179,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${testPollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: 99999
         });
 
@@ -1226,7 +1226,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${authPollId}/vote`)
         .set('Cookie', voteHeaders.Cookie)
         .set('x-csrf-token', csrfTokenVote)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: authPollOptionId
         });
 
@@ -1412,7 +1412,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${afterVotePollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headers.Cookie])
         .set('x-csrf-token', csrfToken)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: afterVotePollOptionId
         });
 
@@ -1718,7 +1718,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${pollId}/vote`)
         .set('Cookie', [`auth_token=${userToken}`, ...headersVote.Cookie])
         .set('x-csrf-token', csrfTokenVote)
-        .send({ optionId });
+        .send({ voteConsent: 'poll-v1', optionId });
 
       // Add a comment on the poll
       await Comment.create({
@@ -1876,7 +1876,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${rateLimitPollId}/vote`)
         .set('Cookie', voteHeaders.Cookie)
         .set('x-csrf-token', csrfTokenVote)
-        .send({
+        .send({ voteConsent: 'poll-v1',
           optionId: rateLimitOptionId
         });
 
@@ -2248,7 +2248,7 @@ describe('Poll API Tests', () => {
       ipTestOptionId = response.body.data.options[0].id;
     });
 
-    test('should record req.ip (socket address) when no forwarded header is set', async () => {
+    test('should store only a keyed network reference when no forwarded header is set', async () => {
       const csrfToken = 'test-csrf-token-ip-socket';
       const { storeCsrfToken } = require('../src/utils/csrf');
       storeCsrfToken(csrfToken, null);
@@ -2257,7 +2257,7 @@ describe('Poll API Tests', () => {
         .post(`/api/polls/${ipTestPollId}/vote`)
         .set('Cookie', [`csrf_token=${csrfToken}`])
         .set('x-csrf-token', csrfToken)
-        .send({ optionId: ipTestOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: ipTestOptionId });
 
       expect(response.status).toBe(200);
 
@@ -2265,7 +2265,9 @@ describe('Poll API Tests', () => {
         where: { pollId: ipTestPollId, userId: null }
       });
       expect(vote).not.toBeNull();
-      expect(vote.ipAddress).toBeTruthy();
+      expect(vote.ipAddress).toBeNull();
+      expect(vote.userAgent).toBeNull();
+      expect(vote.voterKey).toMatch(/^[a-f0-9]{64}$/);
     });
 
     test('should use forwarded IP (req.ip via trust proxy) when X-Forwarded-For is set', async () => {
@@ -2280,15 +2282,15 @@ describe('Poll API Tests', () => {
         .set('Cookie', [`csrf_token=${csrfToken}`])
         .set('x-csrf-token', csrfToken)
         .set('X-Forwarded-For', forwardedIp)
-        .send({ optionId: ipTestOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: ipTestOptionId });
 
       expect(response.status).toBe(200);
 
       const vote = await PollVote.findOne({
-        where: { pollId: ipTestPollId, userId: null, ipAddress: forwardedIp }
+        where: { pollId: ipTestPollId, userId: null, voterKey: require('../src/utils/guestPollKey').guestPollKey(ipTestPollId, forwardedIp) }
       });
       expect(vote).not.toBeNull();
-      expect(vote.ipAddress).toBe(forwardedIp);
+      expect(vote.ipAddress).toBeNull();
     });
 
     test('should use first IP from X-Forwarded-For chain (req.ips via trust proxy)', async () => {
@@ -2304,15 +2306,15 @@ describe('Poll API Tests', () => {
         .set('Cookie', [`csrf_token=${csrfToken}`])
         .set('x-csrf-token', csrfToken)
         .set('X-Forwarded-For', `${clientIp}, ${proxyIp}`)
-        .send({ optionId: ipTestOptionId });
+        .send({ voteConsent: 'poll-v1', optionId: ipTestOptionId });
 
       expect(response.status).toBe(200);
 
       const vote = await PollVote.findOne({
-        where: { pollId: ipTestPollId, userId: null, ipAddress: clientIp }
+        where: { pollId: ipTestPollId, userId: null, voterKey: require('../src/utils/guestPollKey').guestPollKey(ipTestPollId, clientIp) }
       });
       expect(vote).not.toBeNull();
-      expect(vote.ipAddress).toBe(clientIp);
+      expect(vote.ipAddress).toBeNull();
     });
   });
 
@@ -2434,9 +2436,6 @@ describe('Poll API Tests', () => {
     let exportOptionId;
 
     beforeAll(async () => {
-      // Set HMAC secret for tests
-      process.env.POLL_EXPORT_HMAC_SECRET = 'test-hmac-secret-for-polls';
-
       const csrfToken = 'test-csrf-export-poll';
       const { storeCsrfToken } = require('../src/utils/csrf');
       storeCsrfToken(csrfToken, adminUserId);
@@ -2486,15 +2485,8 @@ describe('Poll API Tests', () => {
       // Find the voted option
       const votedOption = data.options.find(o => o.id === exportOptionId);
       expect(votedOption).toBeDefined();
-      expect(votedOption.votes).toHaveLength(1);
-
-      const vote = votedOption.votes[0];
-      expect(vote).toHaveProperty('voter_ref');
-      expect(vote).toHaveProperty('voted_at');
-      // voter_ref should be a hex HMAC string (64 hex chars for SHA-256)
-      expect(vote.voter_ref).toMatch(/^[0-9a-f]{64}$/);
-      // Raw userId must NOT be present
-      expect(vote).not.toHaveProperty('userId');
+      expect(votedOption.vote_count).toBe(1);
+      expect(votedOption).not.toHaveProperty('votes');
     });
 
     test('should deny non-creator non-admin from exporting', async () => {
@@ -2520,19 +2512,10 @@ describe('Poll API Tests', () => {
       expect(response.status).toBe(404);
     });
 
-    test('voter_ref should be stable for same pollId and userId', async () => {
-      const resp1 = await request(app)
-        .get(`/api/polls/${exportPollId}/export`)
-        .set('Cookie', [`auth_token=${adminToken}`]);
-
-      const resp2 = await request(app)
-        .get(`/api/polls/${exportPollId}/export`)
-        .set('Cookie', [`auth_token=${adminToken}`]);
-
-      const option1 = resp1.body.data.options.find(o => o.votes.length > 0);
-      const option2 = resp2.body.data.options.find(o => o.votes.length > 0);
-
-      expect(option1.votes[0].voter_ref).toBe(option2.votes[0].voter_ref);
+    test('exports omit individual ballot identifiers and timestamps', async () => {
+      const result = await request(app).get('/api/polls/' + exportPollId + '/export')
+        .set('Cookie', ['auth_token=' + adminToken]).expect(200);
+      expect(JSON.stringify(result.body.data)).not.toMatch(/voter_ref|vote_id|voted_at/);
     });
   });
 
@@ -2700,7 +2683,7 @@ describe('Poll API Tests', () => {
       const result = await request(app).post('/api/polls/1/vote')
         .set('Authorization', 'Bearer ' + userToken)
         .set(csrfHeaderFor('unverified-poll', regularUserId))
-        .send({ optionId: 1 }).expect(403);
+        .send({ voteConsent: 'poll-v1', optionId: 1 }).expect(403);
       expect(result.body.code).toBe('EMAIL_VERIFICATION_REQUIRED');
     } finally {
       await User.update({ emailVerified: true }, { where: { id: regularUserId } });

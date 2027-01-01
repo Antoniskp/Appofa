@@ -31,7 +31,7 @@ beforeAll(async () => {
   await migration.up(queryInterface, Sequelize);
   author = await User.create({ ...credentials, username: 'news-editor', email: 'news-editor@example.com', role: 'admin' });
   person = await User.create({
-    ...credentials, username: 'ferry-director', email: 'director@example.com', slug: 'maria-riga',
+    ...credentials, username: 'ferry-director', email: 'director@example.com', slug: 'maria-riga', profileVisibility: 'public',
     claimStatus: 'unclaimed', firstNameNative: 'Maria', lastNameNative: 'Riga',
   });
   company = await Organization.create({

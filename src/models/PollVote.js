@@ -2,6 +2,7 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const PollVote = sequelize.define('PollVote', {
+  consentVersion: DataTypes.STRING(32),
   voterKey: {
     type: DataTypes.STRING(64),
     allowNull: true
@@ -74,16 +75,7 @@ const PollVote = sequelize.define('PollVote', {
         }
       }
     },
-    {
-      // Device fingerprint: prevent same device from voting multiple times on anonymous polls
-      unique: true,
-      fields: ['pollId', 'ipAddress', 'userAgent'],
-      name: 'unique_device_vote_per_poll',
-      where: {
-        userId: null,
-        isAuthenticated: false
-      }
-    }
+    { fields: ['sessionId', 'pollId'], name: 'poll_guest_session_lookup' }
   ]
 });
 

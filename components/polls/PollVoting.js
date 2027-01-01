@@ -31,9 +31,7 @@ export default function PollVoting({ poll, onVoteSuccess }) {
   const [success, setSuccess] = useState('');
   const [hasVoted, setHasVoted] = useState(false);
   const [identityVisibility, setIdentityVisibility] = useState('anonymous');
-  const [showRegisterCta, setShowRegisterCta] = useState(false);
   const [rateLimit, setRateLimit] = useState(null); // { retryAfter, resetTime }
-  // 'vote': guest chose an option on a members-only poll; 'keep': guest voted and may link the vote
   const [authPrompt, setAuthPrompt] = useState(null);
   const pendingVoteHandled = useRef(false);
   
@@ -48,7 +46,11 @@ export default function PollVoting({ poll, onVoteSuccess }) {
   
   useEffect(() => {
     // Check if user has already voted
-    if (poll.userVote) {
+    if (!poll.userVote) {
+      setHasVoted(false);
+      setSelectedOptionId(null);
+      setIdentityVisibility('anonymous');
+    } else {
       setHasVoted(true);
       setSelectedOptionId(poll.userVote.optionId);
       setIdentityVisibility(poll.userVote.identityVisibility || 'anonymous');
@@ -135,9 +137,6 @@ export default function PollVoting({ poll, onVoteSuccess }) {
       if (response.success) {
         setSuccess(hasVoted ? 'Η ψήφος σας ενημερώθηκε επιτυχώς!' : 'Η ψήφος σας καταχωρήθηκε επιτυχώς!');
         setHasVoted(true);
-        if (!user) {
-          setShowRegisterCta(true);
-        }
 
         // Call success callback to refresh poll data
         if (onVoteSuccess) {
@@ -171,14 +170,7 @@ export default function PollVoting({ poll, onVoteSuccess }) {
   }, [user, poll.id]);
 
   const handleAuthSuccess = () => {
-    const prompt = authPrompt;
     setAuthPrompt(null);
-    if (prompt === 'keep') {
-      // The server moved this browser's guest vote to the account at sign-in.
-      setShowRegisterCta(false);
-      if (onVoteSuccess) onVoteSuccess();
-    }
-    // For 'vote', the pending-vote effect submits once the user state arrives.
   };
 
   const closeAuthPrompt = () => {
@@ -191,8 +183,8 @@ export default function PollVoting({ poll, onVoteSuccess }) {
       isOpen={Boolean(authPrompt)}
       onClose={closeAuthPrompt}
       onSuccess={handleAuthSuccess}
-      title={tAuth(authPrompt === 'keep' ? 'modal_keep_vote_title' : 'modal_vote_title')}
-      description={tAuth(authPrompt === 'keep' ? 'modal_keep_vote_body' : 'modal_vote_body')}
+      title={tAuth('modal_vote_title')}
+      description={tAuth('modal_vote_body')}
     />
   );
 
@@ -228,32 +220,6 @@ export default function PollVoting({ poll, onVoteSuccess }) {
           isAuthenticated={!!user}
         />
       )}
-      {showRegisterCta && !user && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 flex items-start gap-3">
-          <span className="text-2xl" aria-hidden="true">🎉</span>
-          <div>
-            <p className="text-sm font-semibold text-indigo-900">{tAuth('vote_saved_cta_title')}</p>
-            <p className="text-sm text-indigo-700 mt-0.5">{tAuth('vote_saved_cta_body')}</p>
-            <div className="flex gap-2 mt-2">
-              <button
-                type="button"
-                onClick={() => setAuthPrompt('keep')}
-                className="inline-block bg-indigo-600 text-white text-sm font-semibold px-3 py-2 rounded-md hover:bg-indigo-700 transition"
-              >
-                {tAuth('vote_saved_cta_button')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRegisterCta(false)}
-                className="text-sm text-indigo-600 hover:text-indigo-800 px-2"
-              >
-                {tAuth('close')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      
       {/* Show message if poll allows user contributions but has no options */}
       {poll.allowUserContributions && poll.options.length === 0 && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4" role="status">

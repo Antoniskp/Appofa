@@ -106,8 +106,8 @@ describe('OAuth Integration Tests', () => {
       const userInfo = jest.spyOn(axios, 'get');
       userInfo.mockResolvedValueOnce({ data: { id: 'alex-1', email: 'Alex@first.example', verified_email: true } });
       userInfo.mockResolvedValueOnce({ data: { id: 'alex-2', email: 'alex@second.example', verified_email: true } });
-      const first = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
-      const second = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
+      const first = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser', null, true), 'browser');
+      const second = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser', null, true), 'browser');
       expect(first.user.email).toBe('alex@first.example');
       expect(first.user.username).toMatch(/^citizen-/);
       expect(second.user.username).toMatch(/^citizen-/);
@@ -116,13 +116,13 @@ describe('OAuth Integration Tests', () => {
 
     test('Google requires an existing account to connect a provider from its profile', async () => {
       jest.spyOn(axios, 'get').mockResolvedValue({ data: { id: 'google-connect', email: 'OAUTH@test.com', verified_email: true } });
-      await expect(handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser')).rejects.toMatchObject({
+      await expect(handleGoogleCallback('provider-code', generateState('google', 'login', 'browser', null, true), 'browser')).rejects.toMatchObject({
         redirectUrl: expect.stringContaining('error=oauth_link_required'),
       });
       await expect(handleGoogleCallback('provider-code', generateState('google', 'link', 'browser', testUser), 'browser', testUser)).resolves.toMatchObject({
         redirectUrl: expect.stringContaining('success=google_linked'),
       });
-      const result = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser'), 'browser');
+      const result = await handleGoogleCallback('provider-code', generateState('google', 'login', 'browser', null, true), 'browser');
       expect(result.user.id).toBe(testUser.id);
       await User.update({ googleId: null, googleAccessToken: null }, { where: { id: testUser.id } });
     });
@@ -131,7 +131,7 @@ describe('OAuth Integration Tests', () => {
       jest.spyOn(axios, 'get')
         .mockResolvedValueOnce({ data: { id: 12345, login: 'test-user', email: 'github@example.com' } })
         .mockResolvedValueOnce({ data: [{ email: 'github@example.com', primary: true, verified: false }] });
-      await expect(handleGithubCallback('provider-code', generateState('github', 'login', 'browser'), 'browser')).rejects.toMatchObject({
+      await expect(handleGithubCallback('provider-code', generateState('github', 'login', 'browser', null, true), 'browser')).rejects.toMatchObject({
         redirectUrl: expect.stringContaining('error=oauth_email_unverified'),
       });
       expect(await User.count({ where: { githubId: '12345' } })).toBe(0);
@@ -152,7 +152,7 @@ describe('OAuth Integration Tests', () => {
     });
 
     test('should invalidate expired or consumed state token', () => {
-      const state = generateState('google', 'login', 'browser');
+      const state = generateState('google', 'login', 'browser', null, true);
       
       // First validation should succeed
       const firstValidation = validateState(state, 'google', 'browser', testUser);

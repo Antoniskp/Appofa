@@ -129,7 +129,7 @@ describe('News Application Integration Tests', () => {
     test('should register a new user with viewer role', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({
+        .send({ age16Confirmed: true, termsVersion: '2027-01',
           username: 'testviewer',
           email: 'viewer@test.com',
           password: 'viewer123',
@@ -151,7 +151,7 @@ describe('News Application Integration Tests', () => {
     test('should register a new editor user', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({
+        .send({ age16Confirmed: true, termsVersion: '2027-01',
           username: 'testeditor',
           email: 'editor@test.com',
           password: 'editor123',
@@ -199,7 +199,7 @@ describe('News Application Integration Tests', () => {
     test('should register a new moderator user', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({
+        .send({ age16Confirmed: true, termsVersion: '2027-01',
           username: 'testmoderator',
           email: 'moderator@test.com',
           password: 'moderator123',
@@ -288,7 +288,7 @@ describe('News Application Integration Tests', () => {
     test('should not register user with duplicate email', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({
+        .send({ age16Confirmed: true, termsVersion: '2027-01',
           username: 'duplicate',
           email: 'admin@test.com',
           password: 'password123'
@@ -326,7 +326,7 @@ describe('News Application Integration Tests', () => {
     test('should reject invalid registration data', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({
+        .send({ age16Confirmed: true, termsVersion: '2027-01',
           username: 'ab',
           email: 'not-an-email',
           password: '123'

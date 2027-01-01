@@ -303,7 +303,7 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
                 <span className="font-medium">{poll.authenticatedVoteCount}</span>
               </div>
               <div className="flex justify-between">
-                <span>Ανώνυμες ψήφοι:</span>
+                <span>Ψήφοι επισκεπτών:</span>
                 <span className="font-medium">{poll.unauthenticatedVoteCount}</span>
               </div>
             </div>
@@ -469,7 +469,7 @@ function PollChartResults({ poll, canEdit, group, groupLabel }) {
                     <dt>Συνδεδεμένοι χρήστες</dt><dd className="tabular-nums">{poll.authenticatedVoteCount}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt>Ανώνυμες ψήφοι</dt><dd className="tabular-nums">{poll.unauthenticatedVoteCount}</dd>
+                    <dt>Ψήφοι επισκεπτών</dt><dd className="tabular-nums">{poll.unauthenticatedVoteCount}</dd>
                   </div>
                 </dl>
               )}

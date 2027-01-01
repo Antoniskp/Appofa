@@ -10,6 +10,9 @@ const User = sequelize.define('User', {
     primaryKey: true,
     autoIncrement: true
   },
+  termsVersion: DataTypes.STRING(32),
+  termsAcceptedAt: DataTypes.DATE,
+  politicsConsentAt: DataTypes.DATE,
   username: {
     type: DataTypes.STRING,
     allowNull: true,

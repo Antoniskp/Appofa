@@ -26,6 +26,32 @@ async function createPoll(fields = {}) {
   return poll.id;
 }
 
+test('expired guest credentials are detached only on closed polls', async () => {
+  const { detachExpiredGuestVotes } = require('../src/jobs/guestVoteCleanup');
+  const pollId = await createPoll();
+  const option = await PollOption.findOne({ where: { pollId } });
+  const vote = await PollVote.create({ pollId, optionId: option.id, isAuthenticated: false, sessionId: 'old', voterKey: 'key' });
+  const later = Date.now() + 366 * 86400000;
+  await detachExpiredGuestVotes(later);
+  expect((await vote.reload()).sessionId).toBe('old');
+  await Poll.update({ status: 'closed' }, { where: { id: pollId } });
+  await detachExpiredGuestVotes(later);
+  expect(await vote.reload()).toMatchObject({ voterKey: null, sessionId: null, optionId: option.id });
+});
+
+test('embedded guest can withdraw with the private receipt without cookies', async () => {
+  const pollId = await createPoll();
+  const option = await PollOption.findOne({ where: { pollId } });
+  const path = '/api/polls/' + pollId + '/vote';
+  const result = await request(app).post(path).send({ optionId: option.id, voteConsent: 'poll-v1', embedded: true }).expect(200);
+  const { withdrawalCode } = result.body.data;
+  expect(withdrawalCode).toMatch(/^[a-f0-9]{48}$/);
+  await request(app).delete(path).send({ withdrawalCode: 'a'.repeat(48) }).expect(404);
+  await request(app).delete(path).send({ withdrawalCode }).expect(200);
+  expect(await PollVote.count({ where: { pollId } })).toBe(0);
+  await Poll.destroy({ where: { id: pollId } });
+});
+
 test('daily skips ineligible polls and rotates at midnight in Athens', async () => {
   const hidden = await createPoll({ visibility: 'private' });
   await createPoll({ voteRestriction: 'authenticated' });
@@ -52,20 +78,31 @@ test.each([
 ])('rejects direct guest votes on restricted polls %j', async fields => {
   const pollId = await createPoll(fields);
   const option = await PollOption.findOne({ where: { pollId } });
-  await request(app).post(`/api/polls/${pollId}/vote`).send({ optionId: option.id }).expect(403);
+  await request(app).post(`/api/polls/${pollId}/vote`).send({ voteConsent: 'poll-v1', optionId: option.id }).expect(403);
   expect(await PollVote.count({ where: { pollId } })).toBe(0);
 });
 
 test('guest votes update one record and public embed totals without exposing voters', async () => {
   const id = await createPoll();
   const { options } = await getPollEmbed(id);
+  const path = '/api/polls/' + id + '/vote';
+  await request(app).post(path).send({ optionId: options[0].id }).expect(400);
+  const browser = request.agent(app);
   for (const option of options) {
-    await request(app).post('/api/polls/' + id + '/vote').send({ optionId: option.id }).expect(200);
+    await browser.post('/api/polls/' + id + '/vote').send({ voteConsent: 'poll-v1', optionId: option.id }).expect(200);
   }
   expect(await PollVote.count({ where: { pollId: id } })).toBe(1);
   const poll = await getPollEmbed(id);
   expect(poll.options.map(o => o.voteCount)).toEqual([0, 1]);
   expect(poll.options[1]).not.toHaveProperty('votes');
+  const stranger = request.agent(app);
+  await stranger.post(path).set('User-Agent', 'Other browser').send({ voteConsent: 'poll-v1', optionId: options[0].id }).expect(409);
+  expect((await stranger.get('/api/polls/' + id)).body.data.userVote).toBeFalsy();
+  expect((await browser.get('/api/polls/' + id)).body.data.userVote.optionId).toBe(options[1].id);
+  await stranger.delete(path);
+  expect(await PollVote.count({ where: { pollId: id } })).toBe(1);
+  await browser.delete(path).expect(200);
+  expect(await PollVote.count({ where: { pollId: id } })).toBe(0);
   expect(poll).not.toHaveProperty('userVote');
 });
 
@@ -82,7 +119,7 @@ test('open polls count only declared local accounts, including descendants, acro
     });
     await PollVote.create({ pollId: id, optionId: yes.id, userId: account.id, isAuthenticated: true });
   }
-  const receipt = await request(app).post('/api/polls/' + id + '/vote').send({ optionId: no.id }).expect(200);
+  const receipt = await request(app).post('/api/polls/' + id + '/vote').send({ voteConsent: 'poll-v1', optionId: no.id }).expect(200);
   expect(receipt.body.data.localVoteCounts).toEqual({ [yes.id]: 2 });
   const detail = await request(app).get('/api/polls/' + id).expect(200);
   const list = await request(app).get('/api/polls').expect(200);
@@ -101,7 +138,7 @@ test('open polls count only declared local accounts, including descendants, acro
 test.each(['after_vote', 'after_deadline'])('embed withholds %s results', async resultsVisibility => {
   const id = await createPoll({ resultsVisibility });
   const optionId = (await getPollEmbed(id)).options[0].id;
-  const response = await request(app).post('/api/polls/' + id + '/vote').send({ optionId }).expect(200);
+  const response = await request(app).post('/api/polls/' + id + '/vote').send({ voteConsent: 'poll-v1', optionId }).expect(200);
   expect(response.body.data.voteCounts).toEqual(resultsVisibility === 'after_vote' ? { [optionId]: 1 } : {});
   expect((await getPollEmbed(id)).options[0]).not.toHaveProperty('voteCount');
 });

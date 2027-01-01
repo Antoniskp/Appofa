@@ -3,8 +3,7 @@
 const crypto = require('crypto');
 const { getCookie } = require('./cookies');
 
-// Random, per-browser id stored with anonymous poll votes so they can be
-// moved to the person's account when they sign in from the same browser.
+// Browser-only voting credential. Never attach these choices to an account.
 const GUEST_VOTER_COOKIE = 'guest_voter';
 const GUEST_VOTER_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 const GUEST_VOTER_PATTERN = /^[a-f0-9]{48}$/;
@@ -30,13 +29,8 @@ const ensureGuestVoterId = (req, res) => {
   return created;
 };
 
-const clearGuestVoterId = (res) => {
-  res.clearCookie(GUEST_VOTER_COOKIE, { path: '/' });
-};
-
 module.exports = {
   GUEST_VOTER_COOKIE,
   getGuestVoterId,
   ensureGuestVoterId,
-  clearGuestVoterId,
 };

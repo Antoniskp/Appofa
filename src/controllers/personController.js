@@ -1,6 +1,13 @@
 const personService = require('../services/personService');
 const { User } = require('../models');
 
+function personResponse(profile) {
+  const data = profile.toJSON();
+  const fields = [...personService.PERSON_FIELDS, 'publicRoles', 'homeLocation', 'constituency',
+    'politicalAffiliations', 'locationRoles', 'manifestAcceptances'];
+  return Object.fromEntries(fields.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
+}
+
 const personController = {
   // GET /api/persons
   getPersons: async (req, res) => {
@@ -29,7 +36,9 @@ const personController = {
         manifestSlug,
         hasManifestAcceptance,
       } = req.query;
+      res.set('Cache-Control', 'private, no-store');
       const data = await personService.getPersons({
+        viewer: req.user,
         countryCode: req.query.countryCode,
         page,
         limit,
@@ -66,7 +75,7 @@ const personController = {
   getProfileById: async (req, res) => {
     try {
       const profile = await personService.getPersonById(parseInt(req.params.id, 10));
-      return res.status(200).json({ success: true, data: { profile } });
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('getProfileById error:', error);
@@ -103,8 +112,9 @@ const personController = {
   // GET /api/persons/:slug
   getPersonBySlug: async (req, res) => {
     try {
-      const profile = await personService.getPersonBySlug(req.params.slug);
-      return res.status(200).json({ success: true, data: { profile } });
+      res.set('Cache-Control', 'private, no-store');
+      const profile = await personService.getPersonBySlug(req.params.slug, req.user);
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('getPersonBySlug error:', error);
@@ -116,7 +126,7 @@ const personController = {
   createProfile: async (req, res) => {
     try {
       const profile = await personService.createProfile(req.user.id, req.user.role, req.body);
-      return res.status(201).json({ success: true, data: { profile } });
+      return res.status(201).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('createProfile error:', error);
@@ -128,7 +138,7 @@ const personController = {
   updateProfile: async (req, res) => {
     try {
       const profile = await personService.updateProfile(req.user.id, req.user.role, parseInt(req.params.id, 10), req.body);
-      return res.status(200).json({ success: true, data: { profile } });
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('updateProfile error:', error);
@@ -153,7 +163,7 @@ const personController = {
     try {
       const { supportingStatement } = req.body;
       const profile = await personService.submitClaim(req.user.id, parseInt(req.params.id, 10), supportingStatement);
-      return res.status(200).json({ success: true, data: { profile } });
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('submitClaim error:', error);
@@ -178,7 +188,7 @@ const personController = {
   approveClaim: async (req, res) => {
     try {
       const profile = await personService.approveClaim(req.user.id, req.user.role, parseInt(req.params.id, 10));
-      return res.status(200).json({ success: true, data: { profile } });
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('approveClaim error:', error);
@@ -191,7 +201,7 @@ const personController = {
     try {
       const { reason } = req.body;
       const profile = await personService.rejectClaim(req.user.id, req.user.role, parseInt(req.params.id, 10), reason);
-      return res.status(200).json({ success: true, data: { profile } });
+      return res.status(200).json({ success: true, data: { profile: personResponse(profile) } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ success: false, message: error.message });
       console.error('rejectClaim error:', error);

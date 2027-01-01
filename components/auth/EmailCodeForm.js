@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { authAPI } from '@/lib/api';
@@ -52,6 +53,7 @@ const errorKeyFor = (err, step) => {
 export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = false, persistCodeRequest = false }) {
   const t = useTranslations('auth');
   const locale = useLocale();
+  const [accepted, setAccepted] = useState(false);
   const { signInWithEmailCode } = useAuth();
   const [codeRequest, setCodeRequest] = useState(null);
   const [email, setEmail] = useState('');
@@ -137,12 +139,12 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
   };
 
   const verify = async (value = code) => {
-    if (busy || value.length !== CODE_LENGTH) return;
+    if (!accepted || busy || value.length !== CODE_LENGTH) return;
     setBusy(true);
     setError('');
     onPendingChange?.(true);
     try {
-      const response = await signInWithEmailCode({ email, code: value, locale });
+      const response = await signInWithEmailCode({ email, code: value, locale, age16Confirmed: accepted, termsVersion: '2027-01' });
       if (persistCodeRequest) saveCodeRequest(null);
       onSuccess?.({
         isNewUser: Boolean(response?.data?.isNewUser),
@@ -212,6 +214,10 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
       onSubmit={(event) => { event.preventDefault(); verify(); }}
     >
       <p className="text-sm text-gray-700" role="status">{t(codeRequest.sent ? 'code_sent_to' : 'code_enter_existing', { email })}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" required name="ageTerms" className="mt-1" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} />
+        <span>{t('gdpr_consent_required_prefix')} <Link target="_blank" className="underline" href="/terms">{t('terms_link')}</Link> {t('and')} <Link target="_blank" className="underline" href="/privacy">{t('privacy_link')}</Link></span>
+      </label>
       <label htmlFor="email-code-value" className="block text-sm font-medium text-gray-800">{t('code_label')}</label>
       <input
         ref={codeInputRef}
@@ -232,7 +238,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
       {error && <div id="email-code-verify-error"><AlertMessage message={error} /></div>}
       <button
         type="submit"
-        disabled={busy || code.length !== CODE_LENGTH}
+        disabled={!accepted || busy || code.length !== CODE_LENGTH}
         className="w-full min-h-12 rounded-md bg-blue-600 px-4 py-2 text-base font-semibold text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-60"
       >
         {t(busy ? 'code_verifying' : 'code_verify')}
@@ -241,7 +247,7 @@ export default function EmailCodeForm({ onSuccess, onPendingChange, autoFocus = 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <button
           type="button"
-          onClick={() => { updateCodeRequest(null); setError(''); setCode(''); }}
+          onClick={() => { setAccepted(false); updateCodeRequest(null); setError(''); setCode(''); }}
           disabled={busy}
           className="min-h-11 font-medium text-blue-700 underline disabled:opacity-60"
         >

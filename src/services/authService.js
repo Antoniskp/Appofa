@@ -149,7 +149,9 @@ const sendVerificationEmail = async (email, token, locale = 'el') => {
 };
 
 async function createRegisteredUser(values) {
-  const user = await User.create({ ...values, registrationAreaPending: true });
+  const user = await User.create({
+    ...values, registrationAreaPending: true, termsAcceptedAt: new Date(), termsVersion: '2027-01',
+  });
   await notifyNewRegistration(user);
   await notifyRegistrationArea(user);
   return user;

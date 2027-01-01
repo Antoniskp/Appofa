@@ -46,7 +46,7 @@ describe('Organizations API', () => {
   const registerAndLogin = async (username, role = 'viewer') => {
     await request(app)
       .post('/api/auth/register')
-      .send({
+      .send({ age16Confirmed: true, termsVersion: '2027-01',
         username,
         email: `${username}@test.com`,
         password: 'Test1234!',
@@ -818,19 +818,19 @@ describe('Organizations API', () => {
 
     const voteDeniedForGuest = await request(app)
       .post(`/api/polls/${membersOnlyPollId}/vote`)
-      .send({ optionId: option.id });
+      .send({ voteConsent: 'poll-v1', optionId: option.id });
     expect(voteDeniedForGuest.status).toBe(401);
 
     const voteDeniedForNonMember = await request(app)
       .post(`/api/polls/${membersOnlyPollId}/vote`)
       .set(withCsrf(viewerUser.id, viewerToken, 'csrf-org-vote-non-member-denied'))
-      .send({ optionId: option.id });
+      .send({ voteConsent: 'poll-v1', optionId: option.id });
     expect(voteDeniedForNonMember.status).toBe(403);
 
     const voteAllowedForMember = await request(app)
       .post(`/api/polls/${membersOnlyPollId}/vote`)
       .set(withCsrf(adminUser.id, adminToken, 'csrf-org-vote-member-ok'))
-      .send({ optionId: option.id });
+      .send({ voteConsent: 'poll-v1', optionId: option.id });
     expect(voteAllowedForMember.status).toBe(200);
 
     const resultsDeniedForGuest = await request(app).get(`/api/polls/${membersOnlyPollId}/results`);

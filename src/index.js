@@ -148,6 +148,7 @@ const startServer = async () => {
     startOnboardingFollowupScheduler();
     startFailedSignInCleanup();
     startProductAnalyticsCleanup();
+    require('./jobs/guestVoteCleanup').startGuestVoteCleanup();
   } catch (error) {
     console.error('Unable to start server:', error);
     process.exit(1);

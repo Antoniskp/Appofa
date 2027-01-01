@@ -139,7 +139,8 @@ router.post('/track', apiLimiter, async (req, res, next) => {
       userId,
       sessionHash,
       ipAddress,
-      path: String(visitPath).slice(0, 500),
+      // Discard query strings and private detail paths (including poll IDs and reset links).
+      path: visitPath.split(/[?#]/, 1)[0].replace(/^\/(polls|persons|users|profile|messages|reset-password|verify-email|invitations|political|admin|auth)\/.*$/i, '/$1').slice(0, 500),
       locale: locale ? String(locale).slice(0, 10) : null,
       userAgent: req.headers['user-agent'] ? String(req.headers['user-agent']).slice(0, 500) : null,
     });

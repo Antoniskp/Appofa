@@ -32,6 +32,7 @@ const UserPoliticalAffiliation = sequelize.define('UserPoliticalAffiliation', {
     onDelete: 'CASCADE',
     onUpdate: 'CASCADE',
   },
+  consentAt: DataTypes.DATE,
   endorsementLevel: {
     type: DataTypes.ENUM('active', 'passive', 'neutral'),
     allowNull: false,

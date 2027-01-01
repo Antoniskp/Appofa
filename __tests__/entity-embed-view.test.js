@@ -44,12 +44,13 @@ describe('EntityEmbedView', () => {
     await act(async () => root.render(React.createElement(EntityEmbedView, { entityType: 'polls', entity, daily: true })));
     expect(container.textContent).toContain('Δημοσκόπηση της ημέρας');
     expect(container.querySelector('button').disabled).toBe(true);
+    await act(async () => container.querySelector('input[type="checkbox"]').click());
     await act(async () => container.querySelector('input').click());
     await act(async () => container.querySelector('button').click());
     expect(container.querySelector('[role=alert]')).toBeTruthy();
     await act(async () => container.querySelector('button').click());
     expect(global.fetch).toHaveBeenCalledWith('/api/polls/8/vote', expect.objectContaining({
-      credentials: 'omit', body: JSON.stringify({ optionId: 1, identityVisibility: 'anonymous' }),
+      credentials: 'omit', body: JSON.stringify({ optionId: 1, embedded: true, voteConsent: 'poll-v1', identityVisibility: 'anonymous' }),
     }));
     expect(container.querySelector('[role=status]')).toBeTruthy();
     expect(container.querySelector('form')).toBeNull();

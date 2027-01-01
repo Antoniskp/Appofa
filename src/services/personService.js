@@ -99,6 +99,21 @@ async function ensureUniqueSlug(base) {
 
 // ─── Attribute helpers ───────────────────────────────────────────────────────
 
+const PERSON_FIELDS = [
+  'id', 'slug', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn',
+  'nickname', 'avatar', 'avatarUrl', 'avatarColor', 'photo', 'bio', 'contactEmail', 'socialLinks',
+  'personHistory', 'politicalPositions', 'position', 'manifesto', 'countryCode', 'constituencyId',
+  'source', 'claimStatus', 'isVerified', 'professions', 'expertiseArea', 'politicalAffiliationStatus',
+  'politicalAffiliationOtherText', 'createdAt', 'updatedAt', 'homeLocationId',
+];
+
+function personVisibility(viewer) {
+  return { [Op.or]: [
+    { profileVisibility: getDiscoverableVisibilities(Boolean(viewer)) },
+    { profileVisibility: 'registered', username: null, claimStatus: ['unclaimed', 'pending'] },
+  ] };
+}
+
 const PROFILE_INCLUDE = [
   { model: Location, as: 'homeLocation', attributes: ['id', 'name', 'slug', 'type', 'parent_id'] },
   { model: Location, as: 'constituency', attributes: ['id', 'name', 'slug', 'type', 'parent_id'] },
@@ -117,6 +132,7 @@ const PROFILE_INCLUDE = [
   {
     model: UserPoliticalAffiliation,
     as: 'politicalAffiliations',
+    attributes: ['id', 'organizationId', 'endorsementLevel'],
     include: [
       {
         model: Organization,
@@ -243,6 +259,7 @@ function buildNameSearchWhere(search) {
 // ─── Public read ─────────────────────────────────────────────────────────────
 
 async function getPersons({
+  viewer,
   countryCode,
   page = 1,
   limit = 12,
@@ -272,7 +289,7 @@ async function getPersons({
   const offset = (pageNum - 1) * limitNum;
 
   // Only public person profiles (claimStatus IS NOT NULL)
-  const where = { claimStatus: { [Op.ne]: null } };
+  const where = { claimStatus: { [Op.ne]: null }, ...personVisibility(viewer) };
   const country = await countryCondition(countryCode);
   if (country) where[Op.and] = [country];
   if (position && PUBLIC_PERSON_POSITIONS.has(String(position))) {
@@ -404,6 +421,7 @@ async function getPersons({
 
   if (hasProfessionalFilter) {
     const allRows = await User.findAll({
+      attributes: PERSON_FIELDS,
       where,
       include,
       distinct: true,
@@ -423,6 +441,7 @@ async function getPersons({
   }
 
   const { count, rows } = await User.findAndCountAll({
+    attributes: PERSON_FIELDS,
     where,
     include,
     distinct: true,
@@ -442,9 +461,10 @@ async function getPersons({
   };
 }
 
-async function getPersonBySlug(slug) {
+async function getPersonBySlug(slug, viewer) {
   const profile = await User.findOne({
-    where: { slug, claimStatus: { [Op.ne]: null } },
+    attributes: PERSON_FIELDS,
+    where: { slug, claimStatus: { [Op.ne]: null }, ...personVisibility(viewer) },
     include: buildProfileInclude()
   });
   if (!profile) throw new ServiceError(404, 'Person profile not found.');
@@ -455,6 +475,7 @@ async function getPersonBySlug(slug) {
 
 async function getPersonById(id) {
   const profile = await User.findByPk(id, {
+    attributes: PERSON_FIELDS,
     include: buildProfileInclude()
   });
   if (!profile || profile.claimStatus === null) throw new ServiceError(404, 'Person profile not found.');
@@ -638,11 +659,8 @@ async function approveClaim(moderatorUserId, moderatorRole, profileId) {
     );
 
     // Sync name fields to claiming user if not already set
-    const nameUpdates = {
-      profileVisibility: claimingUser.profileVisibility === PROFILE_VISIBILITY.HIDDEN
-        ? PROFILE_VISIBILITY.REGISTERED
-        : claimingUser.profileVisibility,
-    };
+    // Claiming a profile must not make a hidden account discoverable.
+    const nameUpdates = {};
     if (!claimingUser.firstNameNative && unclaimedProfile.firstNameNative) nameUpdates.firstNameNative = unclaimedProfile.firstNameNative;
     if (!claimingUser.lastNameNative && unclaimedProfile.lastNameNative) nameUpdates.lastNameNative = unclaimedProfile.lastNameNative;
     if (!claimingUser.firstNameEn && unclaimedProfile.firstNameEn) nameUpdates.firstNameEn = unclaimedProfile.firstNameEn;
@@ -820,6 +838,7 @@ async function searchPersons(search, limit = 8, visibilityFilter = {}, countryCo
 
   const where = {
     claimStatus: { [Op.ne]: null },
+    ...personVisibility(null),
     ...visibilityFilter,
     [Op.and]: search.trim().split(/\s+/).map(buildNameSearchWhere)
   };
@@ -873,14 +892,14 @@ async function unifiedSearch(search, limit = 8, nationality = null, viewer = nul
 
   // 2. Search person profiles (claimStatus IS NOT NULL)
   let persons = [];
-  const personBaseWhere = { claimStatus: { [Op.ne]: null } };
+  const personBaseWhere = { claimStatus: { [Op.ne]: null }, ...personVisibility(viewer) };
   if (country) personBaseWhere[Op.and] = [country];
   if (nationalityFilter) personBaseWhere.nationality = nationalityFilter;
 
   if (search && search.trim()) {
     const nameWhere = buildNameSearchWhere(search);
     persons = await User.findAll({
-      where: { ...personBaseWhere, ...nameWhere },
+      where: { [Op.and]: [personBaseWhere, nameWhere] },
       attributes: ['id', 'slug', 'username', 'firstNameNative', 'lastNameNative', 'firstNameEn', 'lastNameEn', 'nickname', 'photo', 'avatar', 'claimStatus', 'claimedByUserId'],
       limit: lim
     });
@@ -917,6 +936,7 @@ async function unifiedSearch(search, limit = 8, nationality = null, viewer = nul
 }
 
 module.exports = {
+  PERSON_FIELDS,
   getPersons,
   getPersonBySlug,
   getPersonById,

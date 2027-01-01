@@ -47,8 +47,8 @@ describe('Democracy first release', () => {
   });
 
   it('does not grant administrators local poll voting eligibility', async () => {
-    expect(await votePoll(poll.id, option.id, admin.id, 'admin', '127.0.0.1', 'test')).toMatchObject({ success: false, status: 403 });
-    expect(await votePoll(poll.id, option.id, author.id, 'viewer', '127.0.0.1', 'test')).toMatchObject({ success: true });
+    expect(await votePoll(poll.id, option.id, admin.id, 'admin')).toMatchObject({ success: false, status: 403 });
+    expect(await votePoll(poll.id, option.id, author.id, 'viewer')).toMatchObject({ success: true });
   });
   it('does not grant administrators local civic-question voting eligibility', async () => {
     const question = await CivicQuestion.create({ title: 'A local civic question', creatorId: author.id, locationId: location.id, voteRestriction: 'locals_only' });
@@ -58,9 +58,9 @@ describe('Democracy first release', () => {
     const organization = await Organization.create({ name: 'Community group', slug: 'community-group', type: 'organization', createdByUserId: author.id });
     const orgPoll = await Poll.create({ title: 'Members consultation', creatorId: author.id, organizationId: organization.id });
     const orgOption = await PollOption.create({ pollId: orgPoll.id, text: 'Support', order: 0 });
-    expect(await votePoll(orgPoll.id, orgOption.id, admin.id, 'admin', '127.0.0.1', 'test')).toMatchObject({ success: false, status: 403 });
+    expect(await votePoll(orgPoll.id, orgOption.id, admin.id, 'admin')).toMatchObject({ success: false, status: 403 });
     await OrganizationMember.create({ organizationId: organization.id, userId: admin.id, status: 'active' });
-    expect(await votePoll(orgPoll.id, orgOption.id, admin.id, 'admin', '127.0.0.1', 'test')).toMatchObject({ success: true });
+    expect(await votePoll(orgPoll.id, orgOption.id, admin.id, 'admin')).toMatchObject({ success: true });
   });
   it('enforces local eligibility for proposals and their solutions', async () => {
     await proposal.update({ voteRestriction: 'locals_only' });

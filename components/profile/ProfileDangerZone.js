@@ -1,5 +1,6 @@
 'use client';
 
+import { apiRequest } from '@/lib/api/client';
 import { useState } from 'react';
 import FormInput from '@/components/ui/FormInput';
 
@@ -16,6 +17,20 @@ export default function ProfileDangerZone({ hasPassword, onDeleteAccount }) {
   const [mode, setMode] = useState('anonymize');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const downloadData = async () => {
+    try {
+      setErrorMsg('');
+      const { data } = await apiRequest('/api/auth/profile/export');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      link.download = 'appofasi-account.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      setErrorMsg('Η λήψη απέτυχε. Δοκιμάστε ξανά ή επικοινωνήστε μαζί μας.');
+    }
+  };
 
   const handleOpen = () => {
     setIsOpen(true);
@@ -53,7 +68,11 @@ export default function ProfileDangerZone({ hasPassword, onDeleteAccount }) {
 
   return (
     <div>
-      <h2 className="text-lg font-semibold text-red-700 mb-1">Danger Zone</h2>
+      <h2 className="text-lg font-semibold">Προσωπικά δεδομένα</h2>
+      <p className="text-sm">Το αρχείο περιέχει στοιχεία προφίλ, ψήφους σε δημοσκοπήσεις, πολιτικές τοποθετήσεις και εκδήλωση ενδιαφέροντος. Φυλάξτε το με ασφάλεια. Για πλήρες αίτημα πρόσβασης χρησιμοποιήστε τη φόρμα επικοινωνίας.</p>
+      <button type="button" className="my-3 text-blue-800 underline" onClick={downloadData}>Λήψη αντιγράφου JSON</button>
+      {!isOpen && errorMsg && <p role="alert">{errorMsg}</p>}
+      <h2 className="text-lg font-semibold text-red-700 mb-1">Διαγραφή λογαριασμού</h2>
       <p className="text-sm text-gray-600 mb-4">
         Deleting your account is permanent and cannot be undone.
       </p>
@@ -83,8 +102,7 @@ export default function ProfileDangerZone({ hasPassword, onDeleteAccount }) {
                 className="mt-0.5"
               />
               <span className="text-sm text-gray-700">
-                <span className="font-medium">Anonymize</span> — Remove your personal information and disable login,
-                but keep your content (articles, polls) without attribution.
+                <span className="font-medium">Απενεργοποίηση και αφαίρεση στοιχείων προφίλ.</span> Διαγράφονται οι ψήφοι σε δημοσκοπήσεις. Παραμένει περιεχόμενο που μπορεί να σας ταυτοποιεί.
               </span>
             </label>
             <label className="flex items-start gap-3 cursor-pointer">
@@ -97,7 +115,7 @@ export default function ProfileDangerZone({ hasPassword, onDeleteAccount }) {
                 className="mt-0.5"
               />
               <span className="text-sm text-gray-700">
-                <span className="font-medium">Purge</span> — Permanently delete your account and all your content.
+                <span className="font-medium">Διαγραφή λογαριασμού, άρθρων και δημοσκοπήσεων.</span> Υπογεγραμμένα έγγραφα και αντίγραφα σε τρίτους ενδέχεται να παραμείνουν.
               </span>
             </label>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmPolitics } from '@/lib/privacyConsent';
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -438,6 +439,14 @@ export function useProfileForm() {
       }
       if (twitchChannel.trim() !== normalizeOptionalString(savedProfileData?.twitchChannel).trim()) {
         profileUpdate.twitchChannel = twitchChannel;
+      }
+      if (profileUpdate.politicalAffiliationStatus && (
+        profileUpdate.politicalAffiliationStatus !== savedProfileData?.politicalAffiliationStatus ||
+        profileUpdate.politicalAffiliationOtherText !== savedProfileData?.politicalAffiliationOtherText ||
+        profileUpdate.profileVisibility !== savedProfileData?.profileVisibility
+      )) {
+        if (!confirmPolitics()) return;
+        profileUpdate.politicsConsent = true;
       }
       await updateProfile(profileUpdate);
       setSavedProfileData({ ...profileData });

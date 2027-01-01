@@ -9,7 +9,7 @@ const { apiLimiter, uploadLimiter } = require('../middleware/rateLimiter');
 const { avatarUpload } = require('../middleware/upload');
 
 // ─── Public ──────────────────────────────────────────────────────────────────
-router.get('/', apiLimiter, personController.getPersons);
+router.get('/', optionalAuthMiddleware, apiLimiter, personController.getPersons);
 
 // ─── Search endpoints (before /:slug catch-all) ───────────────────────────────
 router.get('/search', apiLimiter, personController.searchPersons);

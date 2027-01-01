@@ -55,6 +55,7 @@ describe('email code sign-in and vote-before-sign-in', () => {
     });
     expect(authAPI.requestEmailCode).toHaveBeenCalledWith({ email: 'person@example.com', locale: 'el' });
 
+    await act(async () => container.querySelector('input[name="ageTerms"]').click());
     const codeInput = container.querySelector('input[name="code"]');
     expect(codeInput.getAttribute('autocomplete')).toBe('one-time-code');
     expect(codeInput.hasAttribute('maxlength')).toBe(false);
@@ -62,7 +63,7 @@ describe('email code sign-in and vote-before-sign-in', () => {
       setInputValue(codeInput, '123 456');
       await flush();
     });
-    expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'person@example.com', code: '123456', locale: 'el' });
+    expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'person@example.com', code: '123456', locale: 'el', age16Confirmed: true, termsVersion: '2027-01' });
     expect(onSuccess).toHaveBeenCalledWith({ isNewUser: true, claimedVotes: 0 });
   });
 
@@ -88,11 +89,12 @@ describe('email code sign-in and vote-before-sign-in', () => {
       expect(resend.disabled).toBe(true);
       await act(async () => jest.advanceTimersByTime(2000));
       expect(resend.disabled).toBe(false);
+      await act(async () => container.querySelector('input[name="ageTerms"]').click());
       await act(async () => {
         setInputValue(container.querySelector('input[name="code"]'), '123456');
         await flush();
       });
-      expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'resume@example.com', code: '123456', locale: 'el' });
+      expect(signInWithEmailCode).toHaveBeenCalledWith({ email: 'resume@example.com', code: '123456', locale: 'el', age16Confirmed: true, termsVersion: '2027-01' });
       expect(authAPI.requestEmailCode).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
@@ -110,6 +112,7 @@ describe('email code sign-in and vote-before-sign-in', () => {
       container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await flush();
     });
+    await act(async () => container.querySelector('input[name="ageTerms"]').click());
     await act(async () => {
       setInputValue(container.querySelector('input[name="code"]'), '000000');
       await flush();
@@ -127,7 +130,7 @@ describe('email code sign-in and vote-before-sign-in', () => {
     pollAPI.vote.mockResolvedValue({ success: true, data: {} });
 
     await act(async () => root.render(React.createElement(PollVoting, { poll })));
-    expect(container.textContent).toContain('Θα σου ζητήσουμε μόνο email');
+    expect(container.textContent).toContain('Μετά τη σύνδεση');
 
     await act(async () => {
       container.querySelectorAll('input[type="radio"]')[1].click();
@@ -160,7 +163,7 @@ describe('email code sign-in and vote-before-sign-in', () => {
     expect(pollAPI.vote).not.toHaveBeenCalled();
   });
 
-  test('guests on open polls vote directly and are offered to keep the vote', async () => {
+  test('guests on open polls vote directly without an invitation to link their ballot', async () => {
     const poll = { id: 9, status: 'active', type: 'binary', voteRestriction: 'anyone', options: [{ id: 90, text: 'Ναι' }, { id: 91, text: 'Όχι' }] };
     useAuth.mockReturnValue({ user: null, signInWithEmailCode: jest.fn() });
     pollAPI.vote.mockResolvedValue({ success: true, data: {} });
@@ -169,8 +172,6 @@ describe('email code sign-in and vote-before-sign-in', () => {
     await act(async () => { yes.click(); await flush(); });
     expect(pollAPI.vote).toHaveBeenCalledWith(9, 90, 'anonymous');
     const keep = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Κράτα την ψήφο μου');
-    expect(keep).toBeTruthy();
-    await act(async () => { keep.click(); });
-    expect(document.body.textContent).toContain('Κράτα την ψήφο σου');
+    expect(keep).toBeUndefined();
   });
 });

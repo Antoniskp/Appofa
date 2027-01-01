@@ -52,6 +52,7 @@ describe('Dream Team API Tests', () => {
 
     const registerAndLogin = async (username) => {
       await request(app).post('/api/auth/register').send({
+        termsVersion: '2027-01', age16Confirmed: true,
         username,
         email: `${username}@dt.test`,
         password: 'Test1234!',

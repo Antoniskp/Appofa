@@ -1,19 +1,16 @@
 'use strict';
 
+const { randomBytes, createHash } = require('node:crypto');
+const embedSession = code => 'embed:' + createHash('sha256').update(code).digest('hex');
+const { guestPollKey } = require('../utils/guestPollKey');
+const { PollVote } = require('../models');
 const pollService = require('../services/pollService');
 const badgeService = require('../services/badgeService');
-const { ensureGuestVoterId } = require('../utils/guestVoter');
+const { ensureGuestVoterId, getGuestVoterId } = require('../utils/guestVoter');
 
 // ---------------------------------------------------------------------------
 // Request helpers (stay in the controller — they read from req)
 // ---------------------------------------------------------------------------
-
-/** Extract the client IP from the request object. */
-const getClientIp = (req) =>
-  req.ip || (req.ips && req.ips[0]) || req.socket?.remoteAddress;
-
-/** Extract the User-Agent header from the request object. */
-const getUserAgent = (req) => req.headers['user-agent'] || 'unknown';
 
 /**
  * Build a minimal plain user object from req.user.
@@ -48,7 +45,8 @@ const pollController = {
 
   // Get all polls with filtering and pagination
   getAllPolls: async (req, res) => {
-    const result = await pollService.getAllPolls(req.query, toUserObj(req.user), getClientIp(req), getUserAgent(req));
+    res.set('Cache-Control', 'private, no-store');
+    const result = await pollService.getAllPolls(req.query, toUserObj(req.user), getGuestVoterId(req));
     if (!result.success) {
       return res.status(result.status).json({
         success: false,
@@ -65,7 +63,8 @@ const pollController = {
 
   // Get a specific poll by ID
   getPollById: async (req, res) => {
-    const result = await pollService.getPollById(req.params.id, toUserObj(req.user), getClientIp(req), getUserAgent(req));
+    res.set('Cache-Control', 'private, no-store');
+    const result = await pollService.getPollById(req.params.id, toUserObj(req.user), getGuestVoterId(req));
     if (!result.success) {
       return res.status(result.status).json({
         success: false,
@@ -118,19 +117,38 @@ const pollController = {
     });
   },
 
+  withdrawVote: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const pollId = Number(req.params.id);
+    if (!Number.isSafeInteger(pollId) || pollId < 1) return res.sendStatus(400);
+    const receipt = req.body?.withdrawalCode;
+    const sessionId = typeof receipt === 'string' && /^[a-f0-9]{48}$/.test(receipt)
+      ? embedSession(receipt) : getGuestVoterId(req);
+    if (!req.user && !sessionId) return res.sendStatus(404);
+    const owner = req.user ? { userId: req.user.id } : { userId: null, isAuthenticated: false, sessionId };
+    const removed = await PollVote.destroy({ where: { pollId, ...owner } });
+    if (!removed) return res.sendStatus(404);
+    return res.json({ success: true });
+  },
+
   // Vote on a poll
   votePoll: async (req, res) => {
+    if (req.body?.voteConsent !== 'poll-v1') {
+      return res.status(400).json({ success: false, message: 'Χρειάζεται ρητή συγκατάθεση για τη συγκεκριμένη ψήφο.' });
+    }
     const userId = req.user ? req.user.id : null;
     const userRole = req.user ? req.user.role : null;
+    // Third-party embeds cannot rely on cookies. Issue a revocable per-ballot receipt.
+    res.set('Cache-Control', 'private, no-store');
+    const withdrawalCode = !userId && req.body.embedded === true ? randomBytes(24).toString('hex') : null;
     const result = await pollService.votePoll(
       req.params.id,
       req.body.optionId,
       userId,
       userRole,
-      getClientIp(req),
-      getUserAgent(req),
       req.body.identityVisibility,
-      userId ? null : ensureGuestVoterId(req, res)
+      userId ? null : withdrawalCode ? embedSession(withdrawalCode) : ensureGuestVoterId(req, res),
+      userId ? null : guestPollKey(req.params.id, req.ip)
     );
     if (!result.success) {
       return res.status(result.status).json({
@@ -145,7 +163,7 @@ const pollController = {
     return res.status(200).json({
       success: true,
       message: 'Vote recorded successfully.',
-      data: result.data
+      data: withdrawalCode ? { ...result.data, withdrawalCode } : result.data
     });
   },
 
@@ -176,11 +194,11 @@ const pollController = {
 
   // Get poll results
   getResults: async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
     const result = await pollService.getResults(
       req.params.id,
       toUserObj(req.user),
-      getClientIp(req),
-      getUserAgent(req)
+      getGuestVoterId(req)
     );
     if (!result.success) {
       return res.status(result.status).json({

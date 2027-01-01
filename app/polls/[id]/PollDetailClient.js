@@ -98,6 +98,16 @@ export default function PollDetailPage({ initialPoll = null }) {
     fetchPoll();
   };
 
+  const withdrawVote = async () => {
+    if (!window.confirm('Να ανακαλέσετε τη συγκατάθεση και να διαγράψετε αυτή την ψήφο;')) return;
+    try {
+      await pollAPI.withdrawVote(poll.id);
+      await fetchPoll();
+    } catch (err) {
+      setError(err.message || 'Η ανάκληση απέτυχε.');
+    }
+  };
+
   const handleShare = () => {
     setShowShareModal(true);
   };
@@ -342,6 +352,9 @@ export default function PollDetailPage({ initialPoll = null }) {
           </div>
         </header>
 
+        {poll.userVote && (
+          <button type="button" className="text-sm text-red-800 underline" onClick={withdrawVote}>Ανάκληση συγκατάθεσης και διαγραφή ψήφου</button>
+        )}
         {isPollActive && (
           <details id="poll-ballot" tabIndex={-1} open={ballotOpen || !poll.userVote} onToggle={event => setBallotOpen(event.currentTarget.open)} className="group/ballot scroll-mt-24 rounded-2xl border border-brand-border bg-white px-4 sm:px-6">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-xl font-semibold text-charcoal [&::-webkit-details-marker]:hidden">

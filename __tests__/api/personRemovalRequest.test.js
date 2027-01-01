@@ -39,7 +39,7 @@ describe('Person Removal Request API', () => {
     await sequelize.sync({ force: true });
 
     const registerAndLogin = async (username, role) => {
-      await request(app).post('/api/auth/register').send({
+      await request(app).post('/api/auth/register').send({ age16Confirmed: true, termsVersion: '2027-01',
         username,
         email: `${username}@test.com`,
         password: 'Test1234!',

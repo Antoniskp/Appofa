@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { BorrowerMembership, CalendarSubscription, sequelize, User } = require('../src/models');
+const { Poll, PollOption, PollVote, FoundingInterest, FoundingSignature, BorrowerMembership, CalendarSubscription, sequelize, User } = require('../src/models');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -104,10 +104,19 @@ describe('Delete Account endpoint', () => {
       .post('/api/auth/login')
       .send({ email: 'anon@test.com', password: 'anon1234' });
     await CalendarSubscription.create({ userId: fresh.id, category: 'meeting' });
+    const poll = await Poll.create({ title: 'Private choice', creatorId: userId });
+    const option = await PollOption.create({ pollId: poll.id, text: 'Example' });
+    await PollVote.create({ userId: fresh.id, pollId: poll.id, optionId: option.id, isAuthenticated: true });
+    await FoundingInterest.create({ userId: fresh.id, wantsToSign: true, wantsToVolunteer: false, govVerificationCode: 'private-test-code' });
+    await FoundingSignature.create({ userId: fresh.id, legalName: 'Test', publicName: 'Public', recordReference: 'test-record' });
     await BorrowerMembership.create({ userId: fresh.id, servicer: 'Intrum', band: 1 });
     const cookie = loginRes.headers['set-cookie']?.find((c) => c.startsWith('auth_token='));
     const token = cookie?.split(';')[0].replace('auth_token=', '');
 
+    const download = await request(app).get('/api/auth/profile/export').set('Cookie', ['auth_token=' + token]).expect(200);
+    expect(download.headers['cache-control']).toContain('no-store');
+    expect(download.body.data.polls).toEqual([expect.objectContaining({ optionId: option.id })]);
+    expect(download.text).not.toMatch(/password|private-test-code|sessionVersion|voterKey/);
     const anonCsrf = 'csrf-anon-test';
     const { storeCsrfToken } = require('../src/utils/csrf');
     storeCsrfToken(anonCsrf, fresh.id);
@@ -123,6 +132,9 @@ describe('Delete Account endpoint', () => {
 
     const scrubbed = await User.findByPk(fresh.id);
     expect(scrubbed).not.toBeNull();
+    expect(await PollVote.count({ where: { userId: fresh.id } })).toBe(0);
+    expect(await FoundingInterest.findByPk(fresh.id)).toBeNull();
+    expect(await FoundingSignature.findOne({ where: { recordReference: 'test-record' } })).toMatchObject({ publicName: null, userId: null });
     expect(scrubbed.email).toBe(`deleted-user-${fresh.id}@deleted.invalid`);
     expect(scrubbed.password).toBeNull();
     expect(scrubbed.profileVisibility).toBe('hidden');

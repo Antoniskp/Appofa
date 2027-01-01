@@ -2,13 +2,15 @@
 
 const { UserPoliticalAffiliation, Organization, User } = require('../models');
 
+const { canViewProfile } = require('../utils/profileVisibility');
+
 const VALID_ENDORSEMENT_LEVELS = new Set(['active', 'passive', 'neutral']);
 
 const ORG_ATTRIBUTES = ['id', 'name', 'slug', 'type', 'logo', 'isVerified', 'politicalPosition'];
 
 /**
  * GET /api/users/:id/political-affiliations
- * Public — returns all political affiliations for a user.
+ * Follow the same visibility settings as the user profile.
  */
 async function getAffiliations(req, res) {
   try {
@@ -17,13 +19,19 @@ async function getAffiliations(req, res) {
       return res.status(400).json({ success: false, message: 'Invalid user id.' });
     }
 
-    const user = await User.findByPk(userId, { attributes: ['id', 'claimStatus'] });
-    if (!user) {
+    const user = await User.findByPk(userId, { attributes: ['id', 'profileVisibility', 'disabledAt'] });
+    res.set('Cache-Control', 'private, no-store');
+    if (!user || user.disabledAt || !canViewProfile({
+      profileVisibility: user.profileVisibility,
+      isOwner: req.user?.id === userId,
+      isAuthenticated: Boolean(req.user),
+    })) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
     const affiliations = await UserPoliticalAffiliation.findAll({
       where: { userId },
+      attributes: ['id', 'organizationId', 'endorsementLevel'],
       include: [
         {
           model: Organization,
@@ -54,11 +62,13 @@ async function addAffiliation(req, res) {
     }
 
     const requesterId = req.user.id;
-    const isAdmin = ['admin', 'moderator'].includes(req.user.role);
-    if (!isAdmin && requesterId !== userId) {
+    if (requesterId !== userId) {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
 
+    if (req.body?.politicsConsent !== true) {
+      return res.status(400).json({ success: false, message: 'Απαιτείται ρητή συγκατάθεση για την πολιτική τοποθέτηση.' });
+    }
     const { organizationId, endorsementLevel = 'neutral' } = req.body;
     if (!organizationId) {
       return res.status(400).json({ success: false, message: 'organizationId is required.' });
@@ -77,7 +87,7 @@ async function addAffiliation(req, res) {
 
     const [affiliation, created] = await UserPoliticalAffiliation.findOrCreate({
       where: { userId, organizationId },
-      defaults: { endorsementLevel },
+      defaults: { endorsementLevel, consentAt: new Date() },
     });
 
     if (!created) {
@@ -109,11 +119,13 @@ async function updateAffiliation(req, res) {
     }
 
     const requesterId = req.user.id;
-    const isAdmin = ['admin', 'moderator'].includes(req.user.role);
-    if (!isAdmin && requesterId !== userId) {
+    if (requesterId !== userId) {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
 
+    if (req.body?.politicsConsent !== true) {
+      return res.status(400).json({ success: false, message: 'Απαιτείται ρητή συγκατάθεση για την πολιτική τοποθέτηση.' });
+    }
     const { endorsementLevel } = req.body;
     if (!endorsementLevel || !VALID_ENDORSEMENT_LEVELS.has(endorsementLevel)) {
       return res.status(400).json({ success: false, message: 'Invalid endorsement level. Must be active, passive, or neutral.' });
@@ -124,6 +136,7 @@ async function updateAffiliation(req, res) {
       return res.status(404).json({ success: false, message: 'Affiliation not found.' });
     }
 
+    affiliation.consentAt = new Date();
     affiliation.endorsementLevel = endorsementLevel;
     await affiliation.save();
 
@@ -151,8 +164,7 @@ async function removeAffiliation(req, res) {
     }
 
     const requesterId = req.user.id;
-    const isAdmin = ['admin', 'moderator'].includes(req.user.role);
-    if (!isAdmin && requesterId !== userId) {
+    if (requesterId !== userId) {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
 

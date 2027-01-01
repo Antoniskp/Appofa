@@ -46,25 +46,6 @@ const HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/i;
 // ---------------------------------------------------------------------------
 
 /**
- * Generate a privacy-preserving, per-poll pseudonymous voter reference.
- * Uses HMAC-SHA256 keyed with POLL_EXPORT_HMAC_SECRET so that:
- *  - The real userId is never exposed.
- *  - The ref is stable for the same (pollId, userId) pair.
- *  - The ref cannot be correlated across polls (pollId is part of the HMAC message).
- *
- * @param {number|string} pollId
- * @param {number|string} userId
- * @returns {string} hex HMAC digest
- */
-const computeVoterRef = (pollId, userId) => {
-  const secret = process.env.POLL_EXPORT_HMAC_SECRET;
-  if (!secret) {
-    throw new Error('POLL_EXPORT_HMAC_SECRET environment variable is not set.');
-  }
-  return crypto.createHmac('sha256', secret).update(`${pollId}:${userId}`).digest('hex');
-};
-
-/**
  * Determine whether the creator identity should be hidden from the given user.
  * @param {object} poll - plain poll data (with `hideCreator` and `creatorId` fields)
  * @param {object|null} user - plain user object { id, role } or null
@@ -623,7 +604,7 @@ const createPoll = async (userId, pollData) => {
  * @param {object|null} user - plain user object { id, role } or null
  * @returns {Promise<{success: boolean, status?: number, message?: string, data?: object, error?: string}>}
  */
-const getAllPolls = async (filters, user, clientIp, userAgent) => {
+const getAllPolls = async (filters, user, guestVoterId) => {
   try {
     const {
       status,
@@ -943,11 +924,11 @@ const getAllPolls = async (filters, user, clientIp, userAgent) => {
           }
         }
       }
-    } else if (clientIp && userAgent) {
+    } else if (guestVoterId) {
       const pollIds = pollData.map(p => p.id);
       if (pollIds.length > 0) {
         const anonVotes = await PollVote.findAll({
-          where: { pollId: { [Op.in]: pollIds }, userId: null, ipAddress: clientIp, userAgent },
+          where: { pollId: { [Op.in]: pollIds }, userId: null, sessionId: guestVoterId, isAuthenticated: false },
           attributes: ['pollId', 'optionId', 'createdAt', 'identityVisibility']
         });
         const voteMap = {};
@@ -1055,7 +1036,7 @@ const getPollAccessError = async (poll, user, access = {}) => {
 };
 
 /** Get a specific poll, checking visibility before returning its attachments. */
-const getPollById = async (pollId, user, clientIp, userAgent) => {
+const getPollById = async (pollId, user, guestVoterId) => {
   try {
     const poll = await Poll.findByPk(pollId, {
       include: [
@@ -1144,9 +1125,9 @@ const getPollById = async (pollId, user, clientIp, userAgent) => {
           identityVisibility: userVote.identityVisibility
         };
       }
-    } else if (clientIp && userAgent) {
+    } else if (guestVoterId) {
       const anonVote = await PollVote.findOne({
-        where: { pollId, userId: null, ipAddress: clientIp, userAgent }
+        where: { pollId, userId: null, sessionId: guestVoterId, isAuthenticated: false }
       });
       if (anonVote) {
         responsePoll.userVote = {
@@ -1740,13 +1721,12 @@ const deletePoll = async (pollId, userId, userRole) => {
  * @param {number|string} optionId
  * @param {number|null} userId - null for unauthenticated votes
  * @param {string|null} userRole
- * @param {string} clientIp
- * @param {string} userAgent
  * @param {string} identityVisibility
- * @param {string|null} guestVoterId - per-browser id for anonymous votes, used to move them to an account at sign-in
+ * @param {string|null} guestVoterId - browser credential or embedded receipt digest
+ * @param {string|null} guestKey - keyed per-poll guest address reference
  * @returns {Promise<{success: boolean, status?: number, message?: string, data?: object, error?: string}>}
  */
-const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent, identityVisibility = 'anonymous', guestVoterId = null) => {
+const votePoll = async (pollId, optionId, userId, userRole, identityVisibility = 'anonymous', guestVoterId = null, guestKey = null) => {
   let transaction = null;
   try {
     // Validate optionId
@@ -1909,6 +1889,7 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
         // Update existing vote
         await existingVote.update({
           optionId: optionIdResult.value,
+          ipAddress: null, userAgent: null, consentVersion: 'poll-v1',
           identityVisibility: voteIdentityVisibility,
           ...(googleId ? { voterKey } : {})
         }, { transaction });
@@ -1923,49 +1904,33 @@ const votePoll = async (pollId, optionId, userId, userRole, clientIp, userAgent,
             isAuthenticated: true,
             voterKey,
             sessionId: null,
-            ipAddress: clientIp,
+            consentVersion: 'poll-v1',
             identityVisibility: voteIdentityVisibility
           },
           { transaction }
         );
       }
     } else {
-      // Unauthenticated vote - track by IP address + User-Agent (device fingerprint)
-      const existingVote = await PollVote.findOne({
-        where: {
-          pollId,
-          userId: null,
-          ipAddress: clientIp,
-          userAgent
-        },
-        transaction
-      });
-
-      if (existingVote) {
-        // Update existing vote from this device. Tag older untagged votes with this
-        // browser's guest id, but never take over a vote another browser tagged.
-        await existingVote.update({
-          optionId: optionIdResult.value,
-          identityVisibility: 'anonymous',
-          ...(guestVoterId && !existingVote.sessionId ? { sessionId: guestVoterId } : {})
-        }, { transaction });
-        vote = existingVote;
-      } else {
-        // Create new vote
-        vote = await PollVote.create(
-          {
-            pollId,
-            optionId: optionIdResult.value,
-            userId: null,
-            isAuthenticated: false,
-            sessionId: guestVoterId || null,
-            ipAddress: clientIp,
-            userAgent,
-            identityVisibility: 'anonymous'
-          },
-          { transaction }
-        );
+      if (!guestVoterId || !guestKey) {
+        await transaction.rollback();
+        return { success: false, status: 400, message: 'Missing guest cookie.' };
       }
+      const guest = { pollId, userId: null, isAuthenticated: false, sessionId: guestVoterId };
+      const previous = await PollVote.findOne({ where: guest, transaction, lock: transaction.LOCK.UPDATE });
+      if (!previous && await PollVote.findOne({ where: { pollId, voterKey: guestKey }, transaction })) {
+        await transaction.rollback();
+        return { success: false, status: 409, message: 'Μία ψήφος επισκέπτη ανά IP σε κάθε ψηφοφορία. Συνδεθείτε για να ψηφίσετε με λογαριασμό.' };
+      }
+      const values = {
+        optionId: optionIdResult.value, identityVisibility: 'anonymous',
+        ipAddress: null, userAgent: null, consentVersion: 'poll-v1',
+      };
+      vote = previous
+        ? await previous.update(values, { transaction })
+        : await PollVote.create({
+          ...guest, ...values,
+          voterKey: guestKey,
+        }, { transaction });
     }
 
     await transaction.commit();
@@ -2102,11 +2067,9 @@ const addPollOption = async (pollId, userId, optionData) => {
  * Get poll results.
  * @param {number|string} pollId
  * @param {object|null} user - plain user object { id, role } or null
- * @param {string} clientIp
- * @param {string} userAgent
  * @returns {Promise<{success: boolean, status?: number, message?: string, data?: object, error?: string}>}
  */
-const getResults = async (pollId, user, clientIp, userAgent) => {
+const getResults = async (pollId, user, guestVoterId) => {
   try {
     const poll = await Poll.findByPk(pollId, {
       include: [
@@ -2197,11 +2160,9 @@ const getResults = async (pollId, user, clientIp, userAgent) => {
             where: { pollId, userId: user.id }
           }).then(vote => !!vote);
         } else {
-          // Check vote for unauthenticated users by IP address + User-Agent.
-          // userId is always null for unauthenticated votes (see vote creation logic),
-          // so including it ensures we never match an authenticated user's vote.
+          if (!guestVoterId) return false;
           return PollVote.findOne({
-            where: { pollId, userId: null, ipAddress: clientIp, userAgent }
+            where: { pollId, userId: null, sessionId: guestVoterId, isAuthenticated: false }
           }).then(vote => !!vote);
         }
       }
@@ -2411,7 +2372,7 @@ const getMyVotedPolls = async (userId, page, limit) => {
 };
 
 /**
- * Export auditable poll data (creator / admin only).
+ * Export aggregate poll data (creator / admin only).
  * @param {number|string} pollId
  * @param {number} userId
  * @param {string} userRole
@@ -2429,7 +2390,7 @@ const exportPoll = async (pollId, userId, userRole) => {
             {
               model: PollVote,
               as: 'votes',
-              attributes: ['id', 'userId', 'isAuthenticated', 'identityVisibility', 'createdAt', 'updatedAt']
+              attributes: ['id']
             }
           ]
         }
@@ -2453,13 +2414,7 @@ const exportPoll = async (pollId, userId, userRole) => {
     const pollData = poll.toJSON();
 
     const options = pollData.options.map(option => {
-      const votes = (option.votes || []).map(vote => ({
-        vote_id: vote.id,
-        voter_ref: vote.userId ? computeVoterRef(poll.id, vote.userId) : null,
-        is_authenticated: vote.isAuthenticated,
-        identity_visibility: vote.identityVisibility,
-        voted_at: vote.updatedAt || vote.createdAt
-      }));
+      const count = option.votes?.length || 0;
 
       return {
         id: option.id,
@@ -2470,8 +2425,7 @@ const exportPoll = async (pollId, userId, userRole) => {
         displayText: option.displayText || null,
         answerType: option.answerType || null,
         order: option.order,
-        vote_count: votes.length,
-        votes
+        vote_count: count
       };
     });
 
@@ -2561,7 +2515,6 @@ module.exports = {
 
   // Helpers
   getPollAccessError,
-  computeVoterRef,
   shouldHideCreator,
   sanitizePoll,
 

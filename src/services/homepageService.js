@@ -27,10 +27,7 @@ const HOMEPAGE_TAG_LIMIT = 5;
 const HOMEPAGE_POLL_CANDIDATES = 10;
 const RECENT_WINDOW = 30 * 24 * 60 * 60 * 1000;
 
-const getClientIp = (req) =>
-  req.ip || (req.ips && req.ips[0]) || req.socket?.remoteAddress;
-
-const getUserAgent = (req) => req.headers['user-agent'] || 'unknown';
+const { getGuestVoterId } = require('../utils/guestVoter');
 
 async function getOrCreateSettings() {
   let settings = await HomepageSettings.findOne();
@@ -290,8 +287,7 @@ async function getFeaturedPoll(featuredConfig, user, req) {
   const result = await pollService.getPollById(
     featuredConfig.pollId,
     user,
-    getClientIp(req),
-    getUserAgent(req)
+    getGuestVoterId(req)
   );
   return result.success ? result.data : null;
 }
@@ -351,7 +347,7 @@ function isSamePollQuestion(first, second) {
 }
 
 async function getHomepagePolls(req, user, locationId) {
-  const load = filters => listData(pollService.getAllPolls(filters, user, getClientIp(req), getUserAgent(req)), 'polls');
+  const load = filters => listData(pollService.getAllPolls(filters, user, getGuestVoterId(req)), 'polls');
   if (locationId) return load({ limit: 3, openOnly: true, locationId });
 
   const filters = { limit: HOMEPAGE_POLL_CANDIDATES, openOnly: true };

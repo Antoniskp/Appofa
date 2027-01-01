@@ -59,7 +59,7 @@ describe('Comment System Tests', () => {
 
     // Register users
     const registerAndLogin = async (username, role) => {
-      await request(app).post('/api/auth/register').send({
+      await request(app).post('/api/auth/register').send({ age16Confirmed: true, termsVersion: '2027-01',
         username,
         email: `${username}@test.com`,
         password: 'Test1234!'
@@ -404,7 +404,7 @@ describe('Comment System Tests', () => {
     it('should deny hide to non-moderator non-owner', async () => {
       // viewerToken is not the article author or admin/moderator
       // But viewerToken IS the comment author, not the entity owner
-      const otherUserRes = await request(app).post('/api/auth/register').send({
+      const otherUserRes = await request(app).post('/api/auth/register').send({ age16Confirmed: true, termsVersion: '2027-01',
         username: 'hide_test_user',
         email: 'hide_test@test.com',
         password: 'Test1234!'
@@ -547,7 +547,7 @@ describe('Comment System Tests', () => {
 
     it('should deny delete to non-author non-privileged user', async () => {
       // Register a fresh viewer
-      await request(app).post('/api/auth/register').send({
+      await request(app).post('/api/auth/register').send({ age16Confirmed: true, termsVersion: '2027-01',
         username: 'del_deny_user',
         email: 'del_deny@test.com',
         password: 'Test1234!'

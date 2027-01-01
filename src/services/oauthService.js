@@ -45,14 +45,14 @@ async function linkProvider(provider, providerId, avatar, accessToken, state, fr
   return { redirectUrl: `${frontendUrl}/profile?success=${provider}_linked` };
 }
 
-function initiateGithubOAuth(mode, browserToken, user) {
+function initiateGithubOAuth(mode, browserToken, user, signupConfirmed) {
   if (!isOAuthConfigured('github')) {
     const err = new Error('GitHub OAuth is not configured.');
     err.status = 503;
     throw err;
   }
 
-  const state = generateState('github', mode, browserToken, user);
+  const state = generateState('github', mode, browserToken, user, signupConfirmed);
   const clientId = process.env.GITHUB_CLIENT_ID;
   const redirectUri = process.env.GITHUB_CALLBACK_URL;
   const authUrl = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&scope=user:email`;
@@ -116,6 +116,7 @@ async function handleGithubCallback(code, state, browserToken, viewer) {
       const email = await getOAuthSignupEmail(frontendUrl, primaryAddress?.email);
       const nameParts = (githubUser.name || '').split(' ');
 
+      if (!stateData.signupConfirmed) throw new OAuthRedirectError(frontendUrl + '/register');
       user = await createRegisteredUser({
         username: generateSignupUsername(),
         email,
@@ -162,14 +163,14 @@ async function unlinkGithubAccount(userId) {
   await user.save();
 }
 
-function initiateGoogleOAuth(mode, browserToken, user) {
+function initiateGoogleOAuth(mode, browserToken, user, signupConfirmed) {
   if (!isOAuthConfigured('google')) {
     const err = new Error('Google OAuth is not configured.');
     err.status = 503;
     throw err;
   }
 
-  const state = generateState('google', mode, browserToken, user);
+  const state = generateState('google', mode, browserToken, user, signupConfirmed);
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const redirectUri = process.env.GOOGLE_CALLBACK_URL;
   const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&response_type=code&scope=email profile`;
@@ -230,6 +231,7 @@ async function handleGoogleCallback(code, state, browserToken, viewer) {
       const email = await getOAuthSignupEmail(frontendUrl, googleUser.verified_email === true ? googleUser.email : null);
       const nameParts = (googleUser.name || '').split(' ');
 
+      if (!stateData.signupConfirmed) throw new OAuthRedirectError(frontendUrl + '/register');
       user = await createRegisteredUser({
         username: generateSignupUsername(),
         email,

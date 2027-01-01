@@ -88,6 +88,7 @@ router.get('/:id/results', optionalAuthMiddleware, apiLimiter, pollController.ge
 router.get('/:id/export', apiLimiter, authMiddleware, pollController.exportPoll);
 
 // Voting route - optionalAuth runs first so all per-request limiters can check req.user correctly.
+router.delete('/:id/vote', optionalAuthMiddleware, apiLimiter, optionalCsrfProtection, pollController.withdrawVote);
 router.post('/:id/vote', optionalAuthMiddleware, apiLimiter, anonVoteLimiter, authVoteLimiter, optionalCsrfProtection, verifiedEmail.orGuest, pollController.votePoll);
 
 // Protected routes - require authentication

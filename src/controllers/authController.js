@@ -2,7 +2,6 @@ const { recordAttempt } = require('../services/signInStats');
 const authService = require('../services/authService');
 const oauthService = require('../services/oauthService');
 const emailCodeAuthService = require('../services/emailCodeAuthService');
-const { claimGuestVotesForRequest } = require('../services/guestVoteService');
 const { getDirectory, institutionalRoles, publicRoles } = require('../services/personDirectory');
 const userService = require('../services/userService');
 const profileVoteShowcase = require('../services/profileVoteShowcaseService');
@@ -73,9 +72,11 @@ const authController = {
   // Register a new user
   register: async (req, res) => {
     try {
+      if (req.body?.termsVersion !== '2027-01' || req.body?.age16Confirmed !== true) {
+        return res.status(400).json({ success: false, message: 'Απαιτείται επιβεβαίωση ηλικίας και αποδοχή των όρων.' });
+      }
       const { user, token } = await authService.registerUser(req.body);
       setAuthCookies(res, token, user.id);
-      await claimGuestVotesForRequest(req, res, user.id);
       res.status(201).json({
         success: true,
         message: 'User registered successfully.',
@@ -108,7 +109,6 @@ const authController = {
       const { email, password } = req.body;
       const { user, token } = await authService.loginUser(email, password);
       setAuthCookies(res, token, user.id);
-      await claimGuestVotesForRequest(req, res, user.id);
       res.status(200).json({
         success: true,
         message: 'Login successful.',
@@ -171,16 +171,18 @@ const authController = {
   // Check a sign-in code; signs in, or creates the account for a new address.
   verifyEmailCode: async (req, res) => {
     try {
+      if (req.body?.termsVersion !== '2027-01' || req.body?.age16Confirmed !== true) {
+        return res.status(400).json({ success: false, message: 'Απαιτείται επιβεβαίωση ηλικίας και αποδοχή των όρων.' });
+      }
       const { email, code, locale, newsletterOptIn } = req.body || {};
       const { user, token, isNewUser } = await emailCodeAuthService.verifyEmailCode({ email, code, locale, newsletterOptIn });
       setAuthCookies(res, token, user.id);
-      const guestVotes = await claimGuestVotesForRequest(req, res, user.id);
       return res.status(isNewUser ? 201 : 200).json({
         success: true,
         message: isNewUser ? 'Account created.' : 'Login successful.',
         data: {
           isNewUser,
-          claimedVotes: guestVotes.claimed,
+          claimedVotes: 0,
           user: {
             id: user.id,
             username: user.username,
@@ -418,7 +420,7 @@ const authController = {
     try {
       const mode = req.query.mode || 'login';
       const browserToken = randomBytes(32).toString('hex');
-      const { authUrl } = oauthService.initiateGithubOAuth(mode, browserToken, req.user);
+      const { authUrl } = oauthService.initiateGithubOAuth(mode, browserToken, req.user, req.query.termsVersion === '2027-01' && req.query.age16Confirmed === 'true');
       res.set('Cache-Control', 'no-store');
       res.cookie('oauth_github', browserToken, { ...authCookieOptions, maxAge: 10 * 60 * 1000 });
       res.status(200).json({ success: true, data: { authUrl } });
@@ -439,7 +441,6 @@ const authController = {
       res.clearCookie('oauth_github', { path: '/' });
       if (result.token) {
         setAuthCookies(res, result.token, result.user.id);
-        await claimGuestVotesForRequest(req, res, result.user.id);
       }
       return res.redirect(result.redirectUrl);
     } catch (error) {
@@ -470,7 +471,7 @@ const authController = {
     try {
       const mode = req.query.mode || 'login';
       const browserToken = randomBytes(32).toString('hex');
-      const { authUrl } = oauthService.initiateGoogleOAuth(mode, browserToken, req.user);
+      const { authUrl } = oauthService.initiateGoogleOAuth(mode, browserToken, req.user, req.query.termsVersion === '2027-01' && req.query.age16Confirmed === 'true');
       res.set('Cache-Control', 'no-store');
       if (mode === 'login') {
         await recordAttempt('google', browserToken, 'pending', new Date(Date.now() + 10 * 60 * 1000));
@@ -496,7 +497,6 @@ const authController = {
       if (result.token) {
         await recordAttempt('google', browserToken, result.isNewUser ? 'signup' : 'login');
         setAuthCookies(res, result.token, result.user.id);
-        await claimGuestVotesForRequest(req, res, result.user.id);
       }
       return res.redirect(result.redirectUrl);
     } catch (error) {
