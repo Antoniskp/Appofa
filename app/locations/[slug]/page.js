@@ -104,7 +104,6 @@ export default function LocationDetailPage() {
   const { canManageLocations } = usePermissions();
   const isAuthenticated = !authLoading && !!user;
   const [entities, setEntities] = useState({ articles: [], users: [], polls: [], usersCount: 0, unclaimed: [], unclaimedCount: 0 });
-  const [suggestions, setSuggestions] = useState([]);
   const [candidates, setCandidates] = useState([]);
   const [children, setChildren] = useState([]);
   const { areas, districts, mapChildren } = useMemo(() => splitLocationChildren(children), [children]);
@@ -126,7 +125,8 @@ export default function LocationDetailPage() {
   const [isSubmittingMapIssue, setIsSubmittingMapIssue] = useState(false);
   const [isReportingMapIssue, setIsReportingMapIssue] = useState(false);
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
-  const [activityCount, setActivityCount] = useState(null);
+  const [issueCount, setIssueCount] = useState(null);
+  const [proposalCount, setProposalCount] = useState(null);
   const [projectCount, setProjectCount] = useState(null);
 
   const locationRequest = useRef(0);
@@ -140,17 +140,17 @@ export default function LocationDetailPage() {
     window.history.replaceState(null, '', url);
   }, []);
 
-  const setMunicipalMap = (panel) => {
+  const setMunicipalMap = (panel, returnTab) => {
     const url = new URL(window.location.href);
     if (panel) url.searchParams.set('map', panel);
     else {
       url.searchParams.set('map', 'list');
-      url.searchParams.set('tab', 'issues');
+      url.searchParams.set('tab', returnTab || (mapPanel === 'proposals' ? 'proposals' : 'issues'));
       url.searchParams.delete('scope');
       setIsReportingMapIssue(false);
       setMapIssuePin(null);
     }
-    url.hash = panel ? 'location-map' : 'location-issues';
+    url.hash = panel ? 'location-map' : 'location-content';
     const target = url.hash.slice(1);
     if (Boolean(panel) !== municipalMapOpen) mapNavigationTarget.current = target;
     else {
@@ -183,10 +183,10 @@ export default function LocationDetailPage() {
       onSuccess: async (loc) => {
         const requestId = ++locationRequest.current;
         // Reset secondary state to prevent stale data from previous location
-        setActivityCount(null);
+        setIssueCount(null);
+        setProposalCount(null);
         setProjectCount(null);
         setEntities({ articles: [], users: [], polls: [], usersCount: 0, unclaimed: [], unclaimedCount: 0 });
-        setSuggestions([]);
         setCandidates([]);
         setChildren([]);
         setSiblings([]);
@@ -229,7 +229,7 @@ export default function LocationDetailPage() {
         // Use the resolved numeric ID for subsequent queries
         const locId = loc.id;
         // Fetch all secondary data in parallel
-        const [entitiesRes, childrenRes, sectionsRes, suggestionsRes, siblingsRes, candidatesRes] =
+        const [entitiesRes, childrenRes, sectionsRes, siblingsRes, candidatesRes] =
           await Promise.allSettled([
             // 0: linked entities/content
             locationAPI.getLocationEntities(locId, { updates: 'preview' }),
@@ -237,11 +237,9 @@ export default function LocationDetailPage() {
             locationAPI.getAllPages({ parent_id: locId, sort: 'mostUsers' }),
             // 2: published location sections
             locationSectionAPI.getSections(locId),
-            // 3: suggestions feed
-            suggestionAPI.getAll({ locationId: locId, limit: 50 }),
-            // 4: peer locations share both the parent and the location type.
+            // 3: peer locations share both the parent and the location type.
             locationAPI.getAllPages({ parent_id: loc.parent?.id ?? loc.parent_id ?? 'null', type: loc.type, view: 'picker' }),
-            // 5: registrations for this location's elections
+            // 4: registrations for this location's elections
             candidateRegistrationAPI.getAll({ locationId: locId, includeDescendants: false, limit: 50 }),
           ]);
 
@@ -273,8 +271,6 @@ export default function LocationDetailPage() {
           console.error('Failed to load sections:', sectionsRes.reason);
         }
 
-        setSuggestions(suggestionsRes.status === 'fulfilled' && suggestionsRes.value?.success
-          ? suggestionsRes.value.data || [] : []);
 
         if (siblingsRes.status === 'fulfilled' && siblingsRes.value.success) {
           setSiblings((siblingsRes.value.locations || []).filter((item) => item.id !== locId));
@@ -561,7 +557,6 @@ export default function LocationDetailPage() {
         toastSuccess(response.message);
         return;
       }
-      setSuggestions((prev) => [response.data, ...prev]);
       setIsReportingMapIssue(false);
       setMapRefreshKey(value => value + 1);
       setMapIssuePin(null);
@@ -667,7 +662,7 @@ export default function LocationDetailPage() {
         return stop;
       }
     }
-  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, activityCount, peopleTab, legacyUpdate, legacyCalendar]);
+  }, [loading, secondaryLoading, location, municipalMapOpen, organizationCount, issueCount, proposalCount, peopleTab, legacyUpdate, legacyCalendar]);
 
   if (loading) {
     return (
@@ -690,13 +685,7 @@ export default function LocationDetailPage() {
 
   // Filter out archived polls (single iteration)
   const activePolls = entities.polls.filter(poll => poll.status !== 'archived');
-  const mapSummaryCounts = {
-    polls: activePolls.length,
-    suggestions: suggestions.length,
-    users: entities.usersCount,
-    candidates: candidates.length,
-  };
-  const hasContent = entities.articles.length > 0 || entities.polls.length > 0 || suggestions.length > 0 || candidates.length > 0;
+  const hasContent = entities.articles.length > 0 || entities.polls.length > 0 || issueCount > 0 || proposalCount > 0 || candidates.length > 0;
   const showMainLocationMap = shouldShowMainLocationMap({ location, children: mapChildren, secondaryLoading });
   const isMunicipality = location.type === 'municipality';
   const contactsLabel = tMunicipality(isMunicipality ? 'shortcuts.municipality' : 'representatives');
@@ -704,27 +693,32 @@ export default function LocationDetailPage() {
     country: 'area.parliament', municipality: 'area.municipality', prefecture: 'area.region',
   }[location.type] || 'list.title';
   const labels = {
-    issues: tMunicipality('activity'),
-    polls: tNav('polls'),
-    council: isMunicipality ? tMunicipality('council') : tQuestions(questionKey),
+    issues: tMunicipality('issues'),
+    proposals: tMunicipality('proposals'),
+    polls: tMunicipality('communityPolls'),
+    council: tQuestions(questionKey),
   };
   const counts = {
     projects: projectCount,
-    issues: activityCount,
+    issues: issueCount,
+    proposals: proposalCount,
     polls: secondaryLoading ? null : activePolls.length,
     council: ballot?.id === location.id ? ballot.total : null,
   };
   const tabLabel = (label, count) => Number.isInteger(count) ? `${label} (${count})` : label;
   const TAB_LABELS = {
     issues: tabLabel(labels.issues, counts.issues),
+    proposals: tabLabel(labels.proposals, counts.proposals),
     polls: tabLabel(labels.polls, counts.polls),
     council: tabLabel(labels.council, counts.council),
     elections: tCalendar('categories.elections'),
     candidates: tabLabel(tNav('candidates'), candidates.length),
   };
-  const visibleTabs = ['issues', 'polls', 'council', 'elections'];
-  const requestedTab = rawTab === 'candidates' ? 'elections' : rawTab;
+  const visibleTabs = ['issues', 'proposals', 'polls', 'council', 'elections'];
+  const requestedTab = rawTab === 'candidates' ? 'elections' : rawTab === 'suggestions' ? 'proposals' : rawTab;
   const resolvedActiveTab = visibleTabs.includes(requestedTab) ? requestedTab : visibleTabs[0];
+
+  const defaultMapPanel = resolvedActiveTab === 'proposals' ? 'proposals' : 'issues';
 
   const bodySections = sections.filter(s => s.isPublished && !isGreekMepSection(location, s));
 
@@ -786,26 +780,25 @@ export default function LocationDetailPage() {
   );
   const actionClass = 'inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50';
   const reportClass = 'inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800';
-  const issueActions = (
-    <>
-      {showMainLocationMap && isAuthenticated ? (
-        <button type="button" className={reportClass} onClick={() => { setMunicipalMap('issues'); setIsReportingMapIssue(true); }}>
-          {tMunicipality('report')}
-        </button>
-      ) : (
-        <Link href={`/suggestions/new?locationId=${location.id}&type=problem`} className={reportClass}>{tMunicipality('report')}</Link>
-      )}
-      <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
-    </>
+  const reportAction = showMainLocationMap && isAuthenticated ? (
+    <button type="button" className={reportClass} onClick={() => { setMunicipalMap('issues'); setIsReportingMapIssue(true); }}>
+      {tMunicipality('report')}
+    </button>
+  ) : (
+    <Link href={`/suggestions/new?locationId=${location.id}&type=problem`} className={reportClass}>{tMunicipality('report')}</Link>
+  );
+  const proposalAction = (
+    <Link href={`/suggestions/new?locationId=${location.id}`} className={actionClass}>{tMunicipality('propose')}</Link>
   );
   const headerActions = (
     <div className="flex flex-wrap gap-2">
-      {issueActions}
+      {reportAction}
+      {proposalAction}
       <a href="#location-services" className={actionClass}>{tMunicipality(isMunicipality ? 'contact' : 'contactDetails')}</a>
     </div>
   );
   const participation = (
-    <div id="location-content" className="mb-8 space-y-3 scroll-mt-36">
+    <div id="location-content" tabIndex={-1} className="mb-8 space-y-3 scroll-mt-36">
       <h2 className="text-lg font-semibold text-gray-900">{tMunicipality('participation')}</h2>
       <LocationTabs
         location={location}
@@ -817,19 +810,20 @@ export default function LocationDetailPage() {
           url.hash = 'location-content';
           window.history.replaceState(null, '', url);
         }}
-        issuePanel={
+        activityPanel={view => (
           <MunicipalActivity
+            view={view}
             key={`${location.id}:${user?.id ?? 'guest'}:${user?.role ?? ''}`}
             locationId={location.id}
-            actions={issueActions}
-            onCount={setActivityCount}
+            actions={view === 'issues' ? reportAction : proposalAction}
+            onCount={view === 'issues' ? setIssueCount : setProposalCount}
             refreshKey={mapRefreshKey}
             mapAvailable={showMainLocationMap}
             mapOpen={municipalMapOpen}
-            onShowMap={() => setMunicipalMap('issues')}
-            onHideMap={() => setMunicipalMap(null)}
+            onShowMap={() => setMunicipalMap(view)}
+            onHideMap={() => setMunicipalMap(null, view)}
           />
-        }
+        )}
         councilPanel={councilQuestions}
         activeTab={resolvedActiveTab}
         onTabChange={handleTabChange}
@@ -887,7 +881,7 @@ export default function LocationDetailPage() {
           )}
           {!isEditing && <LocationNavigation key={location.id} parent={location.parent}
             siblings={siblings} areas={areas} districts={districts} hasMap={showMainLocationMap}
-            onOpenMap={() => setMunicipalMap(mapPanel && municipalMapOpen ? mapPanel : 'issues')} />}
+            onOpenMap={() => setMunicipalMap(municipalMapOpen && mapPanel ? mapPanel : defaultMapPanel)} />}
           {!isEditing && <LocationOverview isMunicipality={isMunicipality} labels={labels} counts={counts} />}
         </div>
 
@@ -897,7 +891,7 @@ export default function LocationDetailPage() {
             <MunicipalNav key={`nav-${location.id}`} contactsLabel={contactsLabel} activeTab={resolvedActiveTab}
               labels={Object.fromEntries(visibleTabs.map(tab => [tab, TAB_LABELS[tab]]))}
               counts={{ updates: secondaryLoading ? null : entities.updateCounts?.all ?? entities.articles.length }}
-              hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap('issues')} />
+              hasMap={showMainLocationMap} mapOpen={municipalMapOpen} onOpenMap={() => setMunicipalMap(defaultMapPanel)} />
 
             {participation}
             <MunicipalUpdates items={entities.articles} counts={entities.updateCounts} location={location} loading={secondaryLoading}
@@ -937,12 +931,13 @@ export default function LocationDetailPage() {
                 )}
                 {municipalMapOpen && <LocationMapExplorer
                     key={location.id}
-                    panel={mapPanel || 'issues'}
+                    panel={mapPanel || defaultMapPanel}
                     onPanelChange={handleMapPanelChange}
                     location={location}
                     childLocations={mapChildren}
                     breadcrumb={breadcrumb}
-                    summaryCounts={mapSummaryCounts}
+                    summaryCounts={counts}
+                    summaryLabels={labels}
                     pendingIssuePin={mapIssuePin}
                     onMapClick={isAuthenticated ? handleMapIssueMapClick : undefined}
                     isAuthenticated={isAuthenticated}

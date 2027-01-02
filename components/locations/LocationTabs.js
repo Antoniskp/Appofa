@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import ActivityFilters from './ActivityFilters';
 import LocationPollCover, { useTimedPolls } from './LocationPollCover';
 import LocationActivityImage from '@/components/locations/LocationActivityImage';
 import LocationActionSummary from '@/components/locations/LocationActionSummary';
@@ -212,7 +213,7 @@ export function MunicipalUpdates({ items, counts, location, loading, filter, sco
 
 export default function LocationTabs({
   activeTab,
-  issuePanel,
+  activityPanel,
   councilPanel,
   onTabChange,
   activePolls: polls = [],
@@ -235,7 +236,7 @@ export default function LocationTabs({
 }) {
   const t = useTranslations('municipality');
   const [localTab, setSelectedTab] = useState(activeTab);
-  const selectedTab = issuePanel ? activeTab : localTab;
+  const selectedTab = activityPanel ? activeTab : localTab;
   useEffect(() => setSelectedTab(activeTab), [activeTab]);
   const changeTab = (tab) => {
     setSelectedTab(tab);
@@ -248,6 +249,12 @@ export default function LocationTabs({
   const rows = selectedTab === 'recent' ? Object.values(feeds).flat() : feeds[selectedTab] || [];
   const { areas, selectedScope, byScope } = activityScope(rows, location, scope);
   const activePolls = useTimedPolls(byScope(polls));
+  const [pollFilter, setPollFilter] = useState(null);
+  const isClosed = poll => ['closed', 'completed'].includes(poll.status);
+  const completed = activePolls.filter(isClosed).length;
+  const ongoing = activePolls.length - completed;
+  const pollView = pollFilter ?? (ongoing ? 'active' : 'completed');
+  const visiblePolls = activePolls.filter(poll => isClosed(poll) === (pollView === 'completed'));
   const newsArticles = byScope(news);
   const regularArticles = byScope(articles);
   const suggestions = byScope(proposals);
@@ -269,7 +276,7 @@ export default function LocationTabs({
       <div
         className="grid grid-cols-2 border-b border-gray-200 md:flex md:flex-wrap"
         role="tablist"
-        aria-label={issuePanel ? t('participation') : 'Δραστηριότητα περιοχής'}
+        aria-label={activityPanel ? t('participation') : 'Δραστηριότητα περιοχής'}
       >
         {tabs.map((tab) => (
           <button
@@ -317,11 +324,11 @@ export default function LocationTabs({
             <LocationActionSummary location={location} polls={activePolls} suggestions={suggestions} news={newsArticles} articles={regularArticles} loading={loading} embedded />
           </div>
         )}
-        {issuePanel && (
-          <div id="tabpanel-issues" role="tabpanel" aria-labelledby="tab-issues" hidden={selectedTab !== 'issues'}>
-            {issuePanel}
+        {activityPanel && ['issues', 'proposals'].map(tab => (
+          <div key={tab} id={`tabpanel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} hidden={selectedTab !== tab}>
+            {activityPanel(tab)}
           </div>
-        )}
+        ))}
         {councilPanel && (
           <div id="tabpanel-council" role="tabpanel" aria-labelledby="tab-council" hidden={selectedTab !== 'council'}>
             {councilPanel}
@@ -350,28 +357,35 @@ export default function LocationTabs({
               ]}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {activePolls.map(poll => (
-                <FeedItem
-                  key={poll.id}
-                  cover={<LocationPollCover poll={poll} location={location} />}
-                  href={`/polls/${idSlug(poll.id, poll.title)}`}
-                  title={poll.title}
-                  excerpt={poll.description}
-                  badges={[
-                    { label: 'Ψηφοφορία', className: 'bg-sky-50 text-sky-700 border-sky-200' },
-                    { label: ({ active: 'Ενεργή', open: 'Ανοιχτή', closed: 'Ολοκληρωμένη', completed: 'Ολοκληρωμένη', draft: 'Πρόχειρη' })[poll.status] || 'Ψηφοφορία', className: POLL_STATUS_BADGES[poll.status] || 'bg-gray-100 text-gray-700 border-gray-200' },
-                  ]}
-                  metadata={[
-                    poll.hideCreator || poll.creator?.username
-                      ? `από ${poll.hideCreator ? 'Ανώνυμος' : poll.creator?.username}`
-                      : null,
-                    activityScopeLabel(poll.location || location),
-                    formatMetaDate(poll.createdAt),
-                  ].filter(Boolean)}
-                  compact
-                />
-              ))}
+            <div>
+              <ActivityFilters label={t('communityPolls')} value={pollView} onChange={setPollFilter} options={[
+                { value: 'active', label: t('activePolls'), count: ongoing },
+                { value: 'completed', label: t('completedPolls'), count: completed },
+              ]} />
+              {!visiblePolls.length && <p>{t(pollView === 'active' ? 'noActivePolls' : 'noCompletedPolls')}</p>}
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {visiblePolls.map(poll => (
+                  <FeedItem
+                    key={poll.id}
+                    cover={<LocationPollCover poll={poll} location={location} />}
+                    href={`/polls/${idSlug(poll.id, poll.title)}`}
+                    title={poll.title}
+                    excerpt={poll.description}
+                    badges={[
+                      { label: 'Ψηφοφορία', className: 'bg-sky-50 text-sky-700 border-sky-200' },
+                      { label: ({ active: 'Ενεργή', open: 'Ανοιχτή', closed: 'Ολοκληρωμένη', completed: 'Ολοκληρωμένη', draft: 'Πρόχειρη' })[poll.status] || 'Ψηφοφορία', className: POLL_STATUS_BADGES[poll.status] || 'bg-gray-100 text-gray-700 border-gray-200' },
+                    ]}
+                    metadata={[
+                      poll.hideCreator || poll.creator?.username
+                        ? `από ${poll.hideCreator ? 'Ανώνυμος' : poll.creator?.username}`
+                        : null,
+                      activityScopeLabel(poll.location || location),
+                      formatMetaDate(poll.createdAt),
+                    ].filter(Boolean)}
+                    compact
+                  />
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -499,7 +513,7 @@ export default function LocationTabs({
           aria-labelledby="tab-elections"
           hidden={selectedTab !== 'elections'}
         >
-          {issuePanel && selectedTab === 'elections' && candidates.length > 0 && (
+          {activityPanel && selectedTab === 'elections' && candidates.length > 0 && (
             <section className="mb-6 space-y-3">
               <h3 className="font-semibold">{TAB_LABELS.candidates}</h3>
               <LocationCandidatesTab candidates={candidates} loading={loading} locationIdentifier={locationIdentifier} />

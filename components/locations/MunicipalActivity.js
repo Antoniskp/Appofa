@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { suggestionAPI } from '@/lib/api/suggestions';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { suggestionCategories } from '@/config/articleCategories.json';
 import { MAP_ISSUE_TYPES } from '@/lib/constants/mapIssues';
 import { STANDARD_MAP_TILES } from '@/lib/map-tiles';
 import { formatDate } from '@/lib/utils/formatDate';
@@ -80,7 +81,7 @@ function PointThumbnail({ item, fallback }) {
 function ActivityThumbnail({ item }) {
   const [failedUrl, setFailedUrl] = useState(null);
   const proposal = item.kind === 'proposal';
-  const Icon = icons.get(item.mapIssueType) || icons.get(item.category) || (proposal ? LightBulbIcon : MegaphoneIcon);
+  const Icon = (!proposal && icons.get(item.mapIssueType)) || icons.get(item.category) || (proposal ? LightBulbIcon : MegaphoneIcon);
   const icon = <Icon className="size-7 sm:size-9" />;
   return (
     <div aria-hidden="true" className={`grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl sm:size-20 ${proposal ? 'bg-teal-50 text-teal-800' : 'bg-orange-50 text-orange-900'}`}>
@@ -92,46 +93,39 @@ function ActivityThumbnail({ item }) {
   );
 }
 
-export default function MunicipalActivity({ locationId, refreshKey, mapAvailable, mapOpen, onShowMap, onHideMap, actions, onCount }) {
+export default function MunicipalActivity({ view = 'issues', locationId, refreshKey, mapAvailable, mapOpen, onShowMap, onHideMap, actions, onCount }) {
   const t = useTranslations('municipality');
   const mapText = useTranslations('mapExplorer');
   const progressText = useTranslations('democracy');
   const locale = useLocale();
-  const [view, setView] = useState('');
+  const [queue, setQueue] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const { data, loading, error, refetch } = useAsyncData(async () => {
-    const result = await suggestionAPI.getMunicipalActivity(locationId, { ...filters, view, includeDescendants: false });
+    const result = await suggestionAPI.getMunicipalActivity(locationId, {
+      ...filters, view, includeDescendants: false, ...(queue && { needsResponse: true }),
+    });
     if (!result?.success) throw new Error(result?.message || 'Activity unavailable');
     return result;
-  }, [locationId, view, filters, refreshKey], {
+  }, [locationId, view, queue, filters, refreshKey], {
     onSuccess: result => {
-      if (!view && !filters.area && !filters.category && !filters.olderThan) onCount?.(result.pagination?.total);
+      if (!queue && !filters.area && !filters.category && !filters.olderThan) onCount?.(result.pagination?.total);
     },
   });
-  const queue = view === 'needs-response';
   const setFilter = (key, value) => setFilters({ ...filters, page: 1, [key]: value });
-  const updateView = value => {
-    setView(value);
+  const toggleQueue = () => {
+    setQueue(!queue);
     setFilters({ ...EMPTY_FILTERS, area: filters.area });
   };
   const rows = data?.data || [];
 
   return (
-    <section id="location-issues" tabIndex={-1} aria-labelledby="municipal-activity-title" className="scroll-mt-36">
+    <section id={`location-${view}`} tabIndex={-1} aria-labelledby={`municipal-${view}-title`} className="scroll-mt-36">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="municipal-activity-title" className="sr-only">{t('activity')}</h3>
+        <h3 id={`municipal-${view}-title`} className="sr-only">{t(view)}</h3>
         <div className="flex flex-wrap gap-2">{actions}</div>
-        {!queue && (
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-            {t('view')}
-            <select className={controlClass} value={view} onChange={event => updateView(event.target.value)}>
-              {['', 'issues', 'proposals'].map(value => <option key={value} value={value}>{t(value || 'allActivity')}</option>)}
-            </select>
-          </label>
-        )}
         <div className="flex flex-wrap gap-x-3 gap-y-2 empty:hidden">
           {data?.canRespond && (
-            <button type="button" aria-pressed={queue} onClick={() => updateView(queue ? '' : 'needs-response')}
+            <button type="button" aria-pressed={queue} onClick={toggleQueue}
               className={controlClass + (queue ? ' border-blue-600 bg-blue-50 font-semibold text-blue-800' : ' font-semibold hover:bg-slate-50')}>
               {t('needs-response')}
             </button>
@@ -161,10 +155,12 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
         {queue && (
           <>
             <label className="grid max-w-full gap-1 text-sm font-medium text-slate-700">
-              {mapText('category')}
+              {view === 'proposals' ? t('proposalCategory') : mapText('category')}
               <select className={controlClass + ' max-w-full'} value={filters.category} onChange={event => setFilter('category', event.target.value)}>
                 <option value="">{mapText('allCategories')}</option>
-                {MAP_ISSUE_TYPES.map(type => <option key={type.value} value={type.value}>{mapText(`types.${type.value}`)}</option>)}
+                {view === 'proposals'
+                  ? suggestionCategories.map(category => <option key={category}>{category}</option>)
+                  : MAP_ISSUE_TYPES.map(type => <option key={type.value} value={type.value}>{mapText(`types.${type.value}`)}</option>)}
               </select>
             </label>
             <label className="grid gap-1 text-sm font-medium text-slate-700">
@@ -184,7 +180,7 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
           <button type="button" className="min-h-11 text-sm font-semibold text-blue-700 hover:underline" onClick={refetch}>{t('retry')}</button>
         </div>
       )}
-      {!loading && !error && !rows.length && <p role="status" className="mt-4 text-sm text-slate-600">{t(queue ? 'emptyQueue' : 'emptyActivity')}</p>}
+      {!loading && !error && !rows.length && <p role="status" className="mt-4 text-sm text-slate-600">{t(queue ? (view === 'issues' ? 'emptyIssueQueue' : 'emptyProposalQueue') : view === 'issues' ? 'emptyIssues' : 'emptyProposals')}</p>}
       {!loading && !error && rows.length > 0 && (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {rows.map(item => (
@@ -193,7 +189,7 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
                 <ActivityThumbnail item={item} />
                 <div className="min-w-0">
                   <p className="mb-1 break-words text-xs font-medium text-slate-600">
-                    {[t(item.kind), item.location?.name_local || item.location?.name, item.mapIssueType ? mapText(`types.${item.mapIssueType}`) : item.category].filter(Boolean).join(' · ')}
+                    {[t(item.kind), item.location?.name_local || item.location?.name, item.kind === 'issue' && item.mapIssueType ? mapText(`types.${item.mapIssueType}`) : item.category].filter(Boolean).join(' · ')}
                   </p>
                   <Link href={`/suggestions/${item.id}`} className="break-words font-semibold leading-snug text-slate-950 after:absolute after:inset-0 hover:underline">{item.title}</Link>
                 </div>

@@ -22,6 +22,18 @@ beforeAll(async () => {
 beforeEach(async () => { await Suggestion.destroy({ where: {} }); });
 afterAll(async () => { await sequelize.close(); });
 
+test('map counts separate public pinned problems and proposals before pagination', async () => {
+  await Suggestion.bulkCreate([report({}), report({ type: 'problem_request' }),
+    report({ type: 'idea', category: 'Παιδεία & Έρευνα' }), report({ type: 'idea', category: 'Άλλο' }),
+    report({ type: 'idea', visibility: 'private' }), report({ type: 'idea', mapLat: null })]);
+  const list = query => request(app).get('/map').query({ locationId: town.id, ...query });
+  expect((await list({ view: 'issues' }).expect(200)).body.pagination.total).toBe(2);
+  expect((await list({ view: 'proposals' }).expect(200)).body.pagination.total).toBe(2);
+  const result = await list({ view: 'proposals', category: 'Παιδεία & Έρευνα' }).expect(200);
+  expect(result.body.data).toMatchObject([{ category: 'Παιδεία & Έρευνα' }]);
+  await list({ view: 'invalid' }).expect(400);
+});
+
 test('voting in a municipality alone cannot authorize a local problem report', async () => {
   await require('../src/models').MunicipalDeclaration.create({
         userId: author.id, locationId: town.id, kind: 'voter', status: 'confirmed', slot: 'current', declaredAt: new Date(),

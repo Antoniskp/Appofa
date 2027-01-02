@@ -46,6 +46,25 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+test('proposal pins stay on the proposal panel and summary links use full participation counts', async () => {
+  suggestionAPI.getMapIssues.mockResolvedValue({ success: true, pagination: { total: 1 },
+    data: [{ id: 9, title: 'New park', mapLat: 38, mapLng: 23, category: 'Άλλο' }] });
+  await act(async () => root.render(React.createElement(Explorer, { location,
+    summaryCounts: { issues: 101, proposals: 62 }, summaryLabels: { issues: 'Issues', proposals: 'Proposals' },
+  })));
+  await act(async () => container.querySelector('#map-tab-proposals').click());
+  await act(async () => jest.advanceTimersByTime(300));
+  expect(suggestionAPI.getMapIssues).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'proposals' }));
+  expect(mockMapProps.markers.find(m => m.id === 'issue-9')).toMatchObject({ issueType: 'proposal', iconColor: '#0f766e' });
+  const popup = mockMapProps.markers.find(m => m.label === 'Town').popup;
+  expect(popup).toContain('Issues (101)');
+  expect(popup).toContain('Proposals (62)');
+  expect(popup).toContain('?tab=proposals#location-content');
+  await act(async () => mockMapProps.onMarkerClick('issue-9'));
+  expect(container.querySelector('#map-panel-proposals a').textContent).toContain('Άνοιγμα πρότασης');
+  expect(container.querySelector('select[aria-label="Κατηγορία πρότασης"]')).toBeTruthy();
+});
+
 test('area selection fits Europe and uses the configured country zoom for Cyprus', async () => {
   const bounds = { north: 71, south: 34, west: -25, east: 45 };
   const childLocations = [

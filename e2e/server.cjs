@@ -102,6 +102,11 @@ async function start() {
     { title: 'Rubbish beside the square', body: 'Waste has accumulated beside the neighbourhood square.', mapLat: 37.976, mapLng: 23.740, mapIssueType: 'trash', status: 'under_review' },
     { title: 'Pothole repaired on Pine Street', body: 'The road surface has been repaired and inspected.', mapLat: 37.982, mapLng: 23.746, mapIssueType: 'pothole', status: 'implemented', progress: { stage: 'completed' } },
   ].map(issue => ({ ...issue, authorId: author.id, locationId: town.id, type: 'problem', visibility: 'public' })));
+  await Suggestion.create({
+    title: 'New town garden', body: 'Plant a community garden near the library.',
+    authorId: author.id, locationId: town.id, type: 'idea', visibility: 'public', status: 'open',
+    mapLat: 37.981, mapLng: 23.728, category: 'Περιβάλλον & Ενέργεια',
+  });
   await Solution.create({ authorId: author.id, suggestionId: light.id, body: 'Replace the faulty lamp' });
   await SuggestionVote.create({ userId: author.id, targetType: 'suggestion', targetId: light.id, value: 1 });
   await policyOrg.update({ locationId: town.id });

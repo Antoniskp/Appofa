@@ -7,7 +7,7 @@ const { canRespondForMunicipality } = require('../services/municipalResponsePerm
 const DAY_MS = 86400000;
 const PAGE_SIZE = 8;
 const openStatuses = ['open', 'under_review'];
-const problems = ['problem', 'problem_request'];
+const { problems, filterActivityType } = require('../utils/municipalActivityTypes');
 
 async function publicOverview(ids) {
   const scope = { locationId: ids, visibility: 'public', organizationId: null };
@@ -55,7 +55,7 @@ exports.list = async (req, res) => {
     const location = await Location.findByPk(locationId, { attributes: ['id', 'type'] });
     if (!location) return res.status(404).json({ success: false, message: 'Location not found.' });
     const canRespond = view !== 'overview' && location.type === 'municipality' && await canRespondForMunicipality(req.user, locationId);
-    const needsResponse = view === 'needs-response';
+    const needsResponse = view === 'needs-response' || req.query.needsResponse === 'true';
     if (needsResponse && !canRespond) return res.status(403).json({ success: false, message: 'Access denied.' });
 
     const ids = req.query.includeDescendants === 'false' ? [locationId] : await getDescendantLocationIds(locationId, true);
@@ -63,9 +63,8 @@ exports.list = async (req, res) => {
     const areaId = area ? Number(area) : null;
     if (areaId && !ids.includes(areaId)) return res.status(400).json({ success: false, message: 'Area is outside this location.' });
     const filters = { locationId: areaId || { [Op.in]: ids }, visibility: 'public' };
-    if (view === 'issues') filters.type = { [Op.in]: problems };
-    if (view === 'proposals') filters.type = { [Op.notIn]: problems };
-    if (category) filters.mapIssueType = category;
+    filterActivityType(filters, view);
+    if (category) filters[view === 'proposals' ? 'category' : 'mapIssueType'] = category;
     if (olderThan) filters.updatedAt = { [Op.lte]: new Date(Date.now() - Number(olderThan) * DAY_MS) };
     if (needsResponse) {
       filters.organizationId = null;

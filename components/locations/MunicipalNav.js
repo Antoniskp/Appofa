@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { BuildingLibraryIcon, ChartBarIcon, ChatBubbleLeftRightIcon, ChevronDownIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
+import { BuildingLibraryIcon, ChartBarIcon, ExclamationTriangleIcon, LightBulbIcon, ChevronDownIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
 
 // Follow the page from top to bottom. Participation tabs share one target.
 const sections = [
@@ -32,14 +32,15 @@ export function LocationOverview({ isMunicipality, labels, counts }) {
   const cards = [
     { href: '#location-projects', label: t('tracker.projects'), count: counts.projects, Icon: WrenchScrewdriverIcon },
     { ...tabLink(params, 'council', labels.council), count: counts.council, Icon: BuildingLibraryIcon },
-    { ...tabLink(params, 'issues', labels.issues), count: counts.issues, Icon: ChatBubbleLeftRightIcon },
+    { ...tabLink(params, 'issues', labels.issues), count: counts.issues, Icon: ExclamationTriangleIcon },
+    { ...tabLink(params, 'proposals', labels.proposals), count: counts.proposals, Icon: LightBulbIcon },
     { ...tabLink(params, 'polls', labels.polls), count: counts.polls, Icon: ChartBarIcon },
   ];
   return (
     <div className="mt-5 border-t border-blue-100 pt-4">
       <p className="text-sm leading-6 text-slate-700">{t(isMunicipality ? 'participationIntro.town' : 'participationIntro.area')}</p>
       <p className="mt-1 text-xs text-slate-600">{t('participationIntro.independent')}</p>
-      <ul className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <ul className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
         {cards.map(({ Icon, count, ...item }) => (
           <li key={item.href}>
             <a href={item.href} onClick={item.tab ? event => openTab(event, item) : undefined}
@@ -114,13 +115,13 @@ export default function MunicipalNav({ contactsLabel, activeTab, labels, counts,
   const primary = [
     { id: 'location-content', label: t('participation') },
     { id: 'location-updates', label: t('updates'), count: counts.updates },
-    { id: 'location-projects', label: t('tracker.heading') },
+    { id: 'location-projects', label: t('tracker.projects') },
     { id: 'location-contacts', label: contactsLabel || t('shortcuts.municipality') },
     { id: 'location-local-info', label: t('information') },
   ];
   if (hasMap) {
     const query = new URLSearchParams(params.toString());
-    query.set('map', 'issues');
+    query.set('map', activeTab === 'proposals' ? 'proposals' : 'issues');
     primary.push({ id: 'location-map', label: t('shortcuts.map'), href: mapOpen ? '#location-map' : '?' + query + '#location-map' });
   }
   primary.push({ id: 'location-calendar', label: tCalendar('title') });

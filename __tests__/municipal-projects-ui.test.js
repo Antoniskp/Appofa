@@ -37,6 +37,23 @@ async function render(response, projectId) {
   await act(async () => root.render(React.createElement(MunicipalProjects, { locationId: 2, projectId })));
 }
 
+test('each kind shows only its own records and budget', async () => {
+  await render({ projects: [project,
+    { ...project, id: 4, current: { ...current, kind: 'commitment', title: 'Town pledge', budget: 75 } },
+    { ...project, id: 5, current: { ...current, kind: 'action', title: 'Town event', budget: 42 } },
+  ] });
+  const buttons = [...container.querySelectorAll('button[aria-pressed]')];
+  expect(buttons.map(b => b.textContent)).toEqual(['Έργα (1)', 'Δεσμεύσεις (1)', 'Δράσεις (1)']);
+  expect(container.querySelector('a').textContent).toContain('Town library');
+  await act(async () => buttons[1].click());
+  expect(container.querySelectorAll('a')).toHaveLength(1);
+  expect(container.querySelector('a').textContent).toContain('Town pledge');
+  expect(container.querySelector('dd').textContent).toContain('75');
+  await act(async () => buttons[2].click());
+  expect(container.querySelector('a').textContent).toContain('Town event');
+  expect(container.querySelector('dd').textContent).toContain('42');
+});
+
 test('overview counts published projects only from the existing list request', async () => {
   const onCount = jest.fn();
   apiRequest.mockResolvedValueOnce({ location, projects: [project, { ...project, id: 4, isPublished: false }] });

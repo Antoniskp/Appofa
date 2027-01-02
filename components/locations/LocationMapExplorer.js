@@ -5,6 +5,7 @@ import Link from 'next/link';
 import CameraStatusControl from '@/components/cameras/CameraStatusControl';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowPathIcon, ArrowsPointingOutIcon, ChevronRightIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { suggestionCategories } from '@/config/articleCategories.json';
 import filterOptions from '@/config/mapFilters.json';
 import useMapViewport from '@/components/map/hooks/useMapViewport';
 import useMapData from '@/components/map/hooks/useMapData';
@@ -21,11 +22,14 @@ const STATUS_CLASSES = {
   implemented: 'bg-emerald-50 text-emerald-800', rejected: 'bg-gray-100 text-gray-600',
 };
 
-async function loadIssues({ locationId, filters }, page) {
-  const response = await suggestionAPI.getMapIssues({ locationId, includeDescendants: false, search: filters.search || undefined,
-    issueType: filters.issueType || undefined, status: filters.status || undefined, days: filters.days || undefined,
+async function loadIssues({ locationId, filters, view }, page) {
+  const response = await suggestionAPI.getMapIssues({ locationId, view, includeDescendants: false, search: filters.search || undefined,
+    issueType: view === 'issues' ? filters.issueType || undefined : undefined,
+    category: view === 'proposals' ? filters.category || undefined : undefined,
+    status: filters.status || undefined, days: filters.days || undefined,
     ...(filters.bounds || {}), page });
-  return { ...response, items: (response?.data || []).filter(issue => hasMapPoint(issue, 'mapLat', 'mapLng')) };
+  return { ...response, items: (response?.data || []).filter(issue => hasMapPoint(issue, 'mapLat', 'mapLng'))
+    .map(item => ({ ...item, proposal: view === 'proposals' })) };
 }
 
 function IssueIcon({ type }) {
@@ -39,13 +43,14 @@ function safeCameraUrl(url) {
   } catch { return null; }
 }
 
-export default function LocationMapExplorer({ location, childLocations = EMPTY, breadcrumb = EMPTY, summaryCounts,
+export default function LocationMapExplorer({ location, childLocations = EMPTY, breadcrumb = EMPTY, summaryCounts, summaryLabels,
   pendingIssuePin, reporting = false, submitting = false, onReportingChange, onMapClick, reportForm, isAuthenticated, refreshKey = 0,
   panel, onPanelChange }) {
   const t = useTranslations('mapExplorer');
+  const municipality = useTranslations('municipality');
   const cameraText = useTranslations('cameras');
   const locale = useLocale();
-  const [criteria, setCriteria] = useState({ search: '', issueType: '', status: '', days: '' });
+  const [criteria, setCriteria] = useState({ search: '', issueType: '', category: '', status: '', days: '' });
   const { viewport, setViewport, bounds, setBounds, wholeArea, setWholeArea } = useMapViewport(true);
   const filters = { ...criteria, bounds: wholeArea ? null : bounds };
   const [selectedId, setSelectedId] = useState(null);
@@ -58,7 +63,10 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const [viewResetKey, setViewResetKey] = useState(0);
   const [tileMode, setTileMode] = useState('light');
   const [localPanel, setLocalPanel] = useState('issues');
-  const activePanel = panel === undefined ? localPanel : (['areas', 'cameras'].includes(panel) ? panel : 'issues');
+  const activePanel = panel === undefined ? localPanel : (['areas', 'cameras', 'proposals'].includes(panel) ? panel : 'issues');
+  const proposals = activePanel === 'proposals';
+  const activityView = proposals ? 'proposals' : 'issues';
+  const activityPanel = activePanel === activityView;
   const setActivePanel = onPanelChange || setLocalPanel;
   const [expanded, setExpanded] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(reporting ? 400 : 248);
@@ -71,10 +79,13 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const sheetDrag = useRef(null);
   const expandButton = useRef(null);
   const addressRequest = useRef(0);
-  const queryKey = JSON.stringify({ locationId: location.id, filters, refreshKey });
+  const queryKey = JSON.stringify({ locationId: location.id, view: activityView, filters, refreshKey });
   const { data, loading, error, retry, hasMore, loadMore } = useMapData(queryKey, loadIssues, { delay: 250 });
   const issues = data?.key === queryKey ? data.items : EMPTY;
-  const issueLabels = useMemo(() => Object.fromEntries(MAP_ISSUE_TYPES.map(type => [type.value, t(`types.${type.value}`)])), [t]);
+  const issueLabels = useMemo(() => ({
+    ...Object.fromEntries(MAP_ISSUE_TYPES.map(type => [type.value, t(`types.${type.value}`)])),
+    proposal: municipality('proposal'),
+  }), [t, municipality]);
   const selectedIssue = issues.find(issue => String(issue.id) === String(selectedId));
   const selectedChild = childLocations.find(child => String(child.id) === String(selectedChildId));
   const matchingChildren = useMemo(() => childLocations.filter(child => normalizeMapSearch(`${child.name} ${child.name_local || ''}`).includes(normalizeMapSearch(filters.search))), [childLocations, filters.search]);
@@ -119,12 +130,12 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
 
   useEffect(() => {
     const panel = resultsPanel.current;
-    const resultId = activePanel === 'issues' ? selectedId : activePanel === 'cameras' ? selectedCameraId : selectedChildId;
+    const resultId = activityPanel ? selectedId : activePanel === 'cameras' ? selectedCameraId : selectedChildId;
     const card = panel && Array.from(panel.querySelectorAll('[data-map-result]')).find(node => node.dataset.mapResult === String(resultId));
     if (!card) return;
     // Scroll only the results panel; selecting a pin must not scroll the page.
     panel.scrollTop += card.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
-  }, [selectedId, selectedChildId, selectedCameraId, activePanel]);
+  }, [selectedId, selectedChildId, selectedCameraId, activePanel, activityPanel]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -156,10 +167,10 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
   const selectMarker = useCallback(id => {
     setSheetHeight(360);
     setSelectedId(null); setSelectedChildId(null); setSelectedCameraId(null);
-    if (id.startsWith('issue-')) { setSelectedId(id.slice(6)); setActivePanel('issues'); }
+    if (id.startsWith('issue-')) { setSelectedId(id.slice(6)); setActivePanel(activityView); }
     if (id.startsWith('child-')) { setSelectedChildId(id.slice(6)); setActivePanel('areas'); }
     if (id.startsWith('camera-')) { setSelectedCameraId(id.slice(7)); setActivePanel('cameras'); }
-  }, [setActivePanel]);
+  }, [setActivePanel, activityView]);
   const markersReady = useCallback(controls => { markerControls.current = controls; }, []);
   const areasReady = useCallback(controls => { areaControls.current = controls; }, []);
   const resetView = () => {
@@ -205,7 +216,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={resetView} className="map-control" aria-label={t('reset')} title={t('reset')}><ArrowPathIcon className="h-4 w-4" /></button>
             <button ref={expandButton} type="button" onClick={() => setExpanded(value => !value)} className="map-control" aria-pressed={expanded} aria-label={expanded ? t('collapse') : t('expand')} title={expanded ? t('collapse') : t('expand')}><ArrowsPointingOutIcon className="h-4 w-4" /></button>
-            <button type="button" onClick={() => { onReportingChange?.(!reporting); setSheetHeight(400); }} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700" aria-pressed={reporting}>
+            <button type="button" onClick={() => { if (!reporting) setActivePanel('issues'); onReportingChange?.(!reporting); setSheetHeight(400); }} className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-copper px-3 text-xs font-semibold text-white hover:bg-blue-700" aria-pressed={reporting}>
               {reporting ? <XMarkIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}<span className="hidden sm:inline">{reporting ? t('cancelReport') : t('report')}</span><span className="sr-only sm:hidden">{reporting ? t('cancelReport') : t('report')}</span>
             </button>
           </div>
@@ -213,12 +224,19 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
         <div className="flex flex-col gap-2 lg:flex-row">
           <form onSubmit={searchAddress} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-brand-border bg-ivory/50 pl-3">
             <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
-            <input type="search" aria-label={t('search')} placeholder={t('search')} value={filters.search} maxLength={200} onChange={event => updateFilters({ search: event.target.value })} className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-charcoal outline-none placeholder:text-gray-400" />
+            <input type="search" aria-label={t(proposals ? 'proposalSearch' : 'search')} placeholder={t(proposals ? 'proposalSearch' : 'search')} value={filters.search} maxLength={200} onChange={event => updateFilters({ search: event.target.value })} className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-charcoal outline-none placeholder:text-gray-400" />
             <button type="submit" disabled={addressState.loading || filters.search.trim().length < 3} className="m-1 min-h-9 shrink-0 rounded-lg bg-white px-3 text-xs font-semibold text-copper shadow-sm disabled:opacity-40">{addressState.loading ? t('searching') : t('findAddress')}</button>
           </form>
           <div className="grid grid-cols-3 gap-2 lg:w-[360px]">
-            <select aria-label={t('category')} value={filters.issueType} onChange={event => updateFilters({ issueType: event.target.value })} className={filterClass}><option value="">{t('allCategories')}</option>{MAP_ISSUE_TYPES.map(type => <option key={type.value} value={type.value}>{issueLabels[type.value]}</option>)}</select>
-            <select aria-label={t('status')} value={filters.status} onChange={event => updateFilters({ status: event.target.value })} className={filterClass}><option value="">{t('allStatuses')}</option>{Object.keys(STATUS_CLASSES).map(status => <option key={status} value={status}>{t(`statuses.${status}`)}</option>)}</select>
+            {proposals ? (
+              <select aria-label={municipality('proposalCategory')} value={filters.category} onChange={event => updateFilters({ category: event.target.value })} className={filterClass}>
+                <option value="">{t('allCategories')}</option>
+                {suggestionCategories.map(category => <option key={category}>{category}</option>)}
+              </select>
+            ) : (
+              <select aria-label={t('category')} value={filters.issueType} onChange={event => updateFilters({ issueType: event.target.value })} className={filterClass}><option value="">{t('allCategories')}</option>{MAP_ISSUE_TYPES.map(type => <option key={type.value} value={type.value}>{issueLabels[type.value]}</option>)}</select>
+            )}
+            <select aria-label={t(proposals ? 'proposalStatus' : 'status')} value={filters.status} onChange={event => updateFilters({ status: event.target.value })} className={filterClass}><option value="">{t('allStatuses')}</option>{Object.keys(STATUS_CLASSES).map(status => <option key={status} value={status}>{t(`statuses.${status}`)}</option>)}</select>
             <select aria-label={t('date')} value={filters.days} onChange={event => updateFilters({ days: event.target.value })} className={filterClass}><option value="">{t('allDates')}</option>{filterOptions.days.map(days => <option key={days} value={days}>{t('lastDays', { days: Number(days) })}</option>)}</select>
           </div>
         </div>
@@ -232,7 +250,7 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
 
       <div className={`map-explorer-body relative min-h-0 ${expanded ? 'flex-1' : 'h-[640px] md:h-[580px]'}`} style={{ '--sheet-height': `${sheetHeight}px` }}>
         <div className="map-explorer-canvas absolute inset-0 md:right-[360px]">
-          <LocationMap location={location} childLocations={childLocations} mapIssues={issues} mapCameras={matchingCameras} overviewCameras={cameras} summaryCounts={summaryCounts}
+          <LocationMap location={location} childLocations={childLocations} mapIssues={issues} mapCameras={matchingCameras} overviewCameras={cameras} summaryCounts={summaryCounts} summaryLabels={summaryLabels}
             pendingIssuePin={pendingIssuePin} selectedIssueId={selectedIssue?.id} selectedChildId={selectedChild?.id}
             selectedCameraId={selectedCamera?.id}
             onMarkerHover={highlight} onMarkerClick={selectMarker} onMarkersReady={markersReady} onAreaLayersReady={areasReady}
@@ -267,27 +285,34 @@ export default function LocationMapExplorer({ location, childLocations = EMPTY, 
             </div>}
             {pendingIssuePin || !isAuthenticated ? reportForm : <div className="rounded-xl border border-dashed border-copper/30 bg-ivory p-5 text-center"><MapPinIcon className="mx-auto mb-3 h-8 w-8 text-copper" /><p className="text-sm font-medium text-charcoal">{t('pickPoint')}</p><p className="mt-2 text-xs text-gray-500">{t('reportHint')}</p></div>}
           </div> : <>
-            <div className="flex shrink-0 gap-1 border-b border-brand-border px-4 pb-2 pt-3" role="tablist" aria-label={t('results')}>
-              {['issues', 'cameras', 'areas'].map(panel => <button key={panel} id={`map-tab-${panel}`} role="tab" aria-selected={activePanel === panel} aria-controls={`map-panel-${panel}`} onClick={() => { setActivePanel(panel); setSheetHeight(320); }} className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${activePanel === panel ? 'bg-ivory text-copper' : 'text-gray-500 hover:bg-gray-50'}`}>{t(panel)} <span className="ml-1 text-gray-400">{panel === 'issues' ? total : panel === 'cameras' ? matchingCameras.length : matchingChildren.length}</span></button>)}
+            <div className="grid grid-cols-2 shrink-0 gap-1 border-b border-brand-border px-3 pb-2 pt-3" role="tablist" aria-label={t('results')}>
+              {['issues', 'proposals', 'cameras', 'areas'].map(panel => <button key={panel} id={`map-tab-${panel}`} role="tab" aria-selected={activePanel === panel} aria-controls={`map-panel-${panel}`} onClick={() => { setActivePanel(panel); setSheetHeight(320); }} className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${activePanel === panel ? 'bg-ivory text-copper' : 'text-gray-500 hover:bg-gray-50'}`}>{panel === 'proposals' ? municipality('proposals') : t(panel)}
+                <span className="ml-1 text-gray-500">{panel === 'cameras' ? matchingCameras.length : panel === 'areas' ? matchingChildren.length : panel === activityView && !loading && !error ? total : null}</span></button>)}
             </div>
-            <div ref={resultsPanel} role="tabpanel" id={`map-panel-${activePanel}`} aria-labelledby={`map-tab-${activePanel}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={activePanel === 'cameras' ? camerasLoading : loading && activePanel === 'issues'}>
-              {activePanel === 'issues' ? <>
-                <div className="flex items-center justify-between gap-2 px-4 py-3 text-[11px] text-gray-500"><span aria-live="polite">{loading ? t('loading') : t('resultCount', { count: total })}</span><span>{t('newest')}</span></div>
-                {error && <div role="alert" className="mx-4 mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{t('loadError')} <button type="button" onClick={retry} className="font-semibold underline">{t('retry')}</button></div>}
-                {!loading && !error && !issues.length && <div className="px-6 py-8 text-center"><MapPinIcon className="mx-auto mb-3 h-7 w-7 text-gray-300" /><h3 className="text-sm font-semibold text-charcoal">{t('empty')}</h3><p className="mt-2 text-xs text-gray-500">{t('emptyHint')}</p><button type="button" onClick={() => { updateFilters({ search: '', issueType: '', status: '', days: '', bounds: null }); }} className="mt-3 text-xs font-semibold text-copper underline">{t('clearFilters')}</button></div>}
+            <div ref={resultsPanel} role="tabpanel" id={`map-panel-${activePanel}`} aria-labelledby={`map-tab-${activePanel}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={activePanel === 'cameras' ? camerasLoading : loading && activityPanel}>
+              {activityPanel ? <>
+                <div className="flex items-center justify-between gap-2 px-4 py-3 text-[11px] text-gray-500"><span aria-live="polite">{loading ? municipality('loadingActivity') : t(proposals ? 'proposalCount' : 'resultCount', { count: total })}</span><span>{t('newest')}</span></div>
+                {error && <div role="alert" className="mx-4 mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{municipality('activityError')} <button type="button" onClick={retry} className="font-semibold underline">{t('retry')}</button></div>}
+                {!loading && !error && !issues.length && <div className="px-6 py-8 text-center"><MapPinIcon className="mx-auto mb-3 h-7 w-7 text-gray-300" /><h3 className="text-sm font-semibold text-charcoal">{t(proposals ? 'noProposals' : 'empty')}</h3><p className="mt-2 text-xs text-gray-500">{t(proposals ? 'proposalHint' : 'emptyHint')}</p><button type="button" onClick={() => { updateFilters({ search: '', issueType: '', category: '', status: '', days: '', bounds: null }); }} className="mt-3 text-xs font-semibold text-copper underline">{t('clearFilters')}</button></div>}
                 {issues.map(issue => {
                   const selected = String(issue.id) === String(selectedId);
                   const markerId = `issue-${issue.id}`;
                   const hovered = hoveredId === markerId;
                   const date = new Date(issue.createdAt);
+                  const iconColor = proposals ? '#0f766e' : MAP_ISSUE_TYPE_COLORS[issue.mapIssueType] || MAP_ISSUE_TYPE_COLORS.other;
                   return <article key={issue.id} data-map-result={issue.id} className={`mx-3 mb-3 overflow-hidden rounded-xl border transition-colors ${selected || hovered ? 'border-copper/60 bg-ivory/60' : 'border-brand-border bg-white hover:border-copper/40'}`}>
                     <button type="button" aria-pressed={selected} onClick={() => selectMarker(markerId)} onMouseEnter={() => highlight(markerId)} onMouseLeave={() => unhighlight(markerId)} onFocus={() => highlight(markerId)} onBlur={() => unhighlight(markerId)} className="block w-full p-3.5 text-left">
-                      <div className="mb-2 flex items-center gap-2"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color: MAP_ISSUE_TYPE_COLORS[issue.mapIssueType] || MAP_ISSUE_TYPE_COLORS.other, backgroundColor: `${MAP_ISSUE_TYPE_COLORS[issue.mapIssueType] || MAP_ISSUE_TYPE_COLORS.other}12` }}><IssueIcon type={issue.mapIssueType} /></span><span className="text-[11px] font-semibold text-gray-500">{issueLabels[issue.mapIssueType] || issueLabels.other}</span></div>
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color: iconColor, backgroundColor: `${iconColor}12` }}>
+                          <IssueIcon type={proposals ? 'proposal' : issue.mapIssueType} />
+                        </span>
+                        <span className="text-[11px] font-semibold text-gray-500">{proposals ? issue.category || issueLabels.proposal : issueLabels[issue.mapIssueType] || issueLabels.other}</span>
+                      </div>
                       <h3 className="text-sm font-semibold leading-snug text-charcoal">{issue.title}</h3>
                       <p className={`mt-2 text-xs leading-relaxed text-gray-500 ${selected ? '' : 'line-clamp-2'}`}>{issue.body}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_CLASSES[issue.status] || STATUS_CLASSES.open}`}>{t(`statuses.${issue.status || 'open'}`)}</span>{!Number.isNaN(date.getTime()) && <time dateTime={date.toISOString()} className="text-[10px] text-gray-400">{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)}</time>}</div>
                     </button>
-                    {selected && <div className="flex items-center justify-between gap-2 border-t border-brand-border px-3.5 py-2.5"><Link href={`/suggestions/${issue.id}`} className="text-xs font-semibold text-copper hover:underline">{t('openIssue')} →</Link><button type="button" onClick={() => setFocusTarget({ lat: Number(issue.mapLat), lng: Number(issue.mapLng), zoom: 16 })} className="min-h-8 text-xs font-medium text-gray-600 hover:text-copper">{t('showOnMap')}</button></div>}
+                    {selected && <div className="flex items-center justify-between gap-2 border-t border-brand-border px-3.5 py-2.5"><Link href={`/suggestions/${issue.id}`} className="text-xs font-semibold text-copper hover:underline">{t(proposals ? 'openProposal' : 'openIssue')} →</Link><button type="button" onClick={() => setFocusTarget({ lat: Number(issue.mapLat), lng: Number(issue.mapLng), zoom: 16 })} className="min-h-8 text-xs font-medium text-gray-600 hover:text-copper">{t('showOnMap')}</button></div>}
                   </article>;
                 })}
                 {hasMore && <button type="button" disabled={loading || error} onClick={loadMore} className="mx-4 mb-4 min-h-10 w-[calc(100%-2rem)] rounded-lg border border-brand-border text-xs font-semibold text-copper disabled:opacity-50">{t('loadMore', { count: total - issues.length })}</button>}

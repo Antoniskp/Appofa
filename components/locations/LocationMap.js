@@ -164,6 +164,7 @@ export default memo(function LocationMap({
   location,
   childLocations = [],
   summaryCounts,
+  summaryLabels,
   mapIssues = [],
   mapCameras = [],
   overviewCameras = mapCameras,
@@ -277,8 +278,8 @@ export default memo(function LocationMap({
   const issueMarkers = mapIssues
     .filter((issue) => isValidCoord(issue.mapLat, -90, 90) && isValidCoord(issue.mapLng, -180, 180))
     .map((issue) => {
-      const issueType = issue.mapIssueType || 'other';
-      const issueLabel = issueLabels[issueType] || issueLabels.other;
+      const issueType = issue.proposal ? 'proposal' : issue.mapIssueType || 'other';
+      const issueLabel = issue.proposal ? [issueLabels.proposal, issue.category].filter(Boolean).join(' · ') : issueLabels[issueType] || issueLabels.other;
       const href = issue.id ? `/suggestions/${issue.id}` : null;
       const title = issue.title || issueLabel;
       const status = issue.status ? String(issue.status).replace('_', ' ') : 'open';
@@ -291,7 +292,7 @@ export default memo(function LocationMap({
         href,
         variant: String(issue.id) === String(selectedIssueId) ? 'selected' : 'explorer',
         issueType,
-        iconColor: MAP_ISSUE_TYPE_COLORS[issueType] || MAP_ISSUE_TYPE_COLORS.other,
+        iconColor: issue.proposal ? '#0f766e' : MAP_ISSUE_TYPE_COLORS[issueType] || MAP_ISSUE_TYPE_COLORS.other,
         tooltip: escapeHtml(title),
         popup: onMarkerClick ? undefined : `<div style="min-width:180px"><div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em">${escapeHtml(issueLabel)}</div><strong>${escapeHtml(title)}</strong><div style="font-size:12px;color:#64748b;margin-top:4px">${escapeHtml(status)}${Number.isFinite(Number(issue.score)) ? ` - score ${Number(issue.score)}` : ''}</div>${href ? `<a href="${escapeHtml(href)}" style="display:inline-block;margin-top:8px;color:#1d4ed8;font-weight:600;text-decoration:none">Open issue</a>` : ''}</div>`,
       };
@@ -350,12 +351,10 @@ export default memo(function LocationMap({
     ? Number(location.map_default_zoom)
     : (hasValidCoords ? 12 : (issueMarkers.length > 0 || cameraMarkers.length > 0 || pendingMarker.length > 0 ? 14 : GREECE_ZOOM));
   const locationHref = location.slug ? `/locations/${location.slug}` : null;
-  const pollsHref = locationHref ? `${locationHref}?tab=polls#location-content` : '#location-content';
-  const suggestionsHref = locationHref ? `${locationHref}?tab=suggestions#location-content` : '#location-content';
-  const actionLinks = [
-    summaryCounts?.polls != null ? `<a href="${escapeHtml(pollsHref)}" style="color:#1d4ed8;font-weight:600;text-decoration:none">Polls (${Number(summaryCounts.polls || 0)})</a>` : null,
-    summaryCounts?.suggestions != null ? `<a href="${escapeHtml(suggestionsHref)}" style="color:#1d4ed8;font-weight:600;text-decoration:none">Suggestions (${Number(summaryCounts.suggestions || 0)})</a>` : null,
-  ].filter(Boolean).join('<span style="color:#cbd5e1"> · </span>');
+  const actionLinks = ['issues', 'proposals', 'polls'].filter(tab => summaryCounts?.[tab] != null && summaryLabels?.[tab]).map(tab => {
+    const href = `${locationHref || ''}?tab=${tab}#location-content`;
+    return `<a href="${escapeHtml(href)}" style="color:#1d4ed8;font-weight:600;text-decoration:none">${escapeHtml(summaryLabels[tab])} (${Number(summaryCounts[tab])})</a>`;
+  }).join('<span style="color:#cbd5e1"> · </span>');
   const markers = [
     ...(hasValidCoords
       ? [{

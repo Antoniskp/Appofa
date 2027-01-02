@@ -47,7 +47,7 @@ beforeAll(async () => {
   hidden = await report('Hidden from public view', { visibility: 'private' });
   outside = await report('Outside the municipality', { locationId: otherTown.id });
   await report('Completed work', { status: 'implemented' });
-  await report('An idea for the town', { type: 'idea', locationId: town.id, mapIssueType: null });
+  await report('An idea for the town', { type: 'idea', category: 'Παιδεία & Έρευνα', locationId: town.id, mapIssueType: null });
 });
 
 afterAll(() => sequelize.close());
@@ -131,6 +131,16 @@ test('public activity includes the location tree, protects the author, and shows
 
 test('the queue is scoped to active municipal roles and filters unaddressed items by area, issue category and age', async () => {
   const queuePath = pathFor('needs-response');
+  const issueQueue = pathFor('issues') + '&needsResponse=true';
+  await request(app).get(issueQueue).expect(403);
+  const issues = await as('get', issueQueue, 'mayor').expect(200);
+  expect(issues.body.data.map(item => item.id)).toContain(waiting.id);
+  expect(issues.body.data.map(item => item.id)).not.toContain(answered.id);
+  const proposalQueue = pathFor('proposals') + '&needsResponse=true';
+  const proposals = await as('get', proposalQueue, 'mayor').query({ category: 'Παιδεία & Έρευνα' }).expect(200);
+  const otherCategory = await as('get', proposalQueue, 'mayor').query({ category: 'Άλλο' }).expect(200);
+  expect(otherCategory.body.pagination.total).toBe(0);
+  expect(proposals.body.data.map(item => item.title)).toEqual(['An idea for the town']);
   await request(app).get(queuePath).expect(403);
   await as('get', queuePath, 'resident').expect(403);
   await as('get', queuePath, 'former').expect(403);

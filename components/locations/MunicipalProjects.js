@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { apiRequest } from '@/lib/api/client';
 import options from '@/lib/municipalProjectOptions.json';
 import ProjectParticipation from './ProjectParticipation';
+import ActivityFilters from './ActivityFilters';
 import ProjectEditor from './ProjectEditor';
 
 const button = 'rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800';
@@ -83,10 +84,15 @@ function Update({ data }) {
 function ProjectList({ projects, path }) {
   const t = useTranslations('municipality.tracker');
   const money = useMoney();
+  const kinds = options.kind.map(value => ({
+    value, label: t(`kinds.${value}`), count: projects.filter(p => p.current.kind === value).length,
+  }));
+  const [kind, setKind] = useState(() => kinds.find(item => item.count)?.value);
+  const group = projects.filter(p => p.current.kind === kind);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState('recent');
   const [expanded, setExpanded] = useState(false);
-  const visible = projects.filter(p => Object.entries(filters).every(([key, value]) => !value || p.current[key] === value));
+  const visible = group.filter(p => Object.entries(filters).every(([key, value]) => !value || p.current[key] === value));
   if (sort !== 'recent') {
     const [field, direction] = sort.split('-');
     const value = project => field === 'supportScore' ? project.supportScore : project.current[field];
@@ -104,6 +110,13 @@ function ProjectList({ projects, path }) {
   }
   if (!projects.length) return <p className="text-sm text-slate-600">{t('empty')}</p>;
   return <>
+    {kinds.filter(item => item.count).length > 1
+      ? <ActivityFilters label={t('kind')} options={kinds} value={kind} onChange={value => {
+          setKind(value);
+          setFilters({});
+          setExpanded(false);
+        }} />
+      : <h3 className="font-semibold">{t(`kinds.${kind}`)} ({group.length})</h3>}
     {published.length > 0 && <div className="rounded-xl bg-slate-50 p-4">
       <p className="mb-2 text-xs text-slate-600">{t('totals')}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -113,11 +126,11 @@ function ProjectList({ projects, path }) {
       </dl>
     </div>}
     <div className="flex flex-wrap gap-2">
-      {['kind', 'category', 'status'].map(key => <select key={key} aria-label={t(key)} value={filters[key] || ''}
+      {['category', 'status'].map(key => <select key={key} aria-label={t(key)} value={filters[key] || ''}
         className="max-w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
         onChange={event => { setFilters({ ...filters, [key]: event.target.value }); setExpanded(false); }}>
         <option value="">{t(key)} · {t('all')}</option>
-        {options[key].filter(value => projects.some(p => p.current[key] === value))
+        {options[key].filter(value => group.some(p => p.current[key] === value))
           .map(value => <option key={value} value={value}>{t(value)}</option>)}
       </select>)}
       <select aria-label={t('sortProjects')} value={sort}
@@ -203,7 +216,7 @@ function Tracker({ endpoint, projectId, onCount }) {
     </Link>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       {project ? <h1 className="text-2xl font-bold">{project.current.title}</h1>
-        : <h2 className="text-xl font-semibold">{t('projects')} · {projects.length}</h2>}
+        : <h2 className="text-xl font-semibold">{t('projects')}</h2>}
       {canManage && !editing && <button className={button} onClick={() => setEditing(true)}>
         {t(project ? 'edit' : 'add')}
       </button>}

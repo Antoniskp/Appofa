@@ -62,23 +62,23 @@ describe('Location UI localized names', () => {
   test.each([true, false])('overview links and counts for municipality=%s', async isMunicipality => {
     const council = isMunicipality ? 'Δημοτικό συμβούλιο' : 'Θέματα Βουλής';
     const { container, root } = await renderComponent(LocationOverview, {
-      isMunicipality, labels: { council, issues: 'Προτάσεις', polls: 'Ψηφοφορίες' },
-      counts: { projects: 48, council: 13, issues: 0, polls: null },
+      isMunicipality, labels: { council, issues: 'Προβλήματα', proposals: 'Προτάσεις', polls: 'Ψηφοφορίες' },
+      counts: { projects: 48, council: 13, issues: 0, proposals: 2, polls: null },
     });
     const links = [...container.querySelectorAll('a')];
     expect(container.textContent).toContain(isMunicipality ? 'Δες τι συζητά' : 'Παρακολούθησε έργα');
-    expect(links.map(a => a.querySelector('strong').textContent)).toEqual(['48', '13', '0', '—']);
+    expect(links.map(a => a.querySelector('strong').textContent)).toEqual(['48', '13', '0', '2', '—']);
     expect(links[0].hash).toBe('#location-projects');
     expect(links[1].textContent).toContain(council);
     const target = document.createElement('div');
     target.id = 'location-content';
     target.scrollIntoView = jest.fn();
     document.body.appendChild(target);
-    for (const [index, tab] of ['council', 'issues', 'polls'].entries()) {
+    for (const [index, tab] of ['council', 'issues', 'proposals', 'polls'].entries()) {
       links[index + 1].click();
       expect(window.location.search + window.location.hash).toBe('?tab=' + tab + '#location-content');
     }
-    expect(target.scrollIntoView).toHaveBeenCalledTimes(3);
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(4);
     window.history.replaceState(null, '', '/');
     await act(async () => root.unmount());
   });

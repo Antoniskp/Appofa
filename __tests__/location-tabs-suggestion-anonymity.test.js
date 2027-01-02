@@ -308,6 +308,27 @@ test('single-level navigation preserves direct tab links and proposal location c
   container.remove();
 });
 
+test('participation switches between separate issue and proposal panels', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const props = {
+    visibleTabs: ['issues', 'proposals'], TAB_LABELS: { issues: 'Issues (3)', proposals: 'Proposals (1)' },
+    location: { id: 1 }, entities: {}, onTabChange: jest.fn(), activityPanel: tab => tab,
+  };
+  const render = activeTab => act(async () => root.render(React.createElement(LocationTabs, { ...props, activeTab })));
+  try {
+    await render('issues');
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])').textContent).toBe('issues');
+    await act(async () => container.querySelector('#tab-proposals').click());
+    expect(props.onTabChange).toHaveBeenCalledWith('proposals');
+    await render('proposals');
+    expect(container.querySelector('[role="tabpanel"]:not([hidden])').textContent).toBe('proposals');
+    expect(container.querySelector('[aria-selected="true"]').textContent).toBe('Proposals (1)');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('location poll covers fall back in order and update at the deadline', async () => {
   jest.useFakeTimers();
   const container = document.createElement('div');
@@ -336,8 +357,16 @@ test('location poll covers fall back in order and update at the deadline', async
     await act(async () => jest.advanceTimersByTime(60000));
     expect(health.textContent).toContain('Λήγει σε 1 λεπτό');
     await act(async () => jest.advanceTimersByTime(60000));
-    expect(health.textContent).toContain('Έληξε');
-    expect(health.textContent).toContain('Ολοκληρωμένη');
+    const panel = container.querySelector('#tabpanel-polls');
+    expect(panel.textContent).not.toContain('Health');
+    expect(panel.textContent).toContain('Ενεργές (1)');
+    const completed = panel.querySelector('button[aria-pressed="false"]');
+    expect(completed.textContent).toBe('Ολοκληρωμένες (1)');
+    await act(async () => completed.click());
+    expect(panel.textContent).toContain('Health');
+    expect(panel.textContent).not.toContain('Other');
+    expect(panel.textContent).toContain('Έληξε');
+    expect(panel.textContent).toContain('Ολοκληρωμένη');
   } finally {
     await act(async () => root.unmount());
     jest.useRealTimers();
