@@ -869,6 +869,7 @@
     "home_aria": "Appofasi home",
     "brand_alt": "Appofasi",
     "civic_questions": "Issues and decisions",
+    "citizens_parliament": "Citizens’ Parliament",
     "civic_polls": "Issues and decisions",
     "information": "Information",
     "participation": "Participation",
@@ -3584,6 +3585,12 @@
     "profession_label": "Profession",
     "specialization_label": "Specialization",
     "specialist_mode": "Showing specialists — sorted by relevance"
+  },
+  "citizensParliament": {
+    "title": "Citizens’ Parliament",
+    "intro": "How would you vote in Parliament? Explore the issues and compare participants’ votes with Parliament’s decisions.",
+    "more": "All parliamentary issues",
+    "empty": "No parliamentary issues are available yet."
   },
   "civicQuestions": {
     "decision": {

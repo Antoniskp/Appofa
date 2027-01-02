@@ -373,6 +373,17 @@ describe('FilterBar expanded-below layout', () => {
 });
 
 describe('civic-questions page toolbar', () => {
+  test('Citizens Parliament always requests national parliamentary questions, including past decisions', async () => {
+    const Page = require('../app/citizens-parliament/page').default;
+    useSearchParams.mockReturnValue(new URLSearchParams('locationId=42'));
+    await act(async () => root.render(React.createElement(Page)));
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith({ scope: 'parliament', limit: 12, page: 1, sortBy: 'newest' });
+    expect(civicQuestionAPI.getFeatured).not.toHaveBeenCalled();
+    expect(container.querySelector('a[href="/civic-questions/create"]')).toBeNull();
+    await act(async () => container.querySelectorAll('button[aria-pressed]')[1].click());
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'parliament', status: 'open' }));
+  });
+
   const CivicQuestionsPage = require('../app/civic-questions/page').default;
   const { useSearchParams } = require('next/navigation');
   const { civicQuestionAPI } = require('@/lib/api');

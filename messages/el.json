@@ -869,6 +869,7 @@
     "home_aria": "Αρχική Appofasi",
     "brand_alt": "Appofasi",
     "civic_questions": "Θέματα και αποφάσεις",
+    "citizens_parliament": "Βουλή των Πολιτών",
     "civic_polls": "Θέματα και αποφάσεις",
     "information": "Ενημέρωση",
     "participation": "Συμμετοχή",
@@ -3584,6 +3585,12 @@
     "profession_label": "Επάγγελμα",
     "specialization_label": "Εξειδίκευση",
     "specialist_mode": "Εμφάνιση ειδικών — ταξινομημένοι κατά σχετικότητα"
+  },
+  "citizensParliament": {
+    "title": "Βουλή των Πολιτών",
+    "intro": "Αν ήσουν στη Βουλή, τι θα ψήφιζες; Δες τα θέματα και σύγκρινε τις ψήφους των πολιτών με τις αποφάσεις της Βουλής.",
+    "more": "Όλα τα θέματα της Βουλής",
+    "empty": "Δεν υπάρχουν ακόμη θέματα της Βουλής."
   },
   "civicQuestions": {
     "decision": {

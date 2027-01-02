@@ -339,6 +339,7 @@ describe('TopNav simplified navigation', () => {
     await renderTopNav();
     expect(more().querySelector('a[href="/users"]')).toBeTruthy();
     expect(more().querySelector('a[href="/independents"]')).toBeFalsy();
+    expect(more().querySelector('a[href="/citizens-parliament"]')).toBeTruthy();
     expect(more().querySelector('a[href="/civic-questions"]')).toBeTruthy();
     expect(more().querySelector('a[href="/dream-team"]')).toBeTruthy();
     const desktop = container.querySelector('.xl\\:ml-8');

@@ -869,6 +869,7 @@
     "home_aria": "Acasă Appofasi",
     "brand_alt": "Appofasi",
     "civic_questions": "Teme și decizii",
+    "citizens_parliament": "Parlamentul cetățenilor",
     "civic_polls": "Teme și decizii",
     "information": "Informații",
     "participation": "Participare",
@@ -3584,6 +3585,12 @@
     "profession_label": "Profesie",
     "specialization_label": "Specializare",
     "specialist_mode": "Specialiști afișați în ordinea relevanței"
+  },
+  "citizensParliament": {
+    "title": "Parlamentul cetățenilor",
+    "intro": "Cum ai vota în Parlament? Consultă temele și compară voturile participanților cu deciziile Parlamentului.",
+    "more": "Toate temele parlamentare",
+    "empty": "Încă nu există teme parlamentare."
   },
   "civicQuestions": {
     "decision": {

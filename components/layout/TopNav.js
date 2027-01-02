@@ -11,6 +11,7 @@ import {
   CalendarDaysIcon,
   ArrowLeftOnRectangleIcon,
   ArrowRightOnRectangleIcon,
+  BuildingLibraryIcon,
   BuildingOffice2Icon,
   ChatBubbleLeftRightIcon,
   ClipboardDocumentListIcon,
@@ -133,6 +134,13 @@ export default function TopNav() {
       label: tNav('participation'),
       menuId: 'desktop-nav-participation-menu',
       items: [
+        {
+          id: 'citizens-parliament',
+          label: tNav('citizens_parliament'),
+          href: '/citizens-parliament',
+          icon: <BuildingLibraryIcon className="h-4 w-4" />,
+          mobileIcon: <BuildingLibraryIcon className="h-5 w-5" />
+        },
         {
           id: 'civic-questions',
           label: tNav('civic_polls'),

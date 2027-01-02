@@ -9,11 +9,12 @@ import { DecisionContext, OpinionPrompt, VoteComparison } from './DecisionContex
 import { useLocale, useTranslations } from 'next-intl';
 import { getCivicQuestionLifecycleStatus, getCivicQuestionStatusBadgeVariant } from './statusUtils';
 
-export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }) {
+export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess, fromParliament = false }) {
   const t = useTranslations('civicQuestions');
   const locale = useLocale();
   const lifecycleStatus = getCivicQuestionLifecycleStatus(civicQuestion);
   const consultation = civicQuestion.parliamentaryConsultation;
+  const href = '/civic-questions/' + civicQuestion.id + (fromParliament ? '?from=parliament' : '');
   const titleId = `civic-question-${civicQuestion.id}-title`;
   const participationOpen = lifecycleStatus === 'open' || lifecycleStatus === 'closing_soon';
   const resultsAllowed = civicQuestion.canViewResults !== false && (
@@ -40,7 +41,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
       <DecisionContext question={civicQuestion} compact />
       <div className="p-4 sm:p-5">
         {consultation && <Badge variant="primary">{consultation.publisherName}</Badge>}
-        <h3 id={titleId} className="text-lg font-semibold text-gray-900 leading-snug"><Link href={`/civic-questions/${civicQuestion.id}`} aria-labelledby={titleId} className="rounded hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">{civicQuestion.title}</Link></h3>
+        <h3 id={titleId} className="text-lg font-semibold text-gray-900 leading-snug"><Link href={href} aria-labelledby={titleId} className="rounded hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">{civicQuestion.title}</Link></h3>
         {civicQuestion.simplified && !civicQuestion.decisionSummary && (
           <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-600">{civicQuestion.simplified}</p>
         )}
@@ -72,7 +73,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess }
           {!user && participationOpen && <LoginLink className="block text-sm font-medium text-blue-700 hover:underline">{t('detail.login_vote')}</LoginLink>}
           {user && participationOpen && !civicQuestion.localAudience && civicQuestion.voteRestriction === 'locals_only' && <p className="text-xs text-gray-500">{t('card.local_voting')}</p>}
         </div>
-        <Link href={`/civic-questions/${civicQuestion.id}`} className="mt-4 inline-block rounded text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('card.read_question')} <span aria-hidden="true">→</span></Link>
+        <Link href={href} className="mt-4 inline-block rounded text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('card.read_question')} <span aria-hidden="true">→</span></Link>
       </div>
     </article>
   );

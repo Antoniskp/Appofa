@@ -31,8 +31,9 @@ const toDisplayDate = (value, locale, withTime = false) => {
   return withTime ? date.toLocaleString(locale) : date.toLocaleDateString(locale);
 };
 
-export default function CivicQuestionDetailClient() {
+export default function CivicQuestionDetailClient({ fromParliament = false }) {
   const t = useTranslations('civicQuestions');
+  const chamber = useTranslations('citizensParliament');
   const tConsultations = useTranslations('consultations');
   const locale = useLocale();
   const params = useParams();
@@ -93,10 +94,10 @@ export default function CivicQuestionDetailClient() {
   const consultation = civicQuestion.parliamentaryConsultation;
   const canEdit = !consultation && (isCreator || user?.role === 'admin');
   const areaId = civicQuestion.locationId;
-  const backHref = consultation ? '/parliamentary-consultations' : areaId
+  const backHref = fromParliament ? '/citizens-parliament' : consultation ? '/parliamentary-consultations' : areaId
     ? '/civic-questions?locationId=' + areaId + (getCivicQuestionLifecycleStatus(civicQuestion) === 'closed' ? '&status=closed' : '')
     : '/civic-questions';
-  const backLabel = consultation ? tConsultations('title') : t('detail.back_list');
+  const backLabel = fromParliament ? chamber('title') : consultation ? tConsultations('title') : t('detail.back_list');
   const lifecycleStatus = getCivicQuestionLifecycleStatus(civicQuestion);
   const participationOpen = lifecycleStatus === 'open' || lifecycleStatus === 'closing_soon';
   const canVote = user && participationOpen;

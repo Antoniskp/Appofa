@@ -80,6 +80,7 @@ test('area selection fits Europe and uses the configured country zoom for Cyprus
 
 test('camera markers select cards and unmapped cameras keep their stream links', async () => {
   await act(async () => { render(); });
+  expect(container.querySelector('#map-tab-cameras').textContent).toBe(messages.mapExplorer.cameras + ' 2');
   expect(locationSectionAPI.getAllCameras).toHaveBeenCalledWith({ locationId: location.id });
   expect(mockMapProps.markers.filter(marker => marker.markerType === 'camera')).toEqual([
     expect.objectContaining({ id: 'camera-1:0', lat: 38.01, lng: 23.02, variant: 'explorer' }),

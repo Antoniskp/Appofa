@@ -10,6 +10,7 @@ import {
   HomeIcon,
   VideoCameraIcon,
   LinkIcon,
+  BuildingLibraryIcon,
   BuildingOffice2Icon,
   NewspaperIcon,
   PlusCircleIcon,
@@ -27,7 +28,7 @@ import {
 const EXPLORE_ROOTS = ['/news', '/articles', '/analyses', '/videos', '/topics', '/live', '/map'];
 
 // Route groups that belong to the "Participate" tab (used for active-state only)
-const PARTICIPATE_ROOTS = ['/cameras', '/videos/new', '/polls', '/civic-questions', '/funds', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
+const PARTICIPATE_ROOTS = ['/cameras', '/videos/new', '/polls', '/citizens-parliament', '/civic-questions', '/funds', '/suggestions', '/dream-team', '/organizations', '/positions', '/feedback', '/elections/political-parties'];
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 function getFocusableElements(container) {
@@ -291,6 +292,7 @@ function ParticipationActions({ user, feedbackHref, onClose }) {
   const [expanded, setExpanded] = useState(false);
   const ideas = { href: '/suggestions', label: t('bottom_participate_ideas'), icon: LightBulbIcon };
   const primary = [
+    { href: '/citizens-parliament', label: t('citizens_parliament'), icon: BuildingLibraryIcon },
     { href: '/polls', label: t('bottom_participate_vote'), icon: ClipboardDocumentListIcon },
     user ? { href: '/suggestions/new', label: t('bottom_participate_suggest'), icon: PlusCircleIcon } : ideas,
     { href: '/suggestions/new/report', label: report('action'), icon: MapPinIcon },

@@ -15,6 +15,7 @@ jest.mock('next/dynamic', () => loader => {
 });
 jest.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/api', () => ({
+  civicQuestionAPI: { getAll: jest.fn().mockResolvedValue({ success: true, data: [] }) },
   homepageAPI: { get: (...args) => mockGet(...args) },
   suggestionAPI: { getProgress: jest.fn().mockResolvedValue({ success: true, data: [] }) },
 }));
@@ -87,6 +88,17 @@ describe('Political map homepage', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
   const render = async () => { await act(async () => root.render(React.createElement(Home))); };
+  test('links the existing parliamentary question and displays its vote shares', async () => {
+    require('@/lib/api').civicQuestionAPI.getAll.mockResolvedValueOnce({ success: true, data: [{
+      id: 12, title: 'Energy rules', sourceType: 'parliament', status: 'closed',
+      resultsVisibility: 'always', totalVotes: 10, voteCounts: { agree: 6, disagree: 3, present: 1 },
+      percentages: { agree: 60, disagree: 30, present: 10 },
+    }] });
+    await render();
+    const link = container.querySelector('h3 a[href="/civic-questions/12?from=parliament"]');
+    expect(link.textContent).toBe('Energy rules');
+    expect(link.closest('article').textContent).toContain('60%');
+  });
   test('keeps unrelated global tags out of the community suggestions header', async () => {
     mockGet.mockResolvedValueOnce({ success: true, data: { ...payload, tags: { suggestion: ['ai stem splitter'] } } });
     await render();
@@ -170,22 +182,25 @@ describe('Political map homepage', () => {
   test('puts the political widget after the hero and before participation, news and polls', async () => {
     await render();
     expect(container.querySelector('#founder-note')).toBeNull();
+    expect(container.querySelector('a[href="/citizens-parliament"]')).toBeTruthy();
+    expect(require('@/lib/api').civicQuestionAPI.getAll).toHaveBeenCalledWith({ scope: 'parliament', sortBy: 'newest', limit: 3 });
     for (const id of ['original-hero', 'territory-map', 'action-lanes']) expect(container.querySelector('[data-testid="' + id + '"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="government"]')).toBeNull();
     expect(container.textContent).not.toContain('Τι έγινε μετά τη συμμετοχή;');
     const sections = container.querySelectorAll('section');
     const widget = container.querySelector('[data-testid="territory-map"]');
+    expect(sections[1].querySelector('a[href="/citizens-parliament"]')).toBeTruthy();
     expect(sections[0].contains(widget)).toBe(true);
     expect(sections[0].querySelector('a[href="/map?layer=political"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="original-hero"]').compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(mockPositions).toHaveBeenCalledWith(expect.objectContaining({ voteView: 'all', pool: 'quiz' }));
-    expect(sections[1].querySelector('#policy-vote')).toBeTruthy();
+    expect(sections[2].querySelector('#policy-vote')).toBeTruthy();
     const partyCopy = require('../messages/el.json').home.party_participation;
-    expect(sections[1].textContent).toContain(partyCopy.title);
-    expect(sections[1].querySelector('a[href="/elections/political-parties"]').textContent.trim()).toBe(partyCopy.browse);
-    expect(sections[2].textContent).toContain('Local news');
-    expect(sections[3].textContent).toContain('Δημοφιλείς ψηφοφορίες');
-    expect(sections[3].compareDocumentPosition(container.querySelector('[data-testid="action-lanes"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sections[2].textContent).toContain(partyCopy.title);
+    expect(sections[2].querySelector('a[href="/elections/political-parties"]').textContent.trim()).toBe(partyCopy.browse);
+    expect(sections[3].textContent).toContain('Local news');
+    expect(sections[4].textContent).toContain('Δημοφιλείς ψηφοφορίες');
+    expect(sections[4].compareDocumentPosition(container.querySelector('[data-testid="action-lanes"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const text of ['Local news', 'Community article', 'Community video', 'Public commitment']) expect(container.textContent).toContain(text);
     expect(container.querySelector('#home-area')).toBeNull();
   });
@@ -203,7 +218,7 @@ describe('Political map homepage', () => {
     await render();
     expect(mockGet).toHaveBeenCalledWith(42, ['latestNews', 'latestArticles', 'suggestions', 'polls']);
     expect(container.querySelector('[data-testid="territory-map"]').getAttribute('data-home-location')).toBe('77');
-    const activity = container.querySelectorAll('section')[2];
+    const activity = container.querySelectorAll('section')[3];
     expect(activity.getAttribute('aria-label')).toBe('Στην περιοχή σου · Αθήνα');
     expect(activity.querySelector('a[href="/locations/athens"]').textContent).toContain('Δες τη σελίδα της περιοχής');
     expect([...activity.querySelectorAll('h3')].map(heading => heading.textContent)).toEqual(['Broken streetlight', 'Road closure', 'Playground poll']);

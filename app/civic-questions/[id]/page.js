@@ -55,6 +55,6 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default function CivicQuestionDetailPage() {
-  return <CivicQuestionDetailClient />;
+export default async function CivicQuestionDetailPage({ searchParams }) {
+  return <CivicQuestionDetailClient fromParliament={(await searchParams)?.from === 'parliament'} />;
 }

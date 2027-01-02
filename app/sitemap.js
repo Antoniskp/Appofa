@@ -23,7 +23,7 @@ const STATIC_ROUTES = [
   { url: '/quiz', priority: 0.8, changeFrequency: 'weekly' },
   { url: '/live', priority: 0.8, changeFrequency: 'hourly' },
   { url: '/creators', priority: 0.7, changeFrequency: 'daily' },
-  ...['suggestions', 'civic-questions', 'parliamentary-consultations', 'founding-initiative', 'analyses', 'organizations', 'topics', 'calendar', 'videos', 'platform', 'cameras', 'positions', 'candidates', 'official-posts', 'progress'].map((route) => ({ url: '/' + route, priority: 0.7, changeFrequency: 'daily' })),
+  ...['suggestions', 'civic-questions', 'citizens-parliament', 'parliamentary-consultations', 'founding-initiative', 'analyses', 'organizations', 'topics', 'calendar', 'videos', 'platform', 'cameras', 'positions', 'candidates', 'official-posts', 'progress'].map((route) => ({ url: '/' + route, priority: 0.7, changeFrequency: 'daily' })),
   // Static info pages
   ...[
     'badges', 'cost', 'features', 'flows', 'install-app', 'modules', 'objects',

@@ -15,7 +15,8 @@ import HomeHero from '@/components/HomeHero';
 import HomeActionLanes from '@/components/HomeActionLanes';
 import HomeEditorial from '@/components/home/HomeEditorial';
 import PollCard from '@/components/polls/PollCard';
-import { suggestionAPI } from '@/lib/api';
+import CivicQuestionCard from '@/components/civicQuestions/CivicQuestionCard';
+import { civicQuestionAPI, suggestionAPI } from '@/lib/api';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import SuggestionCard from '@/components/SuggestionCard';
 import HomepageSection from '@/components/HomepageSection';
@@ -23,6 +24,33 @@ import OnboardingCard from '@/components/OnboardingCard';
 import CountryEntryPopup from '@/components/geo/CountryEntryPopup';
 import LocalActivity from '@/components/home/LocalActivity';
 import ActiveLocations from '@/components/home/ActiveLocations';
+
+function CitizensParliamentSection({ user }) {
+  const t = useTranslations('citizensParliament');
+  const { data, setData, loading, error, refetch } = useAsyncData(
+    () => civicQuestionAPI.getAll({ scope: 'parliament', sortBy: 'newest', limit: 3 }),
+    [user?.id, user?.role, user?.homeLocationId],
+  );
+  return (
+    <HomepageSection
+      title={t('title')}
+      subtitle={t('intro')}
+      linkHref="/citizens-parliament"
+      linkLabel={t('more')}
+      loading={loading}
+      error={error}
+      onRetry={refetch}
+      emptyTitle={t('empty')}
+      items={data?.data || []}
+      renderItem={question => (
+        <CivicQuestionCard key={question.id} civicQuestion={question} user={user} fromParliament
+          onVoteSuccess={updated => setData(current => ({
+            ...current, data: current.data.map(item => item.id === updated.id ? updated : item),
+          }))} />
+      )}
+    />
+  );
+}
 
 function FeaturedInitiatives() {
   const { data } = useAsyncData(() => suggestionAPI.getAll({
@@ -111,6 +139,7 @@ export default function HomePageClient({ initialPayload = null }) {
             </div>
           }
         />
+      <CitizensParliamentSection key={user?.id ?? 'guest'} user={user} />
       <PersonOfDay />
       <ParticipationRow user={user}
         featuredPoll={shouldShowFeaturedPoll ? featuredPoll : null}

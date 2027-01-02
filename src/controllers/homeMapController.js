@@ -1,6 +1,7 @@
 const { logFailure } = require('../utils/logFailure');
 const { Op, fn, col } = require('sequelize');
 const { Location, Suggestion, Poll, LocationSection, Article, LocationLink, VideoPin, LocationEvent } = require('../models');
+const { filterActivityType } = require('../utils/municipalActivityTypes');
 const filterOptions = require('../../config/mapFilters.json');
 const { hasEnded } = require('../services/calendarSources/locationEvents');
 
@@ -87,6 +88,7 @@ exports.list = async (req, res) => {
     const issueWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: issueStatus || { [Op.in]: ['open', 'under_review'] },
       ...(issueType && { mapIssueType: issueType }), ...(since && { createdAt: { [Op.gte]: since } }),
       mapLat: { [Op.between]: [-90, 90] }, mapLng: { [Op.between]: [-180, 180] } };
+    filterActivityType(issueWhere, 'issues');
     const pollWhere = { visibility: 'public', locationId: { [Op.in]: ids }, status: 'active',
       ...(until ? { deadline: { [Op.gt]: now, [Op.lte]: until } }
         : { [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: now } }] }) };

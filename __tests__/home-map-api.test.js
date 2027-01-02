@@ -13,6 +13,7 @@ beforeAll(async () => {
   town = await Location.create({ name: 'Athens', name_local: 'Αθήνα', slug: 'map-athens', type: 'municipality', parent_id: region.id, lat: 38, lng: 23.7, bounding_box: bounds });
   await Location.create({ name: 'Outside Greece', slug: 'outside', type: 'country' });
   await Suggestion.bulkCreate([
+    { title: 'Public garden proposal', type: 'idea', status: 'open' },
     { title: 'Public open issue', status: 'open' }, { title: 'Private issue', visibility: 'private' },
     { title: 'Locals issue', visibility: 'locals_only' }, { title: 'Resolved issue', status: 'implemented' },
   ].map(item => ({ body: 'A public map issue description.', type: 'problem', mapLat: 38, mapLng: 23.7,
