@@ -18,7 +18,7 @@ function stageOf(question) {
   return question.decisionStatus || question.decisionStage || 'unknown';
 }
 
-export function DecisionContext({ question, compact = false }) {
+export function DecisionContext({ question, compact = false, participationBadge }) {
   const t = useTranslations('civicQuestions');
   const locale = useLocale();
   const countries = useTranslations('nav.countries');
@@ -31,13 +31,14 @@ export function DecisionContext({ question, compact = false }) {
   const showSubject = !question.decisionSummary && question.officialTitle && question.officialTitle !== question.title;
   return (
     <div className={`space-y-2 border text-sm [overflow-wrap:anywhere] ${tint} ${compact ? 'rounded-t-xl border-x-0 border-t-0 px-4 py-3 sm:px-5' : 'rounded-xl p-4'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-slate-800">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-auto font-semibold text-slate-800">
           {t(`source_types.${question.sourceType}`)}
           {flag && <span> · {flag} {countries(question.countryCode)}</span>}
           {location && (!flag || question.sourceType !== 'parliament') && ' · ' + location}
         </span>
         <Badge variant={variant}>{t(`decision.${stage}`)}</Badge>
+        {participationBadge}
       </div>
       {showSubject && <p className={`text-slate-800 ${compact ? 'line-clamp-2' : ''}`}>{question.officialTitle}</p>}
       {summary && <p className="leading-relaxed text-slate-700">{summary}</p>}
@@ -55,12 +56,13 @@ export function DecisionContext({ question, compact = false }) {
   );
 }
 
-export function OpinionPrompt({ question }) {
+export function OpinionPrompt({ question, compact = false }) {
   const t = useTranslations('civicQuestions.decision');
   const stage = stageOf(question);
   if (question.parliamentaryConsultation || stage === 'unknown') return null;
   const awaiting = stage === 'pending' || stage === 'postponed';
   const council = ['municipal_council', 'regional_council'].includes(question.sourceType);
+  if (compact && awaiting && !council) return null;
   const message = awaiting ? (council ? 'beforeCouncil' : 'before') : stage.endsWith('_opinion') ? 'afterOpinion' : 'after';
   return <p className="mt-1 text-sm leading-relaxed text-slate-600">{t(message)}</p>;
 }

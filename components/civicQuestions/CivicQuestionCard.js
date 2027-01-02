@@ -33,14 +33,23 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess, 
   const share = choice => countedVotes ? (civicQuestion.voteCounts[choice] || 0) / countedVotes * 100 : 0;
   const resultLabel = choices.map(choice => `${choiceLabel(choice)}: ${Math.round(share(choice))}%`).join(', ');
 
+  const participationBadge = (
+    <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
+  );
+
   return (
     <article
       aria-labelledby={titleId}
       className="flex h-full min-w-0 flex-col rounded-xl border border-gray-200 bg-white shadow-sm [overflow-wrap:anywhere]"
     >
-      <DecisionContext question={civicQuestion} compact />
+      <DecisionContext question={civicQuestion} compact participationBadge={participationBadge} />
       <div className="p-4 sm:p-5">
-        {consultation && <Badge variant="primary">{consultation.publisherName}</Badge>}
+        {consultation && (
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <Badge variant="primary">{consultation.publisherName}</Badge>
+            {participationBadge}
+          </div>
+        )}
         <h3 id={titleId} className="text-lg font-semibold text-gray-900 leading-snug"><Link href={href} aria-labelledby={titleId} className="rounded hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">{civicQuestion.title}</Link></h3>
         {civicQuestion.simplified && !civicQuestion.decisionSummary && (
           <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-600">{civicQuestion.simplified}</p>
@@ -50,11 +59,10 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess, 
       <div className="mt-auto border-t border-gray-100 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold text-slate-900">{t('decision.citizens')}</h4>
-          <Badge variant={getCivicQuestionStatusBadgeVariant(lifecycleStatus)}>{t('card.participation_status', { status: t(`status.${lifecycleStatus}`) })}</Badge>
           <PollAudience poll={civicQuestion} />
           {civicQuestion.visibility === 'locals_only' && <Badge variant="warning">{t('local_badge')}</Badge>}
         </div>
-        {participationOpen && <OpinionPrompt question={civicQuestion} />}
+        {participationOpen && <OpinionPrompt question={civicQuestion} compact />}
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600">
           {hasResults && <span>{t('participation_count', { count: totalVotes })}</span>}
           {civicQuestion.deadline && <span>{t('card.deadline')}: {new Date(civicQuestion.deadline).toLocaleDateString(locale)}</span>}

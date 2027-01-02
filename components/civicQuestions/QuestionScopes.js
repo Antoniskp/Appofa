@@ -7,7 +7,7 @@ import { BuildingLibraryIcon, ChevronDownIcon, GlobeAltIcon, MapPinIcon, Squares
 
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ');
 
-export default function QuestionScopes({ location, countryCode, scopes, filters }) {
+export default function QuestionScopes({ location, parliament = false, countryCode, scopes, filters }) {
   const t = useTranslations('civicQuestions.list');
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -22,14 +22,14 @@ export default function QuestionScopes({ location, countryCode, scopes, filters 
     .sort((a, b) => name(a).localeCompare(name(b), locale));
 
   function href(destination) {
-    const parliament = destination.scope === 'parliament';
-    const params = new URLSearchParams(parliament ? {} : destination);
-    if (filters.status !== (parliament ? '' : 'open')) params.set('status', filters.status || 'all');
+    const toParliament = destination.scope === 'parliament';
+    const params = new URLSearchParams(toParliament ? {} : destination);
+    if (filters.status !== (toParliament ? '' : 'open')) params.set('status', filters.status || 'all');
     if (filters.sortBy !== 'newest') params.set('sortBy', filters.sortBy);
     for (const key of ['category', 'search', 'decision', 'closingSoon']) {
       if (filters[key]) params.set(key, filters[key]);
     }
-    return (parliament ? '/citizens-parliament' : '/civic-questions') + (params.size ? '?' + params : '');
+    return (toParliament ? '/citizens-parliament' : '/civic-questions') + (params.size ? '?' + params : '');
   }
 
   const style = selected => 'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ' +
@@ -39,8 +39,8 @@ export default function QuestionScopes({ location, countryCode, scopes, filters 
   return (
     <nav aria-label={t('scopeLabel')} className={'relative my-1.5 grid gap-1.5 sm:my-3 sm:gap-2 ' + (showIthaca ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3')}>
       {[
-        ['allAreas', Squares2X2Icon, !location, {}, scopes?.all],
-        ['parliament', BuildingLibraryIcon, false, { scope: 'parliament' }, scopes?.parliament],
+        ['allAreas', Squares2X2Icon, !location && !parliament, {}, scopes?.all],
+        ['parliament', BuildingLibraryIcon, parliament, { scope: 'parliament' }, scopes?.parliament],
         ['ithaca', MapPinIcon, ithaca, { scope: 'ithaca' }, scopes?.ithaca],
       ].filter(([label]) => label !== 'ithaca' || showIthaca).map(([label, Icon, selected, destination, count]) => (
         <Link key={label} href={href(destination)} scroll={false} aria-current={selected ? 'page' : undefined} className={style(selected)}>

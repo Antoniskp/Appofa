@@ -3589,6 +3589,7 @@
   "citizensParliament": {
     "title": "Parlamentul cetățenilor",
     "intro": "Cum ai vota în Parlament? Consultă temele și compară voturile participanților cu deciziile Parlamentului.",
+    "pageIntro": "Cum ai vota în Parlament? Spune-ți părerea înainte de decizie, ca reprezentanții tăi să poată ține cont de ea. Apoi compară voturile cetățenilor cu decizia Parlamentului.",
     "more": "Toate temele parlamentare",
     "empty": "Încă nu există teme parlamentare."
   },
@@ -3743,7 +3744,7 @@
       "empty_description": "Încearcă altă căutare sau vezi toate temele, inclusiv cele închise și arhivate.",
       "create_action": "Adaugă o temă",
       "title": "Teme și decizii",
-      "intro": "Vezi ce discută și ce decid reprezentanții tăi. Spune-ți părerea înainte sau după luarea unei decizii.",
+      "intro": "Vezi ce discută reprezentanții tăi. Spune-ți părerea înainte de decizie, ca să poată ține cont de ea, sau după ce au decis.",
       "advisory": "Participarea este consultativă și nu obligă Parlamentul sau alte instituții.",
       "all": "Toate",
       "open": "Deschise participării",

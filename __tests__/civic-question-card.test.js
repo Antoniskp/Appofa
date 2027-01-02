@@ -110,6 +110,17 @@ describe('Civic question cards', () => {
     expect(container.textContent).toContain('decision.noMajority');
   });
 
+  test('groups participation with the decision and leaves the general invitation to the page', async () => {
+    await render({ decisionStage: 'pending' });
+    const header = container.querySelector('article').firstElementChild;
+    expect(header.textContent).toContain('decision.pending');
+    expect(header.textContent).toContain('card.participation_status');
+    expect(container.textContent.match(/card.participation_status/g)).toHaveLength(1);
+    expect(container.textContent).not.toContain('decision.before');
+    await render({ parliamentaryConsultation: { publisherName: 'Publisher' } });
+    expect(container.textContent).toContain('card.participation_status');
+  });
+
   test('distinguishes a pending council decision, a recorded opinion and an unverified outcome', async () => {
     await render({ sourceType: 'municipal_council', decisionStage: 'pending' });
     expect(container.textContent).toContain('decision.beforeCouncil');

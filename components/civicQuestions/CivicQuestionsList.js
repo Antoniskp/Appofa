@@ -77,7 +77,7 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
   const showAllIssues = () => updateFilters(ALL_FILTERS);
   const { data: civicQuestions, setData: setCivicQuestions, loading, error, refetch } = useAsyncData(
     async () => {
-      const params = { countryCode, page, limit: 12, ...filters, includeScopes: !citizensParliament };
+      const params = { countryCode, page, limit: 12, ...filters, includeScopes: true };
       if (citizensParliament) params.scope = 'parliament';
       if (location) params.locationId = location.id;
       Object.keys(params).forEach((key) => { if (!params[key]) delete params[key]; });
@@ -123,14 +123,17 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
     <div className="min-h-screen bg-gray-50 py-3 sm:py-8">
       <div className="app-container">
         {citizensParliament ? (
-          <header className="mb-5 rounded-2xl bg-charcoal px-5 py-6 text-white sm:px-8 sm:py-8">
-            <h1 className="font-serif text-3xl font-bold sm:text-4xl">{chamber('title')}</h1>
-            <p className="mt-2 max-w-3xl text-lg text-ivory">{chamber('intro')}</p>
-            <p className="mt-3 text-sm text-ivory">{t('list.advisory')}</p>
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-sand underline underline-offset-4">
-              <Link href="/civic-questions">{t('list.title')}</Link>
-              <Link href="/parliamentary-consultations">{tConsultations('title')}</Link>
+          <header className="mb-5">
+            <div className="rounded-2xl bg-charcoal px-5 py-6 text-white sm:px-8 sm:py-8">
+              <h1 className="font-serif text-3xl font-bold sm:text-4xl">{chamber('title')}</h1>
+              <p className="mt-2 max-w-3xl text-lg text-ivory">{chamber('pageIntro')}</p>
+              <p className="mt-3 text-sm text-ivory">{t('list.advisory')}</p>
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-sand underline underline-offset-4">
+                <Link href="/civic-questions">{t('list.title')}</Link>
+                <Link href="/parliamentary-consultations">{tConsultations('title')}</Link>
+              </div>
             </div>
+            <QuestionScopes parliament countryCode={countryCode} scopes={scopes} filters={filters} />
           </header>
         ) : <header className="mb-1 sm:mb-5">
           {location && <div className="mb-2 flex flex-wrap gap-x-4 text-sm font-semibold text-blue-700">
@@ -144,8 +147,8 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
           <details className="mt-1 sm:mt-2">
             <summary id="participation-guide" className="w-fit cursor-pointer rounded py-2 text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t('guide.title')}</summary>
             <div className="mt-2 rounded-xl border border-gray-200 bg-white p-5">
-              <div className="mb-3 sm:hidden">{contextLinks}</div>
               <p className="mb-4 text-sm text-gray-700 sm:hidden">{t('list.intro')}</p>
+              <div className="mb-3 sm:hidden">{contextLinks}</div>
               {!user && <p className="mb-4 text-sm text-gray-700">{t('list.sign_in_note')}</p>}
               <ol className="grid gap-4 md:grid-cols-3">
                 {['read', 'participate', 'results'].map((step, index) => (

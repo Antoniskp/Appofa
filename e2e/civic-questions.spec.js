@@ -14,6 +14,7 @@ test('switches question areas while keeping the selected status', async ({ page 
   await page.goto('/civic-questions?status=closed');
   const nav = page.getByRole('navigation', { name: el.list.scopeLabel });
   await nav.getByRole('link', { name: el.list.parliament + ' 1' }).click();
+  await expect(page.getByText(require('../messages/el.json').citizensParliament.pageIntro, { exact: true })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
   await nav.getByRole('link', { name: el.list.ithaca + ' 1' }).click();
   await expect(page.getByRole('link', { name: 'Ithaca council example' })).toBeVisible();
@@ -37,7 +38,11 @@ for (const width of [390, 1440]) {
     const decided = page.getByRole('article', { name: energyTitle });
     await expect(decided.getByText(el.decision.approved, { exact: true })).toBeVisible();
     await expect(decided.getByText(el.decision.after, { exact: true })).toBeVisible();
-    await expect(page.getByText(el.decision.before, { exact: true })).toBeVisible();
+    const guide = page.locator('#participation-guide');
+    if (width === 390) await guide.click();
+    await expect(page.getByText(el.list.intro, { exact: true }).filter({ visible: true })).toBeVisible();
+    if (width === 390) await guide.click();
+    await expect(page.getByRole('article').getByText(el.decision.before, { exact: true })).toHaveCount(0);
     // Visitors can see the first topic before scrolling past onboarding copy.
     expect((await page.locator('a[aria-labelledby^="civic-question-"]').first().boundingBox()).y).toBeLessThan(600);
     await expect(page.getByText(el.featured.empty)).toHaveCount(0);
@@ -53,10 +58,11 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('combobox', { name: el.form.category, exact: true })).toHaveValue('');
     await page.getByRole('button', { name: el.list.open, exact: true }).click();
     await page.getByRole('button', { name: el.list.filters, exact: true }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`parliament-topics-${width}.png`) });
     await page.getByRole('button', { name: el.decision.pending, exact: true }).click();
-    await expect(page.getByText(el.decision.before, { exact: true })).toBeVisible();
+    await expect(page.getByRole('article').getByText(el.decision.before, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('article').getByText(el.decision.pending, { exact: true }).first()).toBeVisible();
     await expect(energy).toHaveCount(0);
     await page.getByRole('button', { name: el.decision.decided, exact: true }).click();
     await expect(energy).toBeVisible();

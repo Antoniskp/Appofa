@@ -377,8 +377,10 @@ describe('civic-questions page toolbar', () => {
     const Page = require('../app/citizens-parliament/page').default;
     useSearchParams.mockReturnValue(new URLSearchParams('locationId=42'));
     await act(async () => root.render(React.createElement(Page)));
-    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith({ countryCode: 'GR', scope: 'parliament', limit: 12, page: 1, sortBy: 'newest' });
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith({ countryCode: 'GR', scope: 'parliament', includeScopes: true, limit: 12, page: 1, sortBy: 'newest' });
     expect(civicQuestionAPI.getFeatured).not.toHaveBeenCalled();
+    expect(container.querySelector('a[aria-current="page"][href="/citizens-parliament"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/civic-questions?scope=ithaca&status=all"]')).toBeTruthy();
     expect(container.querySelector('a[href="/civic-questions/create"]')).toBeNull();
     await act(async () => container.querySelectorAll('button[aria-pressed]')[1].click());
     expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'parliament', status: 'open' }));

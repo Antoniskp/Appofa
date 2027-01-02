@@ -3589,6 +3589,7 @@
   "citizensParliament": {
     "title": "Citizens’ Parliament",
     "intro": "How would you vote in Parliament? Explore the issues and compare participants’ votes with Parliament’s decisions.",
+    "pageIntro": "How would you vote in Parliament? Share your view before the decision so your representatives can consider it. Afterwards, compare citizens’ votes with Parliament’s decision.",
     "more": "All parliamentary issues",
     "empty": "No parliamentary issues are available yet."
   },
@@ -3743,7 +3744,7 @@
       "empty_description": "Try another search or view all topics, including closed and archived topics.",
       "create_action": "Add a topic",
       "title": "Issues and decisions",
-      "intro": "See what your representatives discuss and decide. Share your view before or after a decision.",
+      "intro": "See what your representatives are discussing. Share your view before they decide so they can consider it, or weigh in afterwards.",
       "advisory": "Participation is advisory and does not bind Parliament or any other institution.",
       "all": "All",
       "open": "Open",
