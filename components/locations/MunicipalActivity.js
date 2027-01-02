@@ -121,7 +121,15 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="municipal-activity-title" className="sr-only">{t('activity')}</h3>
         <div className="flex flex-wrap gap-2">{actions}</div>
-        <div className="flex flex-wrap gap-x-3">
+        {!queue && (
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            {t('view')}
+            <select className={controlClass} value={view} onChange={event => updateView(event.target.value)}>
+              {['', 'issues', 'proposals'].map(value => <option key={value} value={value}>{t(value || 'allActivity')}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="flex flex-wrap gap-x-3 gap-y-2 empty:hidden">
           {data?.canRespond && (
             <button type="button" aria-pressed={queue} onClick={() => updateView(queue ? '' : 'needs-response')}
               className={controlClass + (queue ? ' border-blue-600 bg-blue-50 font-semibold text-blue-800' : ' font-semibold hover:bg-slate-50')}>
@@ -140,13 +148,7 @@ export default function MunicipalActivity({ locationId, refreshKey, mapAvailable
           )}
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        {!queue && <label className="grid gap-1 text-sm font-medium text-slate-700">
-          {t('view')}
-          <select className={controlClass} value={view} onChange={event => updateView(event.target.value)}>
-            {['', 'issues', 'proposals'].map(value => <option key={value} value={value}>{t(value || 'allActivity')}</option>)}
-          </select>
-        </label>}
+      <div className="mt-4 flex flex-wrap items-end gap-3 empty:hidden">
         {data?.areas?.length > 1 && (
           <label className="grid max-w-full gap-1 text-sm font-medium text-slate-700">
             {t('neighborhood')}
