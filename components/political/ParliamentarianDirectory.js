@@ -162,7 +162,7 @@ function ParliamentarianList({ districtsGeoJson, countryCode }) {
             </select>
           </div>
           <div className="flex items-center justify-between text-sm text-gray-600">
-            <span>{districtId ? districtById.get(districtId)?.name : regionId ? regionById.get(regionId)?.name : { GR: 'Όλη η Ελλάδα', CY: 'Κύπρος', ALL: 'Όλες οι χώρες' }[countryCode]} · {visibleProfiles.length} βουλευτές</span>
+            <span>{districtId ? districtById.get(districtId)?.name : regionId ? regionById.get(regionId)?.name : { GR: 'Όλη η Ελλάδα', CY: 'Κύπρος', RO: 'Ρουμανία', ALL: 'Όλες οι χώρες' }[countryCode]} · {visibleProfiles.length} βουλευτές</span>
             {(regionId || districtId || partyId || search) && <button type="button" onClick={clearFilters} className="font-medium text-blue-700 hover:underline">Καθαρισμός φίλτρων</button>}
           </div>
           {loading ? <p className="rounded-xl border border-gray-200 p-6 text-gray-600">Φόρτωση βουλευτών…</p> : error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700">{error}</p> : visibleProfiles.length ? (

@@ -884,7 +884,7 @@
     "all_pages": "Toate paginile",
     "directoryCountry": "Țara din catalog",
     "countryFromLocation": "Din locație",
-    "countries": {"GR":"Grecia","CY":"Cipru","ALL":"Toate țările"},
+    "countries": {"GR":"Grecia","CY":"Cipru","RO":"România","ALL":"Toate țările"},
     "change_country": "Schimbă țara",
     "bottom_home": "Acasă",
     "bottom_explore": "Explorare",

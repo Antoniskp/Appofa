@@ -78,7 +78,8 @@ const sources = {
     numericId: true,
   },
   civicQuestions: {
-    fetch: (params) => civicQuestionAPI.getAll({
+    fetch: (params, countryCode) => civicQuestionAPI.getAll({
+      countryCode,
       ...params,
       publicOnly: true,
       locationScope: params.locationId ? 'tree' : undefined,

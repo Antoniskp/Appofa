@@ -7,7 +7,7 @@ import { BuildingLibraryIcon, ChevronDownIcon, GlobeAltIcon, MapPinIcon, Squares
 
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ');
 
-export default function QuestionScopes({ location, parliament, scopes, filters }) {
+export default function QuestionScopes({ location, countryCode, scopes, filters }) {
   const t = useTranslations('civicQuestions.list');
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -15,19 +15,21 @@ export default function QuestionScopes({ location, parliament, scopes, filters }
   const trigger = useRef(null);
   const name = area => (locale === 'el' && area.name_local) || area.name;
   const ithaca = location?.slug === 'ithaca';
+  const showIthaca = countryCode === 'GR' || countryCode === 'ALL';
   const other = location && !ithaca;
   const areas = (scopes?.locations || [])
     .filter(area => normalize([area.name, area.name_local, area.slug].join(' ')).includes(normalize(search.trim())))
     .sort((a, b) => name(a).localeCompare(name(b), locale));
 
   function href(destination) {
-    const params = new URLSearchParams(destination);
-    if (filters.status !== 'open') params.set('status', filters.status || 'all');
+    const parliament = destination.scope === 'parliament';
+    const params = new URLSearchParams(parliament ? {} : destination);
+    if (filters.status !== (parliament ? '' : 'open')) params.set('status', filters.status || 'all');
     if (filters.sortBy !== 'newest') params.set('sortBy', filters.sortBy);
     for (const key of ['category', 'search', 'decision', 'closingSoon']) {
       if (filters[key]) params.set(key, filters[key]);
     }
-    return '/civic-questions' + (params.size ? '?' + params : '');
+    return (parliament ? '/citizens-parliament' : '/civic-questions') + (params.size ? '?' + params : '');
   }
 
   const style = selected => 'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ' +
@@ -35,12 +37,12 @@ export default function QuestionScopes({ location, parliament, scopes, filters }
   const badge = count => count != null && <span className="rounded-full bg-current/10 px-1.5 py-0.5 text-xs tabular-nums">{count}</span>;
 
   return (
-    <nav aria-label={t('scopeLabel')} className="relative my-1.5 grid grid-cols-2 gap-1.5 sm:my-3 sm:gap-2 md:grid-cols-4">
+    <nav aria-label={t('scopeLabel')} className={'relative my-1.5 grid gap-1.5 sm:my-3 sm:gap-2 ' + (showIthaca ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3')}>
       {[
-        ['allAreas', Squares2X2Icon, !location && !parliament, {}, scopes?.all],
-        ['parliament', BuildingLibraryIcon, parliament, { scope: 'parliament' }, scopes?.parliament],
+        ['allAreas', Squares2X2Icon, !location, {}, scopes?.all],
+        ['parliament', BuildingLibraryIcon, false, { scope: 'parliament' }, scopes?.parliament],
         ['ithaca', MapPinIcon, ithaca, { scope: 'ithaca' }, scopes?.ithaca],
-      ].map(([label, Icon, selected, destination, count]) => (
+      ].filter(([label]) => label !== 'ithaca' || showIthaca).map(([label, Icon, selected, destination, count]) => (
         <Link key={label} href={href(destination)} scroll={false} aria-current={selected ? 'page' : undefined} className={style(selected)}>
           <Icon aria-hidden="true" className="hidden size-5 shrink-0 sm:block" />
           <span className="min-w-0 wrap-anywhere">{t(label)}</span>{badge(count)}

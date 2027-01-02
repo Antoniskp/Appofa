@@ -8,6 +8,7 @@ import ManifestSupporters from '@/components/home/ManifestSupporters';
 import PollTopics from '@/components/home/PollTopics';
 import { useTranslations } from 'next-intl';
 import { useHomepageData } from '@/hooks/useHomepageData';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 import { useAuth } from '@/lib/auth-context';
 import ParticipationRow from '@/components/home/ParticipationRow';
 import PersonOfDay from '@/components/home/PersonOfDay';
@@ -25,10 +26,10 @@ import CountryEntryPopup from '@/components/geo/CountryEntryPopup';
 import LocalActivity from '@/components/home/LocalActivity';
 import ActiveLocations from '@/components/home/ActiveLocations';
 
-function CitizensParliamentSection({ user }) {
+function CitizensParliamentSection({ user, countryCode }) {
   const t = useTranslations('citizensParliament');
   const { data, setData, loading, error, refetch } = useAsyncData(
-    () => civicQuestionAPI.getAll({ scope: 'parliament', sortBy: 'newest', limit: 3 }),
+    () => civicQuestionAPI.getAll({ countryCode, scope: 'parliament', sortBy: 'newest', limit: 3 }),
     [user?.id, user?.role, user?.homeLocationId],
   );
   return (
@@ -45,7 +46,7 @@ function CitizensParliamentSection({ user }) {
       renderItem={question => (
         <CivicQuestionCard key={question.id} civicQuestion={question} user={user} fromParliament
           onVoteSuccess={updated => setData(current => ({
-            ...current, data: current.data.map(item => item.id === updated.id ? updated : item),
+            ...current, data: current.data.map(item => item.id === updated.id ? { ...updated, countryCode: item.countryCode } : item),
           }))} />
       )}
     />
@@ -78,6 +79,7 @@ export default function HomePageClient({ initialPayload = null }) {
   const tHome = useTranslations('home');
   const tMap = useTranslations('homeMap');
   const { user } = useAuth();
+  const countryCode = useDirectoryCountry();
   const homeLocationId = user?.homeLocation?.id || user?.homeLocationId;
 
   const { data, loading, error, retry } = useHomepageData(user, initialPayload);
@@ -139,7 +141,7 @@ export default function HomePageClient({ initialPayload = null }) {
             </div>
           }
         />
-      <CitizensParliamentSection key={user?.id ?? 'guest'} user={user} />
+      <CitizensParliamentSection key={countryCode + (user?.id ?? 'guest')} countryCode={countryCode} user={user} />
       <PersonOfDay />
       <ParticipationRow user={user}
         featuredPoll={shouldShowFeaturedPoll ? featuredPoll : null}

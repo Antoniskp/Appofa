@@ -22,7 +22,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 jest.mock('@/components/ui/CascadingLocationSelector', () => ({ value }) =>
   require('react').createElement('output', null, value));
 
-jest.mock('next/navigation', () => ({ useSearchParams: jest.fn() }));
+jest.mock('next/navigation', () => ({ permanentRedirect: jest.fn(), useSearchParams: jest.fn() }));
 
 jest.mock('next/link', () => {
   const React = require('react');
@@ -377,7 +377,7 @@ describe('civic-questions page toolbar', () => {
     const Page = require('../app/citizens-parliament/page').default;
     useSearchParams.mockReturnValue(new URLSearchParams('locationId=42'));
     await act(async () => root.render(React.createElement(Page)));
-    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith({ scope: 'parliament', limit: 12, page: 1, sortBy: 'newest' });
+    expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith({ countryCode: 'GR', scope: 'parliament', limit: 12, page: 1, sortBy: 'newest' });
     expect(civicQuestionAPI.getFeatured).not.toHaveBeenCalled();
     expect(container.querySelector('a[href="/civic-questions/create"]')).toBeNull();
     await act(async () => container.querySelectorAll('button[aria-pressed]')[1].click());
@@ -430,10 +430,30 @@ describe('civic-questions page toolbar', () => {
     expect(commentAPI.createComment).toHaveBeenCalledWith(expect.objectContaining({ entityId: 7, body: suggestion.draft }));
   });
 
+  test('redirects old Parliament links with their search and filters', async () => {
+    await CivicQuestionsPage({ searchParams: Promise.resolve({ scope: 'parliament', search: 'a & b', status: 'closed' }) });
+    expect(require('next/navigation').permanentRedirect).toHaveBeenCalledWith('/citizens-parliament?status=closed&search=a+%26+b');
+  });
+
+  test('changing country reloads the list, categories and featured issue', async () => {
+    const { selectDirectoryCountry } = require('@/hooks/useDirectoryCountry');
+    await act(async () => { root.render(await CivicQuestionsPage({})); });
+    expect(container.querySelector('a[href="/citizens-parliament?status=open"]')).toBeTruthy();
+    try {
+      await act(async () => selectDirectoryCountry('RO'));
+      expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ countryCode: 'RO', page: 1 }));
+      expect(civicQuestionAPI.getCategories).toHaveBeenLastCalledWith({ countryCode: 'RO' });
+      expect(civicQuestionAPI.getFeatured).toHaveBeenLastCalledWith({ countryCode: 'RO' });
+      expect(container.querySelector('a[href*="ithaca"]')).toBeNull();
+    } finally {
+      await act(async () => selectDirectoryCountry('GR'));
+    }
+  });
+
   test('municipal results keep the location when switching to open votes and creating a question', async () => {
     useSearchParams.mockReturnValue(new URLSearchParams('locationId=42&status=closed'));
     require('@/lib/api').locationAPI.getById.mockResolvedValue({ location: { id: 42, name: 'Town', type: 'municipality' } });
-    await act(async () => { root.render(React.createElement(CivicQuestionsPage)); });
+    await act(async () => { root.render(await CivicQuestionsPage({})); });
     expect(civicQuestionAPI.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ locationId: 42, status: 'closed' }));
     expect(civicQuestionAPI.getFeatured).not.toHaveBeenCalled();
     expect(container.querySelector('a[href="/civic-questions/create?locationId=42"]')).toBeTruthy();
@@ -442,7 +462,7 @@ describe('civic-questions page toolbar', () => {
   });
 
   test('expands filters separately while keeping search, sorting, and creation available', async () => {
-    await act(async () => { root.render(React.createElement(CivicQuestionsPage)); });
+    await act(async () => { root.render(await CivicQuestionsPage({})); });
     const search = container.querySelector('input[name="search"]');
     const sort = container.querySelector('select[name="sortBy"]');
     const toggle = container.querySelector('button[aria-controls="civic-filters"]');

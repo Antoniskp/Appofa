@@ -21,6 +21,8 @@ function stageOf(question) {
 export function DecisionContext({ question, compact = false }) {
   const t = useTranslations('civicQuestions');
   const locale = useLocale();
+  const countries = useTranslations('nav.countries');
+  const flag = { GR: '🇬🇷', RO: '🇷🇴', CY: '🇨🇾' }[question.countryCode];
   if (question.parliamentaryConsultation) return null;
   const stage = stageOf(question);
   const [variant, tint] = styles[stage] || styles.unknown;
@@ -32,7 +34,8 @@ export function DecisionContext({ question, compact = false }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-slate-800">
           {t(`source_types.${question.sourceType}`)}
-          {location && question.sourceType !== 'parliament' && ' · ' + location}
+          {flag && <span> · {flag} {countries(question.countryCode)}</span>}
+          {location && (!flag || question.sourceType !== 'parliament') && ' · ' + location}
         </span>
         <Badge variant={variant}>{t(`decision.${stage}`)}</Badge>
       </div>

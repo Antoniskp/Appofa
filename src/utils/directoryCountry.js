@@ -9,7 +9,7 @@ const { getDescendantLocationIds } = require('./locationUtils');
 // An explicit political country takes precedence over geographic evidence.
 // Unclassified records stay available through the unfiltered directory.
 async function countryCondition(code, party = false) {
-  if (code !== 'GR' && code !== 'CY') return null;
+  if (code !== 'GR' && code !== 'CY' && code !== 'RO') return null;
   const country = await Location.findOne({ where: { type: 'country', code }, attributes: ['id'] });
   const choices = [{ countryCode: code }];
   if (!party && code === 'GR') {

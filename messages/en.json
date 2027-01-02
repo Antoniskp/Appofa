@@ -884,7 +884,7 @@
     "all_pages": "All Pages",
     "directoryCountry": "Directory country",
     "countryFromLocation": "From location",
-    "countries": {"GR":"Greece","CY":"Cyprus","ALL":"All countries"},
+    "countries": {"GR":"Greece","CY":"Cyprus","RO":"Romania","ALL":"All countries"},
     "change_country": "Change country",
     "bottom_home": "Home",
     "bottom_explore": "Explore",

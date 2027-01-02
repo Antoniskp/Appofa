@@ -153,7 +153,7 @@ async function list(query, user) {
   const publisherSlug = query.organization ? requiredText(query.organization, 255) : null;
   const manage = query.manage === 'true';
   const quizPool = query.pool === 'quiz' && !manage;
-  if (quizPool && query.countryCode !== undefined && !['GR', 'CY', 'ALL'].includes(query.countryCode)) fail(400, 'Invalid quiz country.');
+  if (quizPool && query.countryCode !== undefined && !['GR', 'CY', 'RO', 'ALL'].includes(query.countryCode)) fail(400, 'Invalid quiz country.');
   const quizCountry = quizPool ? await countryCondition(query.countryCode, true) : null;
   if (manage && !organizationId) fail(400, 'Select an organization to manage.');
   const permissions = organizationId && await access(organizationId, user, manage);

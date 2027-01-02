@@ -8,6 +8,7 @@ import { FunnelIcon, PlusCircleIcon } from '@heroicons/react/24/outline';
 import { civicQuestionAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 import { useFilters } from '@/hooks/useFilters';
 import SearchInput from '@/components/ui/SearchInput';
 import Pagination from '@/components/ui/Pagination';
@@ -28,7 +29,7 @@ export default function CivicQuestionsList({ citizensParliament = false }) {
 
 function ScopedList({ location, citizensParliament }) {
   const params = useSearchParams();
-  const parliament = citizensParliament || !location && params.get('scope') === 'parliament';
+  const countryCode = useDirectoryCountry();
   const initial = { ...(citizensParliament ? ALL_FILTERS : DEFAULT_FILTERS) };
   for (const key of ['category', 'search', 'sortBy', 'decision', 'closingSoon', 'status']) {
     if (params.has(key)) initial[key] = params.get(key);
@@ -38,10 +39,10 @@ function ScopedList({ location, citizensParliament }) {
   if (!['pending', 'decided', 'postponed'].includes(initial.decision)) initial.decision = '';
   if (!['closing_soon', 'most_voted'].includes(initial.sortBy)) initial.sortBy = 'newest';
   if (initial.closingSoon !== 'true') initial.closingSoon = '';
-  return <QuestionList key={params.toString()} location={location} citizensParliament={citizensParliament} parliament={parliament} initial={initial} />;
+  return <QuestionList key={countryCode + params.toString()} location={location} citizensParliament={citizensParliament} countryCode={countryCode} initial={initial} />;
 }
 
-function QuestionList({ location, citizensParliament, parliament, initial }) {
+function QuestionList({ location, citizensParliament, countryCode, initial }) {
   const locale = useLocale();
   const locationName = (locale === 'el' && location?.name_local) || location?.name;
   const national = location?.type === 'country' && (location.slug === 'greece' || location.code === 'GR');
@@ -58,12 +59,12 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
   const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [total, setTotal] = useState(0);
   const { data: featured } = useAsyncData(
-    () => location || parliament ? null : civicQuestionAPI.getFeatured(),
+    () => location || citizensParliament ? null : civicQuestionAPI.getFeatured({ countryCode }),
     [user?.id, user?.homeLocationId, user?.role],
     { transform: (response) => response?.success ? response.data : null }
   );
   const { data: categories, error: categoriesError, refetch: refetchCategories } = useAsyncData(
-    () => civicQuestionAPI.getCategories(),
+    () => civicQuestionAPI.getCategories({ countryCode }),
     [user?.id, user?.homeLocationId, user?.role],
     { initialData: [], transform: (response) => response.data || [] }
   );
@@ -76,8 +77,8 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
   const showAllIssues = () => updateFilters(ALL_FILTERS);
   const { data: civicQuestions, setData: setCivicQuestions, loading, error, refetch } = useAsyncData(
     async () => {
-      const params = { page, limit: 12, ...filters, includeScopes: !citizensParliament };
-      if (parliament) params.scope = 'parliament';
+      const params = { countryCode, page, limit: 12, ...filters, includeScopes: !citizensParliament };
+      if (citizensParliament) params.scope = 'parliament';
       if (location) params.locationId = location.id;
       Object.keys(params).forEach((key) => { if (!params[key]) delete params[key]; });
       const response = await civicQuestionAPI.getAll(params);
@@ -98,7 +99,7 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
   const contextLinks = (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm leading-relaxed">
       <p className="text-gray-600">{t('list.advisory')}</p>
-      {!location && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
+      {!location && ['ALL', 'GR'].includes(countryCode) && <Link href="/locations/greece" className="font-semibold text-blue-700 underline">{t('area.greece')}</Link>}
       {(!location || national) && <Link href="/parliamentary-consultations" className="rounded font-semibold text-blue-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{tConsultations('title')} <span aria-hidden="true">→</span></Link>}
     </div>
   );
@@ -137,7 +138,7 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
             <Link className="underline" href="/civic-questions">{t('list.show_all')}</Link>
           </div>}
           <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{t('list.title')}{location && ' · ' + locationName}</h1>
-          <QuestionScopes location={location} parliament={parliament} scopes={scopes} filters={filters} />
+          <QuestionScopes location={location} countryCode={countryCode} scopes={scopes} filters={filters} />
           <p className="mt-2 hidden text-base text-gray-700 sm:block">{t('list.intro')}</p>
           <div className="hidden sm:block">{contextLinks}</div>
           <details className="mt-1 sm:mt-2">
@@ -185,7 +186,7 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
               })),
               { label: t('area.results'), secondary: true, selected: filters.status === 'closed', values: { status: 'closed', closingSoon: '', decision: '' } },
               { label: t('list.sort_closing_soon'), secondary: true, selected: Boolean(filters.closingSoon), values: { status: 'open', closingSoon: 'true', sortBy: 'closing_soon', decision: '' } },
-              ...(!location && !parliament && user ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
+              ...(!location && !citizensParliament && user ? [{ label: t('list.my_area'), selected: Boolean(filters.myArea), values: { myArea: filters.myArea ? '' : 'true', location: '' } }] : []),
             ].map(({ label, selected, values, secondary }) => (
               <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-2.5 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3 ${secondary && !filterBarOpen && !selected ? 'hidden sm:block' : ''} ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
             ))}
@@ -210,14 +211,14 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
           </div>
           {filterBarOpen && (
             <div id="civic-filters" className="mt-3 grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-              {filterConfig.filter(({ name }) => !parliament || name !== 'sourceType').map(({ name, label, options }) => (
+              {filterConfig.filter(({ name }) => !citizensParliament || name !== 'sourceType').map(({ name, label, options }) => (
                 <label key={name} className="min-w-0 text-sm font-medium text-gray-700">{label}
                   <select name={name} value={filters[name]} onChange={(event) => name === 'status' ? updateFilters({ status: event.target.value, closingSoon: '' }) : handleFilterChange(event)} className={`${CONTROL_CLASS} mt-1`}>
                     {options.map(({ value, label: optionLabel }) => <option key={value} value={value}>{optionLabel}</option>)}
                   </select>
                 </label>
               ))}
-              {!location && !parliament && <label className="min-w-0 text-sm font-medium text-gray-700">{t('form.location')}<input name="location" value={filters.location} onChange={handleFilterChange} placeholder={t('list.location_placeholder')} className={`${CONTROL_CLASS} mt-1`} /></label>}
+              {!location && !citizensParliament && <label className="min-w-0 text-sm font-medium text-gray-700">{t('form.location')}<input name="location" value={filters.location} onChange={handleFilterChange} placeholder={t('list.location_placeholder')} className={`${CONTROL_CLASS} mt-1`} /></label>}
               {categoriesError && <p role="status" className="text-sm text-gray-600 sm:col-span-2 lg:col-span-4">{t('list.categories_error')} <button type="button" onClick={refetchCategories} className="font-medium text-blue-700 underline">{t('list.retry')}</button></p>}
             </div>
           )}
@@ -236,7 +237,7 @@ function QuestionList({ location, citizensParliament, parliament, initial }) {
           {error && <EmptyState type="error" title={t('list.error_title')} description={error} action={{ text: t('list.retry'), onClick: refetch }} />}
           {!loading && !error && civicQuestions.length === 0 && <EmptyState type="empty" title={t('list.empty_title')} description={t('list.empty_description')} action={Object.values(filters).some((value) => value && value !== 'newest') ? { text: t('list.show_all'), onClick: showAllIssues } : user && !citizensParliament ? { text: t('list.create_action'), href: createHref } : undefined} />}
           {!loading && !error && civicQuestions.length > 0 && <>
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{civicQuestions.map((civicQuestion) => <CivicQuestionCard fromParliament={citizensParliament} key={civicQuestion.id} civicQuestion={civicQuestion} user={user} onVoteSuccess={(updated) => setCivicQuestions((questions) => questions.map((question) => question.id === updated.id ? updated : question))} />)}</div>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{civicQuestions.map((civicQuestion) => <CivicQuestionCard fromParliament={citizensParliament} key={civicQuestion.id} civicQuestion={civicQuestion} user={user} onVoteSuccess={(updated) => setCivicQuestions((questions) => questions.map((question) => question.id === updated.id ? { ...updated, countryCode: question.countryCode } : question))} />)}</div>
             <Pagination currentPage={page} totalPages={totalPages} onPageChange={goToPage} onNext={nextPage} onPrevious={prevPage} />
           </>}
         </section>

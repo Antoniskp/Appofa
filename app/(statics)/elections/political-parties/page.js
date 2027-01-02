@@ -30,7 +30,7 @@ export default async function PoliticalPartiesPage({ searchParams } = {}) {
   const showClaim = (await searchParams)?.claim === '1';
   const countryCode = directoryCountry((await cookies()).get(DIRECTORY_COOKIE)?.value);
   const parties = await getPublicParties(countryCode);
-  const suffix = { GR: ' στην Ελλάδα', CY: ' στην Κύπρο', ALL: '' }[countryCode];
+  const suffix = { GR: ' στην Ελλάδα', CY: ' στην Κύπρο', RO: ' στη Ρουμανία', ALL: '' }[countryCode];
   return (
     <StaticPageLayout
       title={title + suffix}

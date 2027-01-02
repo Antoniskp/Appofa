@@ -601,7 +601,7 @@ const organizationController = {
         latitude: latitudeResult.value,
         longitude: longitudeResult.value,
         locationId: parsedLocationId,
-        countryCode: type === 'party' && ['GR', 'CY'].includes(req.body.countryCode) ? req.body.countryCode : null,
+        countryCode: type === 'party' && ['GR', 'CY', 'RO'].includes(req.body.countryCode) ? req.body.countryCode : null,
         isPublic: parsedIsPublic ?? true,
         isVerified: parsedIsVerified ?? false,
         createdByUserId: req.user.id,
@@ -683,7 +683,7 @@ const organizationController = {
       }
 
       if (req.body.countryCode !== undefined && (req.body.type || organization.type) === 'party') {
-        if (![null, '', 'GR', 'CY'].includes(req.body.countryCode)) {
+        if (![null, '', 'GR', 'CY', 'RO'].includes(req.body.countryCode)) {
           return res.status(400).json({ success: false, message: 'Invalid party country.' });
         }
         updates.countryCode = req.body.countryCode || null;

@@ -424,8 +424,48 @@ const visibleVoteData = async (question, user, scope) => {
   return data;
 };
 
+const countrySlugs = { GR: 'greece', RO: 'romania', CY: 'cyprus' };
+
+async function civicCountryWhere(code) {
+  if (typeof code !== 'string' || !Object.hasOwn(countrySlugs, code)) return {};
+  const root = await Location.findOne({
+    attributes: ['id'],
+    where: { type: 'country', [Op.or]: [{ code }, { slug: countrySlugs[code] }] },
+  });
+  const ids = root ? await getDescendantLocationIds(root.id, true) : [];
+  const located = { locationId: { [Op.in]: ids } };
+  // Legacy questions predate country tagging and belong to the Greek directory.
+  return code === 'GR' ? { [Op.or]: [located, { locationId: null }] } : located;
+}
+
+// Resolve only the current page, one query per level for all its locations.
+async function labelCountries(questions) {
+  const locations = new Map();
+  let ids = [...new Set(questions.map(q => q.locationId).filter(Boolean))];
+  while (ids.length) {
+    const rows = await Location.findAll({
+      where: { id: ids }, attributes: ['id', 'type', 'parent_id', 'code', 'slug'], raw: true,
+    });
+    for (const row of rows) locations.set(row.id, row);
+    ids = [...new Set(rows.filter(row => row.type !== 'country').map(row => row.parent_id)
+      .filter(id => id && !locations.has(id)))];
+  }
+  for (const question of questions) {
+    let area = locations.get(question.locationId);
+    const visited = new Set();
+    while (area && area.type !== 'country' && !visited.has(area.id)) {
+      visited.add(area.id);
+      area = locations.get(area.parent_id);
+    }
+    if (!question.locationId) question.countryCode = 'GR';
+    else if (area?.type === 'country') {
+      question.countryCode = area.code || Object.keys(countrySlugs).find(code => countrySlugs[code] === area.slug);
+    }
+  }
+}
+
 // Aggregate before pagination and before applying the selected destination.
-const questionScopes = async (where, locationInclude) => {
+const questionScopes = async (where, locationInclude, countryCode) => {
   const fields = ['id', 'slug', 'type', 'code', 'name', 'name_local'];
   const rows = await CivicQuestion.findAll({
     where,
@@ -441,7 +481,7 @@ const questionScopes = async (where, locationInclude) => {
     const count = Number(total);
     scopes.all += count;
     if (sourceType === 'parliament' && (!location.id ||
-      (location.type === 'country' && (location.slug === 'greece' || location.code === 'GR')))) {
+      (location.type === 'country' && (countryCode || location.slug === 'greece' || location.code === 'GR')))) {
       scopes.parliament += count;
     }
     if (location.slug === 'ithaca' && location.type === 'municipality') {
@@ -512,7 +552,8 @@ const listCivicQuestions = async (query, user) => {
       destination.sourceType = 'parliament';
       destination[Op.or] = [
         { locationId: null },
-        { '$location.type$': 'country', [Op.or]: [{ '$location.slug$': 'greece' }, { '$location.code$': 'GR' }] },
+        query.countryCode ? { '$location.type$': 'country' }
+          : { '$location.type$': 'country', [Op.or]: [{ '$location.slug$': 'greece' }, { '$location.code$': 'GR' }] },
       ];
     }
     if (query.locationId !== undefined) {
@@ -559,11 +600,13 @@ const listCivicQuestions = async (query, user) => {
       }
     }
 
+    const country = await civicCountryWhere(query.countryCode);
+    if (Reflect.ownKeys(country).length) where[Op.and] = [...(where[Op.and] || []), country];
     const visibilityWhere = await buildVisibilityWhere(user, scope);
     const baseWhere = Reflect.ownKeys(visibilityWhere).length > 0
       ? { [Op.and]: [where, visibilityWhere] }
       : where;
-    const scopes = query.includeScopes === 'true' ? await questionScopes(baseWhere, include[1]) : undefined;
+    const scopes = query.includeScopes === 'true' ? await questionScopes(baseWhere, include[1], query.countryCode) : undefined;
     const fullWhere = { [Op.and]: [baseWhere, destination] };
 
     if (sortBy === 'most_voted') {
@@ -583,6 +626,7 @@ const listCivicQuestions = async (query, user) => {
 
       const paged = allEnriched.slice(offset, offset + limit);
       const total = allEnriched.length;
+      if (query.countryCode === 'ALL') await labelCountries(paged);
 
       return {
         success: true,
@@ -622,6 +666,7 @@ const listCivicQuestions = async (query, user) => {
     });
 
     const enriched = await Promise.all(rows.map((row) => visibleVoteData(row.toJSON(), user, scope)));
+    if (query.countryCode === 'ALL') await labelCountries(enriched);
 
     return {
       success: true,
@@ -643,11 +688,11 @@ const listCivicQuestions = async (query, user) => {
   }
 };
 
-const getCivicQuestionCategories = async (user) => {
+const getCivicQuestionCategories = async (user, countryCode) => {
   try {
     const rows = await CivicQuestion.findAll({
       attributes: ['category'],
-      where: await buildVisibilityWhere(user),
+      where: { [Op.and]: [await buildVisibilityWhere(user), await civicCountryWhere(countryCode)] },
       group: ['category'],
       raw: true,
     });
@@ -661,7 +706,7 @@ const getCivicQuestionCategories = async (user) => {
   }
 };
 
-const getFeaturedCivicQuestion = async (user) => {
+const getFeaturedCivicQuestion = async (user, countryCode) => {
   try {
     const now = new Date();
     const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -675,7 +720,7 @@ const getFeaturedCivicQuestion = async (user) => {
         as: 'civicQuestion',
         attributes: [],
         required: true,
-        where: { [Op.and]: [visibilityWhere, { status: 'open' }, { [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: now } }] }] },
+        where: { [Op.and]: [visibilityWhere, await civicCountryWhere(countryCode), { status: 'open' }, { [Op.or]: [{ deadline: null }, { deadline: { [Op.gt]: now } }] }] },
       }],
       group: ['CivicQuestionVote.civicQuestionId'],
       order: [[sequelize.fn('COUNT', sequelize.col('CivicQuestionVote.id')), 'DESC'], ['civicQuestionId', 'DESC']],

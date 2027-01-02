@@ -100,6 +100,15 @@ describe('Civic Questions API', () => {
       { locationId: ithaca.id, status: 'closed' },
     ].map(fields => ({ creatorId: creator.id, title: 'Scope example', sourceType: 'parliament', visibility: 'public', ...fields })));
     try {
+      for (const [countryCode, count] of [['GR', 2], ['RO', 1], ['CY', 0], ['ALL', 3]]) {
+        const { body } = await request(app).get('/api/civic-questions').query({
+          includeScopes: true, countryCode, scope: 'parliament', status: 'open', search: 'Scope example',
+        }).expect(200);
+        expect(body.pagination.total).toBe(count);
+        expect(body.scopes.parliament).toBe(count);
+        if (countryCode === 'ALL') expect(body.data.map(q => q.countryCode).sort()).toEqual(['GR', 'GR', 'RO']);
+        expect(body.data.some(q => q.locationId === foreign.id)).toBe(['RO', 'ALL'].includes(countryCode));
+      }
       for (const sortBy of ['newest', 'most_voted']) {
         const { body } = await request(app).get('/api/civic-questions').query({
           includeScopes: true, scope: 'parliament', limit: 1, status: 'open', search: 'Scope example', sortBy,
@@ -259,6 +268,28 @@ describe('Civic Questions API', () => {
       expect(local.body.data).toContain('Local category');
     } finally {
       await CivicQuestion.destroy({ where: { id: created.map((question) => question.id) } });
+    }
+  });
+
+  test('country filters include local descendants and apply before ranking featured issues and categories', async () => {
+    const country = await Location.create({ name: 'Romania', type: 'country', slug: 'romania', code: 'RO' });
+    const city = await Location.create({ name: 'Cluj', type: 'municipality', slug: 'cluj', parent_id: country.id });
+    const issue = await CivicQuestion.create({ title: 'Local Romanian issue', category: 'Cluj local', locationId: city.id,
+      creatorId: creator.id, sourceType: 'municipal_council', visibility: 'public' });
+    try {
+      await CivicQuestionVote.create({ civicQuestionId: issue.id, userId: voter.id, choice: 'agree' });
+      const get = async (path, countryCode) => (await request(app).get('/api/civic-questions' + path)
+        .query({ countryCode }).expect(200)).body.data;
+      expect((await get('/featured', 'RO')).id).toBe(issue.id);
+      expect((await get('/featured', 'GR'))?.id).not.toBe(issue.id);
+      expect(await get('/categories', 'RO')).toContain('Cluj local');
+      expect(await get('/categories', 'GR')).not.toContain('Cluj local');
+      expect(await get('', 'RO')).toEqual([expect.objectContaining({ id: issue.id })]);
+      expect(await get('?sortBy=most_voted&search=Romanian', 'ALL')).toContainEqual(expect.objectContaining({ countryCode: 'RO' }));
+    } finally {
+      await issue.destroy();
+      await city.destroy();
+      await country.destroy();
     }
   });
 

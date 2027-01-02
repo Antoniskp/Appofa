@@ -183,7 +183,7 @@ describe('Political map homepage', () => {
     await render();
     expect(container.querySelector('#founder-note')).toBeNull();
     expect(container.querySelector('a[href="/citizens-parliament"]')).toBeTruthy();
-    expect(require('@/lib/api').civicQuestionAPI.getAll).toHaveBeenCalledWith({ scope: 'parliament', sortBy: 'newest', limit: 3 });
+    expect(require('@/lib/api').civicQuestionAPI.getAll).toHaveBeenCalledWith({ countryCode: 'GR', scope: 'parliament', sortBy: 'newest', limit: 3 });
     for (const id of ['original-hero', 'territory-map', 'action-lanes']) expect(container.querySelector('[data-testid="' + id + '"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="government"]')).toBeNull();
     expect(container.textContent).not.toContain('Τι έγινε μετά τη συμμετοχή;');

@@ -6,12 +6,12 @@ const toUserObj = (reqUser) => (reqUser ? { id: reqUser.id, role: reqUser.role }
 
 const civicQuestionController = {
   getCivicQuestionCategories: async (req, res) => {
-    const result = await civicQuestionService.getCivicQuestionCategories(toUserObj(req.user));
+    const result = await civicQuestionService.getCivicQuestionCategories(toUserObj(req.user), req.query.countryCode);
     if (!result.success) return res.status(result.status).json({ success: false, message: result.message });
     return res.status(200).json({ success: true, data: result.data });
   },
   getFeaturedCivicQuestion: async (req, res) => {
-    const result = await civicQuestionService.getFeaturedCivicQuestion(toUserObj(req.user));
+    const result = await civicQuestionService.getFeaturedCivicQuestion(toUserObj(req.user), req.query.countryCode);
     if (!result.success) return res.status(result.status).json({ success: false, message: result.message });
     return res.status(200).json({ success: true, data: result.data });
   },

@@ -8,7 +8,7 @@ beforeAll(async () => {
   const cy = await Location.create({ type: 'country', slug: 'cy', name: 'Cyprus', code: 'CY' });
   const city = await Location.create({ type: 'municipality', slug: 'city', name: 'City', parent_id: cy.id });
   for (const [slug, countryCode, locationId] of [['greek', 'GR', city.id], ['local', null, city.id],
-    ['cypriot', 'CY', null], ['unknown', null, null]]) {
+    ['romanian', 'RO', null], ['cypriot', 'CY', null], ['unknown', null, null]]) {
     await User.create({ slug, countryCode, homeLocationId: locationId, firstNameNative: 'Sample', claimStatus: 'unclaimed' });
     await Organization.create({ slug, countryCode, locationId, type: 'party', name: 'Sample ' + slug, createdByUserId: creator.id });
   }
@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 afterAll(() => sequelize.close());
 
-test.each([['GR', ['greek']], ['CY', ['cypriot', 'local']], ['ALL', ['cypriot', 'greek', 'local', 'unknown']]])(
+test.each([['GR', ['greek']], ['CY', ['cypriot', 'local']], ['RO', ['romanian']], ['ALL', ['cypriot', 'greek', 'local', 'romanian', 'unknown']]])(
   '%s filters people and parties before pagination, with explicit country taking precedence', async (countryCode, expected) => {
     const query = { countryCode, search: 'Sample' };
     const directory = await request(app).get('/api/auth/users/directory').query({ ...query, limit: 1 }).expect(200);

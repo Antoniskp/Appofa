@@ -884,7 +884,7 @@
     "all_pages": "Όλες οι Σελίδες",
     "directoryCountry": "Χώρα καταλόγου",
     "countryFromLocation": "Από την τοποθεσία",
-    "countries": {"GR":"Ελλάδα","CY":"Κύπρος","ALL":"Όλες οι χώρες"},
+    "countries": {"GR":"Ελλάδα","CY":"Κύπρος","RO":"Ρουμανία","ALL":"Όλες οι χώρες"},
     "change_country": "Αλλαγή χώρας",
     "bottom_home": "Αρχική",
     "bottom_explore": "Εξερεύνηση",

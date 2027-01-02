@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { selectDirectoryCountry, useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 
-const flags = { GR: '🇬🇷', CY: '🇨🇾', ALL: '🌍' };
+const flags = { GR: '🇬🇷', CY: '🇨🇾', RO: '🇷🇴', ALL: '🌍' };
 
 export default function CountrySwitcher() {
   const t = useTranslations('nav');
@@ -14,8 +14,9 @@ export default function CountrySwitcher() {
   function change(event) {
     selectDirectoryCountry(event.target.value);
     const url = new URL(window.location.href);
-    if (['/search', '/users'].includes(url.pathname)) {
+    if (['/search', '/users', '/civic-questions'].includes(url.pathname)) {
       for (const key of ['page', 'area', 'location', 'locationId', 'party', 'org']) url.searchParams.delete(key);
+      if (url.pathname === '/civic-questions' && url.searchParams.get('scope') === 'ithaca') url.searchParams.delete('scope');
       window.history.replaceState(null, '', url);
     }
     // Refresh server-rendered parties and invalidate prefetched routes.

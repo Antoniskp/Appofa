@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { BuildingLibraryIcon, ChatBubbleLeftRightIcon, ClipboardDocumentCheckIcon, HandRaisedIcon } from '@heroicons/react/24/outline';
 import { civicQuestionAPI } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useDirectoryCountry } from '@/hooks/useDirectoryCountry';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import Pagination from '@/components/ui/Pagination';
 import AlertMessage from '@/components/ui/AlertMessage';
@@ -68,13 +69,18 @@ function PublishQuestion({ publisherName }) {
 }
 
 export default function ParliamentaryConsultations() {
+  const countryCode = useDirectoryCountry();
+  return <ConsultationList key={countryCode} countryCode={countryCode} />;
+}
+
+function ConsultationList({ countryCode }) {
   const t = useTranslations('consultations');
   const tFounding = useTranslations('foundingInitiative');
   const format = useFormatter();
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useAsyncData(
-    () => civicQuestionAPI.getAll({ parliamentaryConsultations: true, page }), [page],
+    () => civicQuestionAPI.getAll({ parliamentaryConsultations: true, page, countryCode }), [page, countryCode],
   );
   const { data: publisher } = useAsyncData(
     () => user ? civicQuestionAPI.getConsultationPublisher() : null, [user?.id],
