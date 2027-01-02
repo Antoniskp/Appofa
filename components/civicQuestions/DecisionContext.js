@@ -30,8 +30,8 @@ export function DecisionContext({ question, compact = false, participationBadge 
   const summary = question.decisionSummary || question.sourceStatus;
   const showSubject = !question.decisionSummary && question.officialTitle && question.officialTitle !== question.title;
   return (
-    <div className={`space-y-2 border text-sm [overflow-wrap:anywhere] ${tint} ${compact ? 'rounded-t-xl border-x-0 border-t-0 px-4 py-3 sm:px-5' : 'rounded-xl p-4'}`}>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className={`border text-sm [overflow-wrap:anywhere] ${tint} ${compact ? 'space-y-1 rounded-t-xl border-x-0 border-t-0 px-3 py-2 sm:space-y-2 sm:px-5 sm:py-3' : 'space-y-2 rounded-xl p-4'}`}>
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
         <span className="mr-auto font-semibold text-slate-800">
           {t(`source_types.${question.sourceType}`)}
           {flag && <span> · {flag} {countries(question.countryCode)}</span>}

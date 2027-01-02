@@ -120,7 +120,7 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 py-3 sm:py-8">
+    <div className="min-h-screen bg-gray-50 py-2 sm:py-8">
       <div className="app-container">
         {citizensParliament ? (
           <header className="mb-5">
@@ -194,7 +194,7 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
               <button key={label} type="button" aria-pressed={selected} onClick={() => updateFilters(values)} className={`min-h-11 rounded-full border px-2.5 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3 ${secondary && !filterBarOpen && !selected ? 'hidden sm:block' : ''} ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{label}</button>
             ))}
           </div>
-          <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="grid min-w-0 gap-1.5 sm:gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
               <label htmlFor="civic-question-search" className="sr-only">{t('list.search_placeholder')}</label>
               <SearchInput id="civic-question-search" name="search" placeholder={t('list.search_placeholder')} value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} className="w-full" />
@@ -225,7 +225,7 @@ function QuestionList({ location, citizensParliament, countryCode, initial }) {
               {categoriesError && <p role="status" className="text-sm text-gray-600 sm:col-span-2 lg:col-span-4">{t('list.categories_error')} <button type="button" onClick={refetchCategories} className="font-medium text-blue-700 underline">{t('list.retry')}</button></p>}
             </div>
           )}
-          <div className="my-1.5 flex flex-wrap items-center justify-between gap-3 sm:my-4">
+          <div className="my-1 flex flex-wrap items-center justify-between gap-3 sm:my-4">
             <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
               {loading ? <span role="status" className="text-gray-600">{t('list.loading')}</span> : !error && <span className="font-medium text-gray-700">{t('list.result_count', { count: total })}</span>}
               {activeFilters.map(([key, value]) => {

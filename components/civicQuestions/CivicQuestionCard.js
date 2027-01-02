@@ -43,7 +43,7 @@ export default function CivicQuestionCard({ civicQuestion, user, onVoteSuccess, 
       className="flex h-full min-w-0 flex-col rounded-xl border border-gray-200 bg-white shadow-sm [overflow-wrap:anywhere]"
     >
       <DecisionContext question={civicQuestion} compact participationBadge={participationBadge} />
-      <div className="p-4 sm:p-5">
+      <div className="px-3 py-2 sm:p-5">
         {consultation && (
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <Badge variant="primary">{consultation.publisherName}</Badge>

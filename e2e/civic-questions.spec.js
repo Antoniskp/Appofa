@@ -38,7 +38,7 @@ for (const width of [390, 1440]) {
     const decided = page.getByRole('article', { name: energyTitle });
     await expect(decided.getByText(el.decision.approved, { exact: true })).toBeVisible();
     await expect(decided.getByText(el.decision.after, { exact: true })).toBeVisible();
-    const guide = page.locator('#participation-guide');
+    const guide = page.locator('#main-content #participation-guide');
     if (width === 390) await guide.click();
     await expect(page.getByText(el.list.intro, { exact: true }).filter({ visible: true })).toBeVisible();
     if (width === 390) await guide.click();
